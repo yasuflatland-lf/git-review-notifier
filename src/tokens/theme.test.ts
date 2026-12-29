@@ -165,7 +165,14 @@ const selected = "row-selected-bg";
 const solid = "panel-solid-bg";
 const surfaces: Record<string, string[]> = {
   "row-primary": [panel, solid, "section-header-bg", "row-soft-bg", "search-highlight-bg"],
-  "row-secondary": [panel, solid, "section-header-bg", "row-soft-bg", "search-highlight-bg"],
+  "row-secondary": [
+    "heading-count-bg",
+    panel,
+    solid,
+    "section-header-bg",
+    "row-soft-bg",
+    "search-highlight-bg",
+  ],
   "row-faint": [panel, solid, "row-soft-bg", "search-highlight-bg"],
   "row-selected": [selected, "search-selected-highlight-bg"],
   "row-selected-secondary": [selected, "search-selected-highlight-bg", "status-line-selected-bg"],

@@ -1,0 +1,34 @@
+import { render, screen } from "@testing-library/react";
+import { expect, test, vi } from "vitest";
+import { ActorActionLine } from "./ActorActionLine";
+import { listFixtures, now } from "./listFixtures";
+
+test("names the button in reading order and describes it with the excerpt", () => {
+  const { fix } = listFixtures();
+  const line = fix.actorLines[1];
+  render(
+    <>
+      <span id="title">{fix.title.text}</span>
+      <ActorActionLine line={line} titleId="title" selected now={now} onOpen={vi.fn()} />
+    </>,
+  );
+  const button = screen.getByRole("button", {
+    name: "ken Replied 2 Fix token refresh race 18m ago",
+    description: line.excerpt ?? "",
+  });
+  expect(button.className).toContain("bg-row-selected-bg");
+});
+test("keeps each approver's highlight and avatar on the shared line", () => {
+  const { ready } = listFixtures();
+  const line = ready.actorLines[0];
+  for (const actor of line.actors) actor.name.ranges = [{ start: 0, end: 2 }];
+  const { container } = render(
+    <ActorActionLine line={line} titleId="title" selected={false} now={now} onOpen={vi.fn()} />,
+  );
+  expect(container.textContent).toContain("mika, ken");
+  expect(container.querySelectorAll('[data-slot="avatar"]')).toHaveLength(2);
+  expect(Array.from(container.querySelectorAll("mark"), (m) => m.textContent)).toEqual([
+    "mi",
+    "ke",
+  ]);
+});
