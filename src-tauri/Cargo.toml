@@ -17,6 +17,7 @@ grn-application = { path = "crates/application" }
 grn-infrastructure = { path = "crates/infrastructure" }
 tauri = "2.13.1"
 tauri-build = "2.8.1"
+global-hotkey = "0.8.0"
 sys-locale = "0.3.2"
 tauri-plugin-autostart = "2.7.0"
 tauri-plugin-global-shortcut = "2.4.1"

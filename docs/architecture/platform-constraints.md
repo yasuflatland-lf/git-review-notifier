@@ -3,7 +3,7 @@ type: Reference
 title: Platform constraints
 description: What Tauri and each OS can and cannot do, as confirmed in official documentation.
 tags: [architecture, tauri, platform, linux, windows, macos]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T12:31:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:39:40Z" }
 sources:
   - id: tauri-tray
     resource: https://v2.tauri.app/learn/system-tray/
@@ -30,8 +30,8 @@ sources:
     resource: https://v2.tauri.app/plugin/opener/
     title: Tauri v2, Opener plugin
   - id: sys-locale
-    resource: https://docs.rs/sys-locale/0.3.2/sys_locale/
-    title: sys-locale crate
+    resource: https://docs.rs/sys-locale/0.3.2/src/sys_locale/unix.rs.html
+    title: sys-locale crate, Unix source
   - id: tauri-github-pipeline
     resource: https://v2.tauri.app/distribute/pipelines/github/
     title: Tauri v2, GitHub pipeline
@@ -86,5 +86,5 @@ The permission for opening URLs is limited to https URLs on the account's host.
 [^tauri-global-shortcut]: Tauri v2, Global Shortcut plugin
 [^tauri-autostart]: Tauri v2, Autostart plugin
 [^tauri-opener]: Tauri v2, Opener plugin
-[^sys-locale]: sys-locale crate
+[^sys-locale]: sys-locale crate, Unix source
 [^tauri-github-pipeline]: Tauri v2, GitHub pipeline

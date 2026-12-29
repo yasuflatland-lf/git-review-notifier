@@ -1353,6 +1353,7 @@ name = "grn-infrastructure"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "global-hotkey",
  "grn-application",
  "grn-domain",
  "sys-locale",

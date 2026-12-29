@@ -17,4 +17,5 @@ grn-domain.workspace = true
 grn-application.workspace = true
 
 [dev-dependencies]
+global-hotkey.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }
