@@ -3,7 +3,7 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T12:08:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T14:00:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -104,7 +104,8 @@ A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` c
 | Type | Contents | Invariant |
 |---|---|---|
 | `Timestamp` | A time in UTC | None |
-| `PullRequestSnapshot` | The state of one pull request at one moment: title, author, draft or not, review request targets, each reviewer's latest opinion, the last comment of each unresolved thread, top-level comments, time of the latest push, the inputs to merge readiness, and the identifiers of comments and reviews already seen | Identified by `PullRequestRef` |
+| `DiscussionCounts` | Total comments and unresolved review threads seen in the list step (designer's call) | None |
+| `PullRequestSnapshot` | The state of one pull request at one moment: title, author, draft or not, review request targets, each reviewer's latest opinion, the last comment of each unresolved thread, top-level comments, optional `DiscussionCounts`, time of the latest push, the inputs to merge readiness, and the identifiers of comments and reviews already seen | Identified by `PullRequestRef` |
 | `Snapshot` | Fetch time, `Viewer`, and a set of `PullRequestSnapshot` | No two share a `PullRequestRef` |
 
 # Language

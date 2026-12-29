@@ -1,0 +1,90 @@
+{
+  "data": {
+    "rateLimit": {
+      "cost": 1,
+      "remaining": 4900,
+      "resetAt": "2026-12-29T15:00:00Z"
+    },
+    "node": {
+      "comments": {
+        "nodes": [
+          {
+            "id": "C1",
+            "createdAt": "2026-12-29T12:00:00Z",
+            "bodyText": "  Please\n look   here.",
+            "url": "https://github.com/org/repo/pull/1#C1",
+            "author": {
+              "__typename": "Bot",
+              "login": "build",
+              "avatarUrl": "https://avatars.githubusercontent.com/u/1"
+            }
+          },
+          {
+            "id": "C2",
+            "createdAt": "2026-12-29T12:00:00Z",
+            "bodyText": "  Please\n look   here.",
+            "url": "https://github.com/org/repo/pull/1#C2",
+            "author": null
+          }
+        ]
+      },
+      "reviewThreads": {
+        "nodes": [
+          {
+            "isResolved": false,
+            "comments": {
+              "nodes": [
+                {
+                  "id": "C3",
+                  "createdAt": "2026-12-29T12:00:00Z",
+                  "bodyText": "  Please\n look   here.",
+                  "url": "https://github.com/org/repo/pull/1#C3",
+                  "author": {
+                    "__typename": "User",
+                    "login": "kim",
+                    "avatarUrl": "https://avatars.githubusercontent.com/u/1"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "isResolved": true,
+            "comments": {
+              "nodes": [
+                {
+                  "id": "C4",
+                  "createdAt": "2026-12-29T12:00:00Z",
+                  "bodyText": "  Please\n look   here.",
+                  "url": "https://github.com/org/repo/pull/1#C4",
+                  "author": {
+                    "__typename": "User",
+                    "login": "kim",
+                    "avatarUrl": "https://avatars.githubusercontent.com/u/1"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "commits": {
+        "nodes": [
+          {
+            "commit": {
+              "statusCheckRollup": {
+                "contexts": {
+                  "pageInfo": {
+                    "hasNextPage": false,
+                    "endCursor": null
+                  },
+                  "nodes": []
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

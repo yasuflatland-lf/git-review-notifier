@@ -3,7 +3,7 @@ type: Glossary
 title: Glossary
 description: Terms shared by the screens, this specification, and the code.
 tags: [product, ubiquitous-language]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T11:20:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T14:00:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -56,6 +56,7 @@ Screen copy, specification text, and code names all use the terms in these table
 
 | Term | Meaning | Code name |
 |---|---|---|
+| Discussion counts | The total comment count and the number of unresolved review threads seen during a sync (designer's call). | `DiscussionCounts` |
 | Snapshot | The state of every open pull request involving the viewer, fetched at one moment | `Snapshot` |
 | Sync | One pass that fetches a snapshot, compares it with the previous one, and updates notifications and the display | `SyncPullRequests` |
 | Event kind | Which action or change occurred, with its comment count, merge readiness or blocker when applicable | `EventKind` |
