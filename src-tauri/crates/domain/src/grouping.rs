@@ -1,4 +1,7 @@
-use std::{collections::HashMap, ops::Range};
+use std::{
+    collections::{HashMap, HashSet},
+    ops::Range,
+};
 
 use crate::{display::Row, error::ValueError, identity::PullRequestRef};
 
@@ -54,24 +57,22 @@ impl GroupKey {
     }
 
     pub fn display(&self) -> &str {
-        let mut paired = vec![false; self.name.len()];
+        let mut unpaired = HashSet::new();
         for (open, close) in [('(', ')'), ('[', ']'), ('{', '}'), ('<', '>')] {
             let mut stack = Vec::new();
             for (i, ch) in self.name.char_indices() {
                 if ch == open {
                     stack.push(i);
-                } else if ch == close
-                    && let Some(start) = stack.pop()
-                {
-                    paired[start] = true;
-                    paired[i] = true;
+                } else if ch == close && stack.pop().is_none() {
+                    unpaired.insert(i);
                 }
             }
+            unpaired.extend(stack);
         }
         let mut kept = self
             .name
             .char_indices()
-            .filter(|&(i, ch)| paired[i] || !"()[]{}<>".contains(ch));
+            .filter(|(i, _)| !unpaired.contains(i));
         let Some((start, first)) = kept.next() else {
             return "";
         };
@@ -184,16 +185,16 @@ fn lex(source: &str) -> impl Iterator<Item = (Result<Token, TemplateError>, Rang
         let ch = source[start..].chars().next()?;
         offset += ch.len_utf8();
         if ch == '{'
-            && let Some(end) = source[offset..].find(['{', '}'])
-            && source.as_bytes()[offset + end] == b'}'
+            && let Some((name, _)) = source[offset..].split_once('}')
+            && !name.contains('{')
         {
-            let slot = match &source[offset..offset + end] {
+            let slot = match name {
                 "id" => Ok(Slot::Id),
                 "n" => Ok(Slot::N),
                 "total" => Ok(Slot::Total),
                 name => Err(TemplateError::UnknownSlot(name.into())),
             };
-            offset += end + 1;
+            offset += name.len() + 1;
             return Some((slot.map(Token::Slot), start..offset));
         }
         Some((Ok(Token::Literal(ch)), start..offset))
@@ -212,29 +213,26 @@ impl PatternTemplate {
 
     pub fn parse(source: &str) -> Result<Self, TemplateError> {
         let mut tokens = Vec::new();
-        let mut seen = Vec::new();
-        let mut prefix = false;
         for (token, _) in lex(source) {
             let token = token?;
-            match token {
-                Token::Slot(slot) => {
-                    if seen.contains(&slot) {
-                        return Err(TemplateError::DuplicateSlot(slot));
-                    }
-                    seen.push(slot);
-                }
-                Token::Literal(_) if !seen.contains(&Slot::Id) => prefix = true,
-                _ => {}
+            if let Token::Slot(slot) = token
+                && tokens.contains(&token)
+            {
+                return Err(TemplateError::DuplicateSlot(slot));
             }
             tokens.push(token);
         }
-        if !seen.contains(&Slot::Id) {
-            return Err(TemplateError::MissingId);
-        }
-        if seen.contains(&Slot::Total) && !seen.contains(&Slot::N) {
+        let id = tokens
+            .iter()
+            .position(|&token| token == Token::Slot(Slot::Id))
+            .ok_or(TemplateError::MissingId)?;
+        if tokens.contains(&Token::Slot(Slot::Total)) && !tokens.contains(&Token::Slot(Slot::N)) {
             return Err(TemplateError::TotalWithoutN);
         }
-        if !prefix {
+        if !tokens[..id]
+            .iter()
+            .any(|token| matches!(token, Token::Literal(_)))
+        {
             return Err(TemplateError::NothingBeforeId);
         }
         Ok(Self { tokens })
@@ -279,7 +277,7 @@ impl PatternTemplate {
                         let digits = &title[start..end];
                         match slot {
                             Slot::Id => captures.key_end = end,
-                            Slot::N => captures.position = digits,
+                            Slot::N => captures.position = Some(digits),
                             Slot::Total => captures.length = Some(digits),
                         }
                     }
@@ -303,13 +301,13 @@ impl PatternTemplate {
 struct Captures<'a> {
     end: usize,
     key_end: usize,
-    position: &'a str,
+    position: Option<&'a str>,
     length: Option<&'a str>,
 }
 
 impl Captures<'_> {
     fn sequence(&self) -> Option<Sequence> {
-        let position = self.position.parse().ok()?;
+        let position = self.position?.parse().ok()?;
         let length = self.length.map(str::parse).transpose().ok()?;
         Sequence::new(position, length).ok()
     }
