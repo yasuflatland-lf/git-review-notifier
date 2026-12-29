@@ -10,7 +10,9 @@ use tokio::sync::watch;
 
 impl AppState {
     pub async fn start_login(self: &Arc<Self>, scope: AccessScope) {
+        self.login_attempt.send_replace(());
         let mut session = self.session.lock().await;
+        // Another start may have installed a poller while we waited.
         self.login_attempt.send_replace(());
         login::start_login(&self.ports, &mut session, scope).await;
         if let Some(pending) = &session.pending_login {
@@ -44,8 +46,8 @@ impl AppState {
     }
 
     pub async fn cancel_login(&self) {
-        let mut session = self.session.lock().await;
         self.login_attempt.send_replace(());
+        let mut session = self.session.lock().await;
         login::cancel_login(&self.ports, &mut session).await;
     }
 

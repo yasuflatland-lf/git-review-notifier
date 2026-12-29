@@ -40,7 +40,7 @@ struct Tick {
 impl Tick {
     fn trigger(self, previous: Option<Self>, next: NextRun) -> Option<Trigger> {
         if let Some(last) = previous {
-            if self.now.millis().saturating_sub(last.now.millis()) > WAKE_GAP_MS {
+            if self.now.millis().abs_diff(last.now.millis()) > WAKE_GAP_MS as u64 {
                 return Some(Trigger::Wake);
             }
             if self.online && !last.online {
@@ -96,8 +96,25 @@ fn tick_decisions() {
         (Some(tick(0, true)), tick(1000, false), idle, None),
         (Some(tick(0, true)), tick(10000, true), idle, None),
         (Some(tick(0, true)), tick(10001, true), idle, Some(Wake)),
+        (Some(tick(10001, false)), tick(0, false), due, Some(Wake)),
         (Some(tick(1000, false)), tick(0, false), due, None),
     ] {
         assert_eq!(current.trigger(previous, next), expected);
+    }
+}
+
+#[test]
+fn routable_addresses() {
+    for (address, expected) in [
+        ("127.0.0.1", false),
+        ("::1", false),
+        ("0.0.0.0", false),
+        ("::", false),
+        ("169.254.1.1", false),
+        ("fe80::1", false),
+        ("192.168.1.2", true),
+        ("2001:db8::1", true),
+    ] {
+        assert_eq!(is_routable(address.parse().unwrap()), expected, "{address}");
     }
 }

@@ -9,7 +9,7 @@ use grn_application::{
     fetched::Fetched,
     mute_repository, preview_pattern,
     session::SyncFailure,
-    testing::Doubles,
+    testing::{Doubles, ScreenEventsCall},
     view_state::PanelAccess,
 };
 use grn_domain::{
@@ -58,6 +58,26 @@ fn setup() -> (Doubles, Arc<AppState>, mpsc::UnboundedReceiver<u64>) {
     (doubles, state, runs)
 }
 
+fn review_request() -> PullRequestSnapshot {
+    let host = account().host().clone();
+    let target = OpenTarget::new("https://github.com/acme/api/pull/1", &host).unwrap();
+    PullRequestSnapshot::new(
+        PullRequestRef::new(host, repository(), 1).unwrap(),
+        "🚀 OPS-17".into(),
+        target,
+        Actor::new(Login::new("kai").unwrap(), ActorKind::Human, String::new()),
+        false,
+        Timestamp::new(40_000),
+        MergeInputs::new(
+            ConflictState::Mergeable,
+            MergeState::Clean,
+            None,
+            CheckRollup::Passing,
+        ),
+    )
+    .with_reviews(vec![ReviewRequestTarget::Me], vec![])
+}
+
 fn token() -> SecretToken {
     SecretToken::new("test".into())
 }
@@ -79,23 +99,8 @@ async fn login_sync_notify_close_change_settings_restore_and_log_out() {
     assert!(d.notifier.calls.get().is_empty());
     assert_eq!(state.next_run(), NextRun::At(Timestamp::new(60_000)));
 
-    let host = account().host().clone();
-    let target = OpenTarget::new("https://github.com/acme/api/pull/1", &host).unwrap();
-    let pr = PullRequestSnapshot::new(
-        PullRequestRef::new(host, repository(), 1).unwrap(),
-        "🚀 OPS-17".into(),
-        target.clone(),
-        Actor::new(Login::new("kai").unwrap(), ActorKind::Human, String::new()),
-        false,
-        Timestamp::new(40_000),
-        MergeInputs::new(
-            ConflictState::Mergeable,
-            MergeState::Clean,
-            None,
-            CheckRollup::Passing,
-        ),
-    )
-    .with_reviews(vec![ReviewRequestTarget::Me], vec![]);
+    let pr = review_request();
+    let target = pr.target().clone();
     d.clock.set(Timestamp::new(60_000));
     d.pull_request_source
         .fetch
@@ -114,9 +119,9 @@ async fn login_sync_notify_close_change_settings_restore_and_log_out() {
         state.panel().await.access,
         PanelAccess::Login(LoginState::Done)
     );
-    let closed_at = state.ports.clock.now();
+    let close = state.panel_closed();
     d.clock.set(Timestamp::new(61_000));
-    state.panel_closed(closed_at).await;
+    close.await;
     let panel = state.panel().await;
     assert_eq!(panel.access, PanelAccess::LoggedIn);
     assert_eq!(panel.tree.sections().len(), 1);
@@ -145,6 +150,7 @@ async fn login_sync_notify_close_change_settings_restore_and_log_out() {
         assert!(saved);
         assert_eq!(restored.scope, AccessScope::PublicOnly);
         assert_eq!(restored.tracked, session.tracked);
+        assert_eq!(restored.sync.last_success, Some(Timestamp::new(60_000)));
         assert_eq!(restored.settings, session.settings);
         assert_eq!(
             restored
@@ -221,6 +227,16 @@ async fn failures_are_published_and_a_stale_run_cannot_cross_logout() {
     assert!(state.panel().await.sync.failure.is_none());
 }
 
+fn granted() -> LoginPoll {
+    LoginPoll::Granted(Credentials {
+        access_token: token(),
+        refresh_token: None,
+        expires_at: None,
+        scope: AccessScope::PublicOnly,
+        method: LoginMethod::DeviceFlow,
+    })
+}
+
 fn device(interval: u64) -> DeviceLogin {
     DeviceLogin {
         user_code: "ABCD-EFGH".into(),
@@ -238,9 +254,14 @@ async fn replacement_and_cancel_stop_polling() {
         d.authentication
             .start_device_login
             .push(Ok(device(interval)));
-        state.start_login(AccessScope::PublicOnly).await;
-        yield_now().await;
     }
+    let guard = state.session.lock().await;
+    tokio::join!(
+        state.start_login(AccessScope::PublicOnly),
+        state.start_login(AccessScope::PublicOnly),
+        async { drop(guard) },
+    );
+    yield_now().await;
     advance(Duration::from_secs(2)).await;
     yield_now().await;
     assert_eq!(d.authentication.calls.get().len(), 2);
@@ -259,15 +280,7 @@ async fn device_login_observes_backoff_and_triggers_sync() {
     d.authentication
         .poll_device_login
         .push(Ok(LoginPoll::SlowDown));
-    d.authentication
-        .poll_device_login
-        .push(Ok(LoginPoll::Granted(Credentials {
-            access_token: token(),
-            refresh_token: None,
-            expires_at: None,
-            scope: AccessScope::PublicOnly,
-            method: LoginMethod::DeviceFlow,
-        })));
+    d.authentication.poll_device_login.push(Ok(granted()));
     state.start_login(AccessScope::PublicOnly).await;
     yield_now().await;
     for (seconds, calls) in [(1, 1), (1, 2), (6, 2), (1, 4)] {
@@ -304,4 +317,180 @@ async fn timer_uses_the_restored_account_and_the_clock_port() {
     }
     assert_eq!(state.next_run(), NextRun::At(Timestamp::new(120_000)));
     timer.abort();
+}
+
+#[derive(Default)]
+struct GatedSource {
+    started: tokio::sync::Notify,
+    release: tokio::sync::Notify,
+}
+
+#[async_trait::async_trait]
+impl grn_application::ports::PullRequestSource for GatedSource {
+    async fn fetch(
+        &self,
+        _: &Account,
+        _: &SecretToken,
+        previous: Option<&Snapshot>,
+    ) -> Result<Fetched, SourceError> {
+        if previous.is_none() {
+            return Ok(fetched(0, vec![]));
+        }
+        self.started.notify_one();
+        self.release.notified().await;
+        Ok(fetched(60_000, vec![review_request()]))
+    }
+}
+
+#[tokio::test]
+async fn closing_during_fetch_keeps_later_activity() {
+    let (d, mut state, mut runs) = setup();
+    let source = Arc::new(GatedSource::default());
+    Arc::get_mut(&mut state).unwrap().ports.pull_request_source = source.clone();
+    state.login_with_token(token()).await.unwrap();
+    state.run_sync(runs.try_recv().unwrap()).await;
+    state.trigger(Trigger::Refresh);
+    let worker = state.clone();
+    let task = tokio::spawn(async move { worker.run_sync(runs.recv().await.unwrap()).await });
+    source.started.notified().await;
+    d.clock.set(Timestamp::new(30_000));
+    let close = state.panel_closed();
+    d.clock.set(Timestamp::new(60_000));
+    source.release.notify_one();
+    task.await.unwrap();
+    close.await;
+    let session = state.session.lock().await;
+    assert!(
+        session
+            .tracked
+            .as_ref()
+            .unwrap()
+            .has_new_activity(review_request().reference())
+    );
+    assert!(d.tray.calls.get().last().unwrap().0.new_activity);
+    assert_eq!(d.notifier.calls.get().len(), 1);
+}
+
+#[tokio::test]
+async fn close_preserves_a_login_completed_afterwards() {
+    let (_, state, _) = setup();
+    let close = state.panel_closed();
+    state.login_with_token(token()).await.unwrap();
+    close.await;
+    assert_eq!(
+        state.panel().await.access,
+        PanelAccess::Login(LoginState::Done)
+    );
+}
+
+#[tokio::test]
+async fn close_dismisses_the_published_login_while_session_is_busy() {
+    let (d, state, _) = setup();
+    state.login_with_token(token()).await.unwrap();
+    let guard = state.session.lock().await;
+    let close = tokio::spawn(state.panel_closed());
+    yield_now().await;
+    let panel = state.panel().await;
+    assert_eq!(panel.access, PanelAccess::LoggedIn);
+    assert_eq!(
+        d.screen_events.calls.get().last(),
+        Some(&ScreenEventsCall::PanelChanged(panel))
+    );
+    drop(guard);
+    close.await.unwrap();
+}
+
+#[tokio::test]
+async fn sync_recovers_scope_after_restore_could_not_read_credentials() {
+    let (d, state, _) = setup();
+    state.login_with_token(token()).await.unwrap();
+    d.credential_store
+        .load
+        .push(Err(StoreError::Failed("read".into())));
+    let (mut session, _) = restore(&state.ports, Session::default().shipped_locales).await;
+    d.pull_request_source.fetch.push(Ok(fetched(0, vec![])));
+    let reads = d.credential_store.calls.get().len();
+    assert_eq!(
+        sync::sync(&state.ports, &mut session).await,
+        SyncOutcome::Succeeded
+    );
+    assert_eq!(session.scope, AccessScope::PublicOnly);
+    assert_eq!(d.credential_store.calls.get().len(), reads + 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn cancel_and_replacement_stop_a_poll_queued_on_the_session() {
+    for replace in [false, true] {
+        let (d, state, mut runs) = setup();
+        d.authentication.start_device_login.push(Ok(device(1)));
+        d.authentication.poll_device_login.push(Ok(granted()));
+        state.start_login(AccessScope::PublicOnly).await;
+        let guard = state.session.lock().await;
+        yield_now().await;
+        advance(Duration::from_secs(2)).await;
+        yield_now().await;
+        if replace {
+            d.authentication.start_device_login.push(Ok(device(5)));
+            tokio::join!(state.start_login(AccessScope::PublicOnly), async {
+                drop(guard)
+            });
+        } else {
+            tokio::join!(state.cancel_login(), async { drop(guard) });
+        }
+        let session = state.session.lock().await;
+        assert!(session.account.is_none());
+        if replace {
+            assert!(matches!(session.login, LoginState::ShowingCode(_)));
+        } else {
+            assert_eq!(session.login, LoginState::Idle);
+        }
+        assert!(runs.try_recv().is_err());
+    }
+}
+
+#[tokio::test]
+async fn startup_only_applies_saved_settings_and_always_publishes() {
+    for saved in [false, true] {
+        let (d, state, _) = setup();
+        let mut settings = Settings::default_for(account());
+        settings.set_launch_at_login(false);
+        {
+            let mut session = state.session.lock().await;
+            session.account = Some(account());
+            session.settings = Some(settings);
+        }
+        state.startup(saved).await;
+        assert_eq!(
+            d.login_item.calls.get(),
+            if saved { vec![false] } else { vec![] }
+        );
+        assert_eq!(d.panel_shortcut.calls.get().len(), usize::from(saved));
+        assert_eq!(d.tray.calls.get().len(), 1);
+        assert_eq!(d.screen_events.calls.get().len(), 1);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn panel_click_does_not_wait_for_an_open_click() {
+    let (d, state, _) = setup();
+    let guard = state.session.lock().await;
+    let (tx, rx) = mpsc::channel(2);
+    let target = OpenTarget::new("https://github.com/", account().host()).unwrap();
+    tx.send(NotificationTarget::Open(target.clone()))
+        .await
+        .unwrap();
+    tx.send(NotificationTarget::Panel).await.unwrap();
+    drop(tx);
+    let mut shown = false;
+    tokio::time::timeout(
+        Duration::from_secs(1),
+        crate::shell_actions::handle_clicks(state.clone(), rx, || shown = true),
+    )
+    .await
+    .unwrap();
+    assert!(shown);
+    assert!(d.browser.calls.get().is_empty());
+    drop(guard);
+    yield_now().await;
+    assert_eq!(d.browser.calls.get(), vec![target]);
 }

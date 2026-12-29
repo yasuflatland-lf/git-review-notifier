@@ -3,7 +3,7 @@ type: Architecture Decision
 title: Sync strategy
 description: How the app learns about activity on GitHub, with the fetch interval, the fetch steps, and failure handling.
 tags: [architecture, sync, polling, rate-limit]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T16:07:08Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T16:32:37Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -60,7 +60,7 @@ The split keeps the app inside the rate limit. GitHub charges a query by the num
 
 Opening the panel starts a sync if no sync has finished yet or the clock has moved back to before the last sync finished (designer's call). While the app waits for the rate limit to reset, opening the panel does not start a sync (designer's call).
 
-The app checks the wall clock once a second. A gap of more than ten seconds counts as a wake from sleep (designer's call).
+The app checks the wall clock once a second. A jump of more than ten seconds in either direction counts as a wake from sleep (designer's call).
 
 Each tick also checks for an IPv4 or IPv6 route. The app connects a UDP socket to a documentation address (`192.0.2.1:9` or `[2001:db8::1]:9`) without sending a packet. It ignores loopback, link-local and unspecified local addresses. A change from no usable route to at least one counts as the network returning (designer's call).
 

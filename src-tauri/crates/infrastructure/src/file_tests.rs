@@ -14,7 +14,7 @@ use grn_domain::{
     },
     open_target::OpenTarget,
     pull_request::{
-        CheckRollup, Comment, CommentId, ConflictState, MergeInputs, MergeState,
+        CheckRollup, Comment, CommentId, ConflictState, DiscussionCounts, MergeInputs, MergeState,
         PullRequestSnapshot, ReviewDecision, ReviewId, ReviewOpinion, ReviewVerdict, Snapshot,
     },
     settings::{CollapseKey, Modifier, Settings, Shortcut, View},
@@ -98,6 +98,10 @@ fn checks() -> FailedChecks {
 }
 
 fn tracked(account: &Account) -> TrackedPullRequests {
+    tracked_with_counts(account, None)
+}
+
+fn tracked_with_counts(account: &Account, counts: Option<DiscussionCounts>) -> TrackedPullRequests {
     let author = Actor::new(login("alice"), ActorKind::Human, "avatar".into());
     let bot = Actor::new(login("build"), ActorKind::Bot, "bot-avatar".into());
     let comment = |id: &str, time| {
@@ -153,6 +157,9 @@ fn tracked(account: &Account) -> TrackedPullRequests {
             inputs,
         );
         if i == 0 {
+            if let Some(counts) = counts {
+                request = request.with_discussion_counts(counts);
+            }
             request = request
                 .with_reviews(
                     vec![ReviewRequestTarget::Me, ReviewRequestTarget::Team],
@@ -223,7 +230,7 @@ async fn accounts_and_stores_share_a_directory_without_overwriting_each_other() 
     let settings = FileSettingsStore::new(dir.clone());
     let a = account("octocat");
     let b = account("Octocat");
-    let full = tracked(&a);
+    let full = tracked_with_counts(&a, Some(DiscussionCounts::new(7, 2)));
     let empty = TrackedPullRequests::new(b.clone());
     let prefs = preferences(&a);
     let defaults = Settings::default_for(b.clone());

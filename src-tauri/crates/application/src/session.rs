@@ -14,7 +14,7 @@ pub struct Session {
     pub account: Option<Account>,
     /// The current account's avatar URL, if known from a token check.
     pub avatar_url: Option<String>,
-    /// The granted permission. Only a successful login changes it.
+    /// The permission granted at login or read from credentials during restore or sync.
     pub scope: AccessScope,
     /// Present when there is an account because settings belong to that account.
     pub settings: Option<Settings>,
