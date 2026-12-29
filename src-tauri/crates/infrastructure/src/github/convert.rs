@@ -1,0 +1,359 @@
+use super::response::{self, Context, Reviewer, Summary};
+use grn_domain::{
+    attention::ReviewRequestTarget,
+    identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName},
+    merge_readiness::{FailedCheck, FailedChecks},
+    open_target::OpenTarget,
+    pull_request::{
+        CheckRollup, Comment, CommentId, ConflictState, DiscussionCounts, MergeInputs, MergeState,
+        PullRequestSnapshot, ReviewDecision, ReviewId, ReviewOpinion, ReviewVerdict,
+    },
+    time::Timestamp,
+};
+use serde_json::Value;
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
+
+// Only static diagnostics and domain validation errors may reach the log.
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
+
+pub fn reference(node: &Value, host: &Host) -> Result<PullRequestRef> {
+    let repo = &node["repository"];
+    let name = RepositoryName::new(
+        repo["owner"]["login"]
+            .as_str()
+            .ok_or("missing owner")?
+            .into(),
+        repo["name"].as_str().ok_or("missing repository")?.into(),
+    )?;
+    let number = node["number"]
+        .as_u64()
+        .and_then(|n| n.try_into().ok())
+        .ok_or("invalid pull request number")?;
+    Ok(PullRequestRef::new(host.clone(), name, number)?)
+}
+
+fn timestamp(value: &str) -> Result<Timestamp> {
+    let date = OffsetDateTime::parse(value, &Rfc3339).map_err(|_| "invalid timestamp")?;
+    Ok(Timestamp::new(
+        date.unix_timestamp_nanos().div_euclid(1_000_000) as i64,
+    ))
+}
+
+fn actor(author: response::Author) -> Result<Actor> {
+    let kind = if author.kind == "Bot" {
+        ActorKind::Bot
+    } else {
+        ActorKind::Human
+    };
+    Ok(Actor::new(
+        Login::new(&author.login)?,
+        kind,
+        author.avatar_url,
+    ))
+}
+
+fn opinions(reviews: Vec<response::Review>, host: &Host) -> Result<Vec<ReviewOpinion>> {
+    let mut items = Vec::new();
+    for review in reviews {
+        let Some(author) = review.author else {
+            continue;
+        };
+        let verdict = match review.state.as_str() {
+            "APPROVED" => ReviewVerdict::Approved,
+            "CHANGES_REQUESTED" => ReviewVerdict::ChangesRequested,
+            "DISMISSED" | "COMMENTED" | "PENDING" => continue,
+            _ => return Err("unknown review state".into()),
+        };
+        items.push(ReviewOpinion::new(
+            ReviewId::new(review.id),
+            actor(author)?,
+            verdict,
+            timestamp(
+                review
+                    .submitted_at
+                    .as_deref()
+                    .ok_or("missing review time")?,
+            )?,
+            OpenTarget::new(&review.url, host)?,
+        ));
+    }
+    Ok(items)
+}
+
+/// The panel shows a single line. Keep up to 200 Unicode characters after collapsing whitespace.
+const EXCERPT_CHARS: usize = 200;
+
+fn comments(items: impl Iterator<Item = response::Comment>, host: &Host) -> Result<Vec<Comment>> {
+    let mut result = Vec::new();
+    for item in items {
+        let Some(author) = item.author else { continue };
+        let excerpt = item
+            .body_text
+            .split_whitespace()
+            .flat_map(|word| word.chars().chain([' ']))
+            .take(EXCERPT_CHARS)
+            .collect::<String>();
+        result.push(Comment::new(
+            CommentId::new(item.id),
+            actor(author)?,
+            timestamp(&item.created_at)?,
+            excerpt.trim_end().into(),
+            OpenTarget::new(&item.url, host)?,
+        ));
+    }
+    Ok(result)
+}
+
+#[derive(PartialEq)]
+enum Status {
+    Passing,
+    Pending,
+    Failing,
+}
+
+fn status(value: &str) -> Result<Status> {
+    Ok(match value {
+        "SUCCESS" => Status::Passing,
+        "PENDING" | "EXPECTED" => Status::Pending,
+        "ERROR" | "FAILURE" => Status::Failing,
+        _ => return Err("unknown status state".into()),
+    })
+}
+
+fn failed_checks(contexts: Vec<Context>, host: &Host, url: &str) -> Result<FailedChecks> {
+    let mut failed = Vec::new();
+    for context in contexts {
+        let (name, url_option) = match context {
+            Context::CheckRun {
+                name,
+                conclusion,
+                details_url,
+            } => match conclusion.as_deref() {
+                Some(
+                    "ACTION_REQUIRED" | "CANCELLED" | "FAILURE" | "STALE" | "STARTUP_FAILURE"
+                    | "TIMED_OUT",
+                ) => (name, details_url),
+                None | Some("SUCCESS" | "NEUTRAL" | "SKIPPED") => continue,
+                _ => return Err("unknown check conclusion".into()),
+            },
+            Context::StatusContext {
+                context,
+                state,
+                target_url,
+            } => {
+                if status(&state)? != Status::Failing {
+                    continue;
+                }
+                (context, target_url)
+            }
+        };
+        let target = match url_option.and_then(|u| OpenTarget::new(&u, host).ok()) {
+            Some(target) => target,
+            None => OpenTarget::new(&format!("{url}/checks"), host)?,
+        };
+        failed.push(FailedCheck::new(name, target)?);
+    }
+    Ok(FailedChecks::new(failed)?)
+}
+
+pub struct Listed {
+    pub id: String,
+    title: String,
+    target: OpenTarget,
+    author: Actor,
+    draft: bool,
+    push: Option<Timestamp>,
+    requests: Vec<ReviewRequestTarget>,
+    reviews: Vec<ReviewOpinion>,
+    conflict: ConflictState,
+    state: MergeState,
+    decision: Option<ReviewDecision>,
+    updated: Timestamp,
+    counts: DiscussionCounts,
+    rollup: Option<Status>,
+}
+
+impl Listed {
+    pub fn new(node: Value, account: &Account) -> Result<Self> {
+        let pr: Summary =
+            serde_json::from_value(node).map_err(|_| "malformed pull request fields")?;
+        if pr.kind != "PullRequest" || pr.id.is_empty() {
+            return Err("invalid pull request node".into());
+        }
+        let updated = timestamp(&pr.updated_at)?;
+        let unresolved = pr
+            .review_threads
+            .nodes
+            .iter()
+            .filter(|thread| !thread.is_resolved)
+            .count();
+        let counts = DiscussionCounts::new(
+            pr.total_comments_count.unwrap_or_default(),
+            unresolved as u32,
+        );
+        let rollup = pr
+            .commits
+            .nodes
+            .last()
+            .and_then(|head| head.commit.status_check_rollup.as_ref())
+            .map(|r| status(&r.state))
+            .transpose()?;
+        let host = account.host();
+        let viewer_wrote = pr
+            .author
+            .as_ref()
+            .is_some_and(|a| a.login == account.login().as_str());
+        let author = match pr.author {
+            Some(a) => actor(a)?,
+            None => Actor::new(Login::new("ghost")?, ActorKind::Human, String::new()),
+        };
+        let push = if viewer_wrote {
+            pr.commits
+                .nodes
+                .last()
+                .map(|h| timestamp(&h.commit.committed_date))
+                .transpose()?
+        } else {
+            None
+        };
+        let requests = pr
+            .review_requests
+            .nodes
+            .into_iter()
+            .filter_map(|r| match r.requested_reviewer {
+                None | Some(Reviewer::Team) => Some(ReviewRequestTarget::Team),
+                Some(Reviewer::User { login }) if login == account.login().as_str() => {
+                    Some(ReviewRequestTarget::Me)
+                }
+                _ => None,
+            })
+            .collect();
+        let reviews = opinions(pr.latest_opinionated_reviews.nodes, host)?;
+        let conflict = match pr.mergeable.as_str() {
+            "MERGEABLE" => ConflictState::Mergeable,
+            "CONFLICTING" => ConflictState::Conflicting,
+            "UNKNOWN" => ConflictState::Unknown,
+            _ => return Err("unknown mergeable value".into()),
+        };
+        let state = match pr.merge_state_status.as_str() {
+            "CLEAN" => MergeState::Clean,
+            "HAS_HOOKS" => MergeState::HasHooks,
+            "UNSTABLE" => MergeState::Unstable,
+            "BLOCKED" => MergeState::Blocked,
+            "BEHIND" => MergeState::Behind,
+            "DIRTY" => MergeState::Dirty,
+            "DRAFT" => MergeState::Draft,
+            "UNKNOWN" => MergeState::Unknown,
+            _ => return Err("unknown merge state".into()),
+        };
+        let decision = match pr.review_decision.as_deref() {
+            Some("APPROVED") => Some(ReviewDecision::Approved),
+            Some("CHANGES_REQUESTED") => Some(ReviewDecision::ChangesRequested),
+            Some("REVIEW_REQUIRED") => Some(ReviewDecision::ReviewRequired),
+            None => None,
+            _ => return Err("unknown review decision".into()),
+        };
+        Ok(Self {
+            id: pr.id,
+            title: pr.title,
+            target: OpenTarget::new(&pr.url, host)?,
+            draft: pr.is_draft,
+            author,
+            push,
+            requests,
+            reviews,
+            conflict,
+            state,
+            decision,
+            updated,
+            counts,
+            rollup,
+        })
+    }
+
+    pub fn failing(&self) -> bool {
+        self.rollup == Some(Status::Failing)
+    }
+
+    pub fn needs_detail(&self, previous: Option<&PullRequestSnapshot>) -> bool {
+        previous.is_none_or(|old| {
+            old.updated_at() != self.updated
+                || old.discussion_counts() != Some(self.counts)
+                || (self.failing()
+                    && !matches!(old.merge_inputs().check_rollup(), CheckRollup::Failing(_)))
+        })
+    }
+
+    pub fn snapshot(
+        self,
+        reference: PullRequestRef,
+        previous: Option<&PullRequestSnapshot>,
+        detail: Option<response::PullRequest>,
+    ) -> Result<PullRequestSnapshot> {
+        let host = reference.host();
+        let (threads, top, contexts) = if let Some(detail) = detail {
+            let last = detail
+                .review_threads
+                .nodes
+                .into_iter()
+                .filter(|t| !t.is_resolved)
+                .filter_map(|mut t| t.comments.nodes.pop());
+            let contexts = detail
+                .commits
+                .nodes
+                .into_iter()
+                .last()
+                .and_then(|h| h.commit.status_check_rollup)
+                .map(|r| r.contexts.nodes);
+            (
+                comments(last, host)?,
+                comments(detail.comments.nodes.into_iter(), host)?,
+                Some(contexts.unwrap_or_default()),
+            )
+        } else {
+            let old = previous.ok_or("missing previous detail")?;
+            (
+                old.unresolved_thread_comments().to_vec(),
+                old.top_level_comments().to_vec(),
+                None,
+            )
+        };
+        let rollup = match self.rollup {
+            None => CheckRollup::None,
+            Some(Status::Pending) => CheckRollup::Pending,
+            Some(Status::Passing) => CheckRollup::Passing,
+            Some(Status::Failing) => match contexts {
+                Some(items) => {
+                    CheckRollup::Failing(failed_checks(items, host, self.target.as_str())?)
+                }
+                None => previous
+                    .ok_or("missing previous checks")?
+                    .merge_inputs()
+                    .check_rollup()
+                    .clone(),
+            },
+        };
+        let mut seen_comments = previous
+            .map(|old| old.seen_comments().clone())
+            .unwrap_or_default();
+        seen_comments.extend(threads.iter().chain(&top).map(|c| c.id().clone()));
+        let mut seen_reviews = previous
+            .map(|old| old.seen_reviews().clone())
+            .unwrap_or_default();
+        seen_reviews.extend(self.reviews.iter().map(|r| r.id().clone()));
+        Ok(PullRequestSnapshot::new(
+            reference,
+            self.title,
+            self.target,
+            self.author,
+            self.draft,
+            self.updated,
+            MergeInputs::new(self.conflict, self.state, self.decision, rollup),
+        )
+        .with_discussion_counts(self.counts)
+        .with_reviews(self.requests, self.reviews)
+        .with_comments(threads, top)
+        .with_latest_viewer_push(self.push)
+        .with_seen_ids(seen_comments, seen_reviews))
+    }
+}

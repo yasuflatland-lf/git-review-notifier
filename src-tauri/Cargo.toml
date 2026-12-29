@@ -8,6 +8,7 @@ edition = "2024"
 publish = false
 
 [workspace.dependencies]
+time = { version = "0.3.55", features = ["parsing"] }
 async-trait = "0.1.92"
 keyring = "4.2.0"
 notify-rust = "4.19.1"
