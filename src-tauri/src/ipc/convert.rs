@@ -13,8 +13,8 @@ use grn_domain::{
     },
     error::ValueError,
     grouping::{
-        Group, GroupKey, PatternKind, PatternPreview, PatternRule, PatternTemplate, Sequence, Slot,
-        TemplateError,
+        Group, GroupKey, PatternKind, PatternPreview, PatternRule, PatternTemplate, PreviewMember,
+        Sequence, Slot, TemplateError,
     },
     identity::{Account, Actor, ActorKind, PullRequestRef, RepositoryName},
     language::{LanguagePreference, Locale, ShippedLocales},
@@ -245,11 +245,7 @@ impl From<&MarkedText> for MarkedTextDto {
     fn from(value: &MarkedText) -> Self {
         Self {
             text: value.text().into(),
-            ranges: value
-                .ranges()
-                .iter()
-                .map(|range| utf16(value.text(), range))
-                .collect(),
+            ranges: utf16_ranges(value.text(), value.ranges()),
         }
     }
 }
@@ -662,15 +658,15 @@ fn utf16(text: &str, range: &std::ops::Range<usize>) -> Utf16RangeDto {
     }
 }
 
+fn utf16_ranges(text: &str, ranges: &[std::ops::Range<usize>]) -> Vec<Utf16RangeDto> {
+    ranges.iter().map(|range| utf16(text, range)).collect()
+}
+
 impl From<RepositoryEntry> for RepositoryEntryDto {
     fn from(value: RepositoryEntry) -> Self {
         let repository = RepositoryNameDto::from(&value.repository);
         let text = format!("{}/{}", repository.owner, repository.name);
-        let ranges = value
-            .matched
-            .iter()
-            .map(|range| utf16(&text, range))
-            .collect();
+        let ranges = utf16_ranges(&text, &value.matched);
         Self {
             repository,
             name: MarkedTextDto { text, ranges },
@@ -681,10 +677,7 @@ impl From<RepositoryEntry> for RepositoryEntryDto {
 }
 
 // Preview includes every matching snapshot entry, even when the panel filters it out.
-fn preview_row(
-    session: &Session,
-    member: grn_domain::grouping::PreviewMember,
-) -> Result<RowDto, CommandErrorDto> {
+fn preview_row(session: &Session, member: PreviewMember) -> Result<RowDto, CommandErrorDto> {
     let tracked = session
         .tracked
         .as_ref()
