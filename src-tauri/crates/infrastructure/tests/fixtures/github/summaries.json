@@ -8,6 +8,7 @@
     "nodes": [
       {
         "__typename": "PullRequest",
+        "state": "OPEN",
         "id": "PR1",
         "number": 1,
         "url": "https://github.com/org/repo/pull/1",
@@ -72,6 +73,7 @@
       },
       {
         "__typename": "PullRequest",
+        "state": "OPEN",
         "id": "PR2",
         "number": 2,
         "url": "https://github.com/org/repo/pull/2",
@@ -110,6 +112,11 @@
             },
             {
               "requestedReviewer": null
+            },
+            {
+              "requestedReviewer": {
+                "__typename": "EnterpriseTeam"
+              }
             }
           ]
         },

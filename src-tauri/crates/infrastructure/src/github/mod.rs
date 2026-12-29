@@ -28,6 +28,11 @@ const MAX_PAGES: usize = 10;
 const SEARCH_LIMIT: usize = 100;
 const SUMMARY_BATCH: usize = 20;
 
+fn unavailable(operation: &str, reason: &str) -> SourceError {
+    tracing::warn!(operation, reason, "Invalid GitHub response");
+    SourceError::Unavailable
+}
+
 pub struct GitHubSource {
     http: Client,
     #[cfg(test)]
@@ -60,7 +65,7 @@ impl GitHubSource {
                 .request::<Nodes<Value>>(endpoint, token, LIST, "Summaries", json!({"ids":batch}))
                 .await?;
             if data.nodes.len() != batch.len() {
-                return Err(SourceError::Unavailable);
+                return Err(unavailable("Summaries", "unexpected node count"));
             }
             summaries.extend(node_results(data.nodes, errors, None)?);
         }
@@ -84,7 +89,7 @@ impl GitHubSource {
             )
             .await?;
         if !errors.is_empty() {
-            return Err(SourceError::Unavailable);
+            return Err(unavailable("Detail", "incomplete data"));
         }
         Ok(data.node)
     }
@@ -107,14 +112,14 @@ impl GitHubSource {
                     .page_info
                     .end_cursor
                     .as_deref()
-                    .ok_or(SourceError::Unavailable)?;
+                    .ok_or_else(|| unavailable("Detail", "missing check cursor"))?;
                 let mut page = self.detail_page(endpoint, token, id, Some(cursor)).await?;
                 let next = page.contexts_mut()?;
                 contexts.nodes.append(&mut next.nodes);
                 std::mem::swap(&mut contexts.page_info, &mut next.page_info);
             }
             if contexts.page_info.has_next_page {
-                return Err(SourceError::Unavailable);
+                return Err(unavailable("Detail", "too many check pages"));
             }
         }
         Ok(detail)
@@ -128,7 +133,7 @@ impl PullRequest {
             .last_mut()
             .and_then(|head| head.commit.status_check_rollup.as_mut())
             .map(|rollup| &mut rollup.contexts)
-            .ok_or(SourceError::Unavailable)
+            .ok_or_else(|| unavailable("Detail", "missing check contexts"))
     }
 }
 
@@ -140,40 +145,45 @@ fn node_results(
     errors: Vec<GraphError>,
     authored_len: Option<usize>,
 ) -> Result<Vec<(Value, bool)>, SourceError> {
+    let operation = if authored_len.is_some() {
+        "Search"
+    } else {
+        "Summaries"
+    };
     let mut failed = vec![false; nodes.len()];
     let mut pathless_forbidden = false;
     for error in errors {
         let denied = error.kind.as_deref() == Some("FORBIDDEN");
         let Some(path) = error.path.as_deref() else {
             if denied {
-                tracing::warn!("GitHub restricted access to pull requests");
+                tracing::warn!(operation, "GitHub restricted access to pull requests");
                 pathless_forbidden = true;
                 continue;
             }
-            return Err(SourceError::Unavailable);
+            return Err(unavailable(operation, "unexpected GraphQL error path"));
         };
         let (offset, end, path) = match (authored_len, path) {
             (Some(n), [key, rest @ ..]) if key == "authored" => (0, n, rest),
             (Some(n), [key, rest @ ..]) if key == "requested" => (n, nodes.len(), rest),
             (None, path) => (0, nodes.len(), path),
-            _ => return Err(SourceError::Unavailable),
+            _ => return Err(unavailable(operation, "unexpected GraphQL error path")),
         };
         let [key, index, fields @ ..] = path else {
-            return Err(SourceError::Unavailable);
+            return Err(unavailable(operation, "unexpected GraphQL error path"));
         };
         let index = index
             .as_u64()
             .and_then(|n| usize::try_from(n).ok())
             .filter(|&i| key == "nodes" && i < end - offset)
-            .ok_or(SourceError::Unavailable)?
+            .ok_or_else(|| unavailable(operation, "invalid node index"))?
             + offset;
         if nodes[index].is_null() {
             let deleted = authored_len.is_none() && error.kind.as_deref() == Some("NOT_FOUND");
             if !denied && !deleted {
-                return Err(SourceError::Unavailable);
+                return Err(unavailable(operation, "unexpected GraphQL node error"));
             }
         } else if authored_len.is_some() {
-            return Err(SourceError::Unavailable);
+            return Err(unavailable(operation, "unexpected GraphQL node error"));
         } else if fields.iter().any(|v| v == "requestedReviewer") {
             continue;
         }
@@ -184,9 +194,13 @@ fn node_results(
         if !node.is_null() {
             result.push((node, failed));
         } else if pathless_forbidden || failed {
-            tracing::warn!(index, "Skipping inaccessible or deleted pull request");
+            tracing::warn!(
+                operation,
+                index,
+                "Skipping inaccessible or deleted pull request"
+            );
         } else {
-            return Err(SourceError::Unavailable);
+            return Err(unavailable(operation, "unexplained null node"));
         }
     }
     Ok(result)
@@ -202,7 +216,7 @@ fn search_ids(list: List, errors: Vec<GraphError>) -> Result<Vec<String>, Source
         let id = node["id"]
             .as_str()
             .filter(|id| !id.is_empty())
-            .ok_or(SourceError::Unavailable)?;
+            .ok_or_else(|| unavailable("Search", "missing pull request ID"))?;
         if seen.insert(id.to_owned()) {
             ids.push(id.to_owned());
         }
@@ -224,11 +238,16 @@ impl PullRequestSource for GitHubSource {
         let endpoint = self.endpoint.clone().unwrap_or(endpoint);
         let (summaries, truncated) = self.list(&endpoint, token).await?;
         let mut requests = Vec::new();
+        let mut successes = 0;
+        let mut failures = 0;
         for (node, failed) in summaries {
+            if matches!(node["state"].as_str(), Some("CLOSED" | "MERGED")) {
+                continue;
+            }
             let reference = match convert::reference(&node, account.host()) {
                 Ok(reference) => reference,
                 Err(reason) => {
-                    tracing::warn!(%reason, "Invalid pull request reference");
+                    tracing::warn!(operation = "Summaries", %reason, "Invalid pull request reference");
                     return Err(SourceError::Unavailable);
                 }
             };
@@ -238,11 +257,19 @@ impl PullRequestSource for GitHubSource {
             } else {
                 Listed::new(node, account)
             };
+            let mut operation = "Summaries";
             let result = match listed {
                 Ok(item) if item.needs_detail(old) => {
+                    operation = "Detail";
                     match self.detail(&endpoint, token, &item).await {
-                        Ok(detail) => item.snapshot(reference.clone(), old, Some(detail)),
-                        Err(SourceError::Unavailable) => Err("detail unavailable".into()),
+                        Ok(detail) => {
+                            successes += 1;
+                            item.snapshot(reference.clone(), old, Some(detail))
+                        }
+                        Err(SourceError::Unavailable) => {
+                            failures += 1;
+                            Err("detail unavailable".into())
+                        }
                         Err(error) => return Err(error),
                     }
                 }
@@ -252,13 +279,17 @@ impl PullRequestSource for GitHubSource {
             match result {
                 Ok(snapshot) => requests.push(snapshot),
                 Err(reason) => {
-                    tracing::warn!(?reference, %reason, "Could not refresh pull request");
+                    tracing::warn!(operation, ?reference, %reason, "Could not refresh pull request");
                     requests.extend(old.cloned());
                 }
             }
         }
+        if successes == 0 && failures > 0 && (previous.is_none() || failures > 1) {
+            tracing::warn!(operation = "Detail", failures, "All detail requests failed");
+            return Err(SourceError::Unavailable);
+        }
         let snapshot = Snapshot::new(transport::now(), Viewer::new(account.clone()), requests)
-            .map_err(|_| SourceError::Unavailable)?;
+            .map_err(|_| unavailable("Summaries", "invalid snapshot"))?;
         Ok(Fetched {
             snapshot,
             truncated,

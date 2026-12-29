@@ -3,7 +3,7 @@ type: Architecture Decision
 title: Sync strategy
 description: How the app learns about activity on GitHub, with the fetch interval, the fetch steps, and failure handling.
 tags: [architecture, sync, polling, rate-limit]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T14:00:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:44:58Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -40,7 +40,7 @@ One sync fetches in two steps.
 | Step | Covers | Fields | Purpose |
 |---|---|---|---|
 | 1. List | Open pull requests the viewer wrote, and open pull requests with a review requested from the viewer | Title, author, update time, draft or not, review request targets, each reviewer's latest opinion, the inputs to merge readiness, comment and thread counts | Detects change cheaply and supplies most of each row |
-| 2. Detail | New pull requests, those with a changed update time or discussion counts, and those whose checks started failing | The last comment of each unresolved thread, the last 100 top-level comments, names and URLs of failed checks | Supplies comment text and open targets |
+| 2. Detail | New pull requests, those with a changed update time or discussion counts, and those whose checks started failing | Up to 10 recent comments per thread, the last 100 top-level comments, names and URLs of failed checks | Supplies comment text and open targets |
 
 Step 1 searches for IDs only, up to 100 pull requests of each kind, most recently updated first. [Panel](../ui/panel.md) says what is shown beyond that. The app removes duplicate IDs and fetches summaries in batches of 20, one batch at a time. On 2026-12-29, a single query asking for `mergeStateStatus` on 100 search results returned HTTP 502. GitHub ends requests that take more than 10 seconds and returns HTTP 502 or 504.[^gh-graphql-limits] [GitHub integration](github-integration.md) gives the exact field names.
 
@@ -74,12 +74,16 @@ Step 2 costs one point per pull request it fetches. The first sync fetches detai
 
 The app leaves out pull requests the token cannot read and fails the sync for any other incomplete list result (designer's call).
 
+A failed connection stops the sync as a network failure. A timeout, a dropped connection after the request starts, or a cut response counts as GitHub failing that request (designer's call).
+
+If GitHub fails every detail request, the sync fails unless exactly one request failed and a previous snapshot exists for this account (designer's call). A sync that needs no details can succeed.
+
 | Failure | Result |
 |---|---|
 | Network failure, or GitHub failing | The wait before the next sync doubles: 60, 120, 240 seconds, up to 15 minutes. A success resets it to 60 seconds. |
-| Rate limit reached | Sync stops until the reset time GitHub reports. |
+| Rate limit reached | The app waits until the reported reset time unless GitHub specifies a delay in `Retry-After`. For HTTP 429 without `Retry-After`, it waits one minute unless the quota is exhausted and GitHub supplies a reset time (designer's call). |
 | Authentication failure | The app tries one token renewal. If that fails, sync stops and the viewer is asked to log in again. |
-| Some pull requests fail to fetch | Those keep their previous state. The others update. |
+| Individual detail requests fail but the sync succeeds | The app keeps previous entries, omits new pull requests whose details failed, and updates the others. |
 
 [First run and login](../ui/onboarding.md) defines the messages. A failed sync does not replace the snapshot. Comparing against a partial result would report pull requests as gone when they are still open.
 

@@ -3,7 +3,7 @@ type: Integration
 title: GitHub integration
 description: The fields fetched, authentication, token storage, and what to swap when another host is added.
 tags: [architecture, github, graphql, auth, oauth]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T14:00:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:43:03Z" }
 sources:
   - id: gh-commits
     resource: https://docs.github.com/en/graphql/reference/commits
@@ -52,19 +52,23 @@ The official reference lists every field below.[^gh-graphql-pulls]
 
 | Field | Used for |
 |---|---|
+| `state` | The app leaves out pull requests closed or merged between search and summary lookup, even if another field has an error (designer's call). |
 | `url`, `title`, `isDraft`, `updatedAt` | Row display, open targets, change detection |
-| `reviewRequests` and its `requestedReviewer` | Personal request or team request. The app reads the reviewer's type and, for a user, the login. |
+| `reviewRequests` and its `requestedReviewer` | Personal request or team request. Both `Team` and `EnterpriseTeam` count as teams (designer's call). The app reads the reviewer's type and, for a user, the login. |
 | `latestOpinionatedReviews` | Each reviewer's latest opinion (approval or change request) |
 | `reviewDecision` | The overall review decision: `APPROVED`, `CHANGES_REQUESTED`, `REVIEW_REQUIRED` |
 | `mergeable` | Conflict state: `MERGEABLE`, `CONFLICTING`, `UNKNOWN` |
 | `mergeStateStatus` | Detailed merge state: `CLEAN`, `HAS_HOOKS`, `UNSTABLE`, `BLOCKED`, `BEHIND`, `DIRTY`, `DRAFT`, `UNKNOWN` |
 | `statusCheckRollup` | The rollup state and individual checks. [Merge readiness](../domain/merge-readiness.md) maps all five states.[^gh-commits] |
 | `totalCommentsCount` | Change detection through `DiscussionCounts`. A null value counts as zero. |
-| `reviewThreads(last: 100)` with `isResolved` and `comments` | The last comment of each unresolved thread and the count of unresolved threads for `DiscussionCounts` (designer's call) |
+| `reviewThreads(last: 100)` with `isResolved` | The count of unresolved threads for `DiscussionCounts` (designer's call) |
+| `comments(last: 10)` with `state` on each review thread | The last comment whose state is not `PENDING`. A thread with only pending drafts contributes no comment (designer's call). |
 | `comments` | Top-level comments on the pull request |
 | `url` on a review comment | A link straight to the comment |
 
 The app does not read a team's name or members. Whether team data is readable with the `repo` scope alone is unconfirmed, and the `read:org` scope may be required. A requested reviewer that is a team, or that comes back empty because the token cannot see it, is treated as "not the viewer", and the row reads "Review requested from your team". The user decided against requesting `read:org` in the first version, so a row does not name the team.[^design-session]
+
+The snapshot records the selected comment's identifier as seen for every fetched thread, including resolved threads. Only unresolved threads supply comments for display. Reopening a thread without a new comment therefore produces no reply event (designer's call).
 
 The app drops comments and reviews by deleted accounts and attributes their pull requests to `ghost` (designer's call).
 

@@ -109,14 +109,14 @@ async fn merges_searches_and_follows_failed_checks() {
     let comment = &mine.top_level_comments()[0];
     assert_eq!(comment.author().kind(), ActorKind::Bot);
     assert_eq!(comment.excerpt(), "Please look here.");
-    assert_eq!(mine.seen_comments().len(), 2);
+    assert_eq!(mine.seen_comments().len(), 3);
     assert_eq!(mine.seen_reviews().len(), 1);
     assert_eq!(mine.merge_inputs().check_rollup(), &CheckRollup::Passing);
 
     let other = prs.values().last().unwrap();
     assert_eq!(other.author().kind(), ActorKind::Bot);
     assert_eq!(other.latest_viewer_push(), None);
-    assert_eq!(other.review_requests(), [Me, Team, Team]);
+    assert_eq!(other.review_requests(), [Me, Team, Team, Team]);
     let inputs = other.merge_inputs();
     assert_eq!(inputs.conflict_state(), ConflictState::Conflicting);
     assert_eq!(inputs.merge_state(), MergeState::Blocked);
@@ -206,7 +206,7 @@ async fn fetches_on_count_time_or_failure_changes_and_retains_seen_ids() {
         let pr = first(&result.snapshot);
         assert!(pr.top_level_comments().is_empty());
         assert_eq!(pr.seen_reviews().len(), 2);
-        assert_eq!(pr.seen_comments().len(), 2);
+        assert_eq!(pr.seen_comments().len(), 3);
         assert_eq!(
             matches!(pr.merge_inputs().check_rollup(), CheckRollup::Failing(_)),
             field == "commits"
@@ -232,7 +232,14 @@ async fn never_reuses_another_accounts_detail() {
 #[tokio::test]
 async fn preserves_only_the_affected_entry() {
     let old = initial().await;
-    for failure in ["enum", "malformed", "graphql", "detail", "missing"] {
+    for failure in [
+        "enum",
+        "malformed",
+        "graphql",
+        "detail",
+        "partial",
+        "missing",
+    ] {
         let mut list = fixture("summaries");
         let node = &mut list["data"]["nodes"][0];
         node["title"] = json!("Changed");
@@ -243,10 +250,14 @@ async fn preserves_only_the_affected_entry() {
             "graphql" => list["errors"] = json!([{"path":["nodes",0,"title"]}]),
             _ => {
                 node["totalCommentsCount"] = json!(9);
-                replies.push(if failure == "detail" {
-                    ResponseTemplate::new(503)
-                } else {
-                    ok(json!({"data":{"node":null}}))
+                replies.push(match failure {
+                    "detail" => ResponseTemplate::new(503),
+                    "partial" => {
+                        let mut detail = fixture("comments");
+                        detail["errors"] = json!([{"path":["node","comments"]}]);
+                        ok(detail)
+                    }
+                    _ => ok(json!({"data":{"node":null}})),
                 });
             }
         }
@@ -272,7 +283,10 @@ async fn handles_restricted_nodes_and_hidden_reviewers() {
     let server = server([ok(list), ok(summaries), ok(fixture("more"))]).await;
     let result = fetch(&server, None).await.unwrap();
     assert_eq!(result.snapshot.pull_requests().len(), 1);
-    assert_eq!(first(&result.snapshot).review_requests(), [Me, Team, Team]);
+    assert_eq!(
+        first(&result.snapshot).review_requests(),
+        [Me, Team, Team, Team]
+    );
 }
 
 #[tokio::test]
@@ -309,6 +323,17 @@ async fn authorization_and_limits_stop_both_steps() {
                 },
             ),
             (
+                ResponseTemplate::new(429)
+                    .insert_header("x-ratelimit-remaining", "0")
+                    .insert_header("x-ratelimit-reset", "123"),
+                SourceError::RateLimited { reset: Timestamp::new(123000) },
+            ),
+            (
+                ok(json!({"data":{}, "errors":[{"type":"RATE_LIMITED"},{"type":"FORBIDDEN","message":"secondary-labs"}]}))
+                    .insert_header("x-ratelimit-reset", "456"),
+                SourceError::RateLimited { reset: Timestamp::new(456000) },
+            ),
+            (
                 ok(fixture("limit")).insert_header("x-ratelimit-reset", "456"),
                 SourceError::RateLimited {
                     reset: Timestamp::new(456000),
@@ -330,6 +355,11 @@ async fn authorization_and_limits_stop_both_steps() {
 #[tokio::test]
 async fn secondary_limits_use_retry_after_or_one_minute() {
     for (response, delay) in [
+        (ResponseTemplate::new(429), 60000),
+        (
+            ResponseTemplate::new(429).insert_header("x-ratelimit-reset", "10"),
+            60000,
+        ),
         (
             ResponseTemplate::new(429)
                 .insert_header("retry-after", "7")
@@ -359,6 +389,18 @@ async fn secondary_limits_use_retry_after_or_one_minute() {
 }
 
 #[tokio::test]
+async fn invalid_authorization_header_is_unavailable() {
+    let result = source("http://localhost")
+        .fetch(
+            &account("me"),
+            &SecretToken::new("invalid\nheader".into()),
+            None,
+        )
+        .await;
+    assert_eq!(result, Err(SourceError::Unavailable));
+}
+
+#[tokio::test]
 async fn connection_refused_is_offline() {
     let addr = TcpListener::bind("127.0.0.1:0")
         .unwrap()
@@ -374,7 +416,7 @@ async fn connection_refused_is_offline() {
 async fn logs_cost_and_warning_without_secrets_or_response_text() {
     let mut list = fixture("summaries");
     list["data"]["nodes"][1]["mergeable"] = json!(TOKEN);
-    let server = server([ok(fixture("list")), ok(list), ok(fixture("comments"))]).await;
+    let success = server([ok(fixture("list")), ok(list), ok(fixture("comments"))]).await;
     let subscriber = tracing_subscriber::fmt()
         .without_time()
         .with_ansi(false)
@@ -383,7 +425,7 @@ async fn logs_cost_and_warning_without_secrets_or_response_text() {
         .finish();
     tracing::subscriber::set_global_default(subscriber).unwrap();
     assert_eq!(
-        fetch(&server, None)
+        fetch(&success, None)
             .await
             .unwrap()
             .snapshot
@@ -391,9 +433,26 @@ async fn logs_cost_and_warning_without_secrets_or_response_text() {
             .len(),
         1
     );
+    let failures = server([
+        ResponseTemplate::new(503).set_body_string("private response"),
+        ok(json!({"errors":[{"type":"NOT_FOUND","message":"private response"}]})),
+        ok(json!({"data":{"authored":{"nodes":"private response"}}})),
+    ])
+    .await;
+    for _ in 0..3 {
+        assert_eq!(fetch(&failures, None).await, Err(SourceError::Unavailable));
+    }
     let output = String::from_utf8(OUTPUT.take()).unwrap();
     assert_eq!(output.matches("cost=1").count(), 3);
     assert!(output.contains("unknown mergeable"));
+    assert!(
+        output
+            .lines()
+            .any(|line| line.contains("WARN") && line.contains("Search") && line.contains("503"))
+    );
+    assert!(output.contains("NOT_FOUND"));
+    assert!(output.contains("category=Data"));
+    assert!(!output.contains("private response"));
     assert!(!output.contains(TOKEN));
 }
 
@@ -547,6 +606,278 @@ fn summary_errors_apply_only_to_the_named_node() {
                 None
             ),
             Err(SourceError::Unavailable)
+        );
+    }
+}
+
+#[tokio::test]
+async fn all_details_unavailable_fails_first_sync() {
+    let server = server([ok(one()), ok(summary()), ResponseTemplate::new(503)]).await;
+    assert_eq!(fetch(&server, None).await, Err(SourceError::Unavailable));
+}
+
+#[tokio::test]
+async fn all_details_unavailable_with_previous_tolerates_only_one_failure() {
+    let old = initial().await;
+    let mut data = summary();
+    data["data"]["nodes"][0]["totalCommentsCount"] = json!(9);
+    let single = server([ok(one()), ok(data), ResponseTemplate::new(503)]).await;
+    assert_eq!(
+        fetch(&single, Some(&old))
+            .await
+            .unwrap()
+            .snapshot
+            .pull_requests(),
+        old.pull_requests()
+    );
+
+    let mut data = fixture("summaries");
+    data["data"]["nodes"][0]["totalCommentsCount"] = json!(9);
+    let both = server([
+        ok(fixture("list")),
+        ok(data),
+        ResponseTemplate::new(503),
+        ResponseTemplate::new(503),
+    ])
+    .await;
+    assert_eq!(
+        fetch(&both, Some(&old)).await,
+        Err(SourceError::Unavailable)
+    );
+}
+
+#[tokio::test]
+async fn dropped_detail_keeps_only_that_previous_entry() {
+    let old = initial().await;
+    let mut data = fixture("summaries");
+    data["data"]["nodes"][0]["totalCommentsCount"] = json!(9);
+    let server = server([ok(fixture("list")), ok(data)]).await;
+    Mock::given(wiremock::matchers::body_partial_json(
+        json!({"operationName":"Detail","variables":{"id":"PR1"}}),
+    ))
+    .respond_with_err(|_: &wiremock::Request| {
+        std::io::Error::from(std::io::ErrorKind::ConnectionReset)
+    })
+    .expect(1)
+    .mount(&server)
+    .await;
+    Mock::given(method("POST"))
+        .respond_with(ok(fixture("more")))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let result = fetch(&server, Some(&old)).await.unwrap();
+    assert_eq!(first(&result.snapshot), first(&old));
+    assert_eq!(result.snapshot.pull_requests().len(), 2);
+}
+
+#[tokio::test]
+async fn reopened_thread_already_has_a_seen_comment() {
+    let old = initial().await;
+    let mut data = summary();
+    data["data"]["nodes"][0]["reviewThreads"]["nodes"][1]["isResolved"] = json!(false);
+    let mut detail = fixture("comments");
+    detail["data"]["node"]["reviewThreads"]["nodes"][1]["isResolved"] = json!(false);
+    let server = server([ok(one()), ok(data), ok(detail)]).await;
+    let result = fetch(&server, Some(&old)).await.unwrap();
+    let reopened = &first(&result.snapshot).unresolved_thread_comments()[1];
+    assert_eq!(reopened.id().value(), "C4");
+    assert!(first(&old).seen_comments().contains(reopened.id()));
+}
+
+#[test]
+fn pending_replies_neither_hide_comments_nor_count_as_seen() {
+    let mut detail = fixture("comments");
+    let threads = &mut detail["data"]["node"]["reviewThreads"]["nodes"];
+    let mut draft = threads[0]["comments"]["nodes"][0].clone();
+    draft["author"]["login"] = json!("me");
+    draft["state"] = json!("PENDING");
+    draft["id"] = json!("draft");
+    threads[0]["comments"]["nodes"][0]["state"] = json!("SUBMITTED");
+    threads[0]["comments"]["nodes"]
+        .as_array_mut()
+        .unwrap()
+        .push(draft.clone());
+    draft["id"] = json!("only-draft");
+    threads[1]["comments"]["nodes"] = json!([draft]);
+    threads[1]["isResolved"] = json!(false);
+    let pr = converted(summary()["data"]["nodes"][0].take(), detail);
+    assert_eq!(pr.unresolved_thread_comments().len(), 1);
+    assert_eq!(pr.unresolved_thread_comments()[0].id().value(), "C3");
+    assert_eq!(pr.seen_comments().len(), 2);
+    assert!(
+        pr.seen_comments()
+            .contains(pr.unresolved_thread_comments()[0].id())
+    );
+}
+
+#[tokio::test]
+async fn skips_closed_or_merged_summaries_even_with_field_errors() {
+    let old = initial().await;
+    for state in ["CLOSED", "MERGED"] {
+        let mut data = summary();
+        data["data"]["nodes"][0]["state"] = json!(state);
+        data["errors"] = json!([{"path":["nodes",0,"title"]}]);
+        let server = server([ok(one()), ok(data)]).await;
+        assert!(
+            fetch(&server, Some(&old))
+                .await
+                .unwrap()
+                .snapshot
+                .pull_requests()
+                .is_empty()
+        );
+    }
+}
+
+#[tokio::test]
+async fn hidden_reviewer_is_tolerated_even_on_the_last_point() {
+    for (kind, message, remaining) in [
+        ("FORBIDDEN", "ratelimit-labs", "1"),
+        ("NOT_FOUND", "secondary rate limit", "1"),
+        ("FORBIDDEN", "hidden", "0"),
+    ] {
+        let mut data = summary();
+        data["data"]["nodes"][0]["reviewRequests"]["nodes"] = json!([{"requestedReviewer":null}]);
+        data["errors"] = json!([{"type":kind,"message":message,"path":["nodes",0,"reviewRequests","nodes",0,"requestedReviewer"]}]);
+        let server = server([
+            ok(one()),
+            ok(data).insert_header("x-ratelimit-remaining", remaining),
+            ok(fixture("comments")),
+        ])
+        .await;
+        assert_eq!(
+            first(&fetch(&server, None).await.unwrap().snapshot).review_requests(),
+            [Team]
+        );
+    }
+}
+
+fn converted(node: Value, detail: Value) -> PullRequestSnapshot {
+    let account = account("me");
+    let reference = convert::reference(&node, account.host()).unwrap();
+    let detail = serde_json::from_value(detail["data"]["node"].clone()).unwrap();
+    Listed::new(node, &account)
+        .unwrap()
+        .snapshot(reference, None, Some(detail))
+        .unwrap()
+}
+
+#[test]
+fn maps_review_states() {
+    for (state, expected) in [
+        ("APPROVED", Some(ReviewVerdict::Approved)),
+        ("CHANGES_REQUESTED", Some(ReviewVerdict::ChangesRequested)),
+        ("DISMISSED", None),
+        ("COMMENTED", None),
+        ("PENDING", None),
+    ] {
+        let mut node = summary()["data"]["nodes"][0].take();
+        node["latestOpinionatedReviews"]["nodes"][0]["state"] = json!(state);
+        let pr = converted(node, fixture("comments"));
+        assert_eq!(
+            pr.opinions().first().map(|r| r.verdict()),
+            expected,
+            "{state}"
+        );
+    }
+}
+
+#[test]
+fn maps_merge_inputs() {
+    let with_field = |field: &str, value: Value| {
+        let mut node = summary()["data"]["nodes"][0].take();
+        node[field] = value;
+        converted(node, fixture("comments"))
+    };
+    for (value, expected) in [
+        ("CLEAN", MergeState::Clean),
+        ("HAS_HOOKS", MergeState::HasHooks),
+        ("UNSTABLE", MergeState::Unstable),
+        ("BLOCKED", MergeState::Blocked),
+        ("BEHIND", MergeState::Behind),
+        ("DIRTY", MergeState::Dirty),
+        ("DRAFT", MergeState::Draft),
+        ("UNKNOWN", MergeState::Unknown),
+    ] {
+        assert_eq!(
+            with_field("mergeStateStatus", json!(value))
+                .merge_inputs()
+                .merge_state(),
+            expected,
+            "{value}"
+        );
+    }
+    for (value, expected) in [
+        ("MERGEABLE", ConflictState::Mergeable),
+        ("CONFLICTING", ConflictState::Conflicting),
+        ("UNKNOWN", ConflictState::Unknown),
+    ] {
+        assert_eq!(
+            with_field("mergeable", json!(value))
+                .merge_inputs()
+                .conflict_state(),
+            expected,
+            "{value}"
+        );
+    }
+    for (value, expected) in [
+        (json!("APPROVED"), Some(ReviewDecision::Approved)),
+        (
+            json!("CHANGES_REQUESTED"),
+            Some(ReviewDecision::ChangesRequested),
+        ),
+        (
+            json!("REVIEW_REQUIRED"),
+            Some(ReviewDecision::ReviewRequired),
+        ),
+        (Value::Null, None),
+    ] {
+        assert_eq!(
+            with_field("reviewDecision", value)
+                .merge_inputs()
+                .review_decision(),
+            expected
+        );
+    }
+}
+
+#[test]
+fn maps_check_conclusions() {
+    for (conclusion, expected) in [
+        (Some("ACTION_REQUIRED"), true),
+        (Some("CANCELLED"), true),
+        (Some("FAILURE"), true),
+        (Some("STALE"), true),
+        (Some("STARTUP_FAILURE"), true),
+        (Some("TIMED_OUT"), true),
+        (Some("SUCCESS"), false),
+        (Some("NEUTRAL"), false),
+        (Some("SKIPPED"), false),
+        (None, false),
+    ] {
+        let mut detail = fixture("more");
+        let rollup =
+            &mut detail["data"]["node"]["commits"]["nodes"][0]["commit"]["statusCheckRollup"];
+        rollup["contexts"]["nodes"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({
+                "__typename": "CheckRun", "name": "build", "conclusion": conclusion
+            }));
+        let pr = converted(fixture("summaries")["data"]["nodes"][1].take(), detail);
+        let CheckRollup::Failing(checks) = pr.merge_inputs().check_rollup() else {
+            panic!()
+        };
+        let names: Vec<_> = checks.items().iter().map(|check| check.name()).collect();
+        assert_eq!(
+            names,
+            if expected {
+                vec!["lint", "build"]
+            } else {
+                vec!["lint"]
+            },
+            "{conclusion:?}"
         );
     }
 }

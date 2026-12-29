@@ -207,8 +207,10 @@ pub struct Listed {
 
 impl Listed {
     pub fn new(node: Value, account: &Account) -> Result<Self> {
-        let pr: Summary =
-            serde_json::from_value(node).map_err(|_| "malformed pull request fields")?;
+        let pr: Summary = serde_json::from_value(node).map_err(|error| {
+            super::transport::warn_json("Summaries", &error);
+            "malformed pull request fields"
+        })?;
         if pr.kind != "PullRequest" || pr.id.is_empty() {
             return Err("invalid pull request node".into());
         }
@@ -246,7 +248,9 @@ impl Listed {
             .nodes
             .into_iter()
             .filter_map(|r| match r.requested_reviewer {
-                None | Some(Reviewer::Team) => Some(ReviewRequestTarget::Team),
+                None | Some(Reviewer::Team | Reviewer::EnterpriseTeam) => {
+                    Some(ReviewRequestTarget::Team)
+                }
                 Some(Reviewer::User { login }) if login == account.login().as_str() => {
                     Some(ReviewRequestTarget::Me)
                 }
@@ -299,13 +303,23 @@ impl Listed {
         detail: Option<response::PullRequest>,
     ) -> Result<PullRequestSnapshot> {
         let host = reference.host();
+        let (mut seen_comments, mut seen_reviews) = previous
+            .map(|old| (old.seen_comments().clone(), old.seen_reviews().clone()))
+            .unwrap_or_default();
         let (threads, top, contexts) = if let Some(detail) = detail {
             let last = detail
                 .review_threads
                 .nodes
                 .into_iter()
-                .filter(|t| !t.is_resolved)
-                .filter_map(|mut t| t.comments.nodes.pop());
+                .filter_map(|thread| {
+                    let last = thread
+                        .comments
+                        .nodes
+                        .into_iter()
+                        .rfind(|comment| comment.state.as_deref() != Some("PENDING"))?;
+                    seen_comments.insert(CommentId::new(last.id.clone()));
+                    (!thread.is_resolved).then_some(last)
+                });
             let contexts = detail
                 .commits
                 .nodes
@@ -341,10 +355,7 @@ impl Listed {
                     .clone(),
             },
         };
-        let (mut seen_comments, mut seen_reviews) = previous
-            .map(|old| (old.seen_comments().clone(), old.seen_reviews().clone()))
-            .unwrap_or_default();
-        seen_comments.extend(threads.iter().chain(&top).map(|c| c.id().clone()));
+        seen_comments.extend(top.iter().map(|c| c.id().clone()));
         seen_reviews.extend(self.reviews.iter().map(|r| r.id().clone()));
         Ok(PullRequestSnapshot::new(
             reference,
