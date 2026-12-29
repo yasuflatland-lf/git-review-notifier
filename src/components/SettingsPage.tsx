@@ -6,7 +6,7 @@ export function SettingsPage({ title, description, tools, children }: Props) {
   return (
     <section className="flex h-full min-w-1 flex-1 flex-col overflow-hidden">
       <header className="shrink-0 px-21 pt-13 pb-13">
-        <div className="flex h-34 items-center gap-13">
+        <div className="flex min-h-34 items-center gap-13">
           <h2 className="shrink-0 text-18 font-semibold">{title}</h2>
           {tools && <div className="flex min-w-1 flex-1 justify-end">{tools}</div>}
         </div>

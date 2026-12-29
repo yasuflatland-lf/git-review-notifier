@@ -3,7 +3,7 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:30:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:55:51Z" }
 sources:
   - id: issue-7
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/7
@@ -36,11 +36,11 @@ The screens are assembled from a small set of shared components. The same look a
 | `SegmentedControl` | The view switch | Options, selected value | The panel |
 | `Banner` | A message with an optional button | Kind, text, button | The panel and the [login screen](onboarding.md) |
 | `UndoToast` | Offers "Undo" for a fixed time | Text, undo handler | Settings |
-| `PanelFooter` | Update time, then Refresh and Settings with their shortcuts | Time of last update, syncing or not | The panel |
+| `PanelFooter` | Update time, then Refresh and Settings with their shortcuts | Time of last update, sync progress, locale on failure and shortcuts | The panel |
 | `EmptyState` | What is shown when a list is empty | Text | The panel and each list in settings |
 | `PatternField` | An input field that shows slots as chips | Pattern text, validation result | Settings |
 | `PatternPreview` | The preview result | The result | Settings |
-| `ToggleRow` | A name, an optional second line, and a switch | Name, second line, value | Settings |
+| `ToggleRow` | A name, an optional second line, and a switch | Name, second line, value, optional switch label | Settings |
 | `SelectRow` | A name and a list to choose from | Name, options, value | The language setting |
 | `SettingsPage` | The frame of a settings page: a title row, an optional description, and a body that scrolls | Title, description | Every settings page |
 | `MutedMark` | The mark for a muted repository | Nothing | Inside `PullRequestRow` and `SectionHeader` |
@@ -55,8 +55,8 @@ The shared controls follow these rules in the panel and settings.[^issue-27]
 
 - `SearchField` shows the match count once the query contains a character other than a space (designer's call).
 - In the [panel](panel.md#search) and settings, pressing Esc in the search field closes it and clears the query, just like the close button. Both actions return focus to the search button (designer's call).
-- `UndoToast` hides itself when the user chooses "Undo" or the timer expires (designer's call). The screen shows the next message in a new toast (designer's call).
-- `PanelFooter` reads "Updated just now" for the first minute after an update (designer's call).
+- `UndoToast` hides itself when the user chooses "Undo" or the timer expires (designer's call). When the timer expires, the toast tells the screen whether "Undo" had focus (designer's call). The screen shows the next message in a new toast (designer's call).
+- `PanelFooter` reads "Updated just now" for the first minute after an update (designer's call). While fetching fails, it reads "Last updated 12:04" instead, using a 24-hour clock in the viewer's locale (designer's call).
 - A rejected pattern preview carries no result. [Settings](settings.md) keeps the last valid result visible but dimmed. The screen passes that result to `PatternPreview` with `dimmed` set to true (designer's call).
 
 # Rules for components

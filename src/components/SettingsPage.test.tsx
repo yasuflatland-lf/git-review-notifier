@@ -8,7 +8,9 @@ test("only the body scrolls, keeping the title, tools and description together",
       <div>Card</div>
     </SettingsPage>,
   );
-  const header = screen.getByRole("heading", { level: 2, name: "Muted" }).closest("header");
+  const heading = screen.getByRole("heading", { level: 2, name: "Muted" });
+  expect(heading.parentElement?.classList.contains("min-h-34")).toBe(true);
+  const header = heading.closest("header");
   expect(header?.contains(screen.getByText("Tools"))).toBe(true);
   expect(header?.contains(screen.getByText("Repositories"))).toBe(true);
   expect(header?.nextElementSibling?.classList.contains("overflow-y-auto")).toBe(true);

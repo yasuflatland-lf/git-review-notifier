@@ -108,6 +108,8 @@ export function SearchField({
       <Search aria-hidden className="mx-3 size-13 shrink-0" />
       <Input
         ref={input}
+        spellCheck={false}
+        autoComplete="off"
         onKeyDown={handleKey}
         aria-label={t(placeholderKey)}
         placeholder={t(placeholderKey)}

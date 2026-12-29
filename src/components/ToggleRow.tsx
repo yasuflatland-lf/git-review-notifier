@@ -4,13 +4,15 @@ import { Switch } from "./ui/switch";
 
 type Props = {
   name: ReactNode;
+  switchLabel?: string;
   secondLine?: ReactNode;
   value: boolean;
   onChange: (value: boolean) => void;
   icon?: ReactNode;
 };
 
-export function ToggleRow({ name, secondLine, value, onChange, icon }: Props) {
+export function ToggleRow({ name, switchLabel, secondLine, value, onChange, icon }: Props) {
+  const action = useId();
   const label = useId();
   const description = useId();
   return (
@@ -24,13 +26,17 @@ export function ToggleRow({ name, secondLine, value, onChange, icon }: Props) {
           {name}
         </div>
         {secondLine != null && (
-          <div id={description} className="truncate text-11 text-row-secondary-text">
+          <div id={description} className="wrap-anywhere text-11 text-row-secondary-text">
             {secondLine}
           </div>
         )}
       </div>
+      <span id={action} hidden>
+        {switchLabel}
+      </span>
       <Switch
-        aria-labelledby={label}
+        title={switchLabel}
+        aria-labelledby={switchLabel ? `${action} ${label}` : label}
         aria-describedby={secondLine != null ? description : undefined}
         checked={value}
         onCheckedChange={onChange}
