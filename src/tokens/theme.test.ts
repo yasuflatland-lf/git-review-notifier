@@ -55,9 +55,9 @@ test("both appearances define every meaning and resolve every reference", () => 
 });
 
 test("slot chips use review-requested blue at 16% in both appearances", () => {
-  expect(theme["color-pattern-slot-bg"]).toBe("var(--slot)");
+  expect(theme["color-pattern-slot-bg"]).toBe("var(--slot-fill)");
   for (const meanings of [light, dark]) {
-    expect(meanings.slot).toBe(
+    expect(meanings["slot-fill"]).toBe(
       "color-mix(in srgb, var(--action-review-requested) 16%, transparent)",
     );
   }
