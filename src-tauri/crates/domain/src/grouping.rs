@@ -125,6 +125,17 @@ impl Group {
         })
     }
 
+    pub(crate) fn filtered(key: GroupKey, rows: Vec<Row>) -> Result<Self, ValueError> {
+        if rows.is_empty() {
+            return Err(ValueError::GroupTooSmall);
+        }
+        Ok(Self {
+            key,
+            rows,
+            collapsed: false,
+        })
+    }
+
     pub fn key(&self) -> &GroupKey {
         &self.key
     }

@@ -1,13 +1,16 @@
 use crate::{
-    attention::{Action, AttentionCategory, ReviewRequestTarget},
+    attention::{self, Action, Attention, AttentionCategory, ReviewRequestTarget},
     error::ValueError,
-    grouping::{Group, Sequence},
-    identity::{Actor, PullRequestRef, RepositoryName},
-    merge_readiness::MergeReadiness,
+    grouping::{Group, PatternRule, Sequence, TitleMatch, apply_patterns},
+    identity::{Actor, PullRequestRef, RepositoryName, Viewer},
+    merge_readiness::{Blocker, MergeReadiness},
     open_target::OpenTarget,
+    pull_request::PullRequestSnapshot,
+    search::{SearchQuery, SearchableFields, match_fields},
+    settings::{CollapseKey, CollapseState, KnownBots, MutedRepositories, View},
     time::Timestamp,
 };
-use std::ops::Range;
+use std::{cmp::Reverse, collections::BTreeMap, ops::Range};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DisplayTree {
@@ -131,6 +134,7 @@ pub struct Row {
     new_activity: bool,
     muted: bool,
     target: OpenTarget,
+    viewer_authored: bool,
     sequence: Option<Sequence>,
     actor_lines: Vec<ActorLine>,
     status_line: Option<StatusLine>,
@@ -154,10 +158,26 @@ impl Row {
             new_activity,
             muted,
             target,
+            viewer_authored: false,
             sequence: Default::default(),
             actor_lines: Default::default(),
             status_line: Default::default(),
         }
+    }
+
+    pub fn with_viewer_authored(self, viewer_authored: bool) -> Self {
+        Self {
+            viewer_authored,
+            ..self
+        }
+    }
+
+    pub fn viewer_authored(&self) -> bool {
+        self.viewer_authored
+    }
+
+    pub fn activity_time(&self) -> Option<Timestamp> {
+        self.actor_lines.iter().map(ActorLine::time).max()
     }
 
     pub fn with_sequence(self, sequence: Option<Sequence>) -> Self {
@@ -304,4 +324,387 @@ impl StatusLine {
     pub fn target(&self) -> &OpenTarget {
         &self.target
     }
+}
+
+pub struct DisplayItem<'a> {
+    pub pull_request: &'a PullRequestSnapshot,
+    pub attention: Attention,
+    pub readiness: &'a MergeReadiness,
+    pub has_new_activity: bool,
+}
+
+pub struct DisplayInput<'a> {
+    pub items: &'a [DisplayItem<'a>],
+    pub viewer: &'a Viewer,
+    pub bots: &'a KnownBots,
+    pub patterns: &'a [PatternRule],
+    pub muted: &'a MutedRepositories,
+    pub collapse: &'a CollapseState,
+    pub view: View,
+    pub query: &'a SearchQuery,
+}
+
+pub fn build(input: &DisplayInput<'_>) -> DisplayTree {
+    let mut sections = BTreeMap::new();
+    for item in input.items {
+        let key = match input.view {
+            View::ForYou => SectionKey::Category(item.attention.category()),
+            View::ByRepository => {
+                SectionKey::Repository(item.pull_request.reference().repository().clone())
+            }
+        };
+        sections.entry(key).or_insert_with(Vec::new).push(item);
+    }
+
+    // Category order and the final repository tie-break both follow SectionKey order.
+    let mut shown: Vec<_> = sections
+        .into_iter()
+        .filter_map(|(key, items)| build_section(input, key, items))
+        .collect();
+    if input.view == View::ByRepository {
+        shown.sort_by_key(|(counted, newest, _)| Reverse((*counted, *newest)));
+    }
+    let sections: Vec<_> = shown.into_iter().map(|(_, _, section)| section).collect();
+    let matches = (!input.query.is_empty()).then(|| sections.iter().map(Section::count).sum());
+    DisplayTree::new(sections, matches)
+}
+
+fn build_section(
+    input: &DisplayInput<'_>,
+    key: SectionKey,
+    items: Vec<&DisplayItem<'_>>,
+) -> Option<(u32, Timestamp, Section)> {
+    let searching = !input.query.is_empty();
+    let mut groups = BTreeMap::new();
+    let mut singles = Vec::new();
+    for item in items {
+        if let Some(found) = apply_patterns(input.patterns, item.pull_request.title()) {
+            groups
+                .entry(found.key.clone())
+                .or_insert_with(Vec::new)
+                .push((item, Some(found)));
+        } else {
+            singles.push((item, None));
+        }
+    }
+
+    let mut entries = Vec::new();
+    let mut counted = 0;
+    let mut total = 0;
+    let mut muted = false;
+    let mut newest = None;
+    let batches = groups
+        .into_iter()
+        .map(|(key, items)| (Some(key), items))
+        .chain(singles.into_iter().map(|item| (None, vec![item])));
+    for (group_key, members) in batches {
+        // Membership is fixed before search. Only visible members affect order.
+        let group_key = group_key.filter(|_| members.len() >= 2);
+        let mut rows = Vec::new();
+        let mut team_only = true;
+        for (item, found) in members {
+            let Some(row) = build_row(input, item, found, group_key.is_some()) else {
+                continue;
+            };
+            let time = row
+                .activity_time()
+                .unwrap_or(item.pull_request.updated_at());
+            newest = newest.max(Some(time));
+            total += 1;
+            counted += u32::from(item.attention.counted());
+            team_only &= item.attention.category() == AttentionCategory::TeamRequest;
+            muted |= input.view == View::ByRepository && is_muted(input, row.pull_request());
+            rows.push((time, row));
+        }
+
+        let Some((time, reference)) = rows
+            .iter()
+            .map(|(time, row)| (Reverse(*time), row.pull_request()))
+            .min()
+        else {
+            continue;
+        };
+        let order = (team_only, time, reference.clone());
+        let entry = if let Some(group_key) = group_key {
+            rows.sort_by(|(a_time, a), (b_time, b)| {
+                (b.sequence().map(|s| s.position()), b_time)
+                    .cmp(&(a.sequence().map(|s| s.position()), a_time))
+                    .then_with(|| a.pull_request().cmp(b.pull_request()))
+            });
+            let members: Vec<_> = rows.into_iter().map(|(_, row)| row).collect();
+            let group = if searching {
+                Group::filtered(group_key, members)
+            } else {
+                let collapsed = input
+                    .collapse
+                    .keys()
+                    .contains(&CollapseKey::Group(key.clone(), group_key.clone()));
+                Group::new(group_key, members, collapsed)
+            };
+            Entry::Group(group.expect("a visible group has members"))
+        } else {
+            Entry::Row(Box::new(rows.remove(0).1))
+        };
+        entries.push((order, entry));
+    }
+    let newest = newest?;
+    entries.sort_by(|a, b| a.0.cmp(&b.0));
+    let count = if searching || input.view == View::ForYou {
+        total
+    } else {
+        counted
+    };
+    let collapsed = !searching
+        && input
+            .collapse
+            .keys()
+            .contains(&CollapseKey::Section(key.clone()));
+    let section = Section::new(
+        key,
+        count,
+        muted,
+        collapsed,
+        entries.into_iter().map(|(_, entry)| entry).collect(),
+    );
+    Some((counted, newest, section))
+}
+
+fn is_muted(input: &DisplayInput<'_>, reference: &PullRequestRef) -> bool {
+    input
+        .muted
+        .repositories()
+        .contains(&(reference.host().clone(), reference.repository().clone()))
+}
+
+fn build_row(
+    input: &DisplayInput<'_>,
+    item: &DisplayItem<'_>,
+    found: Option<TitleMatch>,
+    grouped: bool,
+) -> Option<Row> {
+    let pr = item.pull_request;
+    let reference = pr.reference();
+    let repo = reference.repository();
+    let repository = format!("{}/{}", repo.owner(), repo.name());
+    let number = format!("#{}", reference.number());
+    let category = item.attention.category();
+    let mut lines = actor_lines(input, pr, category);
+    let names: Vec<_> = lines
+        .iter()
+        .flat_map(ActorLine::actors)
+        .map(|(_, name)| name.text())
+        .collect();
+    let matches = match_fields(
+        &SearchableFields {
+            title: pr.title(),
+            repository: &repository,
+            number: &number,
+            actor_names: &names,
+        },
+        input.query,
+    )?;
+    for ((_, name), ranges) in lines
+        .iter_mut()
+        .flat_map(|line| &mut line.actors)
+        .zip(matches.actor_names)
+    {
+        name.ranges = ranges;
+    }
+
+    let for_you = input.view == View::ForYou;
+    let reference_text = if for_you {
+        let offset = repository.len() + 1;
+        let mut ranges = matches.repository;
+        ranges.extend(
+            matches
+                .number
+                .into_iter()
+                .map(|r| offset + r.start..offset + r.end),
+        );
+        MarkedText {
+            text: format!("{repository} {number}"),
+            ranges,
+        }
+    } else {
+        MarkedText {
+            text: number,
+            ranges: matches.number,
+        }
+    };
+    let mut title = MarkedText {
+        text: pr.title().into(),
+        ranges: matches.title,
+    };
+    if grouped && let Some(found) = &found {
+        title.remove_pattern(found.matched.clone());
+    }
+    let emphasis = match category {
+        AttentionCategory::TeamRequest => Emphasis::Dimmed,
+        _ if !item.attention.counted() => Emphasis::Quiet,
+        _ => Emphasis::Normal,
+    };
+    Some(
+        Row::new(
+            reference.clone(),
+            title,
+            reference_text,
+            emphasis,
+            item.has_new_activity,
+            for_you && is_muted(input, reference),
+            pr.target().clone(),
+        )
+        .with_viewer_authored(attention::viewer_is_author(pr, input.viewer))
+        .with_sequence(found.and_then(|m| m.sequence))
+        .with_actor_lines(lines)
+        .with_status_line((category == AttentionCategory::Approved).then(|| status_line(item))),
+    )
+}
+
+impl MarkedText {
+    fn remove_pattern(&mut self, matched: Range<usize>) {
+        let before = &self.text[..matched.start];
+        let mut after = &self.text[matched.end..];
+        if before.is_empty() || before.ends_with(char::is_whitespace) {
+            after = after.trim_start();
+        }
+        let joined = format!("{before}{after}");
+        let trimmed = joined.trim();
+        if trimmed.is_empty() {
+            return;
+        }
+
+        // Project both ends through the cut, then clip to the trimmed text.
+        let removed = before.len()..self.text.len() - after.len();
+        let leading = joined.len() - joined.trim_start().len();
+        let project = |i: usize| {
+            let cut = i.saturating_sub(removed.start).min(removed.len());
+            (i - cut).saturating_sub(leading).min(trimmed.len())
+        };
+        let mut ranges: Vec<Range<usize>> = Vec::new();
+        for range in &self.ranges {
+            let kept = project(range.start)..project(range.end);
+            if kept.is_empty() {
+                continue;
+            }
+            if let Some(last) = ranges.last_mut().filter(|r| r.end >= kept.start) {
+                last.end = last.end.max(kept.end);
+            } else {
+                ranges.push(kept);
+            }
+        }
+        self.text = trimmed.into();
+        self.ranges = ranges;
+    }
+}
+
+fn named(actor: &Actor) -> (Actor, MarkedText) {
+    (
+        actor.clone(),
+        MarkedText {
+            text: actor.login().as_str().into(),
+            ranges: Vec::new(),
+        },
+    )
+}
+
+fn actor_lines(
+    input: &DisplayInput<'_>,
+    pr: &PullRequestSnapshot,
+    category: AttentionCategory,
+) -> Vec<ActorLine> {
+    use AttentionCategory::*;
+    match category {
+        Respond => {
+            let mut lines = Vec::new();
+            for activity in attention::unanswered_activity(pr, input.viewer, input.bots) {
+                let latest = activity.comments.last();
+                let (action, count, excerpt, time, target) =
+                    if let Some(review) = activity.change_request {
+                        let time = latest.map_or(review.time(), |c| review.time().max(c.time()));
+                        (Action::ChangesRequested, 0, None, time, review.target())
+                    } else if let Some(comment) = latest {
+                        let excerpt =
+                            (!comment.excerpt().is_empty()).then(|| comment.excerpt().to_owned());
+                        (
+                            Action::Replied,
+                            activity.comments.len() as u32,
+                            excerpt,
+                            comment.time(),
+                            comment.target(),
+                        )
+                    } else {
+                        continue;
+                    };
+                lines.push(
+                    ActorLine::new(
+                        vec![named(activity.by)],
+                        action,
+                        None,
+                        count,
+                        excerpt,
+                        time,
+                        target.clone(),
+                    )
+                    .expect("one actor"),
+                );
+            }
+            lines.sort_by_key(|line| Reverse(line.time()));
+            lines
+        }
+        Review | TeamRequest => {
+            let request = if category == Review {
+                ReviewRequestTarget::Me
+            } else {
+                ReviewRequestTarget::Team
+            };
+            vec![
+                ActorLine::new(
+                    vec![named(pr.author())],
+                    Action::ReviewRequested,
+                    Some(request),
+                    0,
+                    None,
+                    pr.updated_at(),
+                    pr.target().clone(),
+                )
+                .expect("one author"),
+            ]
+        }
+        Approved => {
+            let mut approvals = attention::standing_approvals(pr, input.bots);
+            approvals.sort_by_key(|review| Reverse(review.time()));
+            let Some(newest) = approvals.first() else {
+                return Vec::new();
+            };
+            let names = approvals
+                .iter()
+                .map(|review| named(review.reviewer()))
+                .collect();
+            vec![
+                ActorLine::new(
+                    names,
+                    Action::Approved,
+                    None,
+                    0,
+                    None,
+                    newest.time(),
+                    newest.target().clone(),
+                )
+                .expect("at least one approver"),
+            ]
+        }
+    }
+}
+
+fn status_line(item: &DisplayItem<'_>) -> StatusLine {
+    let mut target = item.pull_request.target();
+    if let MergeReadiness::Blocked(blockers) = item.readiness {
+        for blocker in blockers.items() {
+            if let Blocker::FailedChecks(checks) = blocker {
+                target = checks.items()[0].target();
+                break;
+            }
+        }
+    }
+    StatusLine::new(item.readiness.clone(), target.clone())
 }

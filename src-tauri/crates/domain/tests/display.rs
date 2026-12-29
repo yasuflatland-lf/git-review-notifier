@@ -1,0 +1,522 @@
+use grn_domain::{
+    attention::{
+        Action, Attention,
+        AttentionCategory::{self, *},
+        ReviewRequestTarget::{Me, Team},
+    },
+    display::{
+        DisplayInput, DisplayItem, DisplayTree,
+        Emphasis::*,
+        Entry, Row,
+        SectionKey::{Category, Repository},
+        build,
+    },
+    grouping::{GroupKey, PatternKind, PatternRule},
+    identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
+    merge_readiness::{Blocker, Blockers, FailedCheck, FailedChecks, MergeReadiness},
+    open_target::OpenTarget,
+    pull_request::{
+        CheckRollup, Comment, CommentId, ConflictState, MergeInputs, MergeState,
+        PullRequestSnapshot, ReviewId, ReviewOpinion, ReviewVerdict,
+    },
+    search::SearchQuery,
+    settings::{
+        CollapseKey, CollapseState, KnownBots, MutedRepositories,
+        View::{self, *},
+    },
+    time::Timestamp,
+};
+
+fn host() -> Host {
+    Host::new("github.com").unwrap()
+}
+fn repo(name: &str) -> RepositoryName {
+    RepositoryName::new("org".into(), name.into()).unwrap()
+}
+fn actor(name: &str) -> Actor {
+    Actor::new(Login::new(name).unwrap(), ActorKind::Human, String::new())
+}
+fn target(path: &str) -> OpenTarget {
+    OpenTarget::new(&format!("https://github.com/{path}"), &host()).unwrap()
+}
+fn pr(repo_name: &str, number: u32, title: &str, updated: i64) -> PullRequestSnapshot {
+    PullRequestSnapshot::new(
+        PullRequestRef::new(host(), repo(repo_name), number).unwrap(),
+        title.into(),
+        target(&format!("org/{repo_name}/pull/{number}")),
+        actor(if repo_name == "mine" { "me" } else { "lee" }),
+        false,
+        Timestamp::new(updated),
+        MergeInputs::new(
+            ConflictState::Mergeable,
+            MergeState::Clean,
+            None,
+            CheckRollup::None,
+        ),
+    )
+}
+fn comment(name: &str, time: i64, excerpt: &str) -> Comment {
+    let id = format!("comment-{time}");
+    Comment::new(
+        CommentId::new(id.clone()),
+        actor(name),
+        Timestamp::new(time),
+        excerpt.into(),
+        target(&id),
+    )
+}
+fn review(name: &str, time: i64, verdict: ReviewVerdict) -> ReviewOpinion {
+    ReviewOpinion::new(
+        ReviewId::new(name.into()),
+        actor(name),
+        verdict,
+        Timestamp::new(time),
+        target(name),
+    )
+}
+const READY: MergeReadiness = MergeReadiness::Ready {
+    non_required_check_failed: false,
+};
+
+fn item(pr: &PullRequestSnapshot, category: AttentionCategory, counted: bool) -> DisplayItem<'_> {
+    DisplayItem {
+        pull_request: pr,
+        attention: Attention::new(category, counted, false).unwrap(),
+        readiness: &READY,
+        has_new_activity: false,
+    }
+}
+fn tree(items: &[DisplayItem<'_>], view: View, query: &str) -> DisplayTree {
+    let patterns = ["P-{id} {n}/{total}", "P-{id}"]
+        .map(|s| PatternRule::new(PatternKind::FillInTemplate, s.into(), true));
+    let collapse = CollapseState::new(vec![
+        CollapseKey::Section(Category(Review)),
+        CollapseKey::Group(Category(Review), GroupKey::new("P-1".into()).unwrap()),
+    ])
+    .unwrap();
+    build(&DisplayInput {
+        items,
+        viewer: &Viewer::new(Account::new(host(), Login::new("me").unwrap())),
+        bots: &KnownBots::default(),
+        patterns: &patterns,
+        muted: &MutedRepositories::new(vec![(host(), repo("silent"))]).unwrap(),
+        collapse: &collapse,
+        view,
+        query: &SearchQuery::parse(query),
+    })
+}
+
+fn rows(entry: &Entry) -> &[Row] {
+    match entry {
+        Entry::Row(row) => std::slice::from_ref(row),
+        Entry::Group(group) => group.rows(),
+    }
+}
+fn first(tree: &DisplayTree) -> &Row {
+    &rows(&tree.sections()[0].entries()[0])[0]
+}
+fn order(tree: &DisplayTree) -> Vec<Vec<u32>> {
+    tree.sections()[0]
+        .entries()
+        .iter()
+        .map(|e| rows(e).iter().map(|r| r.pull_request().number()).collect())
+        .collect()
+}
+
+#[test]
+fn headings_follow_category_or_count_then_activity_then_name() {
+    let a = pr("a", 1, "show", 20);
+    let b = pr("b", 2, "show", 20);
+    let c = pr("c", 3, "show", 30);
+    let d = pr("d", 4, "show", 1);
+    let extra = pr("d", 5, "hide", 2);
+    let quiet = pr("silent", 6, "show", 99);
+    let team = pr("a", 7, "show", 15);
+    let items = [
+        item(&team, TeamRequest, false),
+        item(&d, Respond, true),
+        item(&b, Review, true),
+        item(&extra, Review, true),
+        item(&quiet, Approved, false),
+        item(&c, Review, true),
+        item(&a, Review, true),
+    ];
+    for (view, query, count, expected) in [
+        (
+            ForYou,
+            "",
+            None,
+            vec![
+                (Category(Respond), 1),
+                (Category(Review), 4),
+                (Category(Approved), 1),
+                (Category(TeamRequest), 1),
+            ],
+        ),
+        (
+            ByRepository,
+            "",
+            None,
+            vec![
+                (Repository(repo("d")), 2),
+                (Repository(repo("c")), 1),
+                (Repository(repo("a")), 1),
+                (Repository(repo("b")), 1),
+                (Repository(repo("silent")), 0),
+            ],
+        ),
+        (
+            ByRepository,
+            "show",
+            Some(6),
+            vec![
+                (Repository(repo("c")), 1),
+                (Repository(repo("a")), 2),
+                (Repository(repo("b")), 1),
+                (Repository(repo("d")), 1),
+                (Repository(repo("silent")), 1),
+            ],
+        ),
+    ] {
+        let result = tree(&items, view, query);
+        assert_eq!(result.match_count(), count);
+        assert_eq!(
+            result
+                .sections()
+                .iter()
+                .map(|s| (s.key().clone(), s.count()))
+                .collect::<Vec<_>>(),
+            expected
+        );
+        for section in result.sections() {
+            assert_eq!(
+                section.muted(),
+                section.key() == &Repository(repo("silent"))
+            );
+            for row in section.entries().iter().flat_map(rows) {
+                assert_eq!(
+                    row.muted(),
+                    view == ForYou && row.pull_request().number() == 6
+                );
+                assert_eq!(
+                    row.emphasis(),
+                    match row.pull_request().number() {
+                        6 => Quiet,
+                        7 => Dimmed,
+                        _ => Normal,
+                    }
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn unanswered_lines_keep_the_review_target_even_when_a_comment_is_newer() {
+    let request = pr("mine", 1, "Fix", 100)
+        .with_reviews(
+            vec![],
+            vec![
+                review("zoe", 2, ReviewVerdict::ChangesRequested),
+                review("pat", 9, ReviewVerdict::Approved),
+            ],
+        )
+        .with_comments(
+            vec![
+                comment("zoe", 8, "later"),
+                comment("ben", 5, ""),
+                comment("ann", 5, "latest"),
+                comment("ann", 1, "old"),
+            ],
+            vec![],
+        );
+    let mut entry = item(&request, Respond, true);
+    entry.has_new_activity = true;
+    let items = [entry];
+    let result = tree(&items, ForYou, "");
+    let row = first(&result);
+    assert!(row.new_activity() && row.viewer_authored());
+    assert_eq!(row.target(), request.target());
+    assert_eq!(row.activity_time(), Some(Timestamp::new(8)));
+    assert!(row.status_line().is_none());
+    let lines = row.actor_lines();
+    assert_eq!(lines.len(), 3);
+    for (line, (name, action, time, count, excerpt, path)) in lines.iter().zip([
+        ("zoe", Action::ChangesRequested, 8, 0, None, "zoe"),
+        ("ann", Action::Replied, 5, 2, Some("latest"), "comment-5"),
+        ("ben", Action::Replied, 5, 1, None, "comment-5"),
+    ]) {
+        assert_eq!(line.actors()[0].1.text(), name);
+        assert_eq!(
+            (
+                line.action(),
+                line.time().millis(),
+                line.unanswered_comments(),
+                line.excerpt()
+            ),
+            (action, time, count, excerpt)
+        );
+        assert_eq!(line.target(), &target(path));
+        assert_eq!(line.review_request_target(), None);
+    }
+    for query in ["pat", "me", "latest"] {
+        assert_eq!(tree(&items, ForYou, query).match_count(), Some(0));
+    }
+}
+
+#[test]
+fn request_lines_and_reference_highlights() {
+    let request = pr("api", 1412, "Fix", 12);
+    for (category, who) in [(Review, Me), (TeamRequest, Team)] {
+        for (view, text, ranges) in [
+            (ForYou, "org/api #1412", &[4..7, 8..11][..]),
+            (ByRepository, "#1412", std::slice::from_ref(&(0..3))),
+        ] {
+            let result = tree(
+                &[item(&request, category, category == Review)],
+                view,
+                "API #14 LeE",
+            );
+            let row = first(&result);
+            assert!(!row.viewer_authored() && !row.new_activity());
+            assert!(row.status_line().is_none() && row.sequence().is_none());
+            assert_eq!(row.reference().text(), text);
+            assert_eq!(row.reference().ranges(), ranges);
+            let [line] = row.actor_lines() else { panic!() };
+            assert_eq!(line.actors()[0].0, actor("lee"));
+            assert_eq!(line.actors()[0].1.ranges(), std::slice::from_ref(&(0..3)));
+            assert_eq!(line.action(), Action::ReviewRequested);
+            assert_eq!(line.review_request_target(), Some(who));
+            assert_eq!(line.time(), request.updated_at());
+            assert_eq!(line.target(), request.target());
+            assert_eq!((line.excerpt(), line.unanswered_comments()), (None, 0));
+        }
+    }
+}
+
+#[test]
+fn shared_approval_line_and_status_targets() {
+    let request = pr("mine", 1, "Fix", 50).with_reviews(
+        vec![],
+        ["ann", "zoe", "ben"]
+            .map(|name| {
+                review(
+                    name,
+                    if name == "ann" { 1 } else { 9 },
+                    ReviewVerdict::Approved,
+                )
+            })
+            .into(),
+    );
+    let failed = Blocker::FailedChecks(
+        FailedChecks::new(
+            ["first", "second"]
+                .map(|name| FailedCheck::new(name.into(), target(name)).unwrap())
+                .into(),
+        )
+        .unwrap(),
+    );
+    let blocked = |items| MergeReadiness::Blocked(Blockers::new(items).unwrap());
+    for (readiness, expected) in [
+        (READY, request.target().clone()),
+        (blocked(vec![Blocker::Conflict]), request.target().clone()),
+        (blocked(vec![Blocker::Conflict, failed]), target("first")),
+    ] {
+        let result = tree(
+            &[DisplayItem {
+                readiness: &readiness,
+                ..item(&request, Approved, true)
+            }],
+            ForYou,
+            "ANN zo",
+        );
+        let row = first(&result);
+        let [line] = row.actor_lines() else { panic!() };
+        assert_eq!(
+            line.actors()
+                .iter()
+                .map(|(_, name)| name.text())
+                .collect::<Vec<_>>(),
+            ["ben", "zoe", "ann"]
+        );
+        assert!(line.actors()[0].1.ranges().is_empty());
+        assert_eq!(line.actors()[1].1.ranges(), std::slice::from_ref(&(0..2)));
+        assert_eq!(line.action(), Action::Approved);
+        assert_eq!(
+            (
+                line.review_request_target(),
+                line.unanswered_comments(),
+                line.excerpt()
+            ),
+            (None, 0, None)
+        );
+        assert_eq!(line.target(), &target("ben"));
+        assert_eq!(row.activity_time(), Some(Timestamp::new(9)));
+        let status = row.status_line().unwrap();
+        assert_eq!(status.readiness(), &readiness);
+        assert_eq!(status.target(), &expected);
+    }
+}
+
+#[test]
+fn groups_are_local_to_sections_and_search_preserves_membership() {
+    let a = pr("a", 1, "P-1 1/2  Café", 10);
+    let b = pr("b", 2, "P-1 2/2 Other", 30);
+    let c = pr("b", 3, "Café", 20);
+    let d = pr("b", 4, "P-1 1/2 Team", 40);
+    let items = [
+        item(&a, Review, true),
+        item(&b, Review, true),
+        item(&c, Review, true),
+        item(&d, TeamRequest, false),
+    ];
+    let all = tree(&items, ForYou, "  ");
+    assert_eq!(order(&all), [vec![2, 1], vec![3]]);
+    assert!(all.sections()[0].collapsed());
+    assert!(!all.sections()[1].collapsed());
+    let Entry::Group(group) = &all.sections()[0].entries()[0] else {
+        panic!()
+    };
+    assert!(group.collapsed());
+    assert_eq!(group.key().name(), "P-1");
+    let Entry::Row(single) = &all.sections()[1].entries()[0] else {
+        panic!()
+    };
+    assert_eq!(single.title().text(), "P-1 1/2 Team");
+    assert_eq!(single.sequence().unwrap().position(), 1);
+    let repos = tree(&items, ByRepository, "");
+    assert_eq!(order(&repos), [vec![2, 4], vec![3]]);
+    assert!(matches!(&repos.sections()[0].entries()[0], Entry::Group(group) if !group.collapsed()));
+    assert!(matches!(repos.sections()[1].entries(), [Entry::Row(_)]));
+
+    for (query, expected) in [
+        ("cAFÉ", vec![vec![3], vec![1]]),
+        ("P-1 CAFÉ", vec![vec![1]]),
+        ("P-1 other", vec![vec![2]]),
+        ("#3", vec![vec![3]]),
+        ("other café", vec![]),
+    ] {
+        let result = tree(&items, ForYou, query);
+        assert_eq!(result.match_count(), Some(expected.len() as u32));
+        if expected.is_empty() {
+            assert!(result.sections().is_empty());
+            continue;
+        }
+        let [section] = result.sections() else {
+            panic!()
+        };
+        assert!(!section.collapsed());
+        assert_eq!(section.count(), expected.len() as u32);
+        assert_eq!(order(&result), expected);
+        for entry in section.entries() {
+            match entry {
+                Entry::Group(group) => {
+                    assert!(!group.collapsed());
+                    let [row] = group.rows() else { panic!() };
+                    if row.pull_request().number() == 1 {
+                        assert_eq!(row.title().text(), "Café");
+                        assert_eq!(row.title().ranges(), std::slice::from_ref(&(0..5)));
+                    }
+                }
+                Entry::Row(row) => assert_eq!(row.pull_request().number(), 3),
+            }
+        }
+    }
+}
+
+#[test]
+fn sequence_activity_and_team_blocks_use_only_shown_rows() {
+    let requests = [
+        (1, "P-1 1/3 keep", 50, Review),
+        (2, "P-1 2/3 keep", 10, Review),
+        (3, "P-1 2/3 keep", 20, Review),
+        (4, "P-1 keep", 90, TeamRequest),
+        (5, "P-1 keep", 80, Review),
+        (6, "P-2 keep", 120, TeamRequest),
+        (7, "P-2 hide", 1, Review),
+        (8, "keep", 110, TeamRequest),
+        (9, "keep", 60, Review),
+        (10, "keep", 60, Review),
+        (11, "P-1 2/3 keep", 20, Review),
+        (12, "P-3 keep", 100, TeamRequest),
+        (13, "P-3 keep", 70, TeamRequest),
+    ]
+    .map(|(n, title, time, category)| (pr("api", n, title, time), category));
+    let items: Vec<_> = requests
+        .iter()
+        .rev()
+        .map(|(p, c)| item(p, *c, *c == Review))
+        .collect();
+    for (query, expected) in [
+        (
+            "",
+            vec![
+                vec![6, 7],
+                vec![3, 11, 2, 1, 4, 5],
+                vec![9],
+                vec![10],
+                vec![8],
+                vec![12, 13],
+            ],
+        ),
+        (
+            "keep",
+            vec![
+                vec![3, 11, 2, 1, 4, 5],
+                vec![9],
+                vec![10],
+                vec![6],
+                vec![8],
+                vec![12, 13],
+            ],
+        ),
+    ] {
+        assert_eq!(order(&tree(&items, ByRepository, query)), expected);
+    }
+}
+
+#[test]
+fn group_titles_keep_original_byte_boundaries_and_join_adjacent_marks() {
+    let other = pr("api", 2, "P-1 other", 1);
+    for (title, query, text, highlight) in [
+        ("  éP-1猫  ", "é 猫", "é猫", 0..5),
+        ("  éP-1猫  ", "ép-1猫", "é猫", 0..5),
+        ("ab P-1   café  ", "fé", "ab café", 5..8),
+        ("abP-1  café", "café", "ab  café", 4..9),
+        ("P-1 1/2", "1/2", "P-1 1/2", 4..7),
+        ("  猫 P-1  ", "猫", "猫", 0..3),
+        ("P-1 1/2 banana", "ana", "banana", 1..6),
+    ] {
+        let request = pr("api", 1, title, 20);
+        let result = tree(
+            &[item(&request, Review, true), item(&other, Review, true)],
+            ForYou,
+            query,
+        );
+        let marked = first(&result).title();
+        assert_eq!(marked.text(), text);
+        assert_eq!(marked.ranges(), std::slice::from_ref(&highlight));
+    }
+}
+
+#[test]
+fn approval_times_override_update_times_only_when_present() {
+    let requests =
+        [(1, 100, Some(3)), (2, 20, Some(10)), (3, 7, None)].map(|(number, updated, time)| {
+            let opinions = time
+                .map(|t| review("sam", t, ReviewVerdict::Approved))
+                .into_iter()
+                .collect();
+            pr("mine", number, "Fix", updated).with_reviews(vec![], opinions)
+        });
+    let items = requests
+        .each_ref()
+        .map(|request| item(request, Approved, true));
+    for view in [ForYou, ByRepository] {
+        let result = tree(&items, view, "");
+        assert_eq!(order(&result), [vec![2], vec![3], vec![1]]);
+        let fallback = &rows(&result.sections()[0].entries()[1])[0];
+        assert!(fallback.actor_lines().is_empty());
+        assert_eq!(fallback.activity_time(), None);
+    }
+}
