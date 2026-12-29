@@ -1,4 +1,5 @@
 use crate::{
+    error::ValueError,
     identity::{Account, PullRequestRef},
     merge_readiness::MergeReadiness,
     pull_request::Snapshot,
@@ -31,7 +32,10 @@ impl TrackedPullRequests {
         snapshot: Snapshot,
         readiness: BTreeMap<PullRequestRef, MergeReadiness>,
         event_times: BTreeMap<PullRequestRef, Timestamp>,
-    ) {
+    ) -> Result<(), ValueError> {
+        if snapshot.viewer().account() != &self.account {
+            return Err(ValueError::ViewerMismatch);
+        }
         self.readiness.extend(readiness);
         for (reference, time) in event_times {
             self.event_times
@@ -44,6 +48,7 @@ impl TrackedPullRequests {
         self.event_times
             .retain(|reference, _| snapshot.pull_requests().contains_key(reference));
         self.snapshot = Some(snapshot);
+        Ok(())
     }
 
     pub fn record_panel_closed(&mut self, at: Timestamp) {
