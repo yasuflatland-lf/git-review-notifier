@@ -6,6 +6,7 @@ use crate::{
 };
 use grn_domain::identity::Account;
 
+const SAVE_ATTEMPTS: usize = 3;
 const RENEWAL_WINDOW_MS: i64 = 5 * 60 * 1000;
 
 pub async fn usable_token(ports: &Ports, account: &Account) -> Result<SecretToken, SyncFailure> {
@@ -65,8 +66,14 @@ async fn access_token(
                 SyncFailure::LoginExpired
             }
         })?;
-    if let Err(error) = ports.credential_store.save(account, &renewed).await {
-        eprintln!("save renewed credentials: {error}");
+    for attempt in 1..=SAVE_ATTEMPTS {
+        match ports.credential_store.save(account, &renewed).await {
+            Ok(()) => break,
+            Err(error) if attempt == SAVE_ATTEMPTS => {
+                eprintln!("save renewed credentials: {error}")
+            }
+            Err(_) => continue,
+        }
     }
     Ok(renewed.access_token)
 }
