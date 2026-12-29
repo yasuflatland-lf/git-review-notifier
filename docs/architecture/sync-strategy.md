@@ -3,7 +3,7 @@ type: Architecture Decision
 title: Sync strategy
 description: How the app learns about activity on GitHub, with the fetch interval, the fetch steps, and failure handling.
 tags: [architecture, sync, polling, rate-limit]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T12:57:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T14:00:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -56,6 +56,8 @@ The split keeps the app inside the rate limit. GitHub charges a query by the num
 | "Refresh" | Sync at once |
 | Another trigger during a sync | Ignored. One sync runs at a time. |
 
+If no sync has finished yet, opening the panel starts one (designer's call). While the app waits for the rate limit to reset, opening the panel does not start a sync (designer's call).
+
 The interval values (60 seconds, 15 seconds) are not exposed as settings.
 
 # Rate limit estimate
@@ -72,6 +74,8 @@ The builder measures the real cost of the queries from the usage figure GitHub r
 | Rate limit reached | Sync stops until the reset time GitHub reports. |
 | Authentication failure | The app tries one token renewal. If that fails, sync stops and the viewer is asked to log in again. If GitHub also rejects the renewed token, the login counts as revoked (designer's call). |
 | Some pull requests fail to fetch | Those keep their previous state. The others update. |
+
+After a login failure, the app schedules no timer but still accepts triggers (designer's call).
 
 [First run and login](../ui/onboarding.md) defines the messages. A failed sync does not replace the snapshot. Comparing against a partial result would report pull requests as gone when they are still open.
 

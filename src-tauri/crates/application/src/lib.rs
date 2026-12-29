@@ -19,6 +19,7 @@ mod publish_panel;
 pub mod session;
 pub mod settings;
 pub mod sync;
+pub mod sync_schedule;
 pub mod update_patterns;
 pub mod view_state;
 
