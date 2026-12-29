@@ -21,8 +21,9 @@ export function usePanelKeys(close: () => void, controls?: Controls) {
     if (key === "Escape") {
       if (controls?.searchOpen) controls.closeSearch();
       else close();
-    } else if (!controls) return;
-    else if (shortcut) {
+    } else if (!controls) {
+      return;
+    } else if (shortcut) {
       switch (key.toLowerCase()) {
         case "f":
           controls.openSearch();

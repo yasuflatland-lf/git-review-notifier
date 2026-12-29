@@ -61,7 +61,7 @@ export function formatClockTime(time: number, locale: string) {
 
 export function formatUpdate(time: number, now: number, t: Translator, failureLocale?: string) {
   if (failureLocale) return t("panel.last_updated", { time: formatClockTime(time, failureLocale) });
-  return now - time < 60000
+  return now - time < 60_000
     ? t("panel.updated_now")
     : t("panel.updated", { time: formatRelativeTime(time, now, t) });
 }
