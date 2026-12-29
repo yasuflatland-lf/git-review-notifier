@@ -3,7 +3,7 @@ type: Engineering Standard
 title: Dependency updates
 description: The rules Renovate follows when it updates dependencies.
 tags: [engineering, renovate, dependencies]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T12:00:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:10:40Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -14,6 +14,9 @@ sources:
   - id: release-age
     resource: https://docs.renovatebot.com/key-concepts/minimum-release-age/
     title: Renovate minimum release age
+  - id: renovate-source
+    resource: https://github.com/renovatebot/renovate/tree/45.53.0/lib
+    title: Renovate 45.53.0 source
 ---
 
 Renovate updates the dependencies.[^design-session] [Toolchain](toolchain.md) lists the other tools.
@@ -49,13 +52,20 @@ shadcn/ui parts are source files copied into the repository, so Renovate does no
 | Show pending approvals | Set `dependencyDashboard.enabled` to `true`. |
 | Leave merging to the user | Omit `automerge`. It defaults to `false`. |
 | Apply both rules to security fixes | Set `vulnerabilityAlerts.enabled` to `false` (designer's call). |
+| Update packages released from one repository together | Set `extends` to `["group:monorepos"]` (designer's call). |
+| Keep Cargo from locking a newer release | Set `cargo.minimumReleaseAgePackageManagerSync` to `true`. Renovate marks this option experimental (designer's call). |
 
-By default, Renovate skips both the age check and the approval requirement for security fix pull requests.[^renovate-options] Disabling those pull requests lets Renovate propose fixed versions as ordinary updates.
+By default, Renovate skips both the age check and the approval requirement for security fix pull requests.[^renovate-options] With those pull requests disabled, a fixed version of a direct dependency arrives as an ordinary update. Renovate proposes no fix for a package that appears only in a lock file.[^renovate-source] [Open questions](../product/open-questions.md) records this gap.
 
-Renovate holds releases without a timestamp because `minimumReleaseAgeBehaviour` defaults to `"timestamp-required"`.[^renovate-options] The age check excludes transitive dependencies that the package manager adds to a lock file.[^release-age]
+Renovate holds releases without a timestamp because `minimumReleaseAgeBehaviour` defaults to `"timestamp-required"`.[^renovate-options] Renovate's age check excludes transitive dependencies that the package manager adds to a lock file.[^release-age] When Renovate updates `Cargo.lock`, it also passes the age to Cargo, which applies it to the transitive crates it resolves.[^renovate-source]
+
+For a GitHub Action, Renovate dates a version from its tag, or from its GitHub Release when that is later. A lightweight tag takes the date of its commit, so a tag with no Release that points to an older commit can pass the check on the day it is created.[^renovate-source]
+
+Ticking an update under Pending Status Checks in the Dependency Dashboard creates its pull request before the three days have passed.[^renovate-source] For a crate, Cargo still applies the age, so the `Cargo.lock` update in that pull request does not take the newer release. Retry it from the pull request once the release is three days old.
 
 Minor and patch updates get a pull request without approval once they pass the three-day rule. Nothing merges automatically. The user merges a pull request after the check and build workflows in [CI](ci.md) succeed.
 
 [^design-session]: User decisions from the design session
 [^renovate-options]: Renovate configuration options
 [^release-age]: Renovate minimum release age, "What happens to transitive dependencies?"
+[^renovate-source]: Renovate 45.53.0 source
