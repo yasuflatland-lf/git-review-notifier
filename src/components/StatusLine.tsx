@@ -62,7 +62,7 @@ export function StatusLine({ status: { readiness, url }, selected, onOpen, onSel
   let color: string = colors[kind];
   if (selected === "row") {
     color =
-      "bg-status-line-selected-bg text-status-line-selected-text inset-ring-1 inset-ring-row-selection-ring";
+      "bg-status-line-selected-bg text-status-line-selected-text inset-ring-1 inset-ring-status-line-selected-ring";
   } else if (selected) {
     color = selection;
   }

@@ -98,5 +98,6 @@ test("selects the line with a soft row fill and opens only the failed check", ()
   expect(props.onOpen.mock.calls).toEqual([[blocked.statusLine?.url]]);
   rerender(<PullRequestRow {...props} selectedPart={id} />);
   expect(status.className).toContain("bg-status-line-selected-bg");
+  expect(status.className).toContain("inset-ring-status-line-selected-ring");
   expect(container.querySelector(".bg-row-selection-ring")).toBeTruthy();
 });

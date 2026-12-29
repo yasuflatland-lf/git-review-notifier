@@ -4,6 +4,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  clearScreen: false,
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
@@ -17,7 +18,7 @@ export default defineConfig({
     port: 1420,
     strictPort: true,
     watch: {
-      ignored: ["docs", ".claude", "dist", "coverage", "src-tauri"].map((dir) =>
+      ignored: ["docs", ".claude", ".superpowers", "dist", "coverage", "src-tauri"].map((dir) =>
         fileURLToPath(new URL(dir, import.meta.url)),
       ),
     },

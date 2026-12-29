@@ -10,4 +10,7 @@ test.each([
 ] as const)("shows the supplied sequence for %s", (row, label) => {
   const { container } = render(row.sequence && <SequenceTag sequence={row.sequence} />);
   expect(container.textContent).toBe(label);
+  expect(container.firstElementChild?.className).toContain(
+    "in-data-selected:bg-sequence-tag-selected-bg",
+  );
 });
