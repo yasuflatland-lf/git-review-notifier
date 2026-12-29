@@ -3,8 +3,11 @@ type: Engineering Standard
 title: CI
 description: The checks, the builds for three operating systems, and the release run in GitHub Actions.
 tags: [engineering, ci, github-actions, build, release]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T10:50:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T11:54:00Z" }
 sources:
+  - id: issue-3
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/3
+    title: Check workflow
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -19,21 +22,21 @@ Builds run in GitHub Actions.[^design-session] [Toolchain](toolchain.md) lists t
 
 | Workflow | Trigger | What it does |
 |---|---|---|
-| Check | A pull request, or a push to the default branch | Formatting and linting, type checking, tests, coverage measurement, and upload to Codecov |
+| Check | A pull request, or a push to the default branch | Formatting and linting, type checking, tests, coverage measurement, upload to Codecov, and specification validation |
 | Build | A pull request, or a push to the default branch | Builds the app for three operating systems and stores the artifacts |
 | Release | A push of a tag that starts with `v` | Builds for three operating systems and attaches the artifacts to a draft GitHub Release |
 
 # Check
 
-The check workflow runs on Linux, with Rust and TypeScript in separate jobs.
+The check workflow runs separate Linux jobs for TypeScript, Rust, and specification validation.
 
 | Job | Steps |
 |---|---|
 | TypeScript | Install dependencies, Biome check, type check, Vitest with coverage, upload to Codecov with the flag `frontend` |
 | Rust | Install the Linux libraries, rustfmt check, clippy, cargo test with coverage, upload to Codecov with the flag `rust` |
-| Specification | Validate the OKF bundle as described in [Specification management](spec-management.md) |
+| Specification | Validate the OKF bundle with the [validator](spec-management.md#validation) downloaded at runtime from a pinned OKF commit and check the `AGENTS.md` line limit.[^issue-3] |
 
-The Codecov token is supplied as a repository secret.
+The upload steps run only when the repository secret `CODECOV_TOKEN` is available.[^issue-3]
 
 # Build
 
@@ -61,5 +64,6 @@ The OAuth app's client ID reaches the build as an environment variable, held as 
 - Actions used in workflows are pinned to a version. Updates follow [Dependency updates](dependency-updates.md).
 - Rust build output and downloaded dependencies are cached to shorten runs.
 
+[^issue-3]: Check workflow, issue #3
 [^design-session]: User decisions from the design session
 [^tauri-github-pipeline]: Tauri v2, GitHub pipeline
