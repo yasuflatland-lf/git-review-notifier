@@ -551,6 +551,7 @@ pub enum PatternOutcomeDto {
 #[ts(export)]
 pub enum CommandErrorDto {
     NotWired,
+    WindowFailed,
 }
 
 #[allow(dead_code, reason = "Constructed by command bodies in #36")]

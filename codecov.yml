@@ -9,3 +9,6 @@ flags:
 # Explain each exclusion in a comment next to its path.
 ignore:
   - src/ipc/generated/ # ts-rs generates type declarations with no runtime code.
+  - src-tauri/src/tray.rs # Native menu and tray events need a running app.
+  - src-tauri/src/windows.rs # Native focus, visibility and placement need a running app.
+  - src-tauri/crates/infrastructure/src/tray/adapter.rs # Updating the system tray needs a running app.

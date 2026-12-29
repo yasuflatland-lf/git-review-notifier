@@ -15,7 +15,12 @@
         "label": "panel",
         "title": "",
         "width": 377,
-        "height": 610
+        "height": 610,
+        "decorations": false,
+        "resizable": false,
+        "visible": false,
+        "skipTaskbar": true,
+        "alwaysOnTop": true
       }
     ],
     "security": {
