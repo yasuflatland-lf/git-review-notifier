@@ -1,0 +1,228 @@
+import type { ActorLineDto } from "../generated/ActorLineDto";
+import type { AttentionCategoryDto } from "../generated/AttentionCategoryDto";
+import type { DisplayTreeDto } from "../generated/DisplayTreeDto";
+import type { EntryDto } from "../generated/EntryDto";
+import type { MarkedTextDto } from "../generated/MarkedTextDto";
+import type { RepositoryNameDto } from "../generated/RepositoryNameDto";
+import type { RowDto } from "../generated/RowDto";
+import type { SectionDto } from "../generated/SectionDto";
+import type { ViewDto } from "../generated/ViewDto";
+
+export const api = { owner: "acme", name: "api" };
+export const platform = { owner: "acme", name: "platform" };
+export const web = { owner: "acme", name: "web" };
+export const legacy = { owner: "acme", name: "legacy-billing" };
+
+export function marked(text: string, start?: number, end?: number): MarkedTextDto {
+  return { text, ranges: start !== undefined && end !== undefined ? [{ start, end }] : [] };
+}
+
+function row(repository: RepositoryNameDto, number: number, title: string): RowDto {
+  return {
+    pullRequest: { host: "github.com", repository, number },
+    title: marked(title),
+    reference: marked(`acme/${repository.name} #${number}`),
+    emphasis: "normal",
+    newActivity: false,
+    muted: false,
+    viewerAuthored: [1412, 1398, 882, 1410].includes(number),
+    url: `https://github.com/acme/${repository.name}/pull/${number}`,
+    sequence: null,
+    actorLines: [],
+    statusLine: null,
+  };
+}
+
+function single(row: RowDto): EntryDto {
+  return { kind: "row", row };
+}
+
+function short(row: RowDto): RowDto {
+  return { ...row, muted: false, reference: marked(`#${row.pullRequest.number}`) };
+}
+
+function group(
+  key: string,
+  repository: RepositoryNameDto,
+  count: number,
+  rows: RowDto[],
+): EntryDto {
+  return { kind: "group", group: { key, label: key, repository, count, rows, collapsed: false } };
+}
+
+function category(
+  category: AttentionCategoryDto,
+  count: number,
+  ...entries: EntryDto[]
+): SectionDto {
+  return { key: { kind: "category", category }, count, entries, collapsed: false, muted: false };
+}
+
+function repo(
+  repository: RepositoryNameDto,
+  count: number,
+  muted: boolean,
+  ...entries: EntryDto[]
+): SectionDto {
+  return { key: { kind: "repository", repository }, count, entries, collapsed: false, muted };
+}
+
+export function createTrees(now: number) {
+  function line(
+    url: string,
+    minutes: number,
+    action: ActorLineDto["action"],
+    ...logins: string[]
+  ): ActorLineDto {
+    return {
+      url,
+      time: now - minutes * 60000,
+      action,
+      actors: logins.map((login) => ({
+        login,
+        kind: "human",
+        avatarUrl: `https://github.com/${login}.png`,
+        name: marked(login),
+      })),
+      reviewRequestTarget: null,
+      unansweredComments: 0,
+      excerpt: null,
+    };
+  }
+  const fix = row(api, 1412, "Fix token refresh race");
+  fix.newActivity = true;
+  fix.actorLines = [
+    {
+      ...line(`${fix.url}#pullrequestreview-2201`, 5, "changesRequested", "mika"),
+      unansweredComments: 8,
+    },
+    {
+      ...line(`${fix.url}#discussion_r7741`, 18, "replied", "ken"),
+      unansweredComments: 2,
+      excerpt: '"Can this return null here?"',
+    },
+  ];
+
+  function review(
+    pr: RowDto,
+    minutes: number,
+    login: string,
+    position: number,
+    length: number | null,
+  ) {
+    pr.sequence = { position, length };
+    pr.actorLines = [
+      { ...line(pr.url, minutes, "reviewRequested", login), reviewRequestTarget: "me" },
+    ];
+    return pr;
+  }
+  const wire = review(row(platform, 903, "Wire retry into webhook sender"), 62, "sora", 3, 3);
+  const policy = review(row(platform, 902, "Add retry policy type"), 63, "sora", 2, 3);
+  const extract = review(row(platform, 901, "Extract backoff helper"), 64, "sora", 1, 3);
+  const rotate = review(row(web, 77, "Rotate signing keys"), 300, "rin", 2, null);
+  const registry = review(row(web, 76, "Add key registry"), 302, "rin", 1, null);
+  for (const pr of [rotate, registry]) {
+    pr.muted = true;
+    pr.emphasis = "quiet";
+  }
+
+  const ready = row(api, 1398, "Bump retry default to 3");
+  ready.actorLines = [line(ready.url, 120, "approved", "mika", "ken")];
+  ready.statusLine = {
+    url: ready.url,
+    readiness: { kind: "ready", nonRequiredCheckFailed: false },
+  };
+  const blocked = row(platform, 882, "Add audit log export");
+  blocked.actorLines = [line(blocked.url, 25, "approved", "sora")];
+  const checks = ["unit-test", "lint"].map((name) => ({
+    name,
+    url: `${blocked.url}/checks?check_run=${name}`,
+  }));
+  blocked.statusLine = {
+    url: checks[0].url,
+    readiness: { kind: "blocked", blockers: [{ kind: "failedChecks", checks }] },
+  };
+  const waiting = row(api, 1410, "Tighten rate limit");
+  waiting.emphasis = "quiet";
+  waiting.actorLines = [line(waiting.url, 10, "approved", "mika")];
+  waiting.statusLine = {
+    url: waiting.url,
+    readiness: { kind: "waiting", reasons: [{ kind: "moreApprovalsNeeded" }] },
+  };
+  const team = row(api, 1420, "Update deploy pipeline");
+  team.emphasis = "dimmed";
+  team.actorLines = [
+    { ...line(team.url, 200, "reviewRequested", "yuto"), reviewRequestTarget: "team" },
+  ];
+
+  const trees: Record<ViewDto, DisplayTreeDto> = {
+    forYou: {
+      matchCount: null,
+      sections: [
+        category("respond", 1, single(fix)),
+        category(
+          "review",
+          5,
+          group("PLA-482", platform, 3, [wire, policy, extract]),
+          group("OPS-17", web, 2, [rotate, registry]),
+        ),
+        category("approved", 3, single(waiting), single(blocked), single(ready)),
+        category("teamRequest", 1, single(team)),
+      ],
+    },
+    byRepository: {
+      matchCount: null,
+      sections: [
+        repo(
+          platform,
+          4,
+          false,
+          single(short(blocked)),
+          group("PLA-482", platform, 3, [short(wire), short(policy), short(extract)]),
+        ),
+        repo(
+          api,
+          2,
+          false,
+          single(short(fix)),
+          single(short(waiting)),
+          single(short(ready)),
+          single(short(team)),
+        ),
+        repo(web, 0, true, group("OPS-17", web, 2, [short(rotate), short(registry)])),
+      ],
+    },
+  };
+  const wireHit = { ...wire, title: marked(wire.title.text, 5, 10) };
+  const policyHit = { ...policy, title: marked(policy.title.text, 4, 9) };
+  const readyHit = { ...ready, title: marked(ready.title.text, 5, 10) };
+  const retry: Record<ViewDto, DisplayTreeDto> = {
+    forYou: {
+      matchCount: 3,
+      sections: [
+        category("review", 2, group("PLA-482", platform, 2, [wireHit, policyHit])),
+        category("approved", 1, single(readyHit)),
+      ],
+    },
+    byRepository: {
+      matchCount: 3,
+      sections: [
+        repo(platform, 2, false, group("PLA-482", platform, 2, [short(wireHit), short(policyHit)])),
+        repo(api, 1, false, single(short(readyHit))),
+      ],
+    },
+  };
+  return {
+    trees,
+    retry,
+    pla: [
+      { ...wire, title: marked("PLA-482 3/3 Wire retry into webhook sender", 0, 11) },
+      { ...policy, title: marked("PLA-482 2/3 Add retry policy type", 0, 11) },
+      { ...extract, title: marked("PLA-482 1/3 Extract backoff helper", 0, 11) },
+    ],
+    ops: [
+      { ...rotate, title: marked("OPS-17 part 2 Rotate signing keys", 0, 13) },
+      { ...registry, title: marked("OPS-17 part 1 Add key registry", 0, 13) },
+    ],
+  };
+}
