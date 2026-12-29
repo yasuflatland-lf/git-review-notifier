@@ -25,6 +25,8 @@ const LIST: &str = include_str!("queries/list.graphql");
 const DETAIL: &str = include_str!("queries/detail.graphql");
 // Stop after 1,000 contexts. Keep the previous entry if the result is still incomplete.
 const MAX_PAGES: usize = 10;
+const SEARCH_LIMIT: usize = 100;
+const SUMMARY_BATCH: usize = 20;
 
 pub struct GitHubSource {
     http: Client,
@@ -39,6 +41,30 @@ impl GitHubSource {
             #[cfg(test)]
             endpoint: None,
         }
+    }
+
+    async fn list(
+        &self,
+        endpoint: &Url,
+        token: &SecretToken,
+    ) -> Result<(Vec<(Value, bool)>, bool), SourceError> {
+        let (list, errors) = self
+            .request::<List>(endpoint, token, LIST, "Search", json!({}))
+            .await?;
+        let truncated =
+            list.authored.nodes.len() >= SEARCH_LIMIT || list.requested.nodes.len() >= SEARCH_LIMIT;
+        let ids = search_ids(list, errors)?;
+        let mut summaries = Vec::new();
+        for batch in ids.chunks(SUMMARY_BATCH) {
+            let (data, errors) = self
+                .request::<Nodes<Value>>(endpoint, token, LIST, "Summaries", json!({"ids":batch}))
+                .await?;
+            if data.nodes.len() != batch.len() {
+                return Err(SourceError::Unavailable);
+            }
+            summaries.extend(node_results(data.nodes, errors, None)?);
+        }
+        Ok((summaries, truncated))
     }
 
     async fn detail_page(
@@ -106,6 +132,9 @@ impl PullRequest {
     }
 }
 
+/// Returns each readable node with a flag that is true when an error touched it. An error on a
+/// hidden `requestedReviewer` does not count. Only the search response sets `authored_len`: its two
+/// result lists are concatenated, authored pull requests first.
 fn node_results(
     nodes: Vec<Value>,
     errors: Vec<GraphError>,
@@ -193,21 +222,7 @@ impl PullRequestSource for GitHubSource {
         let endpoint = endpoints::graphql(account.host());
         #[cfg(test)]
         let endpoint = self.endpoint.clone().unwrap_or(endpoint);
-        let (list, errors) = self
-            .request::<List>(&endpoint, token, LIST, "Search", json!({}))
-            .await?;
-        let truncated = list.authored.nodes.len() >= 100 || list.requested.nodes.len() >= 100;
-        let ids = search_ids(list, errors)?;
-        let mut summaries = Vec::new();
-        for batch in ids.chunks(20) {
-            let (data, errors) = self
-                .request::<Nodes<Value>>(&endpoint, token, LIST, "Summaries", json!({"ids":batch}))
-                .await?;
-            if data.nodes.len() != batch.len() {
-                return Err(SourceError::Unavailable);
-            }
-            summaries.extend(node_results(data.nodes, errors, None)?);
-        }
+        let (summaries, truncated) = self.list(&endpoint, token).await?;
         let mut requests = Vec::new();
         for (node, failed) in summaries {
             let reference = match convert::reference(&node, account.host()) {

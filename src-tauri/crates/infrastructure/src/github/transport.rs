@@ -30,6 +30,10 @@ fn mentions_limit(message: &str) -> bool {
         || lower.contains("ratelimit")
 }
 
+fn mentions_secondary(message: &str) -> bool {
+    message.to_ascii_lowercase().contains("secondary")
+}
+
 fn limited(headers: &HeaderMap, secondary: bool) -> SourceError {
     let seconds = |name: &str| {
         headers
@@ -81,15 +85,12 @@ impl GitHubSource {
         if matches!(
             status,
             StatusCode::FORBIDDEN | StatusCode::TOO_MANY_REQUESTS
-        ) && (exhausted
-            || headers.contains_key("retry-after")
-            || mentions_limit(&String::from_utf8_lossy(&body)))
-        {
-            let secondary = !exhausted
-                && String::from_utf8_lossy(&body)
-                    .to_ascii_lowercase()
-                    .contains("secondary");
-            return Err(limited(&headers, secondary));
+        ) {
+            let message = String::from_utf8_lossy(&body);
+            if exhausted || headers.contains_key("retry-after") || mentions_limit(&message) {
+                let secondary = !exhausted && mentions_secondary(&message);
+                return Err(limited(&headers, secondary));
+            }
         }
         if !status.is_success() {
             return Err(SourceError::Unavailable);
@@ -100,17 +101,16 @@ impl GitHubSource {
         if let Some(cost) = cost {
             tracing::debug!(cost, "GitHub GraphQL query");
         }
-        if errors.iter().any(|e| {
-            exhausted
-                || matches!(e.kind.as_deref(), Some("RATE_LIMITED" | "RATE_LIMIT"))
-                || e.message.as_deref().is_some_and(mentions_limit)
-        }) {
+        if (!errors.is_empty() && exhausted)
+            || errors.iter().any(|e| {
+                matches!(e.kind.as_deref(), Some("RATE_LIMITED" | "RATE_LIMIT"))
+                    || e.message.as_deref().is_some_and(mentions_limit)
+            })
+        {
             let secondary = !exhausted
-                && errors.iter().any(|e| {
-                    e.message
-                        .as_ref()
-                        .is_some_and(|m| m.to_ascii_lowercase().contains("secondary"))
-                });
+                && errors
+                    .iter()
+                    .any(|e| e.message.as_deref().is_some_and(mentions_secondary));
             return Err(limited(&headers, secondary));
         }
         let data = serde_json::from_value(data.ok_or(SourceError::Unavailable)?)
