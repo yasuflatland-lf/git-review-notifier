@@ -42,10 +42,6 @@ fn classified(session: &Session) -> Vec<DisplayItem<'_>> {
 }
 
 pub fn panel_state(session: &Session, locale: &Locale) -> PanelState {
-    build_panel(session, locale, &classified(session))
-}
-
-fn build_panel(session: &Session, locale: &Locale, items: &[DisplayItem<'_>]) -> PanelState {
     let access = match &session.login {
         LoginState::Idle if session.account.is_some() => PanelAccess::LoggedIn,
         login => PanelAccess::Login(login.clone()),
@@ -53,7 +49,7 @@ fn build_panel(session: &Session, locale: &Locale, items: &[DisplayItem<'_>]) ->
     let (view, tree) = match (&session.account, &session.settings) {
         (Some(account), Some(settings)) => {
             let tree = display::build(&DisplayInput {
-                items,
+                items: &classified(session),
                 viewer: &Viewer::new(account.clone()),
                 bots: settings.known_bots(),
                 patterns: settings.patterns(),
@@ -80,10 +76,6 @@ fn build_panel(session: &Session, locale: &Locale, items: &[DisplayItem<'_>]) ->
 }
 
 pub fn tray_state(session: &Session) -> TrayState {
-    build_tray(session, &classified(session))
-}
-
-fn build_tray(session: &Session, items: &[DisplayItem<'_>]) -> TrayState {
     let muted = session.settings.as_ref().map(Settings::muted_repositories);
     let new_activity = session.tracked.as_ref().is_some_and(|tracked| {
         tracked.event_times().keys().any(|reference| {
@@ -92,7 +84,7 @@ fn build_tray(session: &Session, items: &[DisplayItem<'_>]) -> TrayState {
         })
     });
     TrayState {
-        badge: attention::count(items.iter().map(|item| &item.attention)),
+        badge: attention::count(classified(session).iter().map(|item| &item.attention)),
         new_activity,
         cannot_fetch: session.sync.failure.is_some() || session.account.is_none(),
     }
@@ -111,12 +103,11 @@ pub async fn current_locale(ports: &Ports, session: &Session) -> Locale {
 
 pub async fn publish(ports: &Ports, session: &Session) {
     let locale = current_locale(ports, session).await;
-    let items = classified(session);
     ports
         .screen_events
-        .panel_changed(&build_panel(session, &locale, &items))
+        .panel_changed(&panel_state(session, &locale))
         .await;
-    ports.tray.show(&build_tray(session, &items), &locale).await;
+    ports.tray.show(&tray_state(session), &locale).await;
 }
 
 async fn update_settings(ports: &Ports, session: &mut Session, change: impl FnOnce(&mut Settings)) {
@@ -224,6 +215,12 @@ mod tests {
             session,
             &Locale::new("en", &session.shipped_locales).unwrap(),
         )
+    }
+
+    fn first_row_shows_dot(session: &Session) -> bool {
+        let state = panel(session);
+        let first = &state.tree.sections()[0].entries()[0];
+        matches!(first, Entry::Row(row) if row.new_activity())
     }
 
     #[test]
@@ -340,11 +337,10 @@ mod tests {
         doubles.clock.set(now);
         let mut session = with_request("kai", true);
         session.query = SearchQuery::parse("retry");
-        let dot = |state: PanelState| matches!(&state.tree.sections()[0].entries()[0], Entry::Row(row) if row.new_activity());
-        assert!(dot(panel(&session)));
+        assert!(first_row_shows_dot(&session));
         record_panel_seen(&doubles.ports(), &mut session).await;
         assert!(session.query.is_empty());
-        assert!(!dot(panel(&session)));
+        assert!(!first_row_shows_dot(&session));
         assert!(!doubles.tray.calls.get()[0].0.new_activity);
         let saved = session.tracked.unwrap();
         assert_eq!(saved.panel_closed_at(), Some(now));
