@@ -20,10 +20,14 @@ impl<R: Runtime> TauriScreenEvents<R> {
 #[async_trait::async_trait]
 impl<R: Runtime> ScreenEvents for TauriScreenEvents<R> {
     async fn panel_changed(&self, state: &PanelState) {
-        let _ = self.0.emit("panel-state", PanelStateDto::from(state));
+        if let Err(error) = self.0.emit("panel-state", PanelStateDto::from(state)) {
+            tracing::warn!(%error, event = "panel-state", "Failed to emit screen event");
+        }
     }
     async fn settings_changed(&self, state: &SettingsState) {
-        let _ = self.0.emit("settings-state", SettingsStateDto::from(state));
+        if let Err(error) = self.0.emit("settings-state", SettingsStateDto::from(state)) {
+            tracing::warn!(%error, event = "settings-state", "Failed to emit screen event");
+        }
     }
 }
 

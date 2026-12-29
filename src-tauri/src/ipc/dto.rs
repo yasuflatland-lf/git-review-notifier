@@ -129,6 +129,7 @@ pub struct PanelStateDto {
     pub account: Option<AccountDto>,
     pub avatar_url: Option<String>,
     pub view: ViewDto,
+    /// The normalized query can differ from the text the viewer typed. The screen keeps its own input value.
     pub query: String,
     pub tree: DisplayTreeDto,
     pub sync: SyncStatusDto,
@@ -194,6 +195,7 @@ pub struct RowDto {
     pub new_activity: bool,
     pub muted: bool,
     pub url: String,
+    pub viewer_authored: bool,
     pub sequence: Option<SequenceDto>,
     pub actor_lines: Vec<ActorLineDto>,
     pub status_line: Option<StatusLineDto>,
@@ -343,6 +345,8 @@ pub struct PatternSlotDto {
 pub struct PreviewGroupDto {
     pub key: String,
     pub label: String,
+    pub count: usize,
+    pub repository: Option<RepositoryNameDto>,
     pub members: Vec<RowDto>,
 }
 

@@ -219,6 +219,7 @@ impl From<&Row> for RowDto {
             new_activity: value.new_activity(),
             muted: value.muted(),
             url: value.target().as_str().into(),
+            viewer_authored: value.viewer_authored(),
             sequence: value.sequence().as_ref().map(Into::into),
             actor_lines: value.actor_lines().iter().map(Into::into).collect(),
             status_line: value.status_line().map(Into::into),
@@ -383,10 +384,10 @@ impl From<&LoginState> for LoginStateDto {
     fn from(value: &LoginState) -> Self {
         match value {
             LoginState::Idle => Self::Idle,
-            LoginState::ShowingCode(device) => Self::ShowingCode {
-                user_code: device.user_code.clone(),
-                verification_url: device.verification.as_str().into(),
-                expires_at: device.expires_at.millis(),
+            LoginState::ShowingCode(code) => Self::ShowingCode {
+                user_code: code.user_code.clone(),
+                verification_url: code.verification.as_str().into(),
+                expires_at: code.expires_at.millis(),
             },
             LoginState::Failed(failure) => Self::Failed {
                 failure: failure.into(),

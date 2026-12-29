@@ -25,6 +25,7 @@ function row(repository: RepositoryNameDto, number: number, title: string): RowD
     emphasis: "normal",
     newActivity: false,
     muted: false,
+    viewerAuthored: [1412, 1398, 882, 1410].includes(number),
     url: `https://github.com/acme/${repository.name}/pull/${number}`,
     sequence: null,
     actorLines: [],
@@ -37,7 +38,7 @@ function single(row: RowDto): EntryDto {
 }
 
 function short(row: RowDto): RowDto {
-  return { ...row, reference: marked(`#${row.pullRequest.number}`) };
+  return { ...row, muted: false, reference: marked(`#${row.pullRequest.number}`) };
 }
 
 function group(
