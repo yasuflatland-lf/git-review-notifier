@@ -17,6 +17,12 @@ sources:
   - id: notify-rust
     resource: https://docs.rs/notify-rust/latest/notify_rust/
     title: notify-rust crate
+  - id: notify-rust-source
+    resource: https://docs.rs/crate/notify-rust/4.19.1/source/src/
+    title: notify-rust 4.19.1 source code
+  - id: notification-test
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/pull/60
+    title: Notification test on macOS 27.2.1 while implementing issue 21
   - id: tauri-positioner
     resource: https://v2.tauri.app/plugin/positioner/
     title: Tauri v2, Positioner plugin
@@ -37,7 +43,7 @@ sources:
     title: Tauri v2, GitHub pipeline
 ---
 
-This document records the OS and Tauri constraints that shape screen behavior, as far as official documentation confirms them. The pages were read on 2026-12-29. Where a page was silent, the table says "not stated". [Open questions](../product/open-questions.md) collects what still needs confirming.
+This document records the OS and Tauri constraints that shape screen behavior, as far as official documentation, library source, or a test on a machine confirms them. The documentation pages were read on 2026-12-29. Where a page was silent, the table says "not stated". [Open questions](../product/open-questions.md) collects what still needs confirming.
 
 # Tray icon
 
@@ -65,7 +71,32 @@ Tauri's positioner plugin can place a window relative to the tray icon. To use t
 | Display on Windows | Works correctly only for an installed app. During development a different name and icon appear.[^tauri-notification] |
 | Click detection in another library, notify-rust | Its platform table marks waiting for an action as supported on Linux, macOS, and Windows. Defining an action is supported on Linux, limited on macOS depending on the backend, and unmarked for Windows.[^notify-rust] |
 
-Opening a target from a notification click will probably need a library other than the official plugin. Whether it works has to be tried on each OS. The notifier port in [Layers](layers.md) hides which library is used.
+The notifier adapter uses notify-rust. The notifier port in [Layers](layers.md) hides which library is used.
+
+## macOS
+
+| Item | notify-rust 4.19.1 source only[^notify-rust-source] |
+|---|---|
+| Click | The library uses `NSUserNotificationCenter` through `mac-notification-sys` and can wait for a click on the notification body. |
+| Image | The image appears on the right of the banner. It cannot replace the app icon. |
+
+Only macOS 27.2.1 was tested. Notification Center accepted notifications with all four icon kinds from a development build posting as `com.apple.Terminal`. Terminal lacked permission to send notifications, so macOS asked for permission instead of showing a banner. Banner appearance, the notification image and click delivery were not observed.[^notification-test]
+
+## Windows
+
+| Item | notify-rust 4.19.1 source only[^notify-rust-source] |
+|---|---|
+| Click | The library reports toast activation while it waits. It stops waiting when the toast is dismissed or times out. |
+| Image | The library places the image below the toast text, not in the app icon position. The placement comes from its toast backend, the `tauri-winrt-notification` 0.8.1 source. |
+| Identity | An installed app passes its app identifier. A development build uses the library's default identity. |
+
+## Linux (XDG)
+
+| Item | notify-rust 4.19.1 source only[^notify-rust-source] |
+|---|---|
+| Click | The library reports a click on the notification body only if the notification has a `default` action. |
+| Image | The library passes the notification image in the `image-path` hint. The app also sets the app icon to the executable name as a fallback for servers that ignore `image-path`. |
+| Body | The library sends the body to the server unchanged. When the server reports the `body-markup` capability, the app escapes `&`, `<` and `>` in the body. |
 
 # Other capabilities
 
@@ -82,6 +113,8 @@ The permission for opening URLs is limited to https URLs on the account's host.
 [^tauri-tray-api]: tauri crate, TrayIcon
 [^tauri-notification]: Tauri v2, Notifications plugin
 [^notify-rust]: notify-rust crate
+[^notify-rust-source]: notify-rust 4.19.1 source code
+[^notification-test]: Notification test on macOS 27.2.1 while implementing issue 21
 [^tauri-positioner]: Tauri v2, Positioner plugin
 [^tauri-global-shortcut]: Tauri v2, Global Shortcut plugin
 [^tauri-autostart]: Tauri v2, Autostart plugin
