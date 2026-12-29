@@ -15,7 +15,6 @@ pub mod open_target;
 pub mod panel_seen;
 pub mod ports;
 pub mod preview_pattern;
-mod publish_panel;
 pub mod session;
 pub mod settings;
 pub mod sync;

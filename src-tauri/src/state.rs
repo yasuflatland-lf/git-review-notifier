@@ -158,7 +158,6 @@ impl AppState {
         if let Some(settings) = &session.settings {
             self.apply_settings(settings).await;
         }
-        build_display::publish(&self.ports, session).await;
         self.publish_settings(session).await;
         self.trigger(Trigger::Refresh);
     }

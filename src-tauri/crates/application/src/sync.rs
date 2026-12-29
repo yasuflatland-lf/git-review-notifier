@@ -21,6 +21,13 @@ pub async fn sync(ports: &Ports, session: &mut Session) -> SyncOutcome {
     let Some(account) = session.account.clone() else {
         return SyncOutcome::Failed(SyncFailure::LoginRevoked);
     };
+    if session
+        .tracked
+        .as_ref()
+        .is_some_and(|tracked| tracked.account() != &account)
+    {
+        session.tracked = None;
+    }
     let previous = session
         .tracked
         .as_ref()
@@ -33,13 +40,7 @@ pub async fn sync(ports: &Ports, session: &mut Session) -> SyncOutcome {
     publish(ports, session).await;
 
     let outcome = match fetch(ports, &account, previous).await {
-        Ok(fetched)
-            if fetched.snapshot.viewer().account() != &account
-                || session
-                    .tracked
-                    .as_ref()
-                    .is_some_and(|t| t.account() != &account) =>
-        {
+        Ok(fetched) if fetched.snapshot.viewer().account() != &account => {
             SyncOutcome::Failed(SyncFailure::GitHubFailing)
         }
         Ok(fetched) => {
@@ -78,14 +79,8 @@ async fn fetch(
 async fn apply(ports: &Ports, session: &mut Session, account: Account, fetched: Fetched) {
     let now = ports.clock.now();
     let snapshot = fetched.snapshot;
-    let mut defaults;
-    let settings = match &mut session.settings {
-        Some(settings) => settings,
-        None => {
-            defaults = Settings::default_for(account.clone());
-            &mut defaults
-        }
-    };
+    let mut defaults = Settings::default_for(account.clone());
+    let settings = session.settings.as_mut().unwrap_or(&mut defaults);
     let tracked = session.tracked.as_ref();
     let current: Vec<_> = snapshot
         .pull_requests()
@@ -94,26 +89,22 @@ async fn apply(ports: &Ports, session: &mut Session, account: Account, fetched: 
             let readiness = merge_readiness::evaluate(
                 pr.merge_inputs(),
                 pr.draft(),
-                tracked.and_then(|old| old.readiness().get(reference)),
+                tracked.and_then(|tracked| tracked.readiness().get(reference)),
             );
             classify(pr, &snapshot, settings, readiness)
         })
         .collect();
     let added_bot = record_bots(&snapshot, settings);
 
-    let old = tracked.and_then(TrackedPullRequests::snapshot);
-    let mut previous = Vec::new();
-    if let (Some(tracked), Some(old)) = (tracked, old) {
-        for (reference, pr) in old.pull_requests() {
-            if let Some(readiness) = tracked.readiness().get(reference) {
-                previous.push(classify(pr, old, settings, readiness.clone()));
-            }
-        }
-    }
+    let previous_snapshot = tracked.and_then(TrackedPullRequests::snapshot);
+    let previous = tracked
+        .zip(previous_snapshot)
+        .map(|(tracked, snapshot)| classify_previous(tracked, snapshot, settings))
+        .unwrap_or_default();
     let activity = activity::derive(
-        old.map(|old| Previous {
+        previous_snapshot.map(|snapshot| Previous {
             items: &previous,
-            fetched_at: old.fetched_at(),
+            fetched_at: snapshot.fetched_at(),
         }),
         &current,
         snapshot.viewer(),
@@ -121,11 +112,7 @@ async fn apply(ports: &Ports, session: &mut Session, account: Account, fetched: 
         settings.muted_repositories(),
         now,
     );
-    let notifications = notifications(&snapshot, settings, &activity);
-    let readiness = current
-        .into_iter()
-        .map(|item| (item.pull_request.reference().clone(), item.readiness))
-        .collect();
+    let notifications = batch_notifications(&snapshot, settings, &activity);
     if !notifications.is_empty() {
         let locale = current_locale(ports, session).await;
         for notification in notifications {
@@ -136,9 +123,13 @@ async fn apply(ports: &Ports, session: &mut Session, account: Account, fetched: 
     let tracked = session
         .tracked
         .get_or_insert_with(|| TrackedPullRequests::new(account));
+    let readiness = current
+        .into_iter()
+        .map(|item| (item.pull_request.reference().clone(), item.readiness))
+        .collect();
     tracked
         .record_sync(snapshot, readiness, activity.event_times)
-        .expect("sync verified the viewer and tracking account");
+        .expect("snapshot and tracking both match the session account");
     session.truncated = fetched.truncated;
     if let Err(error) = ports.snapshot_store.save(tracked).await {
         eprintln!("save tracked pull requests: {error}");
@@ -153,7 +144,7 @@ async fn apply(ports: &Ports, session: &mut Session, account: Account, fetched: 
     session.sync.failure = None;
 }
 
-fn notifications(
+fn batch_notifications(
     snapshot: &Snapshot,
     settings: &Settings,
     activity: &activity::Derivation,
@@ -172,6 +163,21 @@ fn notifications(
         settings.muted_repositories(),
         &groups,
     )
+}
+
+fn classify_previous<'a>(
+    tracked: &TrackedPullRequests,
+    snapshot: &'a Snapshot,
+    settings: &Settings,
+) -> Vec<Evaluated<'a>> {
+    snapshot
+        .pull_requests()
+        .iter()
+        .filter_map(|(reference, pr)| {
+            let readiness = tracked.readiness().get(reference)?;
+            Some(classify(pr, snapshot, settings, readiness.clone()))
+        })
+        .collect()
 }
 
 fn classify<'a>(

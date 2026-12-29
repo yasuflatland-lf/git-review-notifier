@@ -1,6 +1,5 @@
 use crate::state::AppState;
 use grn_application::{
-    build_display,
     credentials::SecretToken,
     login::{self, LoginStep},
     session::{LoginFailure, LoginState},
@@ -48,7 +47,6 @@ impl AppState {
         let mut session = self.session.lock().await;
         self.login_attempt.send_replace(());
         login::cancel_login(&self.ports, &mut session).await;
-        build_display::publish(&self.ports, &session).await;
     }
 
     pub async fn login_with_token(&self, token: SecretToken) -> Result<(), LoginFailure> {

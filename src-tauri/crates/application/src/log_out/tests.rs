@@ -6,9 +6,10 @@ use crate::{
         CredentialStoreCall, Doubles, ScreenEventsCall, SettingsStoreCall, SnapshotStoreCall,
         fixtures::account,
     },
-    view_state::PanelAccess,
+    view_state::{PanelAccess, TrayState},
 };
 use grn_domain::{
+    attention::BadgeCount,
     language::{Locale, ShippedLocales},
     settings::Settings,
     tracking::TrackedPullRequests,
