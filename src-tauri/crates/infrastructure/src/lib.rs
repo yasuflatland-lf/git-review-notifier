@@ -3,7 +3,10 @@
 #[macro_use]
 mod stored_enum;
 mod account_file;
+pub mod auth;
 pub mod credential_store;
+pub mod github;
+pub mod messages;
 pub mod settings_store;
 pub mod snapshot_store;
 

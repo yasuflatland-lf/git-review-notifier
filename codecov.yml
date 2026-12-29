@@ -9,3 +9,4 @@ flags:
 # Explain each exclusion in a comment next to its path.
 ignore:
   - src-tauri/crates/infrastructure/src/credential_store.rs # The OS credential store requires an interactive keychain.
+  - src/ipc/generated/ # ts-rs generates type declarations with no runtime code.

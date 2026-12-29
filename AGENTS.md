@@ -47,4 +47,4 @@ Details: `docs/engineering/spec-management.md`.
 ## About this file
 
 Keep it within 50 lines. Rule text belongs under `docs/`; this file points to it.
-At the root, run `pnpm install`, `pnpm check`, `pnpm typecheck`, `pnpm test`, `pnpm test:coverage`, and `pnpm build`. Run `pnpm dev` for the screens or `pnpm tauri dev` for the app. In `src-tauri/`, run `cargo fmt --check`, `cargo check --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace`.
+At the root, run `pnpm install`, `pnpm check`, `pnpm typecheck`, `pnpm test`, `pnpm test:coverage`, and `pnpm build`. Run `pnpm dev` for the screens, `pnpm dev:mock` for sample data, or `pnpm tauri dev` for the app. In `src-tauri/`, run `cargo fmt --check`, `cargo check --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace`.

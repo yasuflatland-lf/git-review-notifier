@@ -14,7 +14,7 @@ use grn_domain::{
     },
     open_target::OpenTarget,
     pull_request::{
-        CheckRollup, Comment, CommentId, ConflictState, MergeInputs, MergeState,
+        CheckRollup, Comment, CommentId, ConflictState, DiscussionCounts, MergeInputs, MergeState,
         PullRequestSnapshot, ReviewDecision, ReviewId, ReviewOpinion, ReviewVerdict, Snapshot,
     },
     settings::{CollapseKey, Modifier, Settings, Shortcut, View},
@@ -173,6 +173,7 @@ fn tracked(account: &Account) -> TrackedPullRequests {
                         ),
                     ],
                 )
+                .with_discussion_counts(DiscussionCounts::new(7, 2))
                 .with_comments(vec![comment("thread", 14)], vec![comment("top", 15)])
                 .with_latest_viewer_push(Some(Timestamp::new(16)))
                 .with_seen_ids(
