@@ -3,7 +3,7 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T11:20:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T12:08:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -97,7 +97,7 @@ A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` c
 | Review requests | `Actor`, number of pull requests and scope (a group in a repository, one repository, or a number of repositories) |
 | Absence summary | Number of events |
 
-`OpenTarget` checks the host so that the app never opens an arbitrary URL found in fetched data. A failed check whose result page is on another host, such as an external CI service, gets the pull request's checks tab on GitHub as its `OpenTarget`.
+`OpenTarget` checks the host so that the app never opens an arbitrary URL found in fetched data. An open target cannot include a user name, a password, or a port other than the default (designer's call). A failed check whose result page is on another host, such as an external CI service, gets the pull request's checks tab on GitHub as its `OpenTarget`.
 
 # Points in time
 

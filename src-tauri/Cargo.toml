@@ -8,6 +8,8 @@ edition = "2024"
 publish = false
 
 [workspace.dependencies]
+thiserror = "2.0.24"
+url = "2.5.9"
 grn-domain = { path = "crates/domain" }
 grn-application = { path = "crates/application" }
 grn-infrastructure = { path = "crates/infrastructure" }
