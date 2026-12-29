@@ -88,6 +88,11 @@ fn categories_and_counting() {
         MergeReadiness::Waiting(WaitReasons::new(vec![WaitReason::ChecksRunning]).unwrap());
     let bots = KnownBots::new(vec![(login("off[bot]"), false), (login("on[bot]"), true)]).unwrap();
     let muted = MutedRepositories::new(vec![(host(), repository())]).unwrap();
+    let elsewhere = MutedRepositories::new(vec![(
+        host(),
+        RepositoryName::new("org".into(), "other".into()).unwrap(),
+    )])
+    .unwrap();
     let normal = MutedRepositories::default();
     let approved = || mine().with_reviews(vec![], vec![opinion("a", 1, Approve)]);
     let thread = |name| mine().with_comments(vec![comment(name, 2)], vec![]);
@@ -152,6 +157,13 @@ fn categories_and_counting() {
         ),
         ("changes requested", changes("a"), &ready, &normal, respond),
         (
+            "top-level reply keeps change request",
+            changes("a").with_comments(vec![], vec![comment("me", 3)]),
+            &ready,
+            &normal,
+            respond,
+        ),
+        (
             "changes at push",
             changes("a").with_latest_viewer_push(pushed),
             &ready,
@@ -180,6 +192,13 @@ fn categories_and_counting() {
         (
             "approved ready",
             approved(),
+            &ready,
+            &normal,
+            Some((Approved, true)),
+        ),
+        (
+            "approval survives a later push",
+            approved().with_latest_viewer_push(pushed),
             &ready,
             &normal,
             Some((Approved, true)),
@@ -220,6 +239,13 @@ fn categories_and_counting() {
             Some((TeamRequest, false)),
         ),
         (
+            "own draft",
+            request("me", true).with_comments(vec![comment("a", 2)], vec![]),
+            &ready,
+            &normal,
+            respond,
+        ),
+        (
             "draft by bot",
             request("off[bot]", true).with_reviews(vec![Me], vec![]),
             &waiting,
@@ -227,6 +253,27 @@ fn categories_and_counting() {
             Some((Review, true)),
         ),
         ("muted", thread("a"), &ready, &muted, Some((Respond, false))),
+        (
+            "other repository muted",
+            thread("a"),
+            &ready,
+            &elsewhere,
+            respond,
+        ),
+        (
+            "muted review",
+            request("a", false).with_reviews(vec![Me], vec![]),
+            &ready,
+            &muted,
+            Some((Review, false)),
+        ),
+        (
+            "muted approved",
+            approved(),
+            &ready,
+            &muted,
+            Some((Approved, false)),
+        ),
         ("unknown bot", thread("new[bot]"), &ready, &normal, None),
         ("bot off", thread("off[bot]"), &ready, &normal, None),
         ("bot on", thread("on[bot]"), &ready, &normal, respond),
@@ -314,9 +361,11 @@ fn badge_counts_each_counted_request_once() {
     let rows = [
         Attention::new(Respond, true, false).unwrap(),
         Attention::new(Respond, true, false).unwrap(),
+        Attention::new(Review, true, false).unwrap(),
+        Attention::new(Approved, true, false).unwrap(),
         Attention::new(Approved, false, false).unwrap(),
         Attention::new(Review, false, true).unwrap(),
         Attention::new(TeamRequest, false, false).unwrap(),
     ];
-    assert_eq!(count(&rows).count(), 2);
+    assert_eq!(count(&rows).count(), 4);
 }
