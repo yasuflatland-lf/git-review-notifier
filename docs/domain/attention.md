@@ -3,7 +3,7 @@ type: Domain Rule
 title: Attention rules
 description: Rules that place a pull request in a category and decide whether it is counted.
 tags: [domain, attention, badge]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T11:20:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T12:15:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -36,6 +36,8 @@ The viewer's pull request has unanswered activity when any of these holds.
 1. An unresolved review thread ends with a comment from another human, and that comment is newer than the viewer's latest push.
 2. A top-level comment from another human is newer than both the viewer's latest comment and the viewer's latest push.
 3. A review requesting changes is newer than the viewer's latest push.
+
+Condition 2 uses the viewer's latest top-level comment because a reply in a review thread answers only that thread (designer's call).
 
 Under this definition, replying in the thread or pushing a fix clears the activity. A push counts as an answer to every thread. If each fixed comment also needed a reply, the count would stay up longer than the work does.
 
