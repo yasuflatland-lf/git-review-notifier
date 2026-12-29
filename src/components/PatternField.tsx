@@ -1,10 +1,11 @@
-import { type ReactNode, type SyntheticEvent, useId, useRef } from "react";
+import { type ReactNode, type Ref, type SyntheticEvent, useId, useRef } from "react";
 import { type MessageKey, useT } from "@/i18n";
 import type { PatternSlotDto } from "@/ipc/generated/PatternSlotDto";
 import type { Utf16RangeDto } from "@/ipc/generated/Utf16RangeDto";
 import { Input } from "./ui/input";
 
 type Props = {
+  ref?: Ref<HTMLInputElement>;
   source: string;
   slots: PatternSlotDto[];
   errorKey: MessageKey | null;
@@ -34,7 +35,7 @@ export function tintRanges(
   return parts;
 }
 
-export function PatternField({ source, slots, errorKey, onChange }: Props) {
+export function PatternField({ ref, source, slots, errorKey, onChange }: Props) {
   const t = useT();
   const error = useId();
   const mirror = useRef<HTMLDivElement>(null);
@@ -55,8 +56,12 @@ export function PatternField({ source, slots, errorKey, onChange }: Props) {
             slots.map((slot) => slot.range),
             "bg-pattern-slot-bg",
           )}
+          <span className="inline-block w-2" />
         </div>
         <Input
+          ref={ref}
+          spellCheck={false}
+          autoComplete="off"
           aria-label={t("settings.grouping.selected")}
           aria-invalid={errorKey !== null}
           aria-describedby={errorKey ? error : undefined}

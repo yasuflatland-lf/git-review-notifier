@@ -3,7 +3,7 @@ type: UI Spec
 title: Visual style
 description: The spacing scale, type scale, proportions, and emphasis levels that every screen uses.
 tags: [ui, design-tokens, spacing, typography]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T12:10:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:30:00Z" }
 sources:
   - id: issue-7
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/7
@@ -128,7 +128,9 @@ The window title is 13px semibold in secondary text. It is quieter than the page
 
 A selected element is filled with the accent color, has a 1px inner ring, and draws its text in white. The pointer moves the selection as it does in a native menu, so hovering and keyboard selection look the same. When an actor line or a status line inside a row is selected, the line takes the accent fill and its row takes a faint fill.
 
-The panel surface is translucent with the background blurred where the OS supports it, and solid elsewhere. Light and dark appearance follow the OS.
+Pressed default and ghost buttons use a 16% black fill in light appearance and a 30% white fill in dark appearance (designer's call). The default button keeps its border, and the ghost button uses the default button's text color. A pressed primary button has a 30% white inner ring.
+
+The base layer paints no background, and each window root paints its own surface. The panel surface is translucent with the background blurred where the OS supports it, and solid elsewhere. Light and dark appearance follow the OS.
 
 # Reference mock
 

@@ -20,12 +20,20 @@ fn signature(catalog: &Value) -> Result<BTreeMap<&str, BTreeSet<&str>>, String> 
             if !forms.contains_key("other") {
                 return Err(format!("{key} lacks other"));
             }
-            forms.values().collect::<Vec<_>>()
+            forms
+                .iter()
+                .map(|(category, form)| (category.as_str(), form))
+                .collect::<Vec<_>>()
         } else {
-            vec![message]
+            vec![("other", message)]
         };
         let mut slots = BTreeSet::new();
-        for form in forms {
+        let mut by_form = Vec::new();
+        for (category, form) in forms {
+            if !matches!(category, "zero" | "one" | "two" | "few" | "many" | "other") {
+                return Err(format!("{key} has unknown plural category {category}"));
+            }
+            let mut names = BTreeSet::new();
             let text = form
                 .as_str()
                 .ok_or_else(|| format!("{key} needs a string"))?;
@@ -33,7 +41,16 @@ fn signature(catalog: &Value) -> Result<BTreeMap<&str, BTreeSet<&str>>, String> 
                 let (name, _) = tail
                     .split_once('}')
                     .ok_or_else(|| format!("unclosed slot in {key}"))?;
-                slots.insert(name);
+                names.insert(name);
+            }
+            slots.extend(names.iter().copied());
+            by_form.push((category, names));
+        }
+        for (category, names) in by_form {
+            for &slot in slots.difference(&names) {
+                if category == "other" || slot != "count" {
+                    return Err(format!("{key}.{category} lacks {{{slot}}}"));
+                }
             }
         }
         keys.insert(key.as_str(), slots);
@@ -55,7 +72,7 @@ fn check_catalog(reference: &Value, catalog: &Value) -> Result<(), String> {
 #[test]
 fn catalogs_have_matching_keys_and_placeholders() {
     let messages = Messages::load();
-    let english = messages.catalogs.iter().find(|c| c.tag == "en").unwrap();
+    let english = messages.catalog("en").unwrap();
     for catalog in &messages.catalogs {
         check_catalog(&english.messages, &catalog.messages)
             .unwrap_or_else(|error| panic!("{}: {error}", catalog.tag));
@@ -63,12 +80,16 @@ fn catalogs_have_matching_keys_and_placeholders() {
 }
 
 #[test]
-fn detects_broken_catalogs_and_compares_the_union_of_forms() {
-    let reference = json!({"key":{"one":"{actor}","other":"{count}"}});
+fn requires_all_slots_in_other_and_all_but_count_in_remaining_forms() {
+    let reference = json!({"key":{"one":"{actor}","other":"{actor} {count}"}});
     check_catalog(&reference, &json!({"key":"{actor} {count}"})).unwrap();
     for broken in [
         json!({"different":"{actor} {count}"}),
         json!({"key":{"one":"{actor} {count}"}}),
+        json!({"key":{"one":"{actor} {count}","other":"{actor}"}}),
+        json!({"key":{"one":"{actor}","other":"{count}"}}),
+        json!({"key":{"one":"{count}","other":"{actor} {count}"}}),
+        json!({"key":{"oen":"{actor}","other":"{actor} {count}"}}),
         json!({"key":"{count}"}),
     ] {
         assert!(check_catalog(&reference, &broken).is_err());
@@ -90,6 +111,7 @@ fn embedded_catalogs_match_index_and_disk() {
         .iter()
         .map(|entry| entry["tag"].as_str().unwrap())
         .collect();
+    assert!(tags.is_sorted(), "locales/index.json must be in tag order");
     assert_eq!(Messages::load().shipped().tags(), tags);
     let mut files: Vec<_> = fs::read_dir(&dir)
         .unwrap()
@@ -111,7 +133,7 @@ fn selects_plural_forms_and_substitutes_once() {
     let messages = Messages::load();
     let en = Locale::new("en", &messages.shipped()).unwrap();
     let ja = Locale::new("ja", &messages.shipped()).unwrap();
-    let japanese = messages.catalogs.iter().find(|c| c.tag == "ja").unwrap();
+    let japanese = messages.catalog("ja").unwrap();
     let tooltip = "tray.tooltip";
     assert_eq!(
         messages.text(&ja, tooltip, &[("count", Number(1))]),

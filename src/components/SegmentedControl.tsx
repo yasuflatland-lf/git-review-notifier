@@ -18,7 +18,7 @@ export function SegmentedControl<T>({ options, value, onChange }: Props<T>) {
         {options.map(({ label }, index) => {
           const id = String(index);
           return (
-            <TabsTrigger key={id} value={id}>
+            <TabsTrigger key={id} value={id} aria-controls={undefined}>
               {label}
             </TabsTrigger>
           );

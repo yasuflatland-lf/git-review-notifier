@@ -22,9 +22,18 @@ test("shows sync independently from the last update and changes copy at one minu
   rerender(<PanelFooter {...props} lastUpdate={0} />);
   screen.getByText("Updated 1m ago");
 });
+test("a failed fetch shows local 24-hour time until updates resume", () => {
+  const lastUpdate = new Date(2026, 11, 30, 12, 4).getTime();
+  const times = { lastUpdate, now: lastUpdate + 60_000 };
+  const { rerender } = render(<PanelFooter {...props} {...times} failureLocale="en" />);
+  screen.getByText("Last updated 12:04");
+  rerender(<PanelFooter {...props} {...times} />);
+  screen.getByText("Updated 1m ago");
+});
 test("both shortcuts are shown and actions are keyboard accessible", async () => {
   const user = userEvent.setup();
   render(<PanelFooter {...props} lastUpdate={null} />);
+  expect(screen.getByRole("contentinfo").classList.contains("flex-wrap")).toBe(true);
   for (const shortcut of Object.values(props.shortcuts)) {
     const label = screen.getByText(shortcut);
     expect(label.classList.contains("font-sans")).toBe(true);
