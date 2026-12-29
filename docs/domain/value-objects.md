@@ -3,7 +3,7 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:20:47Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:40:16Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -147,7 +147,7 @@ Group and order returns a `DisplayTree` for the [Panel](../ui/panel.md).
 | `Section` | `SectionKey`, count, muted flag, whether it is collapsed and ordered entries |
 | `SectionKey` | An `AttentionCategory` or a `RepositoryName` |
 | `Entry` | A `Row` or a `Group` |
-| `Group` | `GroupKey`, count, the repository name when all rows share one, whether it is collapsed and its rows |
+| `Group` | `GroupKey`, count, an optional shared `RepositoryName`, whether it is collapsed and its rows. The repository name is set only in the "For you" view when all members share one. |
 | `Row` | `PullRequestRef`, reference text as `MarkedText` (`#number` preceded by the repository name only in the "For you" view), title as `MarkedText`, `Sequence` when present, `Emphasis`, new-activity flag, muted flag, whether the viewer is the author, `OpenTarget`, actor lines and a status line when approved |
 | `ActorLine` | One `Actor` or every approver on an approval line, each with its name as `MarkedText`, `Action`, the review request target when there is one, the number of unanswered comments and an excerpt for a reply, `Timestamp`, `OpenTarget` |
 | `StatusLine` | `MergeReadiness` and the `OpenTarget` for the status |
