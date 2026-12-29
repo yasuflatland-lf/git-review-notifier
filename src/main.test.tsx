@@ -5,7 +5,10 @@ import html from "../index.html?raw";
 
 vi.mock("react-dom/client", { spy: true });
 
+const originalUrl = location.href;
+
 afterEach(() => {
+  history.replaceState(null, "", originalUrl);
   vi.clearAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
@@ -35,16 +38,16 @@ test("startup mounts the panel in index.html", async () => {
   act(() => root.unmount());
 });
 
-test("the settings window opens the page named in the URL", async () => {
-  const url = window.location.href;
-  try {
-    window.history.replaceState(null, "", "?window=settings&page=account");
-    const root = await mount();
-    expect(screen.getByRole("heading", { name: "Account" })).toBeTruthy();
-    act(() => root.unmount());
-  } finally {
-    window.history.replaceState(null, "", url);
-  }
+test.each([
+  ["?window=settings&page=account", "Account"],
+  ["?window=settings", "Grouping"],
+  ["?window=settings&page=general", "General"],
+  ["?window=settings&page=unknown", "Grouping"],
+])("startup opens %s on %s", async (query, name) => {
+  history.replaceState(null, "", query);
+  const root = await mount();
+  await screen.findByRole("heading", { name });
+  act(() => root.unmount());
 });
 
 test("startup fails when index.html has no root", async () => {

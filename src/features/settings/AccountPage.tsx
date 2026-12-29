@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Avatar } from "@/components/Avatar";
 import { Button } from "@/components/Button";
 import { SettingsPage } from "@/components/SettingsPage";
 import { useT } from "@/i18n";
@@ -7,10 +8,9 @@ import { Card } from "./Card";
 import { observe } from "./observe";
 import type { PageProps } from "./pages";
 
-function Avatar({ login }: { login: string }) {
+function useAvatarUrl() {
   const client = useIpc();
   const [url, setUrl] = useState<string | null>(null);
-  const [failed, setFailed] = useState<string>();
   useEffect(
     () =>
       observe(
@@ -21,30 +21,20 @@ function Avatar({ login }: { login: string }) {
     [client],
   );
 
-  return (
-    <span
-      aria-hidden
-      className="grid size-34 shrink-0 place-items-center overflow-hidden rounded-full bg-avatar-bg text-15 text-avatar-text"
-    >
-      {url && url !== failed ? (
-        <img src={url} alt="" className="size-full object-cover" onError={() => setFailed(url)} />
-      ) : (
-        login.charAt(0).toUpperCase()
-      )}
-    </span>
-  );
+  return url;
 }
 
 export function AccountPage({ state }: PageProps) {
   const client = useIpc();
   const t = useT();
+  const avatarUrl = useAvatarUrl();
   const { login, host } = state.account;
   const privateIncluded = state.scope === "privateIncluded";
   return (
     <SettingsPage title={t("settings.page.account")}>
       <Card>
         <div className="flex min-h-55 items-center gap-13 px-13 py-5">
-          <Avatar login={login} />
+          <Avatar url={avatarUrl} login={login} />
           <div className="min-w-1 flex-1">
             <div className="truncate text-15 font-semibold">{login}</div>
             <div className="truncate text-11 text-row-secondary-text">{host}</div>
