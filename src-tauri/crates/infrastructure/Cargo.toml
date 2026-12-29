@@ -1,0 +1,9 @@
+[package]
+name = "grn-infrastructure"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+grn-domain.workspace = true
+grn-application.workspace = true

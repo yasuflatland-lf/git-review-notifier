@@ -1,7 +1,7 @@
 # git-review-notifier
 
 A desktop tray app for macOS, Windows, and Linux that tells a GitHub user which pull requests need their action next.
-Tauri v2 with Rust; the screens are TypeScript. The repository holds the specification only. No code exists yet.
+Tauri v2 with Rust; the screens are TypeScript. The repository holds the specification and the scaffold, with no feature code yet.
 
 ## Language
 
@@ -47,4 +47,4 @@ Details: `docs/engineering/spec-management.md`.
 ## About this file
 
 Keep it within 50 lines. Rule text belongs under `docs/`; this file points to it.
-Add the build, lint, and test commands here once the project is scaffolded.
+At the root, run `pnpm install`, `pnpm check`, `pnpm typecheck`, `pnpm test`, `pnpm test:coverage`, and `pnpm build`. Run `pnpm dev` for the screens or `pnpm tauri dev` for the app. In `src-tauri/`, run `cargo fmt --check`, `cargo check --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace`.
