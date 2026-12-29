@@ -6,6 +6,7 @@ pub mod errors;
 pub mod fetched;
 pub mod ports;
 pub mod session;
+pub mod sync_schedule;
 pub mod view_state;
 
 #[cfg(any(test, feature = "test-support"))]
