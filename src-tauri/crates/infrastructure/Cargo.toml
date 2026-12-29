@@ -9,12 +9,14 @@ grn-domain.workspace = true
 grn-application.workspace = true
 async-trait.workspace = true
 keyring.workspace = true
+notify-rust.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+tauri.workspace = true
 tempfile.workspace = true
 time.workspace = true
-tokio = { workspace = true, features = ["rt"] }
+tokio = { workspace = true, features = ["rt", "sync"] }
 tracing.workspace = true
 url.workspace = true
 intl_pluralrules.workspace = true

@@ -7,6 +7,7 @@ pub mod auth;
 pub mod credential_store;
 pub mod github;
 pub mod messages;
+pub mod notifier;
 pub mod settings_store;
 pub mod snapshot_store;
 
