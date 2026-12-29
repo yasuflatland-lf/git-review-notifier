@@ -219,6 +219,7 @@ impl From<&Row> for RowDto {
             new_activity: value.new_activity(),
             muted: value.muted(),
             url: value.target().as_str().into(),
+            viewer_authored: value.viewer_authored(),
             sequence: value.sequence().as_ref().map(Into::into),
             actor_lines: value.actor_lines().iter().map(Into::into).collect(),
             status_line: value.status_line().map(Into::into),
@@ -237,14 +238,16 @@ impl From<&Sequence> for SequenceDto {
 
 impl From<&MarkedText> for MarkedTextDto {
     fn from(value: &MarkedText) -> Self {
+        let text = value.text();
+        let utf16_offset = |byte_offset: usize| text[..byte_offset].encode_utf16().count();
         Self {
-            text: value.text().into(),
+            text: text.into(),
             ranges: value
                 .ranges()
                 .iter()
                 .map(|range| Utf16RangeDto {
-                    start: value.text()[..range.start].encode_utf16().count(),
-                    end: value.text()[..range.end].encode_utf16().count(),
+                    start: utf16_offset(range.start),
+                    end: utf16_offset(range.end),
                 })
                 .collect(),
         }
@@ -381,10 +384,10 @@ impl From<&LoginState> for LoginStateDto {
     fn from(value: &LoginState) -> Self {
         match value {
             LoginState::Idle => Self::Idle,
-            LoginState::ShowingCode(device) => Self::ShowingCode {
-                user_code: device.user_code.clone(),
-                verification_url: device.verification.as_str().into(),
-                expires_at: device.expires_at.millis(),
+            LoginState::ShowingCode(code) => Self::ShowingCode {
+                user_code: code.user_code.clone(),
+                verification_url: code.verification.as_str().into(),
+                expires_at: code.expires_at.millis(),
             },
             LoginState::Failed(failure) => Self::Failed {
                 failure: failure.into(),
