@@ -3,3 +3,7 @@ name = "grn-domain"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+url.workspace = true

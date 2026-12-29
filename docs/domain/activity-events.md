@@ -44,7 +44,7 @@ Comments and reviews are recognized as new by the identifier GitHub gives them. 
 
 # New activity
 
-When a sync derives an event for a pull request, it records the event's time on that pull request in the tracked pull requests aggregate. A row has new activity when that time is later than the time the panel was last closed. The time is saved with the snapshot, so the mark survives a restart, and it is recorded even when the events are folded into an absence summary.
+When a sync derives an event for a pull request, it records the event's time on that pull request in the tracked pull requests aggregate. A row has new activity when that time is later than the time the panel was last closed. Before the viewer first closes the panel, any pull request with a recorded event has new activity (designer's call). The time is saved with the snapshot, so the mark survives a restart, and it is recorded even when the events are folded into an absence summary.
 
 Events in a muted repository are derived like any other, so the row still shows new activity. [Notifications](../ui/notifications.md) drops them before anything is sent.
 
