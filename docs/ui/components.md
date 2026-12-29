@@ -3,8 +3,14 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T11:20:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T13:30:00Z" }
 sources:
+  - id: issue-7
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/7
+    title: Design tokens, Tailwind theme, and shadcn/ui parts
+  - id: issue-27
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/27
+    title: Shared controls
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -25,6 +31,7 @@ The screens are assembled from a small set of shared components. The same look a
 | `StatusLine` | The merge readiness line | `MergeReadiness` | Inside `PullRequestRow` |
 | `SequenceTag` | The sequence | `Sequence` | Inside `PullRequestRow` |
 | `NewDot` | The new-activity dot | Nothing | Inside `PullRequestRow` |
+| `Button` | Wraps the shadcn/ui Button and is the only button screens may import | Label or icon, variant, size, click handler | The panel and settings |
 | `SearchField` | The search button, and the field it opens into with a match count and a close button | Query text, match count, open or closed | The panel and the muted repositories page |
 | `SegmentedControl` | The view switch | Options, selected value | The panel |
 | `Banner` | A message with an optional button | Kind, text, button | The panel and the [login screen](onboarding.md) |
@@ -42,13 +49,23 @@ The type names in the "Receives" column are fields of the display tree. They are
 
 "For you" and "By repository" both pass a display tree to `SectionList`. The only difference between the views is how the domain layer cuts sections when it builds the tree. The screen code has no branch per view.
 
+# Behavior of the controls
+
+The shared controls follow these rules in the panel and settings.[^issue-27]
+
+- `SearchField` shows the match count once the query contains a character other than a space (designer's call).
+- In the [panel](panel.md#search) and settings, pressing Esc in the search field closes it and clears the query, just like the close button. Both actions return focus to the search button (designer's call).
+- `UndoToast` hides itself when the user chooses "Undo" or the timer expires (designer's call). The screen shows the next message in a new toast (designer's call).
+- `PanelFooter` reads "Updated just now" for the first minute after an update (designer's call).
+- A rejected pattern preview carries no result. [Settings](settings.md) keeps the last valid result visible but dimmed. The screen passes that result to `PatternPreview` with `dimmed` set to true (designer's call).
+
 # Rules for components
 
 - Components make no decisions. Category, count, order, and merge readiness arrive in the display data and are drawn as given.
 - `ActionBadge` and `StatusLine` never rely on color alone. A text label is always present.
 - The tokens below map actions and merge readiness to colors in one place. No component contains a color value.
 - A clickable element has two looks: selected and pressed. Hovering selects, as [Visual style](visual-style.md) describes.
-- Screens import shared components only. They never import a shadcn/ui part directly.
+- Screens import shared components only. Biome rejects imports and re-exports from `src/components/ui/` in `src/features/`.[^issue-7]
 - A component holds no screen text. Every string comes from a message catalog, as [Languages](languages.md) describes.
 
 # Built on shadcn/ui and Tailwind CSS
@@ -57,7 +74,7 @@ The user chose shadcn/ui and the latest Tailwind CSS for the screens.[^design-se
 
 - The shadcn/ui command line tool copies each part into `src/components/ui/` as source. The repository owns those files.
 - A shared component wraps one or more shadcn/ui parts and fixes its variants. The expected pairs are in the table, and the builder may choose differently.
-- The Tailwind theme holds the tokens. Spacing, type, and radius come from [Visual style](visual-style.md). Utilities with arbitrary values such as `p-[7px]` are not used, and the builder decides how to enforce that.
+- The Tailwind theme holds the tokens. Spacing, type, and radius come from [Visual style](visual-style.md). `pnpm check` rejects arbitrary Tailwind values such as `p-[7px]` under `src/`. State selectors such as `data-[state=open]:` are allowed.[^issue-7]
 - The theme variables shadcn/ui defines (background, foreground, primary, muted, border, ring, radius) belong to the meaning tier below. The action and merge readiness tokens are added next to them.
 - If the list is built on the shadcn/ui Command part, its own filtering is switched off. The match rule lives in the domain layer.
 
@@ -121,3 +138,5 @@ These are acceptance criteria.
 - Text size follows the OS setting, and rows wrap at larger sizes with no text cut off.
 
 [^design-session]: User decisions from the design session
+[^issue-27]: Shared controls, issue #27
+[^issue-7]: Design tokens, Tailwind theme, and shadcn/ui parts
