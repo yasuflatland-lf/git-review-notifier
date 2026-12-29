@@ -1,0 +1,185 @@
+{
+  "panel.view.for_you": "自分への依頼",
+  "panel.view.by_repository": "リポジトリ別",
+  "panel.section.respond": "返事する・直す",
+  "panel.section.review": "レビュー依頼",
+  "panel.section.approved": "承認済み",
+  "panel.section.team_request": "チーム宛",
+  "panel.search.button": "検索",
+  "panel.search.placeholder": "PR を検索",
+  "panel.search.matches": {
+    "other": "{count}件"
+  },
+  "panel.search.close": "検索を閉じる",
+  "panel.search.no_match": "「{query}」に一致する PR がありません",
+  "panel.empty": "いまは何もありません",
+  "panel.updated": "{time}に更新",
+  "panel.updated_now": "たったいま更新",
+  "panel.last_updated": "最終更新 {time}",
+  "panel.syncing": "同期中",
+  "panel.refresh": "更新",
+  "panel.settings": "設定",
+  "panel.limit": "古い PR の一部は表示されていません",
+  "row.yours": "あなたの PR",
+  "row.muted": "通知と件数の対象外",
+  "row.new_activity": "新しい動き",
+  "row.approvers": "{first}、{next}",
+  "action.review_requested": "レビュー依頼",
+  "action.changes_requested": "再度の修正依頼",
+  "action.replied": {
+    "other": "返信 {count}件"
+  },
+  "action.approved": "承認",
+  "action.team_request": "チーム宛のレビュー依頼",
+  "status.ready": "マージできます",
+  "status.non_required_check_failed": "必須ではないチェックが失敗しました",
+  "status.join": "{first}・{next}",
+  "status.blocker.conflict": "コンフリクト",
+  "status.blocker.failed_checks": "チェック失敗：{names}",
+  "status.check_names": "{first}、{next}",
+  "status.more_checks": {
+    "other": "{names} ほか{count}件"
+  },
+  "status.blocker.behind_base": "ブランチが最新ではありません",
+  "status.wait.more_approvals_needed": "承認がまだ足りません",
+  "status.wait.checks_running": "チェック実行中",
+  "status.wait.draft": "ドラフト",
+  "status.wait.computing": "マージできるか確認中",
+  "status.wait.unknown": "GitHub がマージをブロックしています",
+  "banner.offline": "オフラインです。つながり次第、更新します。",
+  "banner.login_expired": "ログインの有効期限が切れました。",
+  "banner.login_revoked": "GitHub がこのログインを取り消しました。",
+  "banner.rate_limited": "GitHub のリクエスト上限です。{time}に更新を再開します。",
+  "banner.github_failing": "GitHub が応答しません。まもなく再試行します。",
+  "banner.log_in_again": "再ログイン",
+  "banner.refresh": "更新",
+  "login.permission.title": "権限を選択",
+  "login.permission.private": "非公開リポジトリも含む",
+  "login.permission.private_scope": "repo",
+  "login.permission.public": "公開リポジトリのみ",
+  "login.permission.public_scope": "public_repo",
+  "login.permission.write_access": "GitHub の権限の仕組み上、この選択では書き込みの権限も要求します。このアプリは書き込みを行いません。",
+  "login.github": "GitHub でログイン",
+  "login.code.title": "ログインコード",
+  "login.code.copy": "コピーしてブラウザを開く",
+  "login.code.time_left": "残り {time}",
+  "login.waiting": "ブラウザでコードを入力してください",
+  "login.cancel": "キャンセル",
+  "login.done": "{login} としてログイン中",
+  "login.organization": "組織の PR が表示されない場合は、組織のオーナーにアプリの承認を依頼するか、トークンでログインしてください。",
+  "login.linux_tray": "GNOME で常駐アイコンが表示されない場合は、常駐アイコンを表示する拡張機能をインストールしてください。",
+  "login.token.entry": "トークンでログイン",
+  "login.token.field": "個人用アクセストークン（クラシック）",
+  "login.token.create": "GitHub でトークンを作成",
+  "login.token.submit": "ログイン",
+  "login.failed.denied": "ログインが拒否されました。",
+  "login.failed.missing_scope": "このトークンには {scope} スコープが必要です。",
+  "login.failed.not_configured": "このビルドには GitHub OAuth のクライアント ID がありません。トークンでログインできます。",
+  "login.failed.offline": "オフラインです。",
+  "login.failed.unavailable": "GitHub が応答しませんでした。",
+  "settings.title": "設定",
+  "settings.page.grouping": "グルーピング",
+  "settings.page.muted": "対象外",
+  "settings.page.bots": "bot",
+  "settings.page.general": "一般",
+  "settings.page.account": "アカウント",
+  "settings.grouping.description": "上から順に試し、最初に合ったパターンでまとめます。",
+  "settings.grouping.empty": "グループ化された PR はありません。",
+  "settings.grouping.add": "パターンを追加",
+  "settings.grouping.selected": "選択中のパターン",
+  "settings.grouping.hint": "{id} までがグループ名、{n} が並び順になります。",
+  "settings.grouping.preview": "いま開いている PR での結果",
+  "settings.grouping.group": {
+    "other": "{count}件が「{group}」にまとまります"
+  },
+  "settings.grouping.unmatched": {
+    "other": "{count}件は合いませんでした"
+  },
+  "settings.grouping.on": "有効",
+  "settings.grouping.off": "無効",
+  "settings.grouping.delete": "削除",
+  "settings.grouping.deleted": "パターンを削除しました",
+  "settings.grouping.undo": "元に戻す",
+  "settings.grouping.move_up": "上へ",
+  "settings.grouping.move_down": "下へ",
+  "settings.muted.description": "オンにしたリポジトリは通知せず、件数にも入れません。PR は一覧に残ります。",
+  "settings.muted.switch": "通知しない",
+  "settings.muted.search.placeholder": "リポジトリを検索",
+  "settings.muted.search.button": "検索",
+  "settings.muted.search.matches": {
+    "other": "{count}件"
+  },
+  "settings.muted.search.close": "検索を閉じる",
+  "settings.muted.empty": "リポジトリはまだありません。",
+  "settings.muted.no_match": "「{query}」に一致するリポジトリがありません",
+  "settings.muted.open": {
+    "other": "{count}件の PR が開いています"
+  },
+  "settings.muted.no_open": "開いている PR はありません",
+  "settings.bots.description": "bot のコメントは、ここで有効にしない限り無視します。",
+  "settings.bots.switch": "人間と同じに扱う",
+  "settings.bots.empty": "bot はまだありません。",
+  "settings.general.language": "言語",
+  "settings.general.match_system": "システムに合わせる",
+  "settings.general.system_language": "システムの言語：{language}",
+  "settings.general.launch_at_login": "ログイン時に起動",
+  "settings.general.shortcut": "パネルを開くショートカット",
+  "settings.general.not_set": "未設定",
+  "settings.general.record": "ショートカットに使うキーを押してください",
+  "settings.general.clash": "このショートカットは別のアプリが使用しています。",
+  "settings.account.log_out": "ログアウト",
+  "settings.account.permission": "権限",
+  "settings.account.private": "非公開リポジトリも含む",
+  "settings.account.public": "公開リポジトリのみ",
+  "settings.account.log_in_again": "権限を変えてログインし直す",
+  "pattern.missing_id": "グループ名を決められません。",
+  "pattern.duplicate_slot": "どちらを使うか決められません。",
+  "pattern.total_without_n": "総数だけでは並べられません。",
+  "pattern.nothing_before_id": "タイトル内のすべての数字に一致してしまいます。",
+  "pattern.unknown_slot": "未定義のスロットです。",
+  "tray.open": "開く",
+  "tray.refresh": "更新",
+  "tray.settings": "設定",
+  "tray.quit": "終了",
+  "tray.tooltip": {
+    "other": "{count}件処理が必要"
+  },
+  "notification.review_requested": "{actor} からレビュー依頼",
+  "notification.review_request.single": "{title}・{repository}",
+  "notification.review_request.group": {
+    "other": "{group} の PR {count}件・{repository}"
+  },
+  "notification.review_request.repository": {
+    "other": "PR {count}件・{repository}"
+  },
+  "notification.review_request.repositories": {
+    "other": "{repositories}リポジトリの PR {count}件"
+  },
+  "notification.replied": "{actor} が返信",
+  "notification.changes_requested": "{actor} から再度の修正依頼",
+  "notification.comments": {
+    "other": "{title}・{count}件のコメント"
+  },
+  "notification.approved": "{actor} が承認しました",
+  "notification.status": "{title}・{status}",
+  "notification.became_mergeable": "マージできるようになりました",
+  "notification.became_blocked": "マージできなくなりました",
+  "notification.absence_summary": {
+    "other": "不在の間に{count}件の動き"
+  },
+  "notification.open_list": "押すと一覧が開きます",
+  "notification.two_actors": "{first}、{second}",
+  "notification.others": {
+    "other": "{actor} ほか{count}人"
+  },
+  "time.now": "今",
+  "time.minute": {
+    "other": "{count}分前"
+  },
+  "time.hour": {
+    "other": "{count}時間前"
+  },
+  "time.day": {
+    "other": "{count}日前"
+  }
+}
