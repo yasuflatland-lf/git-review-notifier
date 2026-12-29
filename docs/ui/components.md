@@ -3,11 +3,14 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T12:10:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T13:30:00Z" }
 sources:
   - id: issue-7
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/7
     title: Design tokens, Tailwind theme, and shadcn/ui parts
+  - id: issue-27
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/27
+    title: Shared controls
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -28,6 +31,7 @@ The screens are assembled from a small set of shared components. The same look a
 | `StatusLine` | The merge readiness line | `MergeReadiness` | Inside `PullRequestRow` |
 | `SequenceTag` | The sequence | `Sequence` | Inside `PullRequestRow` |
 | `NewDot` | The new-activity dot | Nothing | Inside `PullRequestRow` |
+| `Button` | Wraps the shadcn/ui Button and is the only button screens may import | Label or icon, variant, size, click handler | The panel and settings |
 | `SearchField` | The search button, and the field it opens into with a match count and a close button | Query text, match count, open or closed | The panel and the muted repositories page |
 | `SegmentedControl` | The view switch | Options, selected value | The panel |
 | `Banner` | A message with an optional button | Kind, text, button | The panel and the [login screen](onboarding.md) |
@@ -44,6 +48,16 @@ The screens are assembled from a small set of shared components. The same look a
 The type names in the "Receives" column are fields of the display tree. They are transfer types generated from the Rust definitions and named after the value objects they carry; the value objects themselves stay in the domain and application layers.
 
 "For you" and "By repository" both pass a display tree to `SectionList`. The only difference between the views is how the domain layer cuts sections when it builds the tree. The screen code has no branch per view.
+
+# Behavior of the controls
+
+The shared controls follow these rules in the panel and settings.[^issue-27]
+
+- `SearchField` shows the match count once the query contains a character other than a space (designer's call).
+- In the [panel](panel.md#search) and settings, pressing Esc in the search field closes it and clears the query, just like the close button. Both actions return focus to the search button (designer's call).
+- `UndoToast` hides itself when the user chooses "Undo" or the timer expires (designer's call). The screen shows the next message in a new toast (designer's call).
+- `PanelFooter` reads "Updated just now" for the first minute after an update (designer's call).
+- A rejected pattern preview carries no result. [Settings](settings.md) keeps the last valid result visible but dimmed. The screen passes that result to `PatternPreview` with `dimmed` set to true (designer's call).
 
 # Rules for components
 
@@ -124,4 +138,5 @@ These are acceptance criteria.
 - Text size follows the OS setting, and rows wrap at larger sizes with no text cut off.
 
 [^design-session]: User decisions from the design session
+[^issue-27]: Shared controls, issue #27
 [^issue-7]: Design tokens, Tailwind theme, and shadcn/ui parts
