@@ -57,5 +57,5 @@ Renovate holds releases without a timestamp because `minimumReleaseAgeBehaviour`
 Minor and patch updates get a pull request without approval once they pass the three-day rule. Nothing merges automatically. The user merges a pull request after the check and build workflows in [CI](ci.md) succeed.
 
 [^design-session]: User decisions from the design session
-[^renovate-options]: [Renovate configuration options](https://docs.renovatebot.com/configuration-options/)
-[^release-age]: [Renovate minimum release age](https://docs.renovatebot.com/key-concepts/minimum-release-age/), "What happens to transitive dependencies?"
+[^renovate-options]: Renovate configuration options
+[^release-age]: Renovate minimum release age, "What happens to transitive dependencies?"
