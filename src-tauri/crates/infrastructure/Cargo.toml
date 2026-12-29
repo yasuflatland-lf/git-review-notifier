@@ -7,3 +7,9 @@ publish.workspace = true
 [dependencies]
 grn-domain.workspace = true
 grn-application.workspace = true
+serde_json.workspace = true
+intl_pluralrules.workspace = true
+unic-langid.workspace = true
+
+[build-dependencies]
+serde_json.workspace = true

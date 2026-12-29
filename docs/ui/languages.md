@@ -3,7 +3,7 @@ type: UI Spec
 title: Languages
 description: How the app picks its display language, and what adding a language takes.
 tags: [ui, localization, settings]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T11:20:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T13:00:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -32,7 +32,9 @@ Search matches pull request data only, so it behaves the same in every language.
 
 Each language has one catalog, a file of messages keyed by identifier, in `locales/` at the repository root. The TypeScript screens and the Rust side read the same files, because Rust sends notifications and draws the tray while the panel is closed.
 
-Each catalog, `locales/<tag>.json`, is a flat JSON object with dot-separated keys. A value is a string or an object keyed by plural category. Every plural object includes `other`. Named placeholders use the form `{name}`. The value of `count` selects the plural form. `locales/index.json` lists each shipped language by tag and the language's own name. Both TypeScript and Rust read it.
+Each catalog, `locales/<tag>.json`, is a flat JSON object with dot-separated keys. Write each part in lowercase and join words with an underscore, as in `panel.view.for_you`. The first part names the surface and is one of `panel`, `row`, `action`, `status`, `banner`, `login`, `settings`, `tray`, `notification`, `time`, or `pattern`.
+
+A value is a string or an object keyed by plural category. Every plural object includes `other`. Named placeholders use the form `{name}`. A placeholder with no argument stays as written. This lets pattern messages show the slot names `{id}`, `{n}`, and `{total}`. The value of `count` selects the plural form. `locales/index.json` lists each shipped language by tag and the language's own name. Both TypeScript and Rust read it.
 
 - Code holds no screen text. It refers to a message by its identifier.
 - The domain and application layers return no text. They return values such as a merge readiness or the reason a template was rejected, and the TypeScript screens and the notifier and tray adapters turn them into messages, as [Layers](../architecture/layers.md) describes.

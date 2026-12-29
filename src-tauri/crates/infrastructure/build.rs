@@ -1,0 +1,19 @@
+use std::{env, fs, path::PathBuf};
+
+fn main() {
+    let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../locales");
+    let index = directory.join("index.json");
+    println!("cargo:rerun-if-changed={}", index.display());
+    let languages: Vec<serde_json::Value> =
+        serde_json::from_slice(&fs::read(index).unwrap()).unwrap();
+    let mut table = String::from("&[\n");
+    for language in languages {
+        let tag = language["tag"].as_str().expect("language tag");
+        let path = directory.join(format!("{tag}.json"));
+        println!("cargo:rerun-if-changed={}", path.display());
+        table.push_str(&format!("({tag:?}, include_str!({path:?})),\n"));
+    }
+    table.push(']');
+    let output = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    fs::write(output.join("catalogs.rs"), table).unwrap();
+}
