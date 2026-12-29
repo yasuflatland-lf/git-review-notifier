@@ -83,7 +83,6 @@ test("Tailwind generates every component and part utility and omits default scal
       return { path, base: dirname(path), content: read(path) };
     },
   });
-
   const classes = new Set<string>();
   for (const dir of ["src/components", "src/components/ui"]) {
     for (const file of readdirSync(dir).filter(
