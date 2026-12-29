@@ -2,7 +2,7 @@ use crate::{
     display::SectionKey,
     error::ValueError,
     grouping::{GroupKey, PatternRule},
-    identity::{Account, Host, Login, RepositoryName},
+    identity::{Account, Host, Login, PullRequestRef, RepositoryName},
     language::LanguagePreference,
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -76,6 +76,11 @@ impl MutedRepositories {
             }
         }
         Ok(Self { repositories })
+    }
+
+    pub fn contains(&self, reference: &PullRequestRef) -> bool {
+        self.repositories
+            .contains(&(reference.host().clone(), reference.repository().clone()))
     }
 
     pub fn repositories(&self) -> &BTreeSet<(Host, RepositoryName)> {

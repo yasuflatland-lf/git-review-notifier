@@ -9,7 +9,7 @@ use grn_domain::{
     display::{
         ActorLine, DisplayTree, Emphasis, Entry, MarkedText, Row, Section, SectionKey, StatusLine,
     },
-    grouping::{Group, PatternKind, PatternRule, Sequence},
+    grouping::{Group, PatternKind, PatternRule, Sequence, Slot, TemplateError},
     identity::{Account, Actor, ActorKind, PullRequestRef, RepositoryName},
     language::LanguagePreference,
     merge_readiness::{Blocker, FailedCheck, MergeReadiness, WaitReason},
@@ -286,6 +286,28 @@ impl From<&FailedCheck> for FailedCheckDto {
     }
 }
 
+impl From<Slot> for SlotDto {
+    fn from(value: Slot) -> Self {
+        match value {
+            Slot::Id => Self::Id,
+            Slot::N => Self::N,
+            Slot::Total => Self::Total,
+        }
+    }
+}
+
+impl From<TemplateError> for TemplateErrorDto {
+    fn from(value: TemplateError) -> Self {
+        match value {
+            TemplateError::MissingId => Self::MissingId,
+            TemplateError::DuplicateSlot(slot) => Self::DuplicateSlot { slot: slot.into() },
+            TemplateError::TotalWithoutN => Self::TotalWithoutN,
+            TemplateError::NothingBeforeId => Self::NothingBeforeId,
+            TemplateError::UnknownSlot(slot) => Self::UnknownSlot { slot },
+        }
+    }
+}
+
 impl From<&PatternRule> for PatternRuleDto {
     fn from(value: &PatternRule) -> Self {
         Self {
@@ -319,12 +341,10 @@ impl From<&(Actor, MarkedText)> for ActorDto {
 
 impl From<&Group> for GroupDto {
     fn from(value: &Group) -> Self {
-        let key = value.key().name();
         let repository = value.rows()[0].pull_request().repository();
         Self {
-            key: key.into(),
-            // #10 will supply the display label for a raw group key.
-            label: key.into(),
+            key: value.key().name().into(),
+            label: value.key().display().into(),
             count: value.rows().len(),
             repository: value
                 .rows()

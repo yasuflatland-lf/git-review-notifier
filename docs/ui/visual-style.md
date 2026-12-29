@@ -3,8 +3,11 @@ type: UI Spec
 title: Visual style
 description: The spacing scale, type scale, proportions, and emphasis levels that every screen uses.
 tags: [ui, design-tokens, spacing, typography]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T10:50:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:30:00Z" }
 sources:
+  - id: issue-7
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/7
+    title: Design tokens, Tailwind theme, and shadcn/ui parts
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -27,6 +30,7 @@ Padding, gaps, and corner radii use Fibonacci numbers of pixels and nothing in b
 | 21 | Padding inside a window. Between sections. |
 | 34 | Large icons and avatars |
 | 55 | Padding around an empty state |
+| 89 | Largest spacing step[^issue-7] |
 
 A size that centers one element inside another, such as half the difference of two values on the scale, is allowed.
 
@@ -124,7 +128,9 @@ The window title is 13px semibold in secondary text. It is quieter than the page
 
 A selected element is filled with the accent color, has a 1px inner ring, and draws its text in white. The pointer moves the selection as it does in a native menu, so hovering and keyboard selection look the same. When an actor line or a status line inside a row is selected, the line takes the accent fill and its row takes a faint fill.
 
-The panel surface is translucent with the background blurred where the OS supports it, and solid elsewhere. Light and dark appearance follow the OS.
+Pressed default and ghost buttons use a 16% black fill in light appearance and a 30% white fill in dark appearance (designer's call). The default button keeps its border, and the ghost button uses the default button's text color. A pressed primary button has a 30% white inner ring.
+
+The base layer paints no background, and each window root paints its own surface. The panel surface is translucent with the background blurred where the OS supports it, and solid elsewhere. Light and dark appearance follow the OS.
 
 # Reference mock
 
@@ -137,3 +143,4 @@ Only its look is reused. Its script holds throwaway copies of rules that belong 
 The OS draws the tray icon, the tray menu, notifications, and window title bars. Their sizes are the OS's own.
 
 [^design-session]: User decisions from the design session
+[^issue-7]: Design tokens, Tailwind theme, and shadcn/ui parts

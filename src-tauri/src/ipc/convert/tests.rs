@@ -113,13 +113,14 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
         OpenTarget::new("https://github.com/acme/api/pull/2", &host()).unwrap(),
     );
     let group = Group::new(
-        GroupKey::new("PLA-1".into()).unwrap(),
+        GroupKey::new("[PLA-1".into()).unwrap(),
         vec![row, second],
         true,
     )
     .unwrap();
     let entry = json!(EntryDto::from(&Entry::Group(group)));
     assert_eq!(entry["kind"], "group");
+    assert_eq!(entry["group"]["key"], "[PLA-1");
     assert_eq!(entry["group"]["label"], "PLA-1");
     assert_eq!(entry["group"]["repository"]["name"], "api");
 }
@@ -246,28 +247,26 @@ fn settings_keys_preserve_their_scope() {
 #[test]
 fn template_errors_carry_the_slot_when_applicable() {
     for (error, expected) in [
-        (TemplateErrorDto::MissingId, json!({"kind":"missingId"})),
+        (TemplateError::MissingId, json!({"kind":"missingId"})),
         (
-            TemplateErrorDto::DuplicateSlot {
-                slot: SlotDto::Total,
-            },
+            TemplateError::DuplicateSlot(Slot::Total),
             json!({"kind":"duplicateSlot","slot":"total"}),
         ),
         (
-            TemplateErrorDto::TotalWithoutN,
+            TemplateError::TotalWithoutN,
             json!({"kind":"totalWithoutN"}),
         ),
         (
-            TemplateErrorDto::NothingBeforeId,
+            TemplateError::NothingBeforeId,
             json!({"kind":"nothingBeforeId"}),
         ),
         (
-            TemplateErrorDto::UnknownSlot { slot: "x".into() },
+            TemplateError::UnknownSlot("x".into()),
             json!({"kind":"unknownSlot","slot":"x"}),
         ),
     ] {
         assert_eq!(
-            json!(PatternOutcomeDto::Rejected { error }),
+            json!(PatternOutcomeDto::Rejected { error: error.into() }),
             json!({"kind":"rejected","error":expected})
         );
     }
