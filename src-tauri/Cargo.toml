@@ -1,0 +1,33 @@
+[workspace]
+members = ["crates/domain", "crates/application", "crates/infrastructure"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+grn-domain = { path = "crates/domain" }
+grn-application = { path = "crates/application" }
+grn-infrastructure = { path = "crates/infrastructure" }
+tauri = "2.13.1"
+tauri-build = "2.8.1"
+
+[package]
+name = "git-review-notifier"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+name = "git_review_notifier_lib"
+
+[build-dependencies]
+tauri-build.workspace = true
+
+[dependencies]
+grn-domain.workspace = true
+grn-application.workspace = true
+grn-infrastructure.workspace = true
+tauri.workspace = true
