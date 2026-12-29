@@ -105,18 +105,18 @@ fn github_endpoints() {
     );
 }
 
+fn device_codes(verification_uri: &str) -> Value {
+    json!({
+        "device_code": "device", "user_code": "WDJB-MJHT",
+        "verification_uri": verification_uri, "expires_in": 900, "interval": 5
+    })
+}
+
 async fn start(
     scope: AccessScope,
     name: &str,
-    verification_uri: &str,
+    response: ResponseTemplate,
 ) -> Result<DeviceLogin, AuthError> {
-    let response = reply(
-        200,
-        json!({
-            "device_code": "device", "user_code": "WDJB-MJHT",
-            "verification_uri": verification_uri, "expires_in": 900, "interval": 5
-        }),
-    );
     let form = format!("client_id=client&scope={name}");
     let (server, auth) = mock("/login/device/code", Some(&form), response).await;
     let result = auth.start_device_login(&host(), scope).await;
@@ -128,9 +128,8 @@ async fn start(
 async fn starts_login_for_each_scope() {
     for (scope, name) in [(PrivateIncluded, "repo"), (PublicOnly, "public_repo")] {
         let before = expiry(900).unwrap();
-        let result = start(scope, name, "https://github.com/login/device")
-            .await
-            .unwrap();
+        let response = reply(200, device_codes("https://github.com/login/device"));
+        let result = start(scope, name, response).await.unwrap();
         assert!((before..=expiry(900).unwrap()).contains(&result.expires_at));
         assert_eq!(
             result,
@@ -148,11 +147,24 @@ async fn verification_target_on_another_host_is_unavailable() {
         start(
             PublicOnly,
             "public_repo",
-            "https://example.org/login/device"
+            reply(200, device_codes("https://example.org/login/device"))
         )
         .await,
         Err(AuthError::Unavailable)
     );
+}
+
+#[tokio::test]
+async fn failed_device_code_response_is_unavailable() {
+    for response in [
+        reply(503, device_codes("https://github.com/login/device")),
+        reply(200, json!({"error":"device_flow_disabled"})),
+    ] {
+        assert_eq!(
+            start(PublicOnly, "public_repo", response).await,
+            Err(AuthError::Unavailable)
+        );
+    }
 }
 
 async fn poll(response: ResponseTemplate) -> Result<LoginPoll, AuthError> {
@@ -284,11 +296,22 @@ async fn revoked_pasted_token() {
     );
 }
 
-async fn renew(body: Value) -> Result<Credentials, AuthError> {
+#[tokio::test]
+async fn unexpected_profile_status_is_unavailable() {
+    for status in [403, 500, 503] {
+        let profile = json!({"login":"octocat","avatar_url":"https://github.com/avatar.png"});
+        assert_eq!(
+            check(reply(status, profile)).await,
+            Err(AuthError::Unavailable)
+        );
+    }
+}
+
+async fn renew(response: ResponseTemplate) -> Result<Credentials, AuthError> {
     let (server, auth) = mock(
         "/login/oauth/access_token",
         Some("client_id=client&grant_type=refresh_token&refresh_token=refresh"),
-        reply(200, body),
+        response,
     )
     .await;
     let result = auth.renew(&host(), &credentials()).await;
@@ -299,18 +322,39 @@ async fn renew(body: Value) -> Result<Credentials, AuthError> {
 #[tokio::test]
 async fn renewal_rotates_tokens_and_preserves_scope_when_omitted() {
     let before = expiry(28800).unwrap();
-    assert_expiring(renew(expiring()).await.unwrap(), before, PrivateIncluded);
+    assert_expiring(
+        renew(reply(200, expiring())).await.unwrap(),
+        before,
+        PrivateIncluded,
+    );
     let mut body = expiring();
     body.as_object_mut().unwrap().remove("scope");
-    assert_expiring(renew(body).await.unwrap(), before, PublicOnly);
+    assert_expiring(renew(reply(200, body)).await.unwrap(), before, PublicOnly);
 }
 
 #[tokio::test]
-async fn rejected_refresh_token_is_expired() {
-    assert_eq!(
-        renew(json!({"error":"bad_refresh_token"})).await,
-        Err(AuthError::Expired)
-    );
+async fn rejected_renewal_is_expired() {
+    for code in [
+        "bad_refresh_token",
+        "incorrect_client_credentials",
+        "unsupported_grant_type",
+    ] {
+        assert_eq!(
+            renew(reply(200, json!({"error":code}))).await,
+            Err(AuthError::Expired),
+            "{code}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn unexpected_renewal_response_is_unavailable() {
+    for response in [
+        ResponseTemplate::new(503).set_body_string("invalid"),
+        reply(200, json!({"error":"server_error"})),
+    ] {
+        assert_eq!(renew(response).await, Err(AuthError::Unavailable));
+    }
 }
 
 #[tokio::test]
@@ -324,6 +368,7 @@ async fn missing_client_id_or_refresh_token_sends_no_request() {
     };
     assert_eq!(auth.renew(&host(), &pasted).await, Err(AuthError::Expired));
     auth.client_id = None;
+    assert_eq!(auth.renew(&host(), &pasted).await, Err(AuthError::Expired));
     assert_eq!(
         auth.start_device_login(&host(), PublicOnly).await,
         Err(AuthError::NotConfigured)
@@ -342,6 +387,10 @@ async fn missing_client_id_or_refresh_token_sends_no_request() {
 #[tokio::test]
 async fn connection_failure_is_offline() {
     let auth = auth("http://127.0.0.1:0".into());
+    assert_eq!(
+        auth.renew(&host(), &credentials()).await,
+        Err(AuthError::Offline)
+    );
     assert_eq!(
         auth.check_token(&host(), &secret("pasted")).await,
         Err(AuthError::Offline)

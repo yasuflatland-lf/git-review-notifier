@@ -253,19 +253,23 @@ impl Authentication for GitHubAuth {
         host: &Host,
         credentials: &Credentials,
     ) -> Result<Credentials, AuthError> {
-        let client_id = self.client_id()?;
         let refresh_token = credentials
             .refresh_token
             .as_ref()
             .ok_or(AuthError::Expired)?;
         let form = [
-            ("client_id", client_id),
+            ("client_id", self.client_id()?),
             ("grant_type", "refresh_token"),
             ("refresh_token", refresh_token.expose()),
         ];
         match self.exchange(host, &form).await? {
             TokenResponse::Granted(tokens) => tokens.into_credentials(Some(credentials)),
-            TokenResponse::Error { error } if error == "bad_refresh_token" => {
+            TokenResponse::Error { error }
+                if matches!(
+                    error.as_str(),
+                    "bad_refresh_token" | "incorrect_client_credentials" | "unsupported_grant_type"
+                ) =>
+            {
                 Err(AuthError::Expired)
             }
             TokenResponse::Error { .. } => Err(AuthError::Unavailable),
