@@ -31,6 +31,12 @@ impl PatternRule {
         }
     }
 
+    pub fn parse(&self) -> Result<PatternTemplate, TemplateError> {
+        match self.kind {
+            PatternKind::FillInTemplate => PatternTemplate::parse(&self.text),
+        }
+    }
+
     pub fn kind(&self) -> PatternKind {
         self.kind
     }
@@ -359,11 +365,7 @@ pub fn apply_patterns(rules: &[PatternRule], title: &str) -> Option<TitleMatch> 
     rules
         .iter()
         .filter(|rule| rule.enabled())
-        .find_map(|rule| match rule.kind() {
-            PatternKind::FillInTemplate => {
-                PatternTemplate::parse(rule.text()).ok()?.match_title(title)
-            }
-        })
+        .find_map(|rule| rule.parse().ok()?.match_title(title))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

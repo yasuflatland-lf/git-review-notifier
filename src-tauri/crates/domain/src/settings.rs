@@ -158,6 +158,10 @@ impl Settings {
         }
     }
 
+    pub fn set_patterns(&mut self, patterns: Vec<PatternRule>) {
+        self.patterns = patterns;
+    }
+
     pub fn add_pattern(&mut self, rule: PatternRule) {
         self.patterns.push(rule);
     }
