@@ -240,6 +240,22 @@ test("recording ignores modifiers and plain keys and cancels on Escape or blur",
   expect(save).not.toHaveBeenCalled();
 });
 
+test("Grouping shows and saves the new account's patterns after an account change", async () => {
+  const client = new MockClient();
+  const subscribe = vi.spyOn(client, "onSettingsState");
+  const save = vi.spyOn(client, "savePatterns").mockResolvedValue(undefined);
+  const { user } = mount("account", client);
+  const state = await client.settingsState();
+  await screen.findByText(state.account.login);
+  const pattern = { kind: "fillInTemplate", source: "NEW-{id}", enabled: true } as const;
+  const push = subscribe.mock.calls[0][0];
+  act(() => push({ ...state, account: { ...state.account, login: "other" }, patterns: [pattern] }));
+  await user.click(screen.getByRole("button", { name: t("settings.page.grouping") }));
+  expect(screen.getAllByRole("switch")).toHaveLength(1);
+  await user.click(screen.getByRole("switch", { name: pattern.source, checked: true }));
+  expect(save).toHaveBeenCalledWith([{ ...pattern, enabled: false }]);
+});
+
 test("a public-only account can request private repositories", async () => {
   const client = new MockClient();
   vi.spyOn(client, "settingsState").mockResolvedValue({

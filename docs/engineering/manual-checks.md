@@ -4,7 +4,7 @@ title: Manual checks
 description: How to check the app on macOS, Windows, and Linux before each release and record the results.
 tags: [engineering, testing, release, platform]
 status: draft
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T13:53:52Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T17:00:07Z" }
 sources:
   - id: issue-37
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/37
@@ -16,10 +16,12 @@ Before each release, a person runs these checks on macOS, Windows, and Linux. An
 # Preparation
 
 - Install matching bundles from one [Build workflow](ci.md) run (Apple silicon or Intel on macOS, x86_64 on Windows and Linux). For a release, use the Release workflow's draft release bundles or its manual dry run artifacts.
+- The bundles are not signed. On macOS, copy the app to Applications and run `xattr -dr com.apple.quarantine /Applications/git-review-notifier.app`. On Windows, if SmartScreen blocks the installer, choose "More info", then "Run anyway". On Linux, make the AppImage executable before starting it (designer's call).
 - Include a Linux Wayland session. Note the desktop, session type, tray extension if any (especially on GNOME), and notification server. Check [Platform constraints](../architecture/platform-constraints.md) when comparing desktops.
 - Have an input method and screen reader ready. Allow notifications and turn off Focus or Do Not Disturb.
 - Use a GitHub account and an unmuted test repository. For [device login](../ui/onboarding.md#login-steps), use a build with an OAuth client ID and device flow enabled. Choose "Log in with GitHub", then "Copy and open browser" and approve the code. Alternatively, choose "Log in with a token" and paste a classic personal access token with the chosen scope.
 - In the test repository, protect the target branch so that merging requires two approving reviews and a passing status check you can fail and rerun (designer's call). Arrange for two other people or accounts to approve your pull requests. Ask one to request your review, comment on your pull requests and request changes. For "Approved, waiting" in check 3, let the check pass and sync after the first approval, before the second. Wait for the first sync before creating events.
+- In [Settings under Grouping](../ui/settings.md#grouping), add the pattern `TEST-{id}`. Keep two open pull requests titled `TEST-1 first part` and `TEST-1 second part` in the same section so the panel shows a group (designer's call).
 
 # Results
 
@@ -50,6 +52,8 @@ Close the panel and have someone request your review directly on a new pull requ
 
 On macOS and Windows, left-click the [tray icon](../ui/tray-icon.md#form-on-each-os). Look directly below it on macOS and directly above it on Windows. On Linux, check that a left click does not toggle the panel. Right-click and choose "Open". Look at the top right of the work area. Click another window and check that the [panel](../ui/panel.md#what-a-click-does) hides.
 
+On macOS and Windows, open the panel again, then left-click the tray icon once more. Check that the panel closes and stays closed. Repeat with a long press.
+
 ## 3. Notification kinds and icons
 
 Allow a sync between [events](../domain/activity-events.md). Compare each banner's two lines and image with [Notifications](../ui/notifications.md). On macOS look for the image to the right of the text.
@@ -62,7 +66,7 @@ Allow a sync between [events](../domain/activity-events.md). Compare each banner
 | Approved | Get separate approvals with the pull request ready, blocked and waiting. Check the readiness text each time. | Green check circle in all three cases |
 | Became blocked | Fail a required check while the pull request stays in "Approved". | Blue pull request mark |
 | Became mergeable | Rerun the check successfully to clear the last blocker while still in "Approved". | Green pull request mark |
-| Absence summary | Quit for at least five minutes, have someone comment, then relaunch. Expect only the summary. | Blue pull request mark |
+| Absence summary | Quit for at least five minutes, have someone comment on your pull request, then relaunch. Expect only the summary. | Blue pull request mark |
 
 ## 4. Notification targets
 
@@ -94,11 +98,11 @@ Enable the OS "Reduce motion" setting. Open and close search, switch views, expa
 
 ## 10. Appearance
 
-Restore normal text size. Open the [reference mock](../ui/assets/prototype.html) in a browser and select the matching OS. Set both the OS and mock to light, then dark. Compare the panel, selection, badges, search highlights, settings, login and notifications against the [visual style](../ui/visual-style.md#reference-mock).
+Restore normal text size. Open the [reference mock](../ui/assets/prototype.html) in a browser and select the matching OS. Set both the OS and mock to light, then dark. Compare the panel, selection, badges, search highlights, settings and notifications with the mock. The mock has no login screen. Check the login screens against the sizes and colors in [Visual style](../ui/visual-style.md) (designer's call).
 
 # Wake and network return
 
-Try each [sync trigger](../architecture/sync-strategy.md#triggers) separately on each OS. Start just after a successful sync with the panel closed. First put the machine to sleep for more than ten seconds, then wake it. In a second trial, disconnect all network routes, wait a few seconds and reconnect. In each trial, have someone comment while the machine is asleep or offline. Return well before the next 60-second sync. Watch for a notification or tray dot without opening the panel or refreshing. Expect an immediate sync. Record both outcomes and OS versions below the table.
+Try each [sync trigger](../architecture/sync-strategy.md#triggers) separately on each OS. Before each trial, wait for a successful sync, then open and close the panel. Confirm that the tray icon shows no dot. First put the machine to sleep for more than ten seconds, then wake it. In a second trial, disconnect all network routes, wait a few seconds and reconnect. In each trial, while the machine is asleep or offline, have the second account post a new comment on a pull request you wrote. Return well before the next 60-second sync. Watch for a notification or tray dot without opening the panel or refreshing. Expect an immediate sync. Record both outcomes and OS versions below the table.
 
 # Applying the results
 
