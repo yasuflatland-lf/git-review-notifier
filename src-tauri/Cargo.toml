@@ -8,6 +8,9 @@ edition = "2024"
 publish = false
 
 [workspace.dependencies]
+serde_json = "1.0.157"
+intl_pluralrules = "7.0.2"
+unic-langid = "0.9.6"
 thiserror = "2.0.24"
 url = "2.5.9"
 grn-domain = { path = "crates/domain" }
