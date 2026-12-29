@@ -3,7 +3,7 @@ type: UI Spec
 title: Panel
 description: The list that opens from the tray icon, with its two views, row layout, interactions, and states.
 tags: [ui, panel, interaction]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T07:39:33Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T13:00:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -78,6 +78,7 @@ A query matches like this.
 - Search works in both views. Sections and groups with no match are hidden, and a section heading counts the matches.
 - Collapsed sections and groups are shown expanded while the field holds a query. Their saved state does not change.
 - The matched text is highlighted in the title, the reference, and the actor name.
+- The panel highlights every occurrence of every query word. Highlights that overlap or touch join into one (designer's call).
 - The tray count does not change with the query.
 
 Two other forms were weighed. A field in a row of its own pushes the list down under the pointer each time it opens. A field beside the view switch leaves room for about ten characters.

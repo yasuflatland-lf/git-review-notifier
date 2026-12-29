@@ -3,7 +3,7 @@ type: Open Questions
 title: Open questions
 description: Facts to confirm at the start of implementation and decisions not yet made.
 tags: [product, risk]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:01:36Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:30:00Z" }
 ---
 
 This document lists what the specification states without confirmation and what nobody has decided yet. When an item is settled, write the result into the document it belongs to and delete the row here.
@@ -26,7 +26,6 @@ This document lists what the specification states without confirmation and what 
 | The full list of values for the check rollup state (success, failure, pending, and so on) | Unconfirmed. [Merge readiness](../domain/merge-readiness.md) uses descriptive names for now. |
 | OAuth endpoints on GitHub Enterprise | Unconfirmed. Out of scope for the first version; confirm when support is added. |
 | Whether a team's name can be read with the `repo` scope alone | Unconfirmed. The first version does not read team data. The first version does not read team data, so nothing depends on the answer. |
-| Renovate option names | Unconfirmed. [Dependency updates](../engineering/dependency-updates.md) states the intent only. |
 | How Tauri reports the OS's preferred languages | Unconfirmed. [Languages](../ui/languages.md) needs the ordered list to resolve "Match system". |
 
 # Not yet decided
@@ -35,8 +34,12 @@ This document lists what the specification states without confirmation and what 
 |---|---|
 | What a click opens when a notification covers several events on one pull request with no unanswered comment | [Notifications](../ui/notifications.md) names the oldest unanswered comment. It gives no fallback for cases such as two approvals. |
 | What the notification says when one sync brings an approval or a reply together with "became mergeable" or "became blocked" on one pull request | [Notifications](../ui/notifications.md) calls for one notification per pull request. No `NotificationContent` case holds both events. |
+| How to handle differences in plural selection between readers | For Lithuanian at 22, Rust's `intl_pluralrules` 7.0.2 selects `other` and TypeScript's `Intl.PluralRules` selects `few`. English and Japanese are unaffected. When [adding a language](../ui/languages.md#adding-a-language), compare the plural categories both readers select for a sample of counts (designer's call). |
 | Product name | The repository name `git-review-notifier` stands in. The name becomes the bundle identifier, so decide before the first release. |
 | License of the repository | Not chosen. The repository is public, so choose one before the first release or the first outside contribution. |
 | Source and license of the notification icons | The user supplied `reply.svg` and `check-circle.svg` in `docs/ui/assets/`. Confirm where they come from and their license before the first release. |
 | Code signing and notarization | Not done in the first version. The Tauri documentation says Windows notifications show the correct name only for an installed app. |
 | The OAuth app registered on GitHub | The user registers it and passes its client ID as build-time configuration. The device flow must be enabled in the app's settings. |
+| How a security fix reaches a package that appears only in a lock file | Renovate proposes none. See [Dependency updates](../engineering/dependency-updates.md). |
+| How a disabled control looks | The parts show only a not-allowed cursor. A disabled button takes no hover or pressed style. |
+| Text contrast | The app keeps the approved mock colors. Some pairs fall below the [4.5 to 1 minimum](../ui/components.md#accessibility). These include white text on selected badges, status lines, sequence tags and count pills, secondary text on selected status lines, and text on search highlights, including those on the soft row fill. Approved badges and Ready status lines also fall short on the soft fill in light appearance. Slot chips fall short in selected pattern rows in both appearances, and slot chips and preview matches fall short in light settings cards. `src/tokens/theme.test.ts` checks the ratios for each pair. The user needs to decide whether to change the colors. |
