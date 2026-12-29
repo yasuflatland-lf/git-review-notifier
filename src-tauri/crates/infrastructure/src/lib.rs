@@ -1,6 +1,7 @@
 //! Infrastructure layer. It may depend on the application and domain layers.
 //! Adapters may use any libraries they need.
 
+pub mod auth;
 pub mod github;
 pub mod messages;
 

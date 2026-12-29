@@ -18,7 +18,7 @@ intl_pluralrules.workspace = true
 unic-langid.workspace = true
 
 [dev-dependencies]
-tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "time"] }
 tracing-subscriber.workspace = true
 wiremock.workspace = true
 
