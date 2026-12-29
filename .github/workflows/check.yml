@@ -8,11 +8,12 @@ on:
 permissions:
   contents: read
 
+env:
+  HAS_CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN != '' }}
+
 jobs:
   typescript:
     runs-on: ubuntu-24.04
-    env:
-      HAS_CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -27,7 +28,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test:coverage
       - uses: codecov/codecov-action@v7.2.0
-        if: env.HAS_CODECOV_TOKEN == 'true'
+        if: env.HAS_CODECOV_TOKEN == 'true' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: coverage/lcov.info
@@ -39,8 +40,6 @@ jobs:
     defaults:
       run:
         working-directory: src-tauri
-    env:
-      HAS_CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -58,9 +57,10 @@ jobs:
         with:
           tool: cargo-llvm-cov@0.9.4
       - run: cargo fmt --check
-      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: rm -rf ../src/ipc/generated
-      - run: cargo llvm-cov --workspace --lcov --output-path lcov.info
+      - run: cargo llvm-cov --workspace --locked --lcov --output-path lcov.info
+      - run: cargo test --workspace --doc --locked
       - name: Check generated screen types
         run: |
           changes=$(git status --porcelain --untracked-files=all -- ../src/ipc/generated)
@@ -70,7 +70,7 @@ jobs:
             exit 1
           fi
       - uses: codecov/codecov-action@v7.2.0
-        if: env.HAS_CODECOV_TOKEN == 'true'
+        if: env.HAS_CODECOV_TOKEN == 'true' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: src-tauri/lcov.info

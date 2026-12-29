@@ -3,7 +3,9 @@ import { createTranslator } from "./messages";
 
 export {
   createTranslator,
+  formatClockTime,
   formatRelativeTime,
+  formatUpdate,
   languages,
   type MessageKey,
   type Translator,

@@ -3,7 +3,7 @@ type: UI Spec
 title: Settings
 description: The settings window for grouping, muted repositories, bots, language, startup, and the shortcut.
 tags: [ui, settings, grouping]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T13:31:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T00:00:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -94,15 +94,17 @@ The page lists the bots found during syncs, each with a switch that treats the b
 
 | Setting | Default | Notes |
 |---|---|---|
-| Language | Match system | A list with "Match system" first, then each language under its own name.[^design-session] [Languages](languages.md) defines the rest. |
+| Language | Match system | A list with "Match system" first, then each language under its own name.[^design-session] Under "Match system", a second line names the language in use. [Languages](languages.md) defines the rest. |
 | Launch at login | On | Registers the app with the OS login items |
 | Shortcut to open the panel | Not set | Pressing the button on this row starts recording (designer's call). |
 
-The app registers the next key pressed while the viewer holds down Control, Alt, Shift, or the Command key on macOS and the Windows key on Windows (designer's call). The app ignores modifiers pressed on their own and keys pressed without a modifier (designer's call). Esc or moving focus away cancels recording, and Tab moves focus as usual (designer's call).
+The app records the next key the viewer presses while holding Control, Alt, Shift, Command on macOS, or the Windows key on Windows (designer's call). It ignores modifiers pressed on their own and keys pressed without a modifier (designer's call). Pressing Esc, with or without modifiers, or moving focus away cancels recording (designer's call). Tab and Shift+Tab move focus as usual (designer's call).
 
-The app identifies the key by its position, so neither Option nor the keyboard layout changes which key it registers (designer's call). macOS shows modifier symbols, while Windows and Linux show the key names joined with "+" (designer's call).
+The app records the key by its position, so holding Option does not change which key it records (designer's call). The button names the key as a US keyboard labels it and shows punctuation keys as their characters (designer's call). macOS shows modifier symbols, while Windows and Linux show the key names joined with "+" (designer's call).
 
-If the keys clash with another app and cannot be registered, a line under the field says so. If registration fails for any other reason, the shortcut stays unchanged and no line appears because there is no message for that failure yet (designer's call).
+On Windows and Linux with a non-US keyboard layout, the registered key may differ from the one pressed. The registration library's code suggests this, but it remains unconfirmed in use. See [Open questions](../product/open-questions.md).
+
+If the keys clash with another app, a line under the field says so. If the system cannot use the shortcut, the line says that the shortcut does not work on this system (designer's call). In both cases the previous shortcut stays in place. For any other failure, the shortcut stays unchanged and no line appears because there is no message for that failure (designer's call).
 
 The sync interval is not a setting. [Sync strategy](../architecture/sync-strategy.md) defines the value.
 

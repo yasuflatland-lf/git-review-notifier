@@ -6,6 +6,9 @@ function subscribe<T>(name: string, listener: (state: T) => void) {
   let active = true;
   const pending = listen<T>(name, ({ payload }) => {
     if (active) listener(payload);
+  }).catch((error) => {
+    console.error(`listen ${name} failed`, error);
+    return () => {};
   });
   return () => {
     if (!active) return;

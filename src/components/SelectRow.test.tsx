@@ -35,3 +35,21 @@ test("the labelled trigger opens and selects an option with the keyboard", async
   rerender(<SelectRow {...props} value="fr" />);
   expect(trigger.textContent).toBe("French");
 });
+
+test("a second line describes the trigger only when present", () => {
+  const props = {
+    name: "Language",
+    options: [{ value: "en", label: "English" }],
+    value: "en",
+    onChange: vi.fn(),
+  };
+  const { rerender } = render(<SelectRow {...props} secondLine="System language: English" />);
+  const trigger = screen.getByRole("combobox", {
+    name: "Language",
+    description: "System language: English",
+  });
+  expect(trigger.parentElement?.dataset.detail).toBe("true");
+  rerender(<SelectRow {...props} />);
+  expect(trigger.hasAttribute("aria-describedby")).toBe(false);
+  expect(trigger.parentElement?.dataset.detail).toBe("false");
+});

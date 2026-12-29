@@ -1,15 +1,25 @@
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useT } from "@/i18n";
 import { Button } from "./Button";
 
-type Props = { text: ReactNode; onUndo: () => void; duration: number };
+type Props = {
+  text: ReactNode;
+  onUndo: () => void;
+  duration: number;
+  onExpire?: (focused: boolean) => void;
+};
 
-export function UndoToast({ text, onUndo, duration }: Props) {
+export function UndoToast({ text, onUndo, duration, onExpire }: Props) {
   const t = useT();
   const [visible, setVisible] = useState(true);
+  const button = useRef<HTMLButtonElement>(null);
+  const expire = useEffectEvent(() => {
+    onExpire?.(document.activeElement === button.current);
+    setVisible(false);
+  });
   useEffect(() => {
     if (!visible) return;
-    const timer = setTimeout(() => setVisible(false), duration);
+    const timer = setTimeout(() => expire(), duration);
     return () => clearTimeout(timer);
   }, [duration, visible]);
   if (!visible) return null;
@@ -20,6 +30,7 @@ export function UndoToast({ text, onUndo, duration }: Props) {
     >
       {text}
       <Button
+        ref={button}
         size="sm"
         onClick={() => {
           setVisible(false);
