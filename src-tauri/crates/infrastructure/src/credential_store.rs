@@ -52,66 +52,104 @@ fn encode(credentials: &Credentials) -> Result<String, StoreError> {
     .map_err(|_| StoreError::Failed("Cannot encode credentials".into()))
 }
 
-fn decode(raw: &str) -> Option<Credentials> {
-    // Both serde and keyring diagnostics can include secret bytes.
+fn decode(account: &str, raw: &str) -> Option<Credentials> {
+    // Serde errors can include field values, including tokens.
+    const INVALID: &str = "missing or invalid fields";
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(raw) else {
+        return invalid_payload(account, "not valid JSON");
+    };
+    match value.get("version").and_then(|v| v.as_u64()) {
+        Some(VERSION) => {}
+        Some(version) => {
+            return invalid_payload(account, &format!("unsupported version {version}"));
+        }
+        None => return invalid_payload(account, INVALID),
+    }
+    // Decode the original text so duplicate fields are still rejected.
     match serde_json::from_str::<Payload>(raw) {
-        Ok(p) if p.version == VERSION => Some(Credentials {
+        Ok(p) => Some(Credentials {
             access_token: SecretToken::new(p.access_token),
             refresh_token: p.refresh_token.map(SecretToken::new),
             expires_at: p.expires_at.map(Timestamp::new),
             scope: p.scope.into(),
             method: p.method.into(),
         }),
-        _ => invalid_payload(),
+        Err(_) => invalid_payload(account, INVALID),
     }
 }
 
-fn invalid_payload() -> Option<Credentials> {
-    tracing::warn!("Ignoring invalid or unsupported credentials");
+fn invalid_payload(account: &str, reason: &str) -> Option<Credentials> {
+    tracing::warn!(account, reason, "Ignoring invalid credentials");
     None
 }
 
-fn access_error(error: Error) -> StoreError {
+fn read_credentials(
+    account: &str,
+    result: keyring::Result<String>,
+) -> keyring::Result<Option<Credentials>> {
+    match result {
+        Ok(raw) => Ok(decode(account, &raw)),
+        Err(Error::NoEntry) => Ok(None),
+        Err(Error::BadEncoding(_)) => Ok(invalid_payload(account, "not UTF-8")),
+        Err(e) => Err(e),
+    }
+}
+
+fn access_error(error: &Error) -> StoreError {
     const MESSAGE: &str = "Cannot access credential store";
     // Only include diagnostics known to be free of secret bytes.
     StoreError::Failed(match error {
+        Error::Ambiguous(items) => format!("{MESSAGE}: {} entries match", items.len()),
         Error::PlatformFailure(_)
         | Error::NoStorageAccess(_)
         | Error::NoDefaultStore
+        | Error::BadStoreFormat(_)
+        | Error::NotSupportedByStore(_)
         | Error::TooLong(..)
         | Error::Invalid(..) => format!("{MESSAGE}: {error}"),
         _ => MESSAGE.into(),
     })
 }
 
+fn initialization_error(status: &keyring::Result<()>) -> StoreError {
+    let error = match status {
+        Err(cause) => access_error(cause),
+        Ok(()) => access_error(&Error::NoDefaultStore),
+    };
+    tracing::warn!(%error, "Credential store initialization failed");
+    error
+}
+
 async fn access<T: Send + 'static>(
     account: &Account,
-    operation: impl FnOnce(Entry) -> keyring::Result<T> + Send + 'static,
+    operation: impl FnOnce(Entry, &str) -> keyring::Result<T> + Send + 'static,
 ) -> Result<T, StoreError> {
     let key = user(account);
-    tokio::task::spawn_blocking(move || operation(Entry::new(SERVICE, &key)?))
-        .await
-        .map_err(|_| StoreError::Failed("Credential store task failed".into()))?
-        .map_err(access_error)
+    tokio::task::spawn_blocking(move || {
+        let entry = Entry::new(SERVICE, &key).map_err(|error| match error {
+            Error::NoDefaultStore => initialization_error(Entry::store_status()),
+            _ => access_error(&error),
+        })?;
+        operation(entry, &key).map_err(|e| access_error(&e))
+    })
+    .await
+    .map_err(|_| StoreError::Failed("Credential store task failed".into()))?
 }
 
 #[async_trait]
 impl CredentialStore for KeyringCredentialStore {
     async fn save(&self, account: &Account, credentials: &Credentials) -> Result<(), StoreError> {
         let raw = encode(credentials)?;
-        access(account, move |entry| entry.set_password(&raw)).await
+        access(account, move |entry, _| entry.set_password(&raw)).await
     }
     async fn load(&self, account: &Account) -> Result<Option<Credentials>, StoreError> {
-        access(account, |entry| match entry.get_password() {
-            Ok(raw) => Ok(decode(&raw)),
-            Err(Error::NoEntry) => Ok(None),
-            Err(Error::BadEncoding(_)) => Ok(invalid_payload()),
-            Err(e) => Err(e),
+        access(account, |entry, key| {
+            read_credentials(key, entry.get_password())
         })
         .await
     }
     async fn delete(&self, account: &Account) -> Result<(), StoreError> {
-        access(account, |entry| match entry.delete_credential() {
+        access(account, |entry, _| match entry.delete_credential() {
             Err(Error::NoEntry) => Ok(()),
             result => result,
         })
@@ -146,17 +184,28 @@ mod tests {
             Error::BadDataFormat(secret.to_vec(), "test-secret".into()),
         ] {
             assert_eq!(
-                access_error(error),
+                access_error(&error),
                 StoreError::Failed("Cannot access credential store".into())
             );
         }
     }
 
     #[test]
-    fn access_errors_preserve_storage_access_cause() {
-        let error = Error::NoStorageAccess("keychain locked".into());
-        let StoreError::Failed(message) = access_error(error);
-        assert!(message.contains("keychain locked"));
+    fn access_errors_preserve_safe_causes() {
+        for error in [
+            Error::NoStorageAccess("keychain locked".into()),
+            Error::BadStoreFormat("bad header".into()),
+            Error::NotSupportedByStore("unsupported operation".into()),
+        ] {
+            assert_eq!(
+                access_error(&error),
+                StoreError::Failed(format!("Cannot access credential store: {error}"))
+            );
+        }
+        assert_eq!(
+            access_error(&Error::Ambiguous(vec![])),
+            StoreError::Failed("Cannot access credential store: 0 entries match".into())
+        );
     }
 
     #[test]
@@ -165,31 +214,84 @@ mod tests {
     }
 
     #[test]
-    fn both_login_methods_round_trip() {
-        for expected in [
-            credentials(),
-            Credentials {
-                access_token: SecretToken::new("test-pasted".into()),
-                refresh_token: None,
-                expires_at: None,
-                scope: AccessScope::PublicOnly,
-                method: LoginMethod::PastedToken,
-            },
+    fn both_login_methods_load_version_one_and_round_trip() {
+        let key = user(&account("octocat"));
+        for (raw, expected) in [
+            (
+                r#"{"version":1,"access_token":"test-access","refresh_token":"test-refresh",
+                "expires_at":123456789,"scope":"PrivateIncluded","method":"DeviceFlow"}"#,
+                credentials(),
+            ),
+            (
+                r#"{"version":1,"access_token":"test-pasted","refresh_token":null,
+                "expires_at":null,"scope":"PublicOnly","method":"PastedToken"}"#,
+                Credentials {
+                    access_token: SecretToken::new("test-pasted".into()),
+                    refresh_token: None,
+                    expires_at: None,
+                    scope: AccessScope::PublicOnly,
+                    method: LoginMethod::PastedToken,
+                },
+            ),
         ] {
-            assert_eq!(decode(&encode(&expected).unwrap()), Some(expected));
+            assert_eq!(decode(&key, raw), Some(expected.clone()));
+            assert_eq!(decode(&key, &encode(&expected).unwrap()), Some(expected));
         }
     }
 
     #[test]
-    fn invalid_and_unsupported_payloads_are_ignored() {
-        assert_eq!(decode("{"), None);
-        let mut value: serde_json::Value =
-            serde_json::from_str(&encode(&credentials()).unwrap()).unwrap();
-        value["version"] = 99.into();
-        assert_eq!(decode(&value.to_string()), None);
-        value["version"] = VERSION.into();
-        value["method"] = "invalid".into();
-        assert_eq!(decode(&value.to_string()), None);
+    fn warnings_report_safe_causes_without_secrets() {
+        let log = tempfile::NamedTempFile::new().unwrap();
+        let subscriber = tracing_subscriber::fmt()
+            .without_time()
+            .with_ansi(false)
+            .with_writer(log.reopen().unwrap())
+            .finish();
+        let _guard = tracing::subscriber::set_default(subscriber);
+        let cause = Error::NoStorageAccess("keychain locked".into());
+        let StoreError::Failed(message) = initialization_error(&Err(cause));
+        assert!(message.contains("keychain locked"));
+        let secret = Error::BadDataFormat(b"test-secret".to_vec(), "test-secret".into());
+        assert_eq!(
+            initialization_error(&Err(secret)),
+            StoreError::Failed("Cannot access credential store".into())
+        );
+
+        let key = user(&account("octocat"));
+        for (result, reason) in [
+            (
+                Ok(r#"{"access_token":"test-secret""#.into()),
+                "not valid JSON",
+            ),
+            (
+                Ok(r#"{"version":99,"new_field":"test-secret"}"#.into()),
+                "unsupported version 99",
+            ),
+            (
+                Ok(r#"{"access_token":"test-secret"}"#.into()),
+                "missing or invalid fields",
+            ),
+            (
+                Ok(r#"{"version":1,"method":"test-secret"}"#.into()),
+                "missing or invalid fields",
+            ),
+            (
+                Err(Error::BadEncoding(b"test-secret".to_vec())),
+                "not UTF-8",
+            ),
+        ] {
+            assert_eq!(read_credentials(&key, result).unwrap(), None);
+            let warnings = std::fs::read_to_string(log.path()).unwrap();
+            let last = warnings.lines().last().unwrap();
+            assert!(
+                last.contains("github.com/octocat") && last.contains(reason),
+                "{last}"
+            );
+        }
+        let warnings = std::fs::read_to_string(log.path()).unwrap();
+        assert_eq!(warnings.matches("WARN").count(), 7);
+        assert!(warnings.contains("keychain locked"));
+        assert!(!warnings.contains("test-secret"));
     }
 
     #[tokio::test]

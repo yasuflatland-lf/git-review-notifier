@@ -114,7 +114,7 @@ impl Tracking {
             )?;
             let readiness = restore_map(&snapshot, file.readiness, Readiness::restore)?;
             let times = restore_map(&snapshot, file.event_times, |t, _| Ok(Timestamp::new(t)))?;
-            tracked.record_sync(snapshot, readiness, times);
+            tracked.record_sync(snapshot, readiness, times)?;
         } else if !file.readiness.is_empty() || !file.event_times.is_empty() {
             return Err("tracking data without a snapshot".into());
         }
