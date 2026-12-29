@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { createTranslator } from "@/i18n";
@@ -56,6 +56,7 @@ test.each(["ctrlKey", "metaKey"])(
     expect(find()).toBe(false);
     expect(document.activeElement).toBe(input());
     await user.keyboard("api");
+    await screen.findByText(matches(1));
     screen.getByRole("switch").focus();
     expect(find()).toBe(false);
     expect(document.activeElement).toBe(input());
@@ -110,6 +111,7 @@ test.each(["Escape", "close button", "Escape on switch", "Close search"])(
       await user.click(screen.getByText(t("settings.muted.search.close")));
     } else {
       await user.keyboard("api");
+      await screen.findByText(matches(1));
       if (method === "close button")
         await user.click(screen.getByRole("button", { name: t("settings.muted.search.close") }));
       else {
@@ -118,7 +120,7 @@ test.each(["Escape", "close button", "Escape on switch", "Close search"])(
       }
     }
     expect(screen.queryByRole("textbox")).toBeNull();
-    expect(await screen.findAllByRole("switch")).toHaveLength(4);
+    await waitFor(() => expect(screen.getAllByRole("switch")).toHaveLength(4));
     await user.click(search());
     expect(input().value).toBe("");
   },
@@ -129,11 +131,12 @@ test("muting a match reads the same query again and keeps the focused switch in 
   const read = vi.spyOn(client, "repositories");
   const user = await mount(client);
   await user.keyboard("api");
+  await screen.findByText(matches(1));
   const row = screen.getByRole("switch", { checked: false });
   read.mockClear();
   await user.click(row);
+  expect(await screen.findByRole("switch", { checked: true })).toBe(row);
   expect(read).toHaveBeenCalledExactlyOnceWith("api");
-  expect(screen.getByRole("switch", { checked: true })).toBe(row);
   expect(document.activeElement).toBe(row);
   expect(input().value).toBe("api");
 });
@@ -141,10 +144,11 @@ test("muting a match reads the same query again and keeps the focused switch in 
 test("leaving Muted removes the shortcut and discards the query", async () => {
   const user = await mount();
   await user.keyboard("api");
+  await screen.findByText(matches(1));
   await user.click(screen.getByRole("button", { name: t("settings.page.bots") }));
   expect(fireEvent.keyDown(window, { key: "f", ctrlKey: true })).toBe(true);
   await user.click(screen.getByRole("button", { name: t("settings.page.muted") }));
-  expect(await screen.findAllByRole("switch")).toHaveLength(4);
+  await waitFor(() => expect(screen.getAllByRole("switch")).toHaveLength(4));
   await user.click(search());
   expect(input().value).toBe("");
 });
@@ -163,14 +167,14 @@ test("a new query does not inherit the previous no-match message", async () => {
   const client = new MockClient();
   const user = await mount(client);
   await user.keyboard("ap");
-  screen.getByText(t("settings.muted.no_match", { query: "ap" }));
+  await screen.findByText(t("settings.muted.no_match", { query: "ap" }));
   const resolve = delayNextRead(client);
   await user.keyboard("i");
   expect(screen.queryByText(t("settings.muted.no_match", { query: "api" }))).toBeNull();
   expect(screen.queryByText(matches(0))).toBeNull();
   const answer = await client.repositories("api");
   await act(() => resolve(answer));
-  screen.getByText(matches(1));
+  await screen.findByText(matches(1));
 });
 
 test("an empty repository list appears only after the initial answer", async () => {
@@ -179,7 +183,7 @@ test("an empty repository list appears only after the initial answer", async () 
   await mount(client);
   expect(screen.queryByText(t("settings.muted.empty"))).toBeNull();
   await act(() => resolve({ entries: [] }));
-  screen.getByText(t("settings.muted.empty"));
+  await screen.findByText(t("settings.muted.empty"));
   expect(screen.queryByRole("switch")).toBeNull();
 });
 
@@ -187,13 +191,17 @@ test("pending queries keep rows without stale counts and late answers are ignore
   const client = new MockClient();
   const user = await mount(client);
   await user.keyboard("api");
+  await screen.findByText(matches(1));
   const row = screen.getByRole("switch");
   const resolve = delayNextRead(client);
   await user.keyboard("x");
   expect(screen.getByRole("switch")).toBe(row);
   expect(screen.queryByText(matches(1))).toBeNull();
+  const answer = await client.repositories("api");
+  const resolveCurrent = delayNextRead(client);
   await user.keyboard("{Backspace}");
+  await act(() => resolveCurrent(answer));
   await act(() => resolve({ entries: [] }));
   expect(screen.getByRole("switch")).toBe(row);
-  screen.getByText(matches(1));
+  await screen.findByText(matches(1));
 });
