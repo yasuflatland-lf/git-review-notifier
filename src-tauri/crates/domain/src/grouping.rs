@@ -1,4 +1,5 @@
 use std::{
+    cmp::Ordering,
     collections::{BTreeSet, HashMap, HashSet},
     ops::Range,
 };
@@ -107,6 +108,11 @@ impl Sequence {
     }
 }
 
+/// Orders positions largest first, with missing sequences last.
+pub fn sequence_order(left: Option<Sequence>, right: Option<Sequence>) -> Ordering {
+    right.map(|s| s.position).cmp(&left.map(|s| s.position))
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Group {
     key: GroupKey,
@@ -189,16 +195,17 @@ fn lex(source: &str) -> impl Iterator<Item = (Result<Token, TemplateError>, Rang
         let ch = source[start..].chars().next()?;
         offset += ch.len_utf8();
         if ch == '{'
-            && let Some((name, _)) = source[offset..].split_once('}')
-            && !name.contains('{')
+            && let Some(end) = source[offset..].find(['{', '}'])
+            && source.as_bytes()[offset + end] == b'}'
         {
+            let name = &source[offset..offset + end];
             let slot = match name {
                 "id" => Ok(Slot::Id),
                 "n" => Ok(Slot::N),
                 "total" => Ok(Slot::Total),
                 name => Err(TemplateError::UnknownSlot(name.into())),
             };
-            offset += name.len() + 1;
+            offset += end + 1;
             return Some((slot.map(Token::Slot), start..offset));
         }
         Some((Ok(Token::Literal(ch)), start..offset))
@@ -380,6 +387,11 @@ pub fn preview(source: &str, titles: &[(PullRequestRef, String)]) -> PatternPrev
             sequence,
             matched,
         });
+    }
+    for group in &mut groups {
+        group
+            .members
+            .sort_by(|left, right| sequence_order(left.sequence, right.sequence));
     }
     PatternPreview::Result { groups, unmatched }
 }

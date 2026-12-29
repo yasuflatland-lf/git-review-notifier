@@ -3,7 +3,7 @@ type: Domain Rule
 title: Grouping
 description: Rules that group pull requests by a title pattern and order them by sequence number.
 tags: [domain, grouping, pattern]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T12:16:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:28:40Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -81,6 +81,6 @@ Regular-expression patterns are not built in the first version.[^design-session]
 
 The settings screen shows what the pattern being typed does to the current snapshot. For a rejected template, the preview returns the reason. Otherwise it returns the groups and the number of pull requests that did not match (designer's call).
 
-The preview lists every key that matched, including keys with a single member (designer's call). Keys appear in the order they first occur in the snapshot. Members keep their input order within each key (designer's call).
+The preview lists every key that matched, including keys with a single member (designer's call). Keys appear in the order they first occur in the snapshot. Within each key, the preview orders members by sequence number, largest first. Members without a sequence go last. They keep their input order, as do members with the same position (designer's call, since the preview has no activity time).
 
 [^design-session]: User decisions from the design session
