@@ -108,10 +108,7 @@ pub fn classify(
         (AttentionCategory::TeamRequest, false)
     };
 
-    let reference = pull_request.reference();
-    let is_muted = muted
-        .repositories()
-        .contains(&(reference.host().clone(), reference.repository().clone()));
+    let is_muted = muted.contains(pull_request.reference());
     Attention::new(category, counted && !is_muted, is_muted).ok()
 }
 
