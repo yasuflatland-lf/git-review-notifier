@@ -2,17 +2,17 @@ import { useId } from "react";
 import { Button } from "@/components/Button";
 import { useT } from "@/i18n";
 import type { AccessScopeDto } from "@/ipc/generated/AccessScopeDto";
-import { useIpc } from "@/ipc/IpcProvider";
+import { scopeName } from "./scopeName";
 
 type Props = {
   scope: AccessScopeDto;
+  pending: boolean;
   onChange: (scope: AccessScopeDto) => void;
   onStart: () => void;
 };
 
-export function ChoosePermission({ scope, onChange, onStart }: Props) {
+export function ChoosePermission({ scope, pending, onChange, onStart }: Props) {
   const t = useT();
-  const ipc = useIpc();
   const group = useId();
   const note = useId();
   return (
@@ -34,11 +34,7 @@ export function ChoosePermission({ scope, onChange, onStart }: Props) {
               />
               {t(includePrivate ? "login.permission.private" : "login.permission.public")}{" "}
               <code className="ml-auto text-11 text-row-secondary-text">
-                {t(
-                  includePrivate
-                    ? "login.permission.private_scope"
-                    : "login.permission.public_scope",
-                )}
+                {scopeName(choice, t)}
               </code>
             </label>
             {includePrivate && (
@@ -49,13 +45,7 @@ export function ChoosePermission({ scope, onChange, onStart }: Props) {
           </div>
         );
       })}
-      <Button
-        variant="primary"
-        onClick={() => {
-          onStart();
-          void ipc.startLogin(scope);
-        }}
-      >
+      <Button variant="primary" disabled={pending} onClick={onStart}>
         {t("login.github")}
       </Button>
     </fieldset>

@@ -428,6 +428,25 @@ test.each([1, 2])("login failure %i restarts login with the saved scope", async 
   screen.getByRole("button", { name: "Copy and open browser" });
 });
 
+test("a panel update preserves token focus and blocks overlapping logins", async () => {
+  const client = await setup(fixtures.loggedOut);
+  const user = userEvent.setup();
+  const check = vi.spyOn(client, "loginWithToken").mockReturnValue(new Promise(() => {}));
+  const start = vi.spyOn(client, "startLogin");
+  button("Log in with a token").focus();
+  await user.keyboard("{Enter}");
+  const field = screen.getByLabelText<HTMLInputElement>("Personal access token (classic)");
+  expect(document.activeElement).toBe(field);
+  await user.keyboard("token{Enter}");
+  act(() => client.pushPanelState({ ...fixtures.loggedOut }));
+  expect(document.activeElement).toBe(field);
+  expect(field.readOnly).toBe(true);
+  await user.keyboard("{Enter}");
+  await user.click(button("Log in with GitHub"));
+  expect(check).toHaveBeenCalledExactlyOnceWith("token");
+  expect(start).not.toHaveBeenCalled();
+});
+
 test("the login slot owns typing and Tab, while Escape closes the panel", async () => {
   const client = await setup(fixtures.loggedOut);
   const close = vi.spyOn(client, "panelClosed");

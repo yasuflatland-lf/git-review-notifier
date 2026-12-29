@@ -5,6 +5,7 @@ import type { AccessScopeDto } from "@/ipc/generated/AccessScopeDto";
 import type { AccountDto } from "@/ipc/generated/AccountDto";
 import type { LoginFailureDto } from "@/ipc/generated/LoginFailureDto";
 import type { LoginStateDto } from "@/ipc/generated/LoginStateDto";
+import { useIpc } from "@/ipc/IpcProvider";
 import { ChoosePermission } from "./ChoosePermission";
 import { Done } from "./Done";
 import { failureMessage } from "./failureMessage";
@@ -13,22 +14,41 @@ import { TokenLogin } from "./TokenLogin";
 
 export function Login({ state, account }: { state: LoginStateDto; account: AccountDto | null }) {
   const t = useT();
+  const ipc = useIpc();
+  const [pending, setPending] = useState(false);
   const [scope, setScope] = useState<AccessScopeDto>("privateIncluded");
   const [tokenError, setTokenError] = useState<LoginFailureDto | null>(null);
 
+  function startLogin() {
+    setTokenError(null);
+    setPending(true);
+    void ipc.startLogin(scope).finally(() => setPending(false));
+  }
+
   return (
     <div className="flex flex-col gap-21 overflow-y-auto p-13">
-      {state.kind === "showingCode" ? (
+      {state.kind === "showingCode" && (
         <ShowCode key={`${state.userCode}:${state.expiresAt}`} state={state} />
-      ) : state.kind === "done" ? (
-        <Done account={account} />
-      ) : (
+      )}
+      {state.kind === "done" && <Done account={account} />}
+      {(state.kind === "idle" || state.kind === "failed") && (
         <>
           {state.kind === "failed" && !tokenError && (
             <Banner kind="failure" text={failureMessage(state.failure, t)} />
           )}
-          <ChoosePermission scope={scope} onChange={setScope} onStart={() => setTokenError(null)} />
-          <TokenLogin scope={scope} error={tokenError} onError={setTokenError} />
+          <ChoosePermission
+            scope={scope}
+            onChange={setScope}
+            pending={pending}
+            onStart={startLogin}
+          />
+          <TokenLogin
+            scope={scope}
+            error={tokenError}
+            onError={setTokenError}
+            pending={pending}
+            onPendingChange={setPending}
+          />
         </>
       )}
     </div>

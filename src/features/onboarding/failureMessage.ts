@@ -1,15 +1,12 @@
 import type { Translator } from "@/i18n";
 import type { LoginFailureDto } from "@/ipc/generated/LoginFailureDto";
+import { scopeName } from "./scopeName";
 
 export function failureMessage(failure: LoginFailureDto, t: Translator) {
   switch (failure.kind) {
     case "missingScope":
       return t("login.failed.missing_scope", {
-        scope: t(
-          failure.scope === "privateIncluded"
-            ? "login.permission.private_scope"
-            : "login.permission.public_scope",
-        ),
+        scope: scopeName(failure.scope, t),
       });
     case "denied":
       return t("login.failed.denied");
