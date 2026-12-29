@@ -1,5 +1,4 @@
-use crate::{ports::Ports, publish_panel::publish_panel, session::Session, view_state::TrayState};
-use grn_domain::attention::BadgeCount;
+use crate::{ports::Ports, session::Session};
 
 pub async fn log_out(ports: &Ports, session: &mut Session) {
     if let Some(account) = &session.account {
@@ -17,12 +16,7 @@ pub async fn log_out(ports: &Ports, session: &mut Session) {
         shipped_locales: session.shipped_locales.clone(),
         ..Session::default()
     };
-    let tray = TrayState {
-        badge: BadgeCount::new(0),
-        new_activity: false,
-        cannot_fetch: true,
-    };
-    publish_panel(ports, session, Some(tray)).await;
+    crate::build_display::publish(ports, session).await;
 }
 
 #[cfg(test)]

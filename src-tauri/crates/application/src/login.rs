@@ -2,7 +2,6 @@ use crate::{
     credentials::{Credentials, LoginMethod, LoginPoll, SecretToken, TokenScope},
     errors::{AuthError, StoreError},
     ports::Ports,
-    publish_panel::publish_panel,
     session::{LoginCode, LoginFailure, LoginState, PendingLogin, Session},
 };
 use grn_domain::{
@@ -40,7 +39,7 @@ async fn request_code(ports: &Ports, session: &mut Session, scope: AccessScope) 
             let interval = code.interval;
             session.login = LoginState::ShowingCode(LoginCode::from(&code));
             session.pending_login = Some(PendingLogin { code, scope });
-            publish_panel(ports, session, None).await;
+            crate::build_display::publish(ports, session).await;
             LoginStep::PollAgainAfter(interval)
         }
         Err(error) => fail_login(ports, session, error.into()).await,
@@ -78,14 +77,14 @@ pub async fn poll_login(ports: &Ports, session: &mut Session) -> LoginStep {
 async fn fail_login(ports: &Ports, session: &mut Session, failure: LoginFailure) -> LoginStep {
     session.login = LoginState::Failed(failure);
     session.pending_login = None;
-    publish_panel(ports, session, None).await;
+    crate::build_display::publish(ports, session).await;
     LoginStep::Finished
 }
 
 pub async fn cancel_login(ports: &Ports, session: &mut Session) {
     session.login = LoginState::Idle;
     session.pending_login = None;
-    publish_panel(ports, session, None).await;
+    crate::build_display::publish(ports, session).await;
 }
 
 pub async fn login_with_token(
@@ -168,7 +167,7 @@ async fn complete_login(
     session.login = LoginState::Done;
     session.pending_login = None;
     session.sync.failure = None;
-    publish_panel(ports, session, None).await;
+    crate::build_display::publish(ports, session).await;
     Ok(())
 }
 

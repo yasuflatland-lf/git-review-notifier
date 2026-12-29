@@ -22,7 +22,7 @@ The tray icon sits in the macOS menu bar, the Windows notification area, and the
 | Nothing to do | The icon alone, with no number | The viewer does not need to act |
 | Your turn | The icon and the badge count | That many pull requests are counted. [Attention rules](../domain/attention.md) defines the count. |
 | New activity | The same, plus a small dot | An event arrived outside the muted repositories since the panel was last closed |
-| Cannot fetch | The icon and `!` | The app is offline, or the viewer must log in again |
+| Cannot fetch | The icon and `!` | The panel shows a fetch failure, or the viewer is logged out or must log in again (designer's call) |
 
 A count above 99 is shown as `99+`. The dot clears when the panel closes. When the app cannot fetch, `!` takes precedence over the count and the dot (designer's call).
 
