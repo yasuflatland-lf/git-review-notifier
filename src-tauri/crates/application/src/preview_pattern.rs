@@ -1,33 +1,31 @@
 use crate::session::Session;
-use grn_domain::grouping::{self, PatternPreview};
+use grn_domain::{
+    grouping::{self, PatternPreview},
+    tracking::TrackedPullRequests,
+};
 
 pub fn preview(session: &Session, source: &str) -> PatternPreview {
-    let mut titles = Vec::new();
-    if let Some(snapshot) = session
+    let titles: Vec<_> = session
         .tracked
         .as_ref()
-        .and_then(|tracked| tracked.snapshot())
-    {
-        titles.extend(
-            snapshot
-                .pull_requests()
-                .iter()
-                .map(|(reference, request)| (reference.clone(), request.title().to_owned())),
-        );
-    }
+        .and_then(TrackedPullRequests::snapshot)
+        .into_iter()
+        .flat_map(|snapshot| snapshot.pull_requests())
+        .map(|(reference, request)| (reference.clone(), request.title().to_owned()))
+        .collect();
     grouping::preview(source, &titles)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::with_requests;
+    use crate::testing::with_review_requests;
     use grn_domain::{grouping::TemplateError, identity::RepositoryName, search::SearchQuery};
 
     #[test]
     fn preview_uses_snapshot_order_even_for_hidden_requests() {
         let repo = RepositoryName::new("acme".into(), "api".into()).unwrap();
-        let mut session = with_requests(
+        let mut session = with_review_requests(
             "me",
             false,
             &[

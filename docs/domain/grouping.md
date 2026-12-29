@@ -3,7 +3,7 @@ type: Domain Rule
 title: Grouping
 description: Rules that group pull requests by a title pattern and order them by sequence number.
 tags: [domain, grouping, pattern]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:40:16Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T16:04:55Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -45,7 +45,7 @@ As the second row shows, a group key can end up with half of a bracket pair. The
 
 # Templates that are rejected
 
-The app refuses to save a list that holds an enabled pattern with one of the templates below. A switched-off pattern is saved as it is (designer's call). The settings screen gives the reason in one line.
+The app refuses to save a list that holds an enabled pattern with one of the templates below. A switched-off pattern with one of these templates does not stop the list from being saved (designer's call). The settings screen gives the reason in one line.
 
 | Template | Reason |
 |---|---|

@@ -157,77 +157,28 @@ mod tests {
         panel_seen::record_panel_seen,
         session::{LoginCode, LoginFailure, SyncFailure},
         testing::{
-            Doubles, ScreenEventsCall, SettingsStoreCall, SnapshotStoreCall, signed_in,
-            with_requests,
+            Doubles, READY, ScreenEventsCall, SettingsStoreCall, SnapshotStoreCall, request,
+            signed_in, with_requests, with_review_requests,
         },
     };
     use grn_domain::{
         attention::AttentionCategory,
         display::{Entry, SectionKey},
         grouping::{PatternKind, PatternRule},
-        identity::{Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName},
+        identity::{Actor, ActorKind, Host, Login, RepositoryName},
         language::ShippedLocales,
         merge_readiness::{Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
         open_target::OpenTarget,
-        pull_request::{
-            CheckRollup, Comment, CommentId, ConflictState, MergeInputs, MergeState,
-            PullRequestSnapshot, ReviewId, ReviewOpinion, ReviewVerdict, Snapshot,
-        },
+        pull_request::{Comment, CommentId, ReviewId, ReviewOpinion, ReviewVerdict},
         time::Timestamp,
-        tracking::TrackedPullRequests,
     };
 
     fn with_request(author: &str, event: bool) -> Session {
-        with_requests(author, event, &[(repository(), "Fix retry")])
+        with_review_requests(author, event, &[(repository(), "Fix retry")])
     }
 
     fn repository() -> RepositoryName {
         RepositoryName::new("acme".into(), "api".into()).unwrap()
-    }
-
-    const READY: MergeReadiness = MergeReadiness::Ready {
-        non_required_check_failed: false,
-    };
-
-    fn request(number: u32, author: &str, title: &str) -> PullRequestSnapshot {
-        let host = Host::new("github.com").unwrap();
-        PullRequestSnapshot::new(
-            PullRequestRef::new(host.clone(), repository(), number).unwrap(),
-            title.into(),
-            OpenTarget::new(&format!("https://github.com/acme/api/pull/{number}"), &host).unwrap(),
-            Actor::new(Login::new(author).unwrap(), ActorKind::Human, String::new()),
-            false,
-            Timestamp::new(10),
-            MergeInputs::new(
-                ConflictState::Mergeable,
-                MergeState::Clean,
-                None,
-                CheckRollup::Passing,
-            ),
-        )
-    }
-
-    fn with_snapshots(
-        requests: Vec<PullRequestSnapshot>,
-        readiness: MergeReadiness,
-        event: bool,
-    ) -> Session {
-        let mut session = signed_in();
-        let account = session.account.clone().unwrap();
-        let now = Timestamp::new(10);
-        let references = requests.iter().map(|pr| pr.reference().clone());
-        let readiness = references.clone().map(|r| (r, readiness.clone())).collect();
-        let events = references.filter(|_| event).map(|r| (r, now)).collect();
-        let mut tracked = TrackedPullRequests::new(account.clone());
-        tracked
-            .record_sync(
-                Snapshot::new(now, Viewer::new(account), requests).unwrap(),
-                readiness,
-                events,
-            )
-            .unwrap();
-        session.tracked = Some(tracked);
-        session
     }
 
     #[tokio::test]
@@ -274,7 +225,12 @@ mod tests {
         let requests = [1, 2]
             .into_iter()
             .map(|number| {
-                let pr = request(number, "me", &format!("P-1 Fix retry {number}"));
+                let pr = request(
+                    repository(),
+                    number,
+                    "me",
+                    &format!("P-1 Fix retry {number}"),
+                );
                 let comment = Comment::new(
                     CommentId::new(format!("comment-{number}")),
                     bot.clone(),
@@ -285,7 +241,7 @@ mod tests {
                 pr.with_comments(vec![], vec![comment])
             })
             .collect();
-        let mut session = with_snapshots(requests, READY, true);
+        let mut session = with_requests(requests, READY, true);
         let settings = session.settings.as_mut().unwrap();
         settings.add_pattern(PatternRule::new(
             PatternKind::FillInTemplate,
@@ -313,7 +269,7 @@ mod tests {
 
     #[test]
     fn stored_merge_readiness_drives_the_status_line_and_badge() {
-        let pr = request(1, "me", "Fix retry");
+        let pr = request(repository(), 1, "me", "Fix retry");
         let approval = ReviewOpinion::new(
             ReviewId::new("review".into()),
             Actor::new(Login::new("kai").unwrap(), ActorKind::Human, String::new()),
@@ -326,7 +282,7 @@ mod tests {
             MergeReadiness::Waiting(WaitReasons::new(vec![WaitReason::ChecksRunning]).unwrap());
         let blocked = MergeReadiness::Blocked(Blockers::new(vec![Blocker::Conflict]).unwrap());
         for (readiness, badge) in [(waiting, 0), (blocked, 1), (READY, 1)] {
-            let session = with_snapshots(vec![approved.clone()], readiness.clone(), false);
+            let session = with_requests(vec![approved.clone()], readiness.clone(), false);
             let state = panel(&session);
             let Entry::Row(row) = &state.tree.sections()[0].entries()[0] else {
                 panic!("Expected an approved row");
