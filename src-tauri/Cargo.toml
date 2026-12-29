@@ -40,4 +40,5 @@ grn-domain.workspace = true
 grn-application.workspace = true
 grn-infrastructure.workspace = true
 tauri.workspace = true
+# The Tauri build reads plugin permissions from direct dependencies only.
 tauri-plugin-opener.workspace = true
