@@ -3,7 +3,7 @@ type: Domain Rule
 title: Activity events
 description: Rules that derive the events behind notifications from the difference between two snapshots.
 tags: [domain, events, diff]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T12:08:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T12:20:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -25,7 +25,13 @@ GitHub does not tell the app what happened. The app fetches state twice and comp
 | Became mergeable | The pull request was and is in "Approved", and its [Merge readiness](merge-readiness.md) went from blocked or waiting to ready | None | The pull request |
 | Became blocked | The pull request was and is in "Approved", and it has a blocker that was absent before | None | The open target of that blocker |
 
-Several new comments from one person on one pull request make a single "Replied" event that carries the number of comments new in this sync.
+Several new comments from one person on one pull request make a single "Replied" event that carries the number of comments new in this sync. The event uses the time of the latest of those comments (designer's call).
+
+When a reviewer requests changes and leaves comments in the same sync, the app emits both "Changes requested" and "Replied". Both carry the number of new comments from that reviewer (designer's call).
+
+"Changes requested" and "Approved" use the review time. "Review requested", "Became mergeable" and "Became blocked" use the current sync time (designer's call).
+
+Each pull request gets at most one "Became blocked" event per sync. It carries the first new kind of blocker in [table order](merge-readiness.md#blockers). A different list of failed checks counts as the same kind (designer's call).
 
 An "Approved" event carries the merge readiness at that moment, so the approval notification can add "Ready to merge" or "Checks failed".[^design-session]
 
