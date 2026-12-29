@@ -16,7 +16,7 @@ test("groups show labels, tinted title ranges and an unmatched count", () => {
           key: "internal",
           label: "OPS",
           count: 2,
-          repository: null,
+          repository: { owner: "org", name: "repo" },
           members: [
             {
               pullRequest: {
@@ -43,12 +43,17 @@ test("groups show labels, tinted title ranges and an unmatched count", () => {
   const { container, rerender } = render(
     <PatternPreview onOpen={onOpen} preview={preview} dimmed={false} />,
   );
-  const header = screen.getByRole("button", { name: "1 pull request groups under OPS" });
+  const header = screen.getByRole("button", { name: "2 pull requests group under OPS org/repo" });
   const match = screen.getByText("OPS-1");
   expect(match.classList.contains("bg-search-highlight-bg")).toBe(true);
   expect(match.parentElement?.textContent).toBe("OPS-1 Fix tests");
   expect(match.parentElement?.classList.contains("wrap-anywhere")).toBe(true);
   screen.getByText("#1");
+  fireEvent.pointerMove(header);
+  expect(header.className).toContain("bg-row-selected-bg");
+  fireEvent.pointerMove(match);
+  expect(match.closest("[data-selected=true]")).toBeTruthy();
+  expect(header.className).not.toContain("bg-row-selected-bg");
   fireEvent.click(match);
   expect(onOpen).toHaveBeenCalledWith("https://github.com/org/repo/pull/1");
   fireEvent.click(header);

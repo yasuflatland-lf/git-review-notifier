@@ -20,9 +20,10 @@ const reasons = {
 export function GroupingPage({ state }: PageProps) {
   const t = useT();
   const client = useIpc();
-  const patterns = usePatterns(state.patterns);
+  const patterns = usePatterns(state);
   const { selected, preview, result } = patterns;
-  const error = preview?.outcome.kind === "rejected" ? reasons[preview.outcome.error.kind] : null;
+  const outcome = preview?.value.outcome;
+  const error = outcome?.kind === "rejected" ? reasons[outcome.error.kind] : null;
   const input = useRef<HTMLInputElement>(null);
   const adding = useRef(false);
   useLayoutEffect(() => {
@@ -49,7 +50,12 @@ export function GroupingPage({ state }: PageProps) {
             <PatternField
               ref={input}
               source={selected.source}
-              slots={preview?.slots ?? []}
+              slots={
+                preview?.value.slots.filter(
+                  ({ range: { start, end } }) =>
+                    selected.source.slice(start, end) === preview.source.slice(start, end),
+                ) ?? []
+              }
               errorKey={error}
               onChange={patterns.edit}
             />

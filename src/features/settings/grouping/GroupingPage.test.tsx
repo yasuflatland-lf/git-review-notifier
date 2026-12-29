@@ -6,7 +6,7 @@ import { opsSource, plaSource } from "@/ipc/fixtures";
 import type { PatternPreviewDto } from "@/ipc/generated/PatternPreviewDto";
 import { IpcProvider } from "@/ipc/IpcProvider";
 import { MockClient } from "@/ipc/mockClient";
-import { GroupingPage } from "./GroupingPage";
+import { Settings } from "../Settings";
 
 const t = createTranslator("en");
 const plaHeading = "3 pull requests group under PLA-482";
@@ -31,17 +31,17 @@ function pendingPreview() {
 
 async function mount() {
   const client = new MockClient();
-  const state = await client.settingsState();
+  const subscribe = vi.spyOn(client, "onSettingsState");
   const save = vi.spyOn(client, "savePatterns");
   const preview = vi.spyOn(client, "previewPattern");
-  const page = render(
+  render(
     <IpcProvider client={client}>
-      <GroupingPage state={state} />
+      <Settings />
     </IpcProvider>,
   );
   await screen.findByText(plaHeading);
   const savedSources = () => save.mock.lastCall?.[0].map((rule) => rule.source);
-  return { client, save, savedSources, preview, unmount: page.unmount };
+  return { client, save, savedSources, preview, push: subscribe.mock.calls[0][0] };
 }
 
 test("the first pattern previews on mount and selecting a source shows its rows", async () => {
@@ -68,12 +68,11 @@ test("adding focuses an enabled blank row and each keystroke previews the draft"
   screen.getByText(t("pattern.missing_id"));
   expect(save).not.toHaveBeenCalled();
   await change("OPS-{id} part {");
-  await user.keyboard("n}");
-  expect(preview.mock.calls.slice(-3)).toEqual([
-    ["OPS-{id} part {"],
-    ["OPS-{id} part {n"],
-    [opsSource],
-  ]);
+  expect(preview).toHaveBeenLastCalledWith("OPS-{id} part {");
+  await user.keyboard("n");
+  expect(preview).toHaveBeenLastCalledWith("OPS-{id} part {n");
+  await user.keyboard("}");
+  expect(preview).toHaveBeenLastCalledWith(opsSource);
   screen.getByText(opsHeading);
   expect(savedSources()).toEqual([plaSource, opsSource, opsSource]);
 });
@@ -129,6 +128,7 @@ test.each(["pointerUp", "pointerCancel"] as const)(
     fireEvent.pointerMove(button(opsSource), { pointerId: 5 });
     expect(savedSources()).toEqual([opsSource, plaSource]);
     fireEvent[end](document.body, { pointerId: 5 });
+    expect(document.activeElement).toBe(button(plaSource));
     fireEvent.pointerMove(button(opsSource), { pointerId: 5 });
     expect(save).toHaveBeenCalledOnce();
   },
@@ -226,15 +226,15 @@ test("a pending edit saves in the new order without taking over another row's pr
   screen.getByText(opsHeading);
 });
 
-test("a pending edit saves after unmount with the latest switches", async () => {
-  const { client, preview, save, unmount } = await mount();
+test("a pending edit saves on another page with the latest switches", async () => {
+  const { client, preview, save } = await mount();
+  const accepted = await client.previewPattern("NEW-{id}");
   const pending = pendingPreview();
-  preview.mockReturnValueOnce(pending.promise);
+  preview.mockReturnValue(pending.promise);
   await change("NEW-{id}");
   fireEvent.click(screen.getByRole("switch", { name: opsSource }));
-  unmount();
-  pending.resolve(await client.previewPattern("NEW-{id}"));
-  await pending.promise;
+  fireEvent.click(button(t("settings.page.bots")));
+  await act(async () => pending.resolve(accepted));
   expect(save.mock.lastCall?.[0]).toMatchObject([
     { source: "NEW-{id}" },
     { source: opsSource, enabled: false },
@@ -254,4 +254,120 @@ test("reports IPC failures", async () => {
   } finally {
     error.mockRestore();
   }
+});
+
+test.each([{ login: "other" }, { host: "enterprise.example" }])(
+  "changing account %o replaces rows and cancels the previous edit",
+  async (account) => {
+    const { client, preview, save, push } = await mount();
+    const state = await client.settingsState();
+    const pending = pendingPreview();
+    preview.mockReturnValueOnce(pending.promise);
+    await change("NEW-{id}");
+    await act(async () =>
+      push({ ...state, account: { ...state.account, ...account }, patterns: [state.patterns[1]] }),
+    );
+    await act(async () => pending.resolve(await client.previewPattern("NEW-{id}")));
+    expect(save).not.toHaveBeenCalled();
+    expect(input().value).toBe(opsSource);
+    expect(deletes()).toHaveLength(1);
+    await userEvent.click(screen.getByRole("switch"));
+    expect(save.mock.lastCall?.[0]).toEqual([{ ...state.patterns[1], enabled: false }]);
+  },
+);
+
+async function reopen() {
+  await userEvent.click(button(t("settings.page.bots")));
+  await userEvent.click(button(t("settings.page.grouping")));
+}
+
+test("a pending edit uses the list after reopening and deleting another row", async () => {
+  const { client, preview } = await mount();
+  const accepted = await client.previewPattern("NEW-{id}");
+  const pending = pendingPreview();
+  preview.mockReturnValue(pending.promise);
+  await change("NEW-{id}");
+  await reopen();
+  await userEvent.click(deletes()[1]);
+  await act(async () => pending.resolve(accepted));
+  expect((await client.settingsState()).patterns.map((row) => row.source)).toEqual(["NEW-{id}"]);
+  expect(input().value).toBe("NEW-{id}");
+});
+
+test("reopening selects and previews the first row", async () => {
+  await mount();
+  await userEvent.click(button(opsSource));
+  await reopen();
+  expect(input().value).toBe(plaSource);
+  screen.getByText(plaHeading);
+});
+
+test("leaving Grouping discards undo", async () => {
+  await mount();
+  await userEvent.click(deletes()[1]);
+  button(t("settings.grouping.undo"));
+  await reopen();
+  expect(screen.queryByText(t("settings.grouping.undo"))).toBeNull();
+});
+
+test.each(["name", "handle"])(
+  "clicking the %s focuses it for keyboard reordering",
+  async (part) => {
+    const { savedSources } = await mount();
+    const target =
+      part === "name"
+        ? button(opsSource)
+        : screen.getAllByRole("button", { name: t("settings.grouping.drag") })[1];
+    fireEvent.click(target);
+    expect(document.activeElement).toBe(target);
+    await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}");
+    expect(savedSources()).toEqual([opsSource, plaSource]);
+  },
+);
+
+test("the pattern name keeps its focus outline inside the clipped wrapper", async () => {
+  await mount();
+  expect(button(plaSource).classList.contains("-outline-offset-2")).toBe(true);
+});
+
+test("a settings push refreshes results and a save push does not save again", async () => {
+  const { client, preview, save } = await mount();
+  preview.mockResolvedValueOnce({
+    slots: [],
+    outcome: { kind: "result", groups: [], unmatched: 42 },
+  });
+  await act(() => client.setLaunchAtLogin(false));
+  screen.getByText(t("settings.grouping.unmatched", { count: 42 }));
+  expect(screen.queryByText(plaHeading)).toBeNull();
+  expect(save).not.toHaveBeenCalled();
+  preview.mockClear();
+  await change("NEW-{id}");
+  expect(preview.mock.calls).toEqual([["NEW-{id}"], ["NEW-{id}"]]);
+  expect(save).toHaveBeenCalledOnce();
+});
+
+test("adding after deleting all rows starts with an empty result", async () => {
+  await mount();
+  await userEvent.click(deletes()[1]);
+  await userEvent.click(deletes()[0]);
+  await userEvent.click(button(t("settings.grouping.add")));
+  screen.getByText(t("pattern.missing_id"));
+  expect(document.querySelector("[data-dimmed]")).toBeNull();
+});
+
+test("a pending edit hides chips whose text shifted", async () => {
+  const { preview } = await mount();
+  screen.getByText("{id}");
+  preview.mockReturnValueOnce(pendingPreview().promise);
+  await change(`x${plaSource}`);
+  expect(document.querySelector("[aria-hidden] .bg-pattern-slot-bg")).toBeNull();
+});
+
+test("deleting the selected last row selects and focuses the previous row", async () => {
+  await mount();
+  await userEvent.click(button(opsSource));
+  await userEvent.click(deletes()[1]);
+  expect(screen.getByRole("group", { name: plaSource }).getAttribute("aria-current")).toBe("true");
+  expect(input().value).toBe(plaSource);
+  expect(document.activeElement).toBe(button(plaSource));
 });

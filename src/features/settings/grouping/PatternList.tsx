@@ -36,7 +36,9 @@ export function PatternList({ patterns, onAdd }: Props) {
       if (row) reorder(id, Number(row.dataset.patternIndex));
     }
     function end(event: PointerEvent) {
-      if (event.pointerId === pointer) setDrag(undefined);
+      if (event.pointerId !== pointer) return;
+      current.current?.focus();
+      setDrag(undefined);
     }
     window.addEventListener("pointermove", follow);
     window.addEventListener("pointerup", end);
@@ -79,7 +81,10 @@ export function PatternList({ patterns, onAdd }: Props) {
                     className="touch-none cursor-grab active:cursor-grabbing"
                     aria-label={t("settings.grouping.drag")}
                     aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
-                    onClick={() => select(row.id)}
+                    onClick={(event) => {
+                      event.currentTarget.focus();
+                      select(row.id);
+                    }}
                     onPointerDown={(event) => {
                       if (event.button !== 0) return;
                       select(row.id);
@@ -94,8 +99,11 @@ export function PatternList({ patterns, onAdd }: Props) {
                     variant="ghost"
                     size="sm"
                     ref={active ? current : undefined}
-                    className="w-full justify-start p-0 font-mono text-13 text-row-primary-text"
-                    onClick={() => select(row.id)}
+                    className="w-full justify-start p-0 -outline-offset-2 font-mono text-13 text-row-primary-text"
+                    onClick={(event) => {
+                      event.currentTarget.focus();
+                      select(row.id);
+                    }}
                   >
                     <span className="truncate">{name}</span>
                   </Button>
