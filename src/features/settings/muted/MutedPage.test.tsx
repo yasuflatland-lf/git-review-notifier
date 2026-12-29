@@ -12,6 +12,7 @@ const search = () => screen.getByRole("button", { name: t("settings.muted.search
 const input = () =>
   screen.getByRole<HTMLInputElement>("textbox", { name: t("settings.muted.search.placeholder") });
 const matches = (count: number) => t("settings.muted.search.matches", { count });
+const switchName = (repository: string) => `${t("settings.muted.switch")} ${repository}`;
 
 async function mount(client = new MockClient()) {
   const user = userEvent.setup();
@@ -30,12 +31,12 @@ test("opening search in the title row preserves the title and repository rows", 
   const rows = await screen.findAllByRole("switch");
   expect(rows).toHaveLength(4);
   screen.getByRole("switch", {
-    name: "acme/api",
+    name: switchName("acme/api"),
     checked: false,
     description: t("settings.muted.open", { count: 4 }),
   });
   screen.getByRole("switch", {
-    name: "acme/legacy-billing",
+    name: switchName("acme/legacy-billing"),
     checked: true,
     description: t("settings.muted.no_open"),
   });
@@ -74,8 +75,9 @@ test("typing supplies the first character once and shows the returned count and 
   expect(screen.getByText("api").classList.contains("bg-search-highlight-bg")).toBe(true);
 });
 
-test("typing shortcuts ignore editing, composition, modifiers, space and handled keys", async () => {
+test("closed search ignores Escape, editing, composition, modifiers, space and handled keys", async () => {
   await mount();
+  expect(fireEvent.keyDown(window, { key: "Escape" })).toBe(true);
   for (const event of [
     { key: " " },
     { key: "a", ctrlKey: true },
@@ -143,7 +145,7 @@ test.each([
   expect(input().value).toBe("");
 });
 
-test("muting a match reads the same query again and keeps the focused switch in place", async () => {
+test("clicking a match reads the same query again and keeps focus in search", async () => {
   const client = new MockClient();
   const read = vi.spyOn(client, "repositories");
   const user = await mount(client);
@@ -154,8 +156,70 @@ test("muting a match reads the same query again and keeps the focused switch in 
   await user.click(row);
   expect(await screen.findByRole("switch", { checked: true })).toBe(row);
   expect(read).toHaveBeenCalledExactlyOnceWith("api");
+  expect(document.activeElement).toBe(input());
+  await user.keyboard("x");
+  expect(input().value).toBe("apix");
+});
+
+test("Space toggles a match and keeps focus on its switch", async () => {
+  const user = await mount();
+  await user.keyboard("api");
+  await screen.findByText(matches(1));
+  const row = screen.getByRole("switch", { checked: false });
+  row.focus();
+  await user.keyboard(" ");
+  expect(await screen.findByRole("switch", { checked: true })).toBe(row);
   expect(document.activeElement).toBe(row);
   expect(input().value).toBe("api");
+});
+
+test("unmuting acme/web updates its switch in the full list", async () => {
+  const client = new MockClient();
+  const write = vi.spyOn(client, "setRepositoryMuted");
+  const user = await mount(client);
+  const name = switchName("acme/web");
+  await user.click(await screen.findByRole("switch", { name, checked: true }));
+  expect(write).toHaveBeenCalledExactlyOnceWith({ owner: "acme", name: "web" }, false);
+  await screen.findByRole("switch", { name, checked: false });
+});
+
+function delayNextWrite(client: MockClient) {
+  let resolve!: () => void;
+  vi.spyOn(client, "setRepositoryMuted").mockReturnValueOnce(
+    new Promise<void>((done) => {
+      resolve = done;
+    }),
+  );
+  return resolve;
+}
+
+test("the list refreshes once after the mute write finishes", async () => {
+  const client = new MockClient();
+  const read = vi.spyOn(client, "repositories");
+  const resolve = delayNextWrite(client);
+  const user = await mount(client);
+  const row = await screen.findByRole("switch", { name: switchName("acme/api") });
+  read.mockClear();
+  await user.click(row);
+  expect(read).not.toHaveBeenCalled();
+  await act(() => resolve());
+  expect(read).toHaveBeenCalledExactlyOnceWith("");
+});
+
+test("Escape during a mute write keeps search closed and refreshes the full list", async () => {
+  const client = new MockClient();
+  const read = vi.spyOn(client, "repositories");
+  const resolve = delayNextWrite(client);
+  const user = await mount(client);
+  await user.keyboard("api");
+  await screen.findByText(matches(1));
+  await user.click(screen.getByRole("switch"));
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("textbox")).toBeNull();
+  read.mockClear();
+  await act(() => resolve());
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(read).toHaveBeenLastCalledWith("");
 });
 
 test("leaving Muted removes the shortcut and discards the query", async () => {
@@ -202,6 +266,13 @@ test("an empty repository list appears only after the initial answer", async () 
   await act(() => resolve({ entries: [] }));
   await screen.findByText(t("settings.muted.empty"));
   expect(screen.queryByRole("switch")).toBeNull();
+});
+
+test("a whitespace-only query with no repositories shows the empty list message", async () => {
+  const user = await mount();
+  await user.click(search());
+  await user.keyboard("   ");
+  await screen.findByText(t("settings.muted.empty"));
 });
 
 test("pending queries keep rows without stale counts and late answers are ignored", async () => {
