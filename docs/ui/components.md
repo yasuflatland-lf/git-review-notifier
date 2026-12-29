@@ -3,7 +3,7 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T16:10:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T16:20:00Z" }
 sources:
   - id: issue-7
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/7
@@ -32,7 +32,7 @@ The screens are assembled from a small set of shared components. The same look a
 | `SequenceTag` | The sequence | `Sequence` | Inside `PullRequestRow` |
 | `NewDot` | The new-activity dot | Nothing | Inside `PullRequestRow` |
 | `Button` | Wraps the shadcn/ui Button and is the only button screens may import | Label or icon, variant, size, click handler | The panel and settings |
-| `PasswordField` | A labeled field that masks typed text | Label, value, change handler | Token login |
+| `PasswordField` | A labeled field that masks typed text | Label, value, read-only state, change handler | Token login |
 | `ProgressMark` | A spinner with an accessible name | Label | Device login and `PanelFooter` |
 | `SearchField` | The search button, and the field it opens into with a match count and a close button | Query text, match count, open or closed | The panel and the muted repositories page |
 | `SegmentedControl` | The view switch | Options, selected value | The panel |

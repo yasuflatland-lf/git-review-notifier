@@ -190,16 +190,71 @@ test("handles a rejection without a state event and clears the error for device 
   expect(screen.getByRole("alert").textContent).toBe("Login was denied.");
 });
 
-test("disables pending submissions and clears the token before the done event", async () => {
-  const { client, user, input } = await openTokenForm();
-  let finish!: () => void;
-  const pending = new Promise<void>((resolve) => {
-    finish = resolve;
+function deferredLogin() {
+  let resolve!: () => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<void>((ok, fail) => {
+    resolve = ok;
+    reject = fail;
   });
-  vi.spyOn(client, "loginWithToken").mockReturnValueOnce(pending);
+  return { promise, resolve, reject };
+}
+
+test("Enter on the token login option moves focus to the token field", async () => {
+  const { user } = await setup();
+  button("Log in with a token").focus();
+  await user.keyboard("{Enter}");
+  expect(document.activeElement).toBe(screen.getByLabelText("Personal access token (classic)"));
+});
+
+test("blocks device login during a token check and shows the next device failure", async () => {
+  const { client, user, input } = await openTokenForm();
+  const check = deferredLogin();
+  vi.spyOn(client, "loginWithToken").mockReturnValueOnce(check.promise);
+  const start = vi.spyOn(client, "startLogin");
+  await user.type(input, "token{Enter}");
+  const github = button("Log in with GitHub");
+  expect(github.disabled).toBe(true);
+  await user.click(github);
+  expect(start).not.toHaveBeenCalled();
+  await act(async () => check.reject({ kind: "failed", failure: { kind: "offline" } }));
+  expect(screen.getByRole("alert").textContent).toBe("You're offline.");
+  await user.click(github);
+  expect(start).toHaveBeenCalledOnce();
+  act(() => client.pushPanelState(createFixtures().failedLogins[0]));
+  expect(screen.getByRole("alert").textContent).toBe("Login was denied.");
+});
+
+test("a double click requests one code and blocks token login until the request finishes", async () => {
+  const { client, user, input } = await openTokenForm();
+  const request = deferredLogin();
+  const start = vi.spyOn(client, "startLogin").mockReturnValue(request.promise);
+  const check = vi.spyOn(client, "loginWithToken");
+  await user.type(input, "token");
+  await user.dblClick(button("Log in with GitHub"));
+  expect(start).toHaveBeenCalledOnce();
+  expect(button("Log in").disabled).toBe(true);
+  expect(input.readOnly).toBe(true);
+  await user.click(button("Log in"));
+  await user.click(input);
+  await user.keyboard("{Enter}");
+  expect(check).not.toHaveBeenCalled();
+  await act(async () => request.resolve());
+  await user.click(button("Log in"));
+  expect(check).toHaveBeenCalledWith("token");
+});
+
+test("locks the submitted token and clears it before the done event", async () => {
+  const { client, user, input } = await openTokenForm();
+  const check = deferredLogin();
+  vi.spyOn(client, "loginWithToken").mockReturnValueOnce(check.promise);
   await user.type(input, "token{Enter}");
   expect(button("Log in").disabled).toBe(true);
-  await act(async () => finish());
+  expect(input.readOnly).toBe(true);
+  await user.paste("another");
+  expect(input.value).toBe("token");
+  await act(async () => check.resolve());
+  expect(input.readOnly).toBe(false);
   expect(input.value).toBe("");
   expect(button("Log in").disabled).toBe(true);
 });

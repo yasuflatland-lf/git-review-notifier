@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/Button";
 import { PasswordField } from "@/components/PasswordField";
 import { useT } from "@/i18n";
@@ -10,16 +10,22 @@ import { failureMessage } from "./failureMessage";
 
 type Props = {
   scope: AccessScopeDto;
+  pending: boolean;
+  onPendingChange: (pending: boolean) => void;
   error: LoginFailureDto | null;
   onError: (failure: LoginFailureDto | null) => void;
 };
 
-export function TokenLogin({ scope, error, onError }: Props) {
+export function TokenLogin({ scope, error, onError, pending, onPendingChange }: Props) {
   const t = useT();
   const ipc = useIpc();
   const [open, setOpen] = useState(false);
   const [token, setToken] = useState("");
-  const [pending, setPending] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (open) input.current?.focus();
+  }, [open]);
 
   if (!open)
     return (
@@ -32,7 +38,7 @@ export function TokenLogin({ scope, error, onError }: Props) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!token || pending) return;
-    setPending(true);
+    onPendingChange(true);
     try {
       await ipc.loginWithToken(token);
       onError(null);
@@ -41,14 +47,20 @@ export function TokenLogin({ scope, error, onError }: Props) {
       onError(rejection?.kind === "failed" ? rejection.failure : { kind: "unavailable" });
     } finally {
       setToken("");
-      setPending(false);
+      onPendingChange(false);
     }
   }
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-8">
       <div className="flex flex-col gap-2">
-        <PasswordField label={t("login.token.field")} value={token} onChange={setToken} />
+        <PasswordField
+          ref={input}
+          label={t("login.token.field")}
+          value={token}
+          readOnly={pending}
+          onChange={setToken}
+        />
         {error && (
           <p role="alert" className="text-11 text-alert-failure-text">
             {failureMessage(error, t)}

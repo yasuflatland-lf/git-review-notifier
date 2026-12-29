@@ -3,7 +3,7 @@ type: UI Spec
 title: First run and login
 description: The login steps, the permission choice, and the messages shown when fetching fails.
 tags: [ui, onboarding, auth, errors]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T16:10:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T16:20:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -30,11 +30,13 @@ GitHub sets how long the code is valid (15 minutes by default).[^gh-oauth-author
 
 Step 1 defaults to "Include private repositories". Because of how GitHub scopes work, that choice requests write access along with read access. The screen states this and adds that the app never writes.
 
+Both login buttons are disabled while a login request is pending (designer's call). The token field is read-only during that time (designer's call).
+
 If device login fails, a banner above step 1 explains why (designer's call).
 
 # Logging in with a token
 
-The "Log in with a token" button below step 1 opens a token field and a link to GitHub's page for creating a classic personal access token (designer's call). The link fills in the scope that matches the current choice in step 1 (designer's call). If GitHub rejects the token, one line below the field explains why (designer's call).
+The "Log in with a token" button below step 1 opens a token field and a link to GitHub's page for creating a classic personal access token (designer's call). Opening the form moves focus to the token field (designer's call). The link fills in the scope that matches the current choice in step 1 (designer's call). If GitHub rejects the token, one line below the field explains why (designer's call).
 
 This method is for viewers whose organization has not approved the OAuth app, so the main method does not show them the organization's pull requests.
 
