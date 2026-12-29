@@ -68,7 +68,10 @@ pub async fn set_shortcut(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{Doubles, ScreenEventsCall, SettingsStoreCall, signed_in};
+    use crate::{
+        errors::StoreError,
+        testing::{Doubles, ScreenEventsCall, SettingsStoreCall, signed_in},
+    };
     use grn_domain::{
         language::ShippedLocales,
         settings::{AccessScope, Modifier},
@@ -171,7 +174,7 @@ mod tests {
         doubles
             .settings_store
             .save
-            .push(Err(crate::errors::StoreError::Failed("full".into())));
+            .push(Err(StoreError::Failed("full".into())));
         let mut session = signed_in();
         set_launch_at_login(&doubles.ports(), &mut session, false)
             .await

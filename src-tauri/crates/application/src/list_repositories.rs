@@ -2,6 +2,7 @@ use crate::session::Session;
 use grn_domain::{
     identity::RepositoryName,
     search::{self, SearchQuery},
+    tracking::TrackedPullRequests,
 };
 use std::{collections::BTreeMap, ops::Range};
 
@@ -23,7 +24,7 @@ pub fn repositories(session: &Session, query: &str) -> Vec<RepositoryEntry> {
     if let Some(snapshot) = session
         .tracked
         .as_ref()
-        .and_then(|tracked| tracked.snapshot())
+        .and_then(TrackedPullRequests::snapshot)
     {
         for reference in snapshot.pull_requests().keys() {
             counts.entry(reference.repository()).or_insert((0, false)).0 += 1;

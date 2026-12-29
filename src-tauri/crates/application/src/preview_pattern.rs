@@ -1,20 +1,18 @@
 use crate::session::Session;
-use grn_domain::grouping::{self, PatternPreview};
+use grn_domain::{
+    grouping::{self, PatternPreview},
+    tracking::TrackedPullRequests,
+};
 
 pub fn preview(session: &Session, source: &str) -> PatternPreview {
-    let mut titles = Vec::new();
-    if let Some(snapshot) = session
+    let titles: Vec<_> = session
         .tracked
         .as_ref()
-        .and_then(|tracked| tracked.snapshot())
-    {
-        titles.extend(
-            snapshot
-                .pull_requests()
-                .iter()
-                .map(|(reference, request)| (reference.clone(), request.title().to_owned())),
-        );
-    }
+        .and_then(TrackedPullRequests::snapshot)
+        .into_iter()
+        .flat_map(|snapshot| snapshot.pull_requests())
+        .map(|(reference, request)| (reference.clone(), request.title().to_owned()))
+        .collect();
     grouping::preview(source, &titles)
 }
 

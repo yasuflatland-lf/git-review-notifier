@@ -11,6 +11,7 @@ use grn_domain::{
     time::Timestamp,
     tracking::TrackedPullRequests,
 };
+use std::collections::BTreeMap;
 
 pub(crate) fn signed_in() -> Session {
     let account = Account::new(Host::new("github.com").unwrap(), Login::new("me").unwrap());
@@ -30,8 +31,8 @@ pub(crate) fn with_requests(
     let account = session.account.clone().unwrap();
     let now = Timestamp::new(10);
     let mut requests = Vec::new();
-    let mut readiness = std::collections::BTreeMap::new();
-    let mut events = std::collections::BTreeMap::new();
+    let mut readiness = BTreeMap::new();
+    let mut events = BTreeMap::new();
     for (i, (repository, title)) in titles.iter().enumerate() {
         let number = u32::try_from(i + 1).unwrap();
         let reference =
