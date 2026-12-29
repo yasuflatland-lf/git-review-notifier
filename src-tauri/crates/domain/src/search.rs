@@ -26,11 +26,14 @@ impl SearchQuery {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SearchableFields<'a> {
     pub title: &'a str,
+    /// "owner/name"
     pub repository: &'a str,
+    /// "#1412"
     pub number: &'a str,
     pub actor_names: &'a [&'a str],
 }
 
+/// Sorted, merged byte ranges into each input string; actor_names follows the input order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FieldMatches {
     pub title: Vec<Range<usize>>,
@@ -54,6 +57,7 @@ pub fn match_fields(fields: &SearchableFields<'_>, query: &SearchQuery) -> Optio
     matcher.found_every_word().then_some(matches)
 }
 
+/// Ranges index into "{owner}/{name}".
 pub fn match_repository(name: &RepositoryName, query: &SearchQuery) -> Option<Vec<Range<usize>>> {
     let mut matcher = Matcher::new(query);
     let ranges = matcher.mark(&format!("{}/{}", name.owner(), name.name()));
