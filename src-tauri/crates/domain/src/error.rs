@@ -54,6 +54,8 @@ pub enum ValueError {
     EmptyAbsenceSummary,
     #[error("duplicate pull request reference")]
     DuplicatePullRequest,
+    #[error("snapshot viewer does not match account")]
+    ViewerMismatch,
     #[error("no shipped locales")]
     EmptyShippedLocales,
     #[error("missing en locale")]
