@@ -307,6 +307,10 @@
   }
 }
 
+@utility w-settings-sidebar {
+  width: 144px;
+}
+
 @utility size-badge-icon {
   width: var(--text-11);
   height: var(--text-11);

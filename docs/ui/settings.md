@@ -3,7 +3,7 @@ type: UI Spec
 title: Settings
 description: The settings window for grouping, muted repositories, bots, language, startup, and the shortcut.
 tags: [ui, settings, grouping]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T07:39:33Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T14:00:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -94,13 +94,19 @@ The page lists the bots found during syncs, each with a switch that treats the b
 |---|---|---|
 | Language | Match system | A list with "Match system" first, then each language under its own name.[^design-session] [Languages](languages.md) defines the rest. |
 | Launch at login | On | Registers the app with the OS login items |
-| Shortcut to open the panel | Not set | The viewer presses the keys to register them. If the keys clash with another app and cannot be registered, a line under the field says so. |
+| Shortcut to open the panel | Not set | Pressing the button on this row starts recording (designer's call). |
+
+The app registers the next key pressed while the viewer holds down Control, Alt, Shift, or the Command key on macOS and the Windows key on Windows (designer's call). The app ignores modifiers pressed on their own and keys pressed without a modifier (designer's call). Esc or moving focus away cancels recording, and Tab moves focus as usual (designer's call).
+
+The app identifies the key by its position, so neither Option nor the keyboard layout changes which key it registers (designer's call). macOS shows modifier symbols, while Windows and Linux show the key names joined with "+" (designer's call).
+
+If the keys clash with another app and cannot be registered, a line under the field says so. If registration fails for any other reason, the shortcut stays unchanged and no line appears because there is no message for that failure yet (designer's call).
 
 The sync interval is not a setting. [Sync strategy](../architecture/sync-strategy.md) defines the value.
 
 # Account
 
-The page has two rows. The first shows the avatar, login name, and host of the logged-in account, with "Log out" beside them. The second shows the granted permission (private repositories included, or public only), with "Log in again with a different permission" beside it.
+The page has two rows. The first shows the avatar, login name, and host of the logged-in account, with "Log out" beside them. The second shows the granted permission (private repositories included, or public only), with "Log in again with a different permission" beside it. Pressing that button starts a new login that asks for the permission the account does not currently have (designer's call).
 
 The first version handles one account. There is no action to add another.[^design-session]
 
