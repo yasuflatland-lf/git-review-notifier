@@ -118,16 +118,7 @@ async fn complete_login(
         TokenScope::Missing(scope) => return Err(LoginFailure::MissingScope(scope)),
     };
     let account = Account::new(host, owner.login);
-    ports
-        .credential_store
-        .save(&account, &credentials)
-        .await
-        .map_err(store_failure("save credentials"))?;
     let store = &ports.settings_store;
-    store
-        .save_current_account(Some(&account))
-        .await
-        .map_err(store_failure("save current account"))?;
     let settings = match store
         .load(&account)
         .await
@@ -143,8 +134,28 @@ async fn complete_login(
             defaults
         }
     };
+    ports
+        .credential_store
+        .save(&account, &credentials)
+        .await
+        .map_err(store_failure("save credentials"))?;
+    let account_changed = session.account.as_ref() != Some(&account);
+    if let Err(error) = store.save_current_account(Some(&account)).await {
+        if account_changed && let Err(error) = ports.credential_store.delete(&account).await {
+            eprintln!("delete new credentials: {error}");
+        }
+        return Err(store_failure("save current account")(error));
+    }
 
-    if session.account.as_ref() != Some(&account) {
+    if account_changed {
+        if let Some(previous) = &session.account {
+            if let Err(error) = ports.credential_store.delete(previous).await {
+                eprintln!("delete previous credentials: {error}");
+            }
+            if let Err(error) = ports.snapshot_store.delete(previous).await {
+                eprintln!("delete previous snapshot: {error}");
+            }
+        }
         session.tracked = None;
         session.truncated = false;
         session.query = SearchQuery::parse("");

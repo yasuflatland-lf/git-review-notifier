@@ -3,7 +3,7 @@ type: Integration
 title: GitHub integration
 description: The fields fetched, authentication, token storage, and what to swap when another host is added.
 tags: [architecture, github, graphql, auth, oauth]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T12:36:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:41:39Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -108,7 +108,7 @@ A login method is a kind. The first version has two: the built-in OAuth app and 
 
 # Storing tokens
 
-Tokens are kept in the OS credential store. They are never written to the settings file, the snapshot, or logs. They are stored per account. The app reaches the store through the `keyring` crate.
+Tokens are kept in the OS credential store. They are never written to the settings file, the snapshot, or logs. They are stored per account. Logging in as a different account deletes the previous account's tokens and snapshot and keeps its settings (designer's call). The app reaches the store through the `keyring` crate.
 
 # Adding another host
 

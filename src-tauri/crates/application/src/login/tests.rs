@@ -5,6 +5,7 @@ use crate::{
     session::{SyncFailure, SyncStatus},
     testing::{
         AuthenticationCall, CredentialStoreCall, Doubles, ScreenEventsCall, SettingsStoreCall,
+        SnapshotStoreCall,
         fixtures::{account, credentials, device_login},
     },
     view_state::{PanelAccess, PanelState},
@@ -47,6 +48,22 @@ async fn start(d: &Doubles) -> Session {
     session
 }
 
+fn signed_in() -> Session {
+    Session {
+        account: Some(account()),
+        settings: Some(Settings::default_for(account())),
+        tracked: Some(TrackedPullRequests::new(account())),
+        truncated: true,
+        query: SearchQuery::parse("review"),
+        sync: SyncStatus {
+            failure: Some(SyncFailure::LoginExpired),
+            last_success: Some(Timestamp::new(10)),
+            ..SyncStatus::default()
+        },
+        ..Session::default()
+    }
+}
+
 #[tokio::test]
 async fn device_login_checks_the_grant_and_saves_the_account_and_defaults() {
     let d = Doubles::default();
@@ -79,9 +96,9 @@ async fn device_login_checks_the_grant_and_saves_the_account_and_defaults() {
     assert_eq!(
         d.settings_store.calls.get(),
         [
-            SettingsStoreCall::SaveCurrentAccount(Some(account())),
             SettingsStoreCall::Load(account()),
-            SettingsStoreCall::Save(Box::new(settings.clone()))
+            SettingsStoreCall::Save(Box::new(settings.clone())),
+            SettingsStoreCall::SaveCurrentAccount(Some(account()))
         ]
     );
     assert_eq!(session.settings, Some(settings));
@@ -259,7 +276,7 @@ async fn device_completion_reports_missing_scope_or_failed_save() {
         d.authentication
             .poll_device_login
             .push(Ok(LoginPoll::Granted(credentials())));
-        d.authentication.check_token.push(Ok(owner(grant)));
+        d.authentication.check_token.push(Ok(owner(grant.clone())));
         d.credential_store
             .save
             .push(Err(StoreError::Failed("locked".into())));
@@ -269,7 +286,17 @@ async fn device_completion_reports_missing_scope_or_failed_save() {
             panels(&d)[1].access,
             PanelAccess::Login(LoginState::Failed(failure))
         );
-        assert!(d.settings_store.calls.get().is_empty());
+        if matches!(grant, TokenScope::Granted(_)) {
+            assert_eq!(
+                d.settings_store.calls.get(),
+                [
+                    SettingsStoreCall::Load(account()),
+                    SettingsStoreCall::Save(Box::new(Settings::default_for(account())))
+                ]
+            );
+        } else {
+            assert!(d.settings_store.calls.get().is_empty());
+        }
     }
 }
 
@@ -311,6 +338,29 @@ async fn pasted_token_is_checked_once_and_saved_with_either_granted_scope() {
 }
 
 #[tokio::test]
+async fn only_a_successful_pasted_token_clears_a_pending_login() {
+    let d = Doubles::default();
+    let mut session = start(&d).await;
+    let before = session.clone();
+    d.authentication.check_token.push(Err(AuthError::Revoked));
+    assert_eq!(
+        login_with_token(&d.ports(), &mut session, credentials().access_token).await,
+        Err(LoginFailure::Denied)
+    );
+    assert_eq!(session, before);
+
+    d.authentication
+        .check_token
+        .push(Ok(owner(TokenScope::Granted(AccessScope::PublicOnly))));
+    login_with_token(&d.ports(), &mut session, credentials().access_token)
+        .await
+        .unwrap();
+    assert_eq!(session.login, LoginState::Done);
+    assert_eq!(session.pending_login, None);
+    assert_eq!(poll_login(&d.ports(), &mut session).await, Finished);
+}
+
+#[tokio::test]
 async fn rejected_or_insufficient_token_leaves_the_session_and_stores_alone() {
     let scope = AccessScope::PublicOnly;
     for (response, failure) in [
@@ -336,37 +386,64 @@ async fn rejected_or_insufficient_token_leaves_the_session_and_stores_alone() {
 }
 
 #[tokio::test]
-async fn failed_settings_save_leaves_the_previous_session_intact() {
-    let d = Doubles::default();
-    let mut session = signed_in();
-    let before = session.clone();
-    d.authentication
-        .check_token
-        .push(Ok(owner(TokenScope::Granted(AccessScope::PublicOnly))));
-    d.settings_store
-        .save
-        .push(Err(StoreError::Failed("disk full".into())));
-    assert_eq!(
-        login_with_token(&d.ports(), &mut session, credentials().access_token).await,
-        Err(LoginFailure::Unavailable)
-    );
-    assert_eq!(session, before);
-    assert!(panels(&d).is_empty());
-}
-
-fn signed_in() -> Session {
-    Session {
-        account: Some(account()),
-        settings: Some(Settings::default_for(account())),
-        tracked: Some(TrackedPullRequests::new(account())),
-        truncated: true,
-        query: SearchQuery::parse("review"),
-        sync: SyncStatus {
-            failure: Some(SyncFailure::LoginExpired),
-            last_success: Some(Timestamp::new(10)),
-            ..SyncStatus::default()
-        },
-        ..Session::default()
+async fn failed_account_switch_keeps_the_previous_session_and_stored_credentials() {
+    let other = Account::new(account().host().clone(), Login::new("alex").unwrap());
+    enum Step {
+        LoadSettings,
+        SaveDefaults,
+        SaveCurrentAccount,
+    }
+    for step in [
+        Step::LoadSettings,
+        Step::SaveDefaults,
+        Step::SaveCurrentAccount,
+    ] {
+        let d = Doubles::default();
+        let ports = d.ports();
+        let mut session = signed_in();
+        let before = session.clone();
+        ports
+            .settings_store
+            .save_current_account(Some(&account()))
+            .await
+            .unwrap();
+        ports
+            .credential_store
+            .save(&account(), &credentials())
+            .await
+            .unwrap();
+        d.authentication.check_token.push(Ok(TokenOwner {
+            login: other.login().clone(),
+            ..owner(TokenScope::Granted(session.scope))
+        }));
+        let error = StoreError::Failed("disk full".into());
+        match step {
+            Step::LoadSettings => d.settings_store.load.push(Err(error)),
+            Step::SaveDefaults => d.settings_store.save.push(Err(error)),
+            Step::SaveCurrentAccount => d.settings_store.save_current_account.push(Err(error)),
+        }
+        assert_eq!(
+            login_with_token(&ports, &mut session, credentials().access_token).await,
+            Err(LoginFailure::Unavailable)
+        );
+        assert_eq!(session, before);
+        assert!(panels(&d).is_empty());
+        assert_eq!(
+            ports.settings_store.load_current_account().await.unwrap(),
+            Some(account())
+        );
+        assert_eq!(
+            ports.credential_store.load(&account()).await.unwrap(),
+            Some(credentials())
+        );
+        assert_eq!(ports.credential_store.load(&other).await.unwrap(), None);
+        assert!(
+            !d.credential_store
+                .calls
+                .get()
+                .contains(&CredentialStoreCall::Delete(account()))
+        );
+        assert!(d.snapshot_store.calls.get().is_empty());
     }
 }
 
@@ -391,10 +468,15 @@ async fn same_account_keeps_tracking_and_loads_the_saved_view_and_language() {
     assert_eq!(
         d.settings_store.calls.get(),
         [
-            SettingsStoreCall::SaveCurrentAccount(Some(account())),
-            SettingsStoreCall::Load(account())
+            SettingsStoreCall::Load(account()),
+            SettingsStoreCall::SaveCurrentAccount(Some(account()))
         ]
     );
+    assert!(matches!(
+        d.credential_store.calls.get().as_slice(),
+        [CredentialStoreCall::Save(_, _)]
+    ));
+    assert!(d.snapshot_store.calls.get().is_empty());
     assert_eq!(session.tracked, signed_in().tracked);
     assert_eq!(session.sync.failure, None);
     assert_eq!(session.sync.last_success, signed_in().sync.last_success);
@@ -420,6 +502,14 @@ async fn switching_accounts_drops_previous_tracking_and_sync_state() {
     assert_eq!(
         session.account,
         Some(Account::new(account().host().clone(), other))
+    );
+    assert_eq!(
+        d.credential_store.calls.get().last(),
+        Some(&CredentialStoreCall::Delete(account()))
+    );
+    assert_eq!(
+        d.snapshot_store.calls.get(),
+        [SnapshotStoreCall::Delete(account())]
     );
     assert_eq!(session.tracked, None);
     assert!(!session.truncated);
