@@ -3,7 +3,7 @@ type: Domain Rule
 title: Grouping
 description: Rules that group pull requests by a title pattern and order them by sequence number.
 tags: [domain, grouping, pattern]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T07:39:33Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:40:16Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -22,9 +22,15 @@ The first version uses fill-in templates.[^design-session] The viewer writes a s
 | `{n}` | One or more digits | The position in the sequence |
 | `{total}` | One or more digits | The length of the sequence |
 
-Every other character matches itself. Matching is case-sensitive. One space in the template matches one or more whitespace characters in the title. The template may match anywhere in the title.
+A slot starts with `{` and ends with `}`, with no braces in the name. An empty or unfamiliar name counts as an unknown slot. Braces outside such pairs match literally (designer's call). The input field marks every known slot, even in a rejected template. Each slot's byte range includes both braces (designer's call).
 
-The group key is the text matched from the start of the template through `{id}`. For example, the template `PLA-{id} {n}/{total}` applied to the title `PLA-482 2/3 Add retry policy type` gives the group key `PLA-482`, position 2, and length 3.
+Digits are ASCII `0` through `9` (designer's call). Each ordinary space in the template matches one or more Unicode whitespace characters, so two spaces require at least two whitespace characters (designer's call). Every other literal character matches itself, case-sensitively.
+
+The template may match anywhere in the title. The leftmost match wins. From that point, each slot and space takes the longest stretch that still lets the rest of the template match (designer's call).
+
+The group key is the text matched from the start of the template through `{id}`. For example, the template `PLA-{id} {n}/{total}` applied to the title `PLA-482 2/3 Add retry policy type` gives the group key `PLA-482`, position 2, and length 3. The matched byte range covers the whole match, including the text after `{id}` that the template matches (designer's call).
+
+A title still matches without a sequence if the template omits `{n}`, the position is zero or exceeds the length, or either `{n}` or `{total}` exceeds the maximum for `u32` (designer's call). The app treats `{id}` as text, so its value never affects the sequence (designer's call).
 
 # Examples
 
@@ -35,7 +41,7 @@ The group key is the text matched from the start of the template through `{id}`.
 | `OPS-{id} part {n}` | `OPS-17 part 4 Rotate keys` | `OPS-17` | 4 |
 | `PLA-{id}` | `PLA-482 Fix typo` | `PLA-482` | none |
 
-As the second row shows, a group key can end up with half of a bracket pair. The display strips unpaired brackets from both ends of the group key.
+As the second row shows, a group key can end up with half of a bracket pair. The display strips unpaired brackets only from the two ends of the key. It pairs brackets in nesting order within the key, treating `()`, `[]`, `{}` and `<>` independently (designer's call).
 
 # Templates that are rejected
 
@@ -49,9 +55,13 @@ The app refuses to save the templates below. The settings screen gives the reaso
 | No character before `{id}` | It would match every number in a title. |
 | A slot other than the three | The slot is undefined. |
 
+At least one literal character must precede `{id}`. A space counts, but another slot alone does not, so `{n}{id}` is rejected (designer's call).
+
+The first unknown or repeated slot from the left takes priority. Otherwise the app checks for a missing `{id}`, then `{total}` without `{n}`, then a missing literal before `{id}` (designer's call).
+
 # Applying several patterns
 
-Patterns are tried from the top of the list, and the first match wins. Disabled patterns are skipped. A pull request never belongs to two groups.
+Patterns are tried from the top of the list, and the first match wins. The app skips disabled patterns and patterns it can no longer parse (designer's call). A pull request never belongs to two groups.
 
 # Scope and order
 
@@ -61,7 +71,7 @@ Two or more pull requests with the same group key in one section form a group. A
 
 Inside a group, rows are ordered by sequence number, largest first.[^design-session] Pull requests with no sequence go to the end of the group, most recent activity first.
 
-A group's position in its section comes from the most recent activity among its members. Groups and ungrouped rows are sorted together, most recent first.
+A group's position in its section comes from the most recent activity among its members. During search, only matching rows determine the group's position. Groups and ungrouped rows are sorted together, most recent first. [Panel](../ui/panel.md) defines where team requests go in the "By repository" view.
 
 # Later extension
 
@@ -69,6 +79,8 @@ Regular-expression patterns are not built in the first version.[^design-session]
 
 # Preview
 
-The settings screen shows what the pattern being typed does to the current snapshot. The preview uses the same rules and returns one of three things: the pull requests that would group, the number that did not match, or the reason the template is rejected.
+The settings screen shows what the pattern being typed does to the current snapshot. For a rejected template, the preview returns the reason. Otherwise it returns the groups and the number of pull requests that did not match (designer's call).
+
+The preview lists every key that matched, including keys with a single member (designer's call). Keys appear in the order they first occur in the snapshot. Within each key, the preview orders members by sequence number, largest first. Members without a sequence go last. They keep their input order, as do members with the same position (designer's call, since the preview has no activity time).
 
 [^design-session]: User decisions from the design session

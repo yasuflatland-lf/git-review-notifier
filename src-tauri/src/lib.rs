@@ -2,9 +2,8 @@
 //! Presentation may use Tauri and the application layer. The composition root
 //! may also depend on the domain and infrastructure layers.
 
-// These imports keep Cargo from reporting unused dependencies until the layers have code.
-use grn_application as _;
-use grn_domain as _;
+mod ipc;
+
 use grn_infrastructure as _;
 
 fn context() -> tauri::Context<tauri::Wry> {
@@ -12,7 +11,7 @@ fn context() -> tauri::Context<tauri::Wry> {
 }
 
 pub fn run() {
-    tauri::Builder::default()
+    ipc::commands::register(tauri::Builder::default())
         .run(context())
         .expect("failed to run the Tauri application");
 }
