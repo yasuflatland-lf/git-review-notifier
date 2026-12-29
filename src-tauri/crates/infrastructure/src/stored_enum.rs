@@ -1,3 +1,4 @@
+// The variant names are the persisted format.
 // Keep the persisted variants and both exhaustive conversions in step.
 macro_rules! stored_enum {
     ($stored:ident, $domain:ident, $($variant:ident),+ $(,)?) => {

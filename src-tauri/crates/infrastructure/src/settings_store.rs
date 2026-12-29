@@ -27,6 +27,9 @@ impl FileSettingsStore {
     fn path(&self, account: &Account) -> PathBuf {
         account_file::path(&self.dir, "settings", account)
     }
+    fn current_account_path(&self) -> PathBuf {
+        self.dir.join("current-account.json")
+    }
 }
 
 #[async_trait]
@@ -43,19 +46,14 @@ impl SettingsStore for FileSettingsStore {
         account_file::load(self.path(account), Some(account), Preferences::restore).await
     }
     async fn save_current_account(&self, account: Option<&Account>) -> Result<(), StoreError> {
-        let path = self.dir.join("current-account.json");
+        let path = self.current_account_path();
         match account {
             Some(account) => account_file::save(path, account, ()).await,
             None => account_file::delete(path).await,
         }
     }
     async fn load_current_account(&self) -> Result<Option<Account>, StoreError> {
-        account_file::load(
-            self.dir.join("current-account.json"),
-            None,
-            |account, ()| Ok(account),
-        )
-        .await
+        account_file::load(self.current_account_path(), None, |account, ()| Ok(account)).await
     }
 }
 
@@ -120,6 +118,19 @@ struct Collapsed {
     group: Option<String>,
 }
 
+impl From<&CollapseKey> for Collapsed {
+    fn from(key: &CollapseKey) -> Self {
+        let (section, group) = match key {
+            CollapseKey::Section(section) => (section, None),
+            CollapseKey::Group(section, group) => (section, Some(group.name().into())),
+        };
+        Self {
+            section: section.into(),
+            group,
+        }
+    }
+}
+
 impl Collapsed {
     fn restore(self) -> Result<CollapseKey, ValueError> {
         let section = match self.section {
@@ -180,21 +191,7 @@ impl From<&Settings> for Preferences {
                 LanguagePreference::Explicit(locale) => Some(locale.tag().into()),
             },
             view: (&s.view()).into(),
-            collapse_state: s
-                .collapse_state()
-                .keys()
-                .iter()
-                .map(|k| match k {
-                    CollapseKey::Section(section) => Collapsed {
-                        section: section.into(),
-                        group: None,
-                    },
-                    CollapseKey::Group(section, g) => Collapsed {
-                        section: section.into(),
-                        group: Some(g.name().into()),
-                    },
-                })
-                .collect(),
+            collapse_state: s.collapse_state().keys().iter().map(Into::into).collect(),
             launch_at_login: s.launch_at_login(),
             shortcut: s.shortcut().map(|s| StoredShortcut {
                 modifiers: s.modifiers().iter().map(Into::into).collect(),

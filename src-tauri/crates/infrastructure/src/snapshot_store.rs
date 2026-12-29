@@ -211,6 +211,7 @@ impl From<&Actor> for StoredActor {
         }
     }
 }
+
 impl StoredActor {
     fn restore(self) -> Result<Actor, ValueError> {
         Ok(Actor::new(
@@ -241,6 +242,7 @@ impl From<&ReviewOpinion> for Opinion {
         }
     }
 }
+
 impl Opinion {
     fn restore(self, host: &Host) -> Result<ReviewOpinion, ValueError> {
         Ok(ReviewOpinion::new(

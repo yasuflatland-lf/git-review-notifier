@@ -317,6 +317,7 @@ async fn snapshot_rejects_invalid_values_duplicates_and_orphaned_entries() {
     let original = read(&path);
     for (pointer, bad) in [
         ("/login", json!("other")),
+        ("/data/snapshot/viewer_login", json!("other")),
         ("/data/snapshot/pull_requests/0/reference/number", json!(0)),
         ("/data/snapshot/pull_requests/0/author/login", json!("")),
         (
@@ -378,11 +379,102 @@ async fn unreadable_files_are_ignored_but_write_and_delete_errors_propagate() {
     let snapshots = FileSnapshotStore::new(dir.into());
     fs::create_dir(account_file::path(dir, "snapshot", &a)).unwrap();
     assert_eq!(snapshots.load(&a).await.unwrap(), None);
-    assert!(
-        matches!(snapshots.save(&tracked(&a)).await,Err(StoreError::Failed(message)) if !message.is_empty())
-    );
-    assert!(
-        matches!(snapshots.delete(&a).await,Err(StoreError::Failed(message)) if !message.is_empty())
-    );
+    assert!(matches!(
+        snapshots.save(&tracked(&a)).await,
+        Err(StoreError::Failed(message)) if !message.is_empty()
+    ));
+    assert!(matches!(
+        snapshots.delete(&a).await,
+        Err(StoreError::Failed(message)) if !message.is_empty()
+    ));
     assert_eq!(fs::read_dir(dir).unwrap().count(), 1);
+}
+
+#[tokio::test]
+async fn panel_close_before_first_sync_round_trips() {
+    let temp = tempdir().unwrap();
+    let store = FileSnapshotStore::new(temp.path().into());
+    let a = account("a");
+    let mut tracked = TrackedPullRequests::new(a.clone());
+    tracked.record_panel_closed(Timestamp::new(23));
+    store.save(&tracked).await.unwrap();
+    assert_eq!(store.load(&a).await.unwrap(), Some(tracked));
+}
+
+#[tokio::test]
+async fn delete_cleans_up_only_this_accounts_temporary_files() {
+    let temp = tempdir().unwrap();
+    let dir = temp.path().join("files");
+    let store = FileSnapshotStore::new(dir.clone());
+    let a = account("a");
+    store.delete(&a).await.unwrap();
+    store.save(&tracked(&a)).await.unwrap();
+    let abandoned = dir.join(".snapshot-github.com_a.json.123456");
+    let other = dir.join(".snapshot-github.com_b.json.123456");
+    fs::write(&other, "keep").unwrap();
+    for _ in 0..2 {
+        fs::write(&abandoned, "private").unwrap();
+        store.delete(&a).await.unwrap();
+        assert!(!abandoned.exists());
+        assert_eq!(fs::read_to_string(&other).unwrap(), "keep");
+    }
+    fs::create_dir(&abandoned).unwrap();
+    assert!(store.delete(&a).await.is_err());
+}
+
+#[tokio::test]
+async fn save_replaces_the_file_without_modifying_existing_links() {
+    let temp = tempdir().unwrap();
+    let dir = temp.path();
+    let store = FileSettingsStore::new(dir.into());
+    let target = dir.join("current-account.json");
+    let old = dir.join("old");
+    store
+        .save_current_account(Some(&account("a")))
+        .await
+        .unwrap();
+    fs::hard_link(&target, &old).unwrap();
+    store
+        .save_current_account(Some(&account("b")))
+        .await
+        .unwrap();
+    assert_eq!(read(&old)["login"], "a");
+    assert_eq!(read(&target)["login"], "b");
+}
+
+#[tokio::test]
+async fn loads_version_one_files() {
+    let temp = tempdir().unwrap();
+    let dir = temp.path();
+    let a = account("a");
+    let settings = FileSettingsStore::new(dir.into());
+    let snapshots = FileSnapshotStore::new(dir.into());
+    fs::write(
+        dir.join("current-account.json"),
+        r#"{"version":1,"host":"github.com","login":"a","data":null}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        settings.load_current_account().await.unwrap(),
+        Some(a.clone())
+    );
+    for (raw, expected) in [
+        (
+            include_str!("../fixtures/settings-v1.json"),
+            preferences(&a),
+        ),
+        (
+            include_str!("../fixtures/defaults-v1.json"),
+            Settings::default_for(a.clone()),
+        ),
+    ] {
+        fs::write(account_file::path(dir, "settings", &a), raw).unwrap();
+        assert_eq!(settings.load(&a).await.unwrap(), Some(expected));
+    }
+    fs::write(
+        account_file::path(dir, "snapshot", &a),
+        include_str!("../fixtures/snapshot-v1.json"),
+    )
+    .unwrap();
+    assert_eq!(snapshots.load(&a).await.unwrap(), Some(tracked(&a)));
 }
