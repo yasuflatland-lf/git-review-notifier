@@ -24,7 +24,6 @@ This document lists what the specification states without confirmation and what 
 |---|---|
 | OAuth endpoints on GitHub Enterprise | Unconfirmed. Out of scope for the first version; confirm when support is added. |
 | Whether a team's name can be read with the `repo` scope alone | Unconfirmed. The first version does not read team data. The first version does not read team data, so nothing depends on the answer. |
-| How Tauri reports the OS's preferred languages | Unconfirmed. [Languages](../ui/languages.md) needs the ordered list to resolve "Match system". |
 
 # Not yet decided
 

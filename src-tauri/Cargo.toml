@@ -30,6 +30,11 @@ grn-application = { path = "crates/application" }
 grn-infrastructure = { path = "crates/infrastructure" }
 tauri = "2.13.1"
 tauri-build = "2.8.1"
+global-hotkey = "0.8.0"
+sys-locale = "0.3.2"
+tauri-plugin-autostart = "2.7.0"
+tauri-plugin-global-shortcut = "2.4.1"
+tauri-plugin-opener = "2.7.3"
 
 [package]
 name = "git-review-notifier"
@@ -48,6 +53,8 @@ grn-domain.workspace = true
 grn-application.workspace = true
 grn-infrastructure.workspace = true
 tauri.workspace = true
+# The Tauri build reads plugin permissions from direct dependencies only.
+tauri-plugin-opener.workspace = true
 async-trait.workspace = true
 serde.workspace = true
 ts-rs.workspace = true

@@ -8,6 +8,9 @@ flags:
 
 # Explain each exclusion in a comment next to its path.
 ignore:
+  - src-tauri/crates/infrastructure/src/browser.rs # Opens the system browser through Tauri.
+  - src-tauri/crates/infrastructure/src/login_item.rs # Changes OS login items.
+  - src-tauri/crates/infrastructure/src/panel_shortcut/mod.rs # Registers shortcuts and receives OS key events.
   - src-tauri/crates/infrastructure/src/notifier/os.rs # Native notification delivery and clicks require a desktop session.
   - src-tauri/crates/infrastructure/src/credential_store.rs # The OS credential store requires an interactive keychain.
   - src/ipc/generated/ # ts-rs generates type declarations with no runtime code.
