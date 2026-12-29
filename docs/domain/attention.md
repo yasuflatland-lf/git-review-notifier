@@ -5,6 +5,9 @@ description: Rules that place a pull request in a category and decide whether it
 tags: [domain, attention, badge]
 generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:27:55Z" }
 sources:
+  - id: gh-search
+    resource: https://docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests
+    title: Searching issues and pull requests
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -27,7 +30,7 @@ A pull request belongs to at most one category. Check the rows from the top and 
 
 Only open pull requests are considered. Draft pull requests follow the same rules.
 
-Row 4 needs no list of the viewer's teams. GitHub's review-requested search returns a pull request when the viewer or one of the viewer's teams is asked, so a result with no request to the viewer by name is a team request. [Open questions](../product/open-questions.md) tracks the confirmation of that search behavior.
+GitHub includes requests to the viewer's teams in `review-requested:@me`.[^gh-search] For row 4 the app checks whether the viewer is named directly. It needs no team membership list.
 
 # Unanswered activity
 
@@ -65,3 +68,4 @@ The badge count is the number of counted pull requests. A pull request in a mute
 | Team request | A team member submits a review | The row disappears once GitHub removes the request. |
 
 [^design-session]: User decisions from the design session
+[^gh-search]: Searching issues and pull requests

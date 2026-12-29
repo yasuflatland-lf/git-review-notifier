@@ -1,0 +1,883 @@
+use super::*;
+use grn_domain::{
+    attention::ReviewRequestTarget::{Me, Team},
+    identity::{ActorKind, Host, Login},
+    pull_request::{
+        CheckRollup, ConflictState, DiscussionCounts, MergeState, PullRequestSnapshot,
+        ReviewDecision, ReviewVerdict,
+    },
+    time::Timestamp,
+};
+use std::{cell::RefCell, net::TcpListener};
+use wiremock::{Mock, MockServer, ResponseTemplate, matchers::method};
+
+const TOKEN: &str = "secret-test-token";
+
+fn fixture(name: &str) -> Value {
+    let path = format!(
+        "{}/tests/fixtures/github/{name}.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
+}
+
+fn account(login: &str) -> Account {
+    Account::new(Host::new("github.com").unwrap(), Login::new(login).unwrap())
+}
+
+fn source(uri: &str) -> GitHubSource {
+    let mut source = GitHubSource::new(Client::builder().no_proxy().build().unwrap());
+    source.endpoint = Some(uri.parse().unwrap());
+    source
+}
+
+fn ok(value: Value) -> ResponseTemplate {
+    ResponseTemplate::new(200).set_body_json(value)
+}
+
+async fn server(responses: impl IntoIterator<Item = ResponseTemplate>) -> MockServer {
+    let server = MockServer::start().await;
+    for response in responses {
+        Mock::given(method("POST"))
+            .respond_with(response)
+            .up_to_n_times(1)
+            .expect(1)
+            .mount(&server)
+            .await;
+    }
+    server
+}
+
+async fn fetch(server: &MockServer, old: Option<&Snapshot>) -> Result<Fetched, SourceError> {
+    source(&server.uri())
+        .fetch(&account("me"), &SecretToken::new(TOKEN.into()), old)
+        .await
+}
+
+fn one() -> Value {
+    let mut list = fixture("list");
+    list["data"]["requested"]["nodes"] = json!([]);
+    list
+}
+
+fn summary() -> Value {
+    let mut data = fixture("summaries");
+    data["data"]["nodes"].as_array_mut().unwrap().truncate(1);
+    data
+}
+
+fn first(snapshot: &Snapshot) -> &PullRequestSnapshot {
+    snapshot.pull_requests().values().next().unwrap()
+}
+
+async fn initial() -> Snapshot {
+    let server = server([ok(one()), ok(summary()), ok(fixture("comments"))]).await;
+    fetch(&server, None).await.unwrap().snapshot
+}
+
+#[tokio::test]
+async fn merges_searches_and_follows_failed_checks() {
+    let mut list = fixture("list");
+    let duplicate = list["data"]["authored"]["nodes"][0].clone();
+    list["data"]["requested"]["nodes"]
+        .as_array_mut()
+        .unwrap()
+        .push(duplicate);
+    let server = server(
+        [
+            list,
+            fixture("summaries"),
+            fixture("comments"),
+            fixture("checks"),
+            fixture("more"),
+        ]
+        .map(ok),
+    )
+    .await;
+    let result = fetch(&server, None).await.unwrap();
+    assert!(!result.truncated);
+    assert_eq!(result.snapshot.viewer().account(), &account("me"));
+    let prs = result.snapshot.pull_requests();
+    assert_eq!(prs.len(), 2);
+    let mine = first(&result.snapshot);
+    assert_eq!(mine.discussion_counts(), Some(DiscussionCounts::new(2, 1)));
+    assert_eq!(mine.latest_viewer_push(), Some(mine.updated_at()));
+    assert_eq!(mine.opinions()[0].verdict(), ReviewVerdict::Approved);
+    assert_eq!(mine.unresolved_thread_comments().len(), 1);
+    assert_eq!(mine.unresolved_thread_comments()[0].id().value(), "C3");
+    assert_eq!(mine.top_level_comments().len(), 1);
+    let comment = &mine.top_level_comments()[0];
+    assert_eq!(comment.author().kind(), ActorKind::Bot);
+    assert_eq!(comment.excerpt(), "Please look here.");
+    assert_eq!(mine.seen_comments().len(), 3);
+    assert_eq!(mine.seen_reviews().len(), 1);
+    assert_eq!(mine.merge_inputs().check_rollup(), &CheckRollup::Passing);
+
+    let other = prs.values().last().unwrap();
+    assert_eq!(other.author().kind(), ActorKind::Bot);
+    assert_eq!(other.latest_viewer_push(), None);
+    assert_eq!(other.review_requests(), [Me, Team, Team, Team]);
+    let inputs = other.merge_inputs();
+    assert_eq!(inputs.conflict_state(), ConflictState::Conflicting);
+    assert_eq!(inputs.merge_state(), MergeState::Blocked);
+    assert_eq!(
+        inputs.review_decision(),
+        Some(ReviewDecision::ReviewRequired)
+    );
+    let CheckRollup::Failing(checks) = inputs.check_rollup() else {
+        panic!()
+    };
+    assert_eq!(checks.items().len(), 2);
+    assert_eq!(checks.items()[0].name(), "build");
+    assert_eq!(
+        checks.items()[0].target().as_str(),
+        "https://github.com/org/repo/pull/2/checks"
+    );
+    assert_eq!(
+        checks.items()[1].target().as_str(),
+        "https://github.com/org/repo/pull/2#lint"
+    );
+    let requests = server.received_requests().await.unwrap();
+    assert_eq!(requests.len(), 5);
+    assert_eq!(requests[0].body_json::<Value>().unwrap()["query"], LIST);
+    assert_eq!(
+        requests[0].body_json::<Value>().unwrap()["operationName"],
+        "Search"
+    );
+    let batch = requests[1].body_json::<Value>().unwrap();
+    assert_eq!(batch["operationName"], "Summaries");
+    assert_eq!(batch["variables"], json!({"ids":["PR1","PR2"]}));
+    assert_eq!(
+        requests[4].body_json::<Value>().unwrap()["variables"],
+        json!({"id":"PR2","cursor":"next"})
+    );
+    for request in requests {
+        assert_eq!(request.headers["user-agent"], "git-review-notifier");
+        assert_eq!(request.headers["authorization"], format!("Bearer {TOKEN}"));
+        assert!(!request.url.as_str().contains(TOKEN));
+        assert!(!String::from_utf8_lossy(&request.body).contains(TOKEN));
+        for (key, value) in &request.headers {
+            if key != "authorization" {
+                assert!(!value.to_str().unwrap().contains(TOKEN))
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn reuses_comments_but_refreshes_list_fields_and_detects_truncation() {
+    let old = initial().await;
+    let mut list = one();
+    let mut data = summary();
+    let node = &mut data["data"]["nodes"][0];
+    node["isDraft"] = json!(true);
+    node["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["state"] = json!("EXPECTED");
+    list["data"]["requested"]["nodes"] = Value::Array(vec![json!({"id":"PR1"}); 100]);
+    let server = server([ok(list), ok(data)]).await;
+    let result = fetch(&server, Some(&old)).await.unwrap();
+    assert!(result.truncated);
+    let pr = first(&result.snapshot);
+    assert!(pr.draft());
+    assert_eq!(pr.merge_inputs().check_rollup(), &CheckRollup::Pending);
+    assert_eq!(pr.top_level_comments(), first(&old).top_level_comments());
+    assert_eq!(server.received_requests().await.unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn fetches_on_count_time_or_failure_changes_and_retains_seen_ids() {
+    let old = initial().await;
+    for field in [
+        "totalCommentsCount",
+        "reviewThreads",
+        "updatedAt",
+        "commits",
+    ] {
+        let mut list = summary();
+        let node = &mut list["data"]["nodes"][0];
+        node["latestOpinionatedReviews"]["nodes"][0]["id"] = json!("R2");
+        match field {
+            "totalCommentsCount" => node[field] = Value::Null,
+            "reviewThreads" => node[field]["nodes"][0]["isResolved"] = json!(true),
+            "updatedAt" => node[field] = json!("2026-12-29T12:01:00Z"),
+            _ => node[field]["nodes"][0]["commit"]["statusCheckRollup"]["state"] = json!("ERROR"),
+        }
+        let server = server([ok(one()), ok(list), ok(fixture("more"))]).await;
+        let result = fetch(&server, Some(&old)).await.unwrap();
+        let pr = first(&result.snapshot);
+        assert!(pr.top_level_comments().is_empty());
+        assert_eq!(pr.seen_reviews().len(), 2);
+        assert_eq!(pr.seen_comments().len(), 3);
+        assert_eq!(
+            matches!(pr.merge_inputs().check_rollup(), CheckRollup::Failing(_)),
+            field == "commits"
+        );
+    }
+}
+
+#[tokio::test]
+async fn never_reuses_another_accounts_detail() {
+    let old = initial().await;
+    let server = server([ok(one()), ok(summary()), ok(fixture("more"))]).await;
+    let result = source(&server.uri())
+        .fetch(
+            &account("other"),
+            &SecretToken::new(TOKEN.into()),
+            Some(&old),
+        )
+        .await
+        .unwrap();
+    assert!(first(&result.snapshot).seen_comments().is_empty());
+}
+
+#[tokio::test]
+async fn preserves_only_the_affected_entry() {
+    let old = initial().await;
+    for failure in [
+        "enum",
+        "malformed",
+        "graphql",
+        "detail",
+        "partial",
+        "missing",
+    ] {
+        let mut list = fixture("summaries");
+        let node = &mut list["data"]["nodes"][0];
+        node["title"] = json!("Changed");
+        let mut replies = Vec::new();
+        match failure {
+            "enum" => node["mergeStateStatus"] = json!("NEW_STATE"),
+            "malformed" => node["isDraft"] = json!(42),
+            "graphql" => list["errors"] = json!([{"path":["nodes",0,"title"]}]),
+            _ => {
+                node["totalCommentsCount"] = json!(9);
+                replies.push(match failure {
+                    "detail" => ResponseTemplate::new(503),
+                    "partial" => {
+                        let mut detail = fixture("comments");
+                        detail["errors"] = json!([{"path":["node","comments"]}]);
+                        ok(detail)
+                    }
+                    _ => ok(json!({"data":{"node":null}})),
+                });
+            }
+        }
+        replies.insert(0, ok(list));
+        replies.insert(0, ok(fixture("list")));
+        replies.push(ok(fixture("more")));
+        let server = server(replies).await;
+        let result = fetch(&server, Some(&old)).await.unwrap();
+        assert_eq!(first(&result.snapshot), first(&old));
+        assert_eq!(result.snapshot.pull_requests().len(), 2);
+    }
+}
+
+#[tokio::test]
+async fn handles_restricted_nodes_and_hidden_reviewers() {
+    let mut list = fixture("list");
+    list["data"]["authored"]["nodes"][0] = Value::Null;
+    list["errors"] = json!([{"type":"FORBIDDEN","path":["authored","nodes",0]}]);
+    let mut summaries = fixture("summaries");
+    summaries["data"]["nodes"].as_array_mut().unwrap().remove(0);
+    summaries["errors"] = json!([
+        {"path":["nodes",0,"reviewRequests","nodes",3,"requestedReviewer"]}]);
+    let server = server([ok(list), ok(summaries), ok(fixture("more"))]).await;
+    let result = fetch(&server, None).await.unwrap();
+    assert_eq!(result.snapshot.pull_requests().len(), 1);
+    assert_eq!(
+        first(&result.snapshot).review_requests(),
+        [Me, Team, Team, Team]
+    );
+}
+
+#[tokio::test]
+async fn rejects_incomplete_searches_and_invalid_responses() {
+    let mut null = one();
+    null["data"]["authored"]["nodes"][0] = Value::Null;
+    let mut partial = one();
+    partial["errors"] = json!([{"path":["requested"]}]);
+    for response in [
+        ok(null),
+        ok(partial),
+        ok(fixture("error")),
+        ok(json!({"data":{}})),
+        ResponseTemplate::new(200).set_body_string("{"),
+        ResponseTemplate::new(503),
+        ResponseTemplate::new(403),
+    ] {
+        let server = server([response]).await;
+        assert_eq!(fetch(&server, None).await, Err(SourceError::Unavailable));
+    }
+}
+
+#[tokio::test]
+async fn authorization_and_limits_stop_both_steps() {
+    for step in 0..=2 {
+        for (reply, error) in [
+            (ResponseTemplate::new(401), SourceError::Unauthorized),
+            (
+                ResponseTemplate::new(403)
+                    .insert_header("x-ratelimit-remaining", "0")
+                    .insert_header("x-ratelimit-reset", "123"),
+                SourceError::RateLimited {
+                    reset: Timestamp::new(123000),
+                },
+            ),
+            (
+                ResponseTemplate::new(429)
+                    .insert_header("x-ratelimit-remaining", "0")
+                    .insert_header("x-ratelimit-reset", "123"),
+                SourceError::RateLimited { reset: Timestamp::new(123000) },
+            ),
+            (
+                ok(json!({"data":{}, "errors":[{"type":"RATE_LIMITED"},{"type":"FORBIDDEN","message":"secondary-labs"}]}))
+                    .insert_header("x-ratelimit-reset", "456"),
+                SourceError::RateLimited { reset: Timestamp::new(456000) },
+            ),
+            (
+                ok(fixture("limit")).insert_header("x-ratelimit-reset", "456"),
+                SourceError::RateLimited {
+                    reset: Timestamp::new(456000),
+                },
+            ),
+        ] {
+            let server = server(
+                [ok(one()), ok(summary())]
+                    .into_iter()
+                    .take(step)
+                    .chain([reply]),
+            )
+            .await;
+            assert_eq!(fetch(&server, None).await, Err(error));
+        }
+    }
+}
+
+#[tokio::test]
+async fn secondary_limits_use_retry_after_or_one_minute() {
+    for (response, delay) in [
+        (ResponseTemplate::new(429), 60000),
+        (
+            ResponseTemplate::new(429).insert_header("x-ratelimit-reset", "10"),
+            60000,
+        ),
+        (
+            ResponseTemplate::new(429)
+                .insert_header("retry-after", "7")
+                .insert_header("x-ratelimit-reset", "10"),
+            7000,
+        ),
+        (
+            ResponseTemplate::new(403).set_body_string("Secondary rate limit"),
+            60000,
+        ),
+        (
+            ok(fixture("error")).insert_header("x-ratelimit-remaining", "0"),
+            60000,
+        ),
+        (
+            ok(json!({"errors":[{"message":"API rate limit exceeded"}]})),
+            60000,
+        ),
+    ] {
+        let server = server([response]).await;
+        let start = transport::now().millis();
+        let Err(SourceError::RateLimited { reset }) = fetch(&server, None).await else {
+            panic!()
+        };
+        assert!((start + delay..=transport::now().millis() + delay).contains(&reset.millis()));
+    }
+}
+
+#[tokio::test]
+async fn invalid_authorization_header_is_unavailable() {
+    let result = source("http://localhost")
+        .fetch(
+            &account("me"),
+            &SecretToken::new("invalid\nheader".into()),
+            None,
+        )
+        .await;
+    assert_eq!(result, Err(SourceError::Unavailable));
+}
+
+#[tokio::test]
+async fn connection_refused_is_offline() {
+    let addr = TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    let result = source(&format!("http://{addr}"))
+        .fetch(&account("me"), &SecretToken::new(TOKEN.into()), None)
+        .await;
+    assert_eq!(result, Err(SourceError::Offline));
+}
+
+#[tokio::test]
+async fn logs_cost_and_warning_without_secrets_or_response_text() {
+    let mut list = fixture("summaries");
+    list["data"]["nodes"][1]["mergeable"] = json!(TOKEN);
+    let success = server([ok(fixture("list")), ok(list), ok(fixture("comments"))]).await;
+    let subscriber = tracing_subscriber::fmt()
+        .without_time()
+        .with_ansi(false)
+        .with_max_level(tracing::Level::DEBUG)
+        .with_writer(|| Log)
+        .finish();
+    tracing::subscriber::set_global_default(subscriber).unwrap();
+    assert_eq!(
+        fetch(&success, None)
+            .await
+            .unwrap()
+            .snapshot
+            .pull_requests()
+            .len(),
+        1
+    );
+    let failures = server([
+        ResponseTemplate::new(503).set_body_string("private response"),
+        ok(json!({"errors":[{"type":"NOT_FOUND","message":"private response"}]})),
+        ok(json!({"data":{"authored":{"nodes":"private response"}}})),
+    ])
+    .await;
+    for _ in 0..3 {
+        assert_eq!(fetch(&failures, None).await, Err(SourceError::Unavailable));
+    }
+    let output = String::from_utf8(OUTPUT.take()).unwrap();
+    assert_eq!(output.matches("cost=1").count(), 3);
+    assert!(output.contains("unknown mergeable"));
+    assert!(
+        output
+            .lines()
+            .any(|line| line.contains("WARN") && line.contains("Search") && line.contains("503"))
+    );
+    assert!(output.contains("NOT_FOUND"));
+    assert!(output.contains("category=Data"));
+    assert!(!output.contains("private response"));
+    assert!(!output.contains(TOKEN));
+}
+
+thread_local! { static OUTPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) }; }
+
+struct Log;
+impl std::io::Write for Log {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        OUTPUT.with_borrow_mut(|output| output.extend_from_slice(bytes));
+        Ok(bytes.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn failing_checks_are_reused_until_recovery() {
+    let mut list = fixture("list");
+    list["data"]["authored"]["nodes"] = json!([]);
+    let mut data = fixture("summaries");
+    data["data"]["nodes"].as_array_mut().unwrap().remove(0);
+    let mut recovered = data.clone();
+    recovered["data"]["nodes"][0]["commits"]["nodes"][0]["commit"]["statusCheckRollup"] =
+        Value::Null;
+    let server = server([
+        ok(list.clone()),
+        ok(data.clone()),
+        ok(fixture("more")),
+        ok(list.clone()),
+        ok(data),
+        ok(list),
+        ok(recovered),
+    ])
+    .await;
+    let initial = fetch(&server, None).await.unwrap();
+    let unchanged = fetch(&server, Some(&initial.snapshot)).await.unwrap();
+    assert_eq!(
+        initial.snapshot.pull_requests(),
+        unchanged.snapshot.pull_requests()
+    );
+    let current = fetch(&server, Some(&unchanged.snapshot)).await.unwrap();
+    assert_eq!(
+        first(&current.snapshot).merge_inputs().check_rollup(),
+        &CheckRollup::None
+    );
+    assert_eq!(server.received_requests().await.unwrap().len(), 7);
+}
+
+#[tokio::test]
+async fn rejects_unknown_conclusions_and_empty_failures() {
+    for conclusion in ["NEW", "SUCCESS", "SKIPPED", "NEUTRAL"] {
+        let mut list = summary();
+        list["data"]["nodes"][0]["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["state"] =
+            json!("FAILURE");
+        let mut detail = fixture("checks");
+        let contexts = &mut detail["data"]["node"]["commits"]["nodes"][0]["commit"]["statusCheckRollup"]
+            ["contexts"];
+        contexts["pageInfo"]["hasNextPage"] = json!(false);
+        contexts["nodes"][0]["conclusion"] = json!(conclusion);
+        let server = server([ok(one()), ok(list), ok(detail)]).await;
+        assert!(
+            fetch(&server, None)
+                .await
+                .unwrap()
+                .snapshot
+                .pull_requests()
+                .is_empty()
+        );
+    }
+}
+
+#[tokio::test]
+async fn fetches_twenty_one_ids_in_two_batches() {
+    let mut search = one();
+    let ids: Vec<_> = (1..=21).map(|i| format!("PR{i}")).collect();
+    search["data"]["authored"]["nodes"] =
+        json!(ids.iter().map(|id| json!({"id":id})).collect::<Vec<_>>());
+    let restricted =
+        json!({"data":{"nodes":vec![Value::Null;20]}, "errors":[{"type":"FORBIDDEN"}]});
+    let deleted =
+        json!({"data":{"nodes":[null]}, "errors":[{"type":"NOT_FOUND","path":["nodes",0]}]});
+    let server = server([ok(search), ok(restricted), ok(deleted)]).await;
+    assert!(
+        fetch(&server, None)
+            .await
+            .unwrap()
+            .snapshot
+            .pull_requests()
+            .is_empty()
+    );
+    let requests = server.received_requests().await.unwrap();
+    for (request, batch) in requests[1..].iter().zip(ids.chunks(20)) {
+        assert_eq!(
+            request.body_json::<Value>().unwrap()["variables"]["ids"],
+            json!(batch)
+        );
+    }
+}
+
+#[test]
+fn pathless_forbidden_allows_missing_nodes_or_an_intact_search() {
+    for node in [Value::Null, json!({"id":"PR1"})] {
+        let mut list = fixture("list");
+        list["data"]["authored"]["nodes"][0] = node.clone();
+        let errors = serde_json::from_value(json!([{"type":"FORBIDDEN"}])).unwrap();
+        let ids = search_ids(serde_json::from_value(list["data"].take()).unwrap(), errors).unwrap();
+        assert_eq!(ids.len(), if node.is_null() { 1 } else { 2 });
+        assert_eq!(ids.last().unwrap(), "PR2");
+    }
+}
+
+#[tokio::test]
+async fn rejects_incomplete_or_failed_batches() {
+    for response in [
+        ok(json!({"data":{"nodes":[null]}})),
+        ok(json!({"data":{"nodes":[]}})),
+        ok(json!({"data":{"nodes":[{}]}})),
+        ok(json!({"data":{"nodes":[null]},"errors":[{"type":"NOT_FOUND"}]})),
+        ResponseTemplate::new(200).set_body_string("{"),
+        ResponseTemplate::new(502),
+    ] {
+        let server = server([ok(one()), response]).await;
+        assert_eq!(fetch(&server, None).await, Err(SourceError::Unavailable));
+    }
+}
+
+#[test]
+fn summary_errors_apply_only_to_the_named_node() {
+    let nodes = vec![Value::Null, json!({"id":"PR2"}), json!({"id":"PR3"})];
+    let errors = serde_json::from_value(json!([
+        {"type":"NOT_FOUND","path":["nodes",0]},
+        {"path":["nodes",1,"title"]},
+        {"path":["nodes",2,"reviewRequests","nodes",0,"requestedReviewer"]}
+    ]))
+    .unwrap();
+    assert_eq!(
+        node_results(nodes, errors, None).unwrap(),
+        [(json!({"id":"PR2"}), true), (json!({"id":"PR3"}), false)]
+    );
+    for errors in [
+        json!([]),
+        json!([{"type":"NOT_FOUND"}]),
+        json!([{"type":"FORBIDDEN","path":["nodes",1]}]),
+        json!([{"type":"FORBIDDEN"},{"path":["nodes",0]}]),
+    ] {
+        assert_eq!(
+            node_results(
+                vec![Value::Null],
+                serde_json::from_value(errors).unwrap(),
+                None
+            ),
+            Err(SourceError::Unavailable)
+        );
+    }
+}
+
+#[tokio::test]
+async fn all_details_unavailable_fails_first_sync() {
+    let server = server([ok(one()), ok(summary()), ResponseTemplate::new(503)]).await;
+    assert_eq!(fetch(&server, None).await, Err(SourceError::Unavailable));
+}
+
+#[tokio::test]
+async fn all_details_unavailable_with_previous_tolerates_only_one_failure() {
+    let old = initial().await;
+    let mut data = summary();
+    data["data"]["nodes"][0]["totalCommentsCount"] = json!(9);
+    let single = server([ok(one()), ok(data), ResponseTemplate::new(503)]).await;
+    assert_eq!(
+        fetch(&single, Some(&old))
+            .await
+            .unwrap()
+            .snapshot
+            .pull_requests(),
+        old.pull_requests()
+    );
+
+    let mut data = fixture("summaries");
+    data["data"]["nodes"][0]["totalCommentsCount"] = json!(9);
+    let both = server([
+        ok(fixture("list")),
+        ok(data),
+        ResponseTemplate::new(503),
+        ResponseTemplate::new(503),
+    ])
+    .await;
+    assert_eq!(
+        fetch(&both, Some(&old)).await,
+        Err(SourceError::Unavailable)
+    );
+}
+
+#[tokio::test]
+async fn dropped_detail_keeps_only_that_previous_entry() {
+    let old = initial().await;
+    let mut data = fixture("summaries");
+    data["data"]["nodes"][0]["totalCommentsCount"] = json!(9);
+    let server = server([ok(fixture("list")), ok(data)]).await;
+    Mock::given(wiremock::matchers::body_partial_json(
+        json!({"operationName":"Detail","variables":{"id":"PR1"}}),
+    ))
+    .respond_with_err(|_: &wiremock::Request| {
+        std::io::Error::from(std::io::ErrorKind::ConnectionReset)
+    })
+    .expect(1)
+    .mount(&server)
+    .await;
+    Mock::given(method("POST"))
+        .respond_with(ok(fixture("more")))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let result = fetch(&server, Some(&old)).await.unwrap();
+    assert_eq!(first(&result.snapshot), first(&old));
+    assert_eq!(result.snapshot.pull_requests().len(), 2);
+}
+
+#[tokio::test]
+async fn reopened_thread_already_has_a_seen_comment() {
+    let old = initial().await;
+    let mut data = summary();
+    data["data"]["nodes"][0]["reviewThreads"]["nodes"][1]["isResolved"] = json!(false);
+    let mut detail = fixture("comments");
+    detail["data"]["node"]["reviewThreads"]["nodes"][1]["isResolved"] = json!(false);
+    let server = server([ok(one()), ok(data), ok(detail)]).await;
+    let result = fetch(&server, Some(&old)).await.unwrap();
+    let reopened = &first(&result.snapshot).unresolved_thread_comments()[1];
+    assert_eq!(reopened.id().value(), "C4");
+    assert!(first(&old).seen_comments().contains(reopened.id()));
+}
+
+#[test]
+fn pending_replies_neither_hide_comments_nor_count_as_seen() {
+    let mut detail = fixture("comments");
+    let threads = &mut detail["data"]["node"]["reviewThreads"]["nodes"];
+    let mut draft = threads[0]["comments"]["nodes"][0].clone();
+    draft["author"]["login"] = json!("me");
+    draft["state"] = json!("PENDING");
+    draft["id"] = json!("draft");
+    threads[0]["comments"]["nodes"][0]["state"] = json!("SUBMITTED");
+    threads[0]["comments"]["nodes"]
+        .as_array_mut()
+        .unwrap()
+        .push(draft.clone());
+    draft["id"] = json!("only-draft");
+    threads[1]["comments"]["nodes"] = json!([draft]);
+    threads[1]["isResolved"] = json!(false);
+    let pr = converted(summary()["data"]["nodes"][0].take(), detail);
+    assert_eq!(pr.unresolved_thread_comments().len(), 1);
+    assert_eq!(pr.unresolved_thread_comments()[0].id().value(), "C3");
+    assert_eq!(pr.seen_comments().len(), 2);
+    assert!(
+        pr.seen_comments()
+            .contains(pr.unresolved_thread_comments()[0].id())
+    );
+}
+
+#[tokio::test]
+async fn skips_closed_or_merged_summaries_even_with_field_errors() {
+    let old = initial().await;
+    for state in ["CLOSED", "MERGED"] {
+        let mut data = summary();
+        data["data"]["nodes"][0]["state"] = json!(state);
+        data["errors"] = json!([{"path":["nodes",0,"title"]}]);
+        let server = server([ok(one()), ok(data)]).await;
+        assert!(
+            fetch(&server, Some(&old))
+                .await
+                .unwrap()
+                .snapshot
+                .pull_requests()
+                .is_empty()
+        );
+    }
+}
+
+#[tokio::test]
+async fn hidden_reviewer_is_tolerated_even_on_the_last_point() {
+    for (kind, message, remaining) in [
+        ("FORBIDDEN", "ratelimit-labs", "1"),
+        ("NOT_FOUND", "secondary rate limit", "1"),
+        ("FORBIDDEN", "hidden", "0"),
+    ] {
+        let mut data = summary();
+        data["data"]["nodes"][0]["reviewRequests"]["nodes"] = json!([{"requestedReviewer":null}]);
+        data["errors"] = json!([{"type":kind,"message":message,"path":["nodes",0,"reviewRequests","nodes",0,"requestedReviewer"]}]);
+        let server = server([
+            ok(one()),
+            ok(data).insert_header("x-ratelimit-remaining", remaining),
+            ok(fixture("comments")),
+        ])
+        .await;
+        assert_eq!(
+            first(&fetch(&server, None).await.unwrap().snapshot).review_requests(),
+            [Team]
+        );
+    }
+}
+
+fn converted(node: Value, detail: Value) -> PullRequestSnapshot {
+    let account = account("me");
+    let reference = convert::reference(&node, account.host()).unwrap();
+    let detail = serde_json::from_value(detail["data"]["node"].clone()).unwrap();
+    Listed::new(node, &account)
+        .unwrap()
+        .snapshot(reference, None, Some(detail))
+        .unwrap()
+}
+
+#[test]
+fn maps_review_states() {
+    for (state, expected) in [
+        ("APPROVED", Some(ReviewVerdict::Approved)),
+        ("CHANGES_REQUESTED", Some(ReviewVerdict::ChangesRequested)),
+        ("DISMISSED", None),
+        ("COMMENTED", None),
+        ("PENDING", None),
+    ] {
+        let mut node = summary()["data"]["nodes"][0].take();
+        node["latestOpinionatedReviews"]["nodes"][0]["state"] = json!(state);
+        let pr = converted(node, fixture("comments"));
+        assert_eq!(
+            pr.opinions().first().map(|r| r.verdict()),
+            expected,
+            "{state}"
+        );
+    }
+}
+
+#[test]
+fn maps_merge_inputs() {
+    let with_field = |field: &str, value: Value| {
+        let mut node = summary()["data"]["nodes"][0].take();
+        node[field] = value;
+        converted(node, fixture("comments"))
+    };
+    for (value, expected) in [
+        ("CLEAN", MergeState::Clean),
+        ("HAS_HOOKS", MergeState::HasHooks),
+        ("UNSTABLE", MergeState::Unstable),
+        ("BLOCKED", MergeState::Blocked),
+        ("BEHIND", MergeState::Behind),
+        ("DIRTY", MergeState::Dirty),
+        ("DRAFT", MergeState::Draft),
+        ("UNKNOWN", MergeState::Unknown),
+    ] {
+        assert_eq!(
+            with_field("mergeStateStatus", json!(value))
+                .merge_inputs()
+                .merge_state(),
+            expected,
+            "{value}"
+        );
+    }
+    for (value, expected) in [
+        ("MERGEABLE", ConflictState::Mergeable),
+        ("CONFLICTING", ConflictState::Conflicting),
+        ("UNKNOWN", ConflictState::Unknown),
+    ] {
+        assert_eq!(
+            with_field("mergeable", json!(value))
+                .merge_inputs()
+                .conflict_state(),
+            expected,
+            "{value}"
+        );
+    }
+    for (value, expected) in [
+        (json!("APPROVED"), Some(ReviewDecision::Approved)),
+        (
+            json!("CHANGES_REQUESTED"),
+            Some(ReviewDecision::ChangesRequested),
+        ),
+        (
+            json!("REVIEW_REQUIRED"),
+            Some(ReviewDecision::ReviewRequired),
+        ),
+        (Value::Null, None),
+    ] {
+        assert_eq!(
+            with_field("reviewDecision", value)
+                .merge_inputs()
+                .review_decision(),
+            expected
+        );
+    }
+}
+
+#[test]
+fn maps_check_conclusions() {
+    for (conclusion, expected) in [
+        (Some("ACTION_REQUIRED"), true),
+        (Some("CANCELLED"), true),
+        (Some("FAILURE"), true),
+        (Some("STALE"), true),
+        (Some("STARTUP_FAILURE"), true),
+        (Some("TIMED_OUT"), true),
+        (Some("SUCCESS"), false),
+        (Some("NEUTRAL"), false),
+        (Some("SKIPPED"), false),
+        (None, false),
+    ] {
+        let mut detail = fixture("more");
+        let rollup =
+            &mut detail["data"]["node"]["commits"]["nodes"][0]["commit"]["statusCheckRollup"];
+        rollup["contexts"]["nodes"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({
+                "__typename": "CheckRun", "name": "build", "conclusion": conclusion
+            }));
+        let pr = converted(fixture("summaries")["data"]["nodes"][1].take(), detail);
+        let CheckRollup::Failing(checks) = pr.merge_inputs().check_rollup() else {
+            panic!()
+        };
+        let names: Vec<_> = checks.items().iter().map(|check| check.name()).collect();
+        assert_eq!(
+            names,
+            if expected {
+                vec!["lint", "build"]
+            } else {
+                vec!["lint"]
+            },
+            "{conclusion:?}"
+        );
+    }
+}

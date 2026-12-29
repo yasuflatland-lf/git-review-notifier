@@ -194,6 +194,27 @@ mod tests {
         matches!(first, Entry::Row(row) if row.new_activity())
     }
 
+    #[tokio::test]
+    async fn cancel_login_publishes_the_tracked_review_request() {
+        let d = Doubles::default();
+        let mut session = with_request("kai", false);
+        crate::login::cancel_login(&d.ports(), &mut session).await;
+
+        let calls = d.screen_events.calls.get();
+        let [ScreenEventsCall::PanelChanged(panel)] = calls.as_slice() else {
+            panic!("expected one panel update")
+        };
+        let [section] = panel.tree.sections() else {
+            panic!("expected one section")
+        };
+        assert_eq!(
+            section.key(),
+            &SectionKey::Category(AttentionCategory::Review)
+        );
+        assert!(matches!(section.entries(), [Entry::Row(_)]));
+        assert_eq!(d.tray.calls.get()[0].0.badge.count(), 1);
+    }
+
     #[test]
     fn panel_shows_grouped_muted_rows_with_activity_from_an_enabled_bot() {
         let bot = Actor::new(

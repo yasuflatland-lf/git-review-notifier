@@ -1,0 +1,581 @@
+use super::*;
+use crate::{
+    credentials::{Credentials, SecretToken},
+    errors::{AuthError, StoreError},
+    session::SyncStatus,
+    testing::{
+        Doubles, ScreenEventsCall, SettingsStoreCall, SnapshotStoreCall,
+        fixtures::{account, credentials},
+    },
+};
+use grn_domain::{
+    activity::AbsenceSummary,
+    attention::ReviewRequestTarget,
+    grouping::{GroupKey, PatternKind, PatternRule},
+    identity::{Actor, Login, PullRequestRef, RepositoryName, Viewer},
+    language::ShippedLocales,
+    merge_readiness::{Blocker, WaitReason, WaitReasons},
+    notification::{NotificationContent, NotificationTarget, ReviewRequestScope},
+    open_target::OpenTarget,
+    pull_request::{
+        CheckRollup, Comment, CommentId, ConflictState, MergeInputs, MergeState, ReviewDecision,
+        ReviewId, ReviewOpinion, ReviewVerdict,
+    },
+    time::Timestamp,
+};
+
+fn signed_in() -> Session {
+    Session {
+        account: Some(account()),
+        settings: Some(Settings::default_for(account())),
+        ..Session::default()
+    }
+}
+
+fn setup() -> (Doubles, Session) {
+    let d = Doubles::default();
+    d.clock.set(Timestamp::new(60_000));
+    d.credential_store.load.push(Ok(Some(credentials())));
+    (d, signed_in())
+}
+
+fn actor(name: &str, kind: ActorKind) -> Actor {
+    Actor::new(Login::new(name).unwrap(), kind, String::new())
+}
+
+fn request(number: u32, author: Actor, state: MergeState) -> PullRequestSnapshot {
+    pull_request(
+        number,
+        author,
+        MergeInputs::new(ConflictState::Mergeable, state, None, CheckRollup::Passing),
+    )
+    .with_reviews(vec![ReviewRequestTarget::Me], vec![])
+}
+
+fn pull_request(number: u32, author: Actor, inputs: MergeInputs) -> PullRequestSnapshot {
+    let repo = RepositoryName::new("acme".into(), "api".into()).unwrap();
+    let host = account().host().clone();
+    PullRequestSnapshot::new(
+        PullRequestRef::new(host.clone(), repo, number).unwrap(),
+        format!("OPS-17 part {number}"),
+        OpenTarget::new(&format!("https://github.com/acme/api/pull/{number}"), &host).unwrap(),
+        author,
+        false,
+        Timestamp::new(40_000),
+        inputs,
+    )
+}
+
+fn review(number: u32, author: &str) -> PullRequestSnapshot {
+    request(number, actor(author, ActorKind::Human), MergeState::Clean)
+}
+
+fn fetched(requests: Vec<PullRequestSnapshot>) -> Fetched {
+    Fetched {
+        snapshot: Snapshot::new(Timestamp::new(59_000), Viewer::new(account()), requests).unwrap(),
+        truncated: false,
+    }
+}
+
+fn previous(session: &mut Session, requests: Vec<PullRequestSnapshot>) {
+    previous_with_readiness(
+        session,
+        requests,
+        MergeReadiness::Ready {
+            non_required_check_failed: false,
+        },
+    );
+}
+
+fn previous_with_readiness(
+    session: &mut Session,
+    requests: Vec<PullRequestSnapshot>,
+    readiness: MergeReadiness,
+) {
+    let mut tracked = TrackedPullRequests::new(account());
+    let snapshot = Snapshot::new(Timestamp::new(10_000), Viewer::new(account()), requests).unwrap();
+    let readiness = snapshot
+        .pull_requests()
+        .keys()
+        .map(|r| (r.clone(), readiness.clone()))
+        .collect();
+    tracked
+        .record_sync(snapshot, readiness, Default::default())
+        .unwrap();
+    session.tracked = Some(tracked);
+    session.sync.last_success = Some(Timestamp::new(10_000));
+}
+
+fn phases(d: &Doubles) -> Vec<SyncPhase> {
+    d.screen_events
+        .calls
+        .get()
+        .into_iter()
+        .map(|event| match event {
+            ScreenEventsCall::PanelChanged(panel) => panel.sync.phase,
+            ScreenEventsCall::SettingsChanged(_) => panic!("unexpected settings publish"),
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn first_sync_summarizes_counted_requests_and_publishes_success() {
+    let (d, mut session) = setup();
+    session.shipped_locales = ShippedLocales::new(vec!["en".into(), "ja".into()]).unwrap();
+    d.system_languages.set(vec!["ja-JP".into()]);
+    session.sync.failure = Some(SyncFailure::Offline);
+    let mut result = fetched(vec![review(1, "kai"), review(2, "lee")]);
+    result.truncated = true;
+    d.pull_request_source.fetch.push(Ok(result.clone()));
+    assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);
+    assert_eq!(phases(&d), [SyncPhase::FirstSync, SyncPhase::Idle]);
+    let calls = d.notifier.calls.get();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(
+        calls[0].0.content(),
+        &NotificationContent::AbsenceSummary(AbsenceSummary::new(2).unwrap())
+    );
+    assert_eq!(calls[0].0.target(), &NotificationTarget::Panel);
+    assert_eq!(calls[0].1.tag(), "ja");
+    let ScreenEventsCall::PanelChanged(panel) = &d.screen_events.calls.get()[1] else {
+        panic!()
+    };
+    assert!(panel.truncated);
+    assert_eq!(
+        panel.sync,
+        SyncStatus {
+            last_success: Some(Timestamp::new(60_000)),
+            ..Default::default()
+        }
+    );
+    assert_eq!(d.tray.calls.get()[1].0.badge.count(), 2);
+    let tracked = session.tracked.unwrap();
+    assert_eq!(tracked.snapshot(), Some(&result.snapshot));
+    assert!(tracked.event_times().is_empty());
+    assert_eq!(
+        d.snapshot_store.calls.get(),
+        [SnapshotStoreCall::Save(Box::new(tracked))]
+    );
+}
+
+#[tokio::test]
+async fn later_sync_keeps_computing_readiness_and_notifies_once_per_new_request() {
+    let (d, mut session) = setup();
+    previous(&mut session, vec![review(1, "kai")]);
+    let old = request(1, actor("kai", ActorKind::Human), MergeState::Unknown);
+    let new = [review(2, "lee"), review(3, "pat")];
+    d.pull_request_source.fetch.push(Ok(fetched(vec![
+        old.clone(),
+        new[0].clone(),
+        new[1].clone(),
+    ])));
+    assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);
+    assert_eq!(phases(&d), [SyncPhase::Syncing, SyncPhase::Idle]);
+    let tracked = session.tracked.unwrap();
+    assert_eq!(
+        tracked.readiness()[old.reference()],
+        MergeReadiness::Ready {
+            non_required_check_failed: false
+        }
+    );
+    assert!(!tracked.has_new_activity(old.reference()));
+    let calls = d.notifier.calls.get();
+    assert_eq!(calls.len(), 2);
+    for ((notification, _), pr) in calls.iter().zip(new) {
+        assert_eq!(
+            notification.target(),
+            &NotificationTarget::Open(pr.target().clone())
+        );
+        assert_eq!(
+            tracked.event_times()[pr.reference()],
+            Timestamp::new(60_000)
+        );
+    }
+    assert!(d.tray.calls.get()[1].0.new_activity);
+}
+
+fn approved(state: MergeState) -> PullRequestSnapshot {
+    let pr = pull_request(
+        1,
+        actor(account().login().as_str(), ActorKind::Human),
+        MergeInputs::new(
+            ConflictState::Mergeable,
+            state,
+            Some(ReviewDecision::Approved),
+            CheckRollup::Passing,
+        ),
+    );
+    let id = ReviewId::new("approval".into());
+    let approval = ReviewOpinion::new(
+        id.clone(),
+        actor("kai", ActorKind::Human),
+        ReviewVerdict::Approved,
+        Timestamp::new(5_000),
+        pr.target().clone(),
+    );
+    pr.with_reviews(vec![], vec![approval])
+        .with_seen_ids(Default::default(), [id].into())
+}
+
+#[tokio::test]
+async fn stored_waiting_to_clean_notifies_once_that_the_request_became_mergeable() {
+    let (d, mut session) = setup();
+    let pr = approved(MergeState::Clean);
+    let waiting =
+        MergeReadiness::Waiting(WaitReasons::new(vec![WaitReason::ChecksRunning]).unwrap());
+    previous_with_readiness(&mut session, vec![pr.clone()], waiting);
+    d.pull_request_source
+        .fetch
+        .push(Ok(fetched(vec![pr.clone()])));
+    assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);
+    let calls = d.notifier.calls.get();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(
+        calls[0].0.content(),
+        &NotificationContent::BecameMergeable {
+            reference: pr.reference().clone(),
+            title: pr.title().into()
+        }
+    );
+}
+
+#[tokio::test]
+async fn stored_ready_to_dirty_notifies_once_that_the_request_became_blocked() {
+    let (d, mut session) = setup();
+    let pr = approved(MergeState::Dirty);
+    previous(&mut session, vec![pr.clone()]);
+    d.pull_request_source
+        .fetch
+        .push(Ok(fetched(vec![pr.clone()])));
+    assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);
+    let calls = d.notifier.calls.get();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(
+        calls[0].0.content(),
+        &NotificationContent::BecameBlocked {
+            reference: pr.reference().clone(),
+            title: pr.title().into(),
+            blocker: Blocker::Conflict
+        }
+    );
+}
+
+#[tokio::test]
+async fn exactly_five_minutes_since_fetch_summarizes_and_records_new_activity() {
+    let (d, mut session) = setup();
+    previous(&mut session, vec![]);
+    let now = Timestamp::new(310_000);
+    d.clock.set(now);
+    let pr = review(1, "kai");
+    d.pull_request_source
+        .fetch
+        .push(Ok(fetched(vec![pr.clone()])));
+    assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);
+    let calls = d.notifier.calls.get();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(
+        calls[0].0.content(),
+        &NotificationContent::AbsenceSummary(AbsenceSummary::new(1).unwrap())
+    );
+    assert_eq!(session.tracked.unwrap().event_times()[pr.reference()], now);
+}
+
+#[tokio::test]
+async fn muted_activity_is_saved_but_silent_and_uncounted() {
+    let (d, mut session) = setup();
+    previous(&mut session, vec![]);
+    let pr = review(1, "lee");
+    session.settings.as_mut().unwrap().mute(
+        account().host().clone(),
+        pr.reference().repository().clone(),
+    );
+    d.pull_request_source
+        .fetch
+        .push(Ok(fetched(vec![pr.clone()])));
+    assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);
+    assert!(session.tracked.unwrap().has_new_activity(pr.reference()));
+    assert!(d.notifier.calls.get().is_empty());
+    let tray = &d.tray.calls.get()[1].0;
+    assert_eq!(tray.badge.count(), 0);
+    assert!(!tray.new_activity);
+}
+
+#[tokio::test]
+async fn matching_titles_group_requests_from_the_same_author() {
+    let (d, mut session) = setup();
+    previous(&mut session, vec![]);
+    session
+        .settings
+        .as_mut()
+        .unwrap()
+        .add_pattern(PatternRule::new(
+            PatternKind::FillInTemplate,
+            "OPS-{id}".into(),
+            true,
+        ));
+    let first = review(1, "lee");
+    d.pull_request_source
+        .fetch
+        .push(Ok(fetched(vec![first.clone(), review(2, "lee")])));
+    assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);
+    let calls = d.notifier.calls.get();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(
+        calls[0].0.content(),
+        &NotificationContent::ReviewRequests {
+            actor: first.author().clone(),
+            count: 2,
+            scope: ReviewRequestScope::Group(
+                GroupKey::new("OPS-17".into()).unwrap(),
+                first.reference().repository().clone()
+            )
+        }
+    );
+}
+
+#[tokio::test]
+async fn records_each_bot_source_once_and_preserves_trust() {
+    let (d, mut session) = setup();
+    let bot = |name: &str| actor(name, ActorKind::Bot);
+    let pr = request(1, bot("author"), MergeState::Clean);
+    let target = pr.target().clone();
+    let at = Timestamp::new(30_000);
+    let opinion = ReviewOpinion::new(
+        ReviewId::new("r".into()),
+        bot("reviewer"),
+        ReviewVerdict::Approved,
+        at,
+        target.clone(),
+    );
+    let comment = |name: &str| {
+        Comment::new(
+            CommentId::new(name.into()),
+            bot(name),
+            at,
+            String::new(),
+            target.clone(),
+        )
+    };
+    let pr = pr
+        .with_reviews(vec![], vec![opinion])
+        .with_comments(vec![comment("thread")], vec![comment("top")]);
+    let result = fetched(vec![pr]);
+    d.pull_request_source.fetch.push(Ok(result.clone()));
+    assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);
+    let settings = session.settings.as_mut().unwrap();
+    let names = ["author", "reviewer", "thread", "top"];
+    assert_eq!(
+        settings.known_bots().bots(),
+        &names.map(|name| (Login::new(name).unwrap(), false)).into()
+    );
+    let saved = SettingsStoreCall::Save(Box::new(settings.clone()));
+    let trusted = Login::new("author").unwrap();
+    settings.set_bot_treatment(&trusted, true).unwrap();
+    d.credential_store.load.push(Ok(Some(credentials())));
+    d.pull_request_source.fetch.push(Ok(result));
+    assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);
+    assert!(session.settings.unwrap().known_bots().bots()[&trusted]);
+    assert_eq!(d.settings_store.calls.get(), [saved]);
+}
+
+#[tokio::test]
+async fn missing_settings_use_temporary_defaults_even_when_a_bot_is_new() {
+    let (d, mut session) = setup();
+    session.settings = None;
+    session.tracked = Some(TrackedPullRequests::new(account()));
+    d.pull_request_source.fetch.push(Ok(fetched(vec![request(
+        1,
+        actor("bot", ActorKind::Bot),
+        MergeState::Clean,
+    )])));
+    assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);
+    assert_eq!(phases(&d), [SyncPhase::FirstSync, SyncPhase::Idle]);
+    assert_eq!(
+        d.notifier.calls.get()[0].0.content(),
+        &NotificationContent::AbsenceSummary(AbsenceSummary::new(1).unwrap())
+    );
+    assert!(session.settings.is_none());
+    assert!(d.settings_store.calls.get().is_empty());
+}
+
+fn reject(d: &Doubles, renewal: Result<Credentials, AuthError>) {
+    d.pull_request_source
+        .fetch
+        .push(Err(SourceError::Unauthorized));
+    d.credential_store.load.push(Ok(Some(credentials())));
+    d.authentication.renew.push(renewal);
+}
+
+#[tokio::test]
+async fn retries_with_renewed_token_and_the_same_snapshot() {
+    let (d, mut session) = setup();
+    previous(&mut session, vec![review(1, "lee")]);
+    let old = session.tracked.as_ref().unwrap().snapshot().cloned();
+    let renewed = Credentials {
+        access_token: SecretToken::new("renewed".into()),
+        ..credentials()
+    };
+    reject(&d, Ok(renewed.clone()));
+    d.pull_request_source.fetch.push(Ok(fetched(vec![])));
+    assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);
+    assert_eq!(
+        d.pull_request_source.calls.get(),
+        [
+            (account(), credentials().access_token, old.clone()),
+            (account(), renewed.access_token, old)
+        ]
+    );
+}
+
+async fn assert_failure(d: &Doubles, expected: SyncFailure) {
+    let mut session = Session {
+        truncated: true,
+        ..signed_in()
+    };
+    previous(&mut session, vec![review(1, "lee")]);
+    session.sync.failure = Some(SyncFailure::GitHubFailing);
+    let before = session.clone();
+    assert_eq!(
+        sync(&d.ports(), &mut session).await,
+        SyncOutcome::Failed(expected)
+    );
+    assert_eq!(session, before);
+    assert_eq!(phases(d), [SyncPhase::Syncing, SyncPhase::Idle]);
+    assert!(d.snapshot_store.calls.get().is_empty());
+    assert!(d.settings_store.calls.get().is_empty());
+    assert!(d.notifier.calls.get().is_empty());
+}
+
+fn other_account() -> Account {
+    Account::new(account().host().clone(), Login::new("other").unwrap())
+}
+
+#[tokio::test]
+async fn a_snapshot_for_another_viewer_fails_without_applying_changes() {
+    let (d, _) = setup();
+    let pr = request(2, actor("bot", ActorKind::Bot), MergeState::Clean);
+    d.pull_request_source.fetch.push(Ok(Fetched {
+        snapshot: Snapshot::new(
+            Timestamp::new(59_000),
+            Viewer::new(other_account()),
+            vec![pr],
+        )
+        .unwrap(),
+        truncated: false,
+    }));
+    assert_failure(&d, SyncFailure::GitHubFailing).await;
+}
+
+#[tokio::test]
+async fn tracking_for_another_viewer_is_replaced_on_first_sync() {
+    let (d, mut session) = setup();
+    previous(&mut session, vec![review(1, "kai")]);
+    session.account = Some(other_account());
+    session.settings = Some(Settings::default_for(other_account()));
+    let snapshot = Snapshot::new(
+        Timestamp::new(59_000),
+        Viewer::new(other_account()),
+        vec![review(1, "kai")],
+    )
+    .unwrap();
+    d.pull_request_source.fetch.push(Ok(Fetched {
+        snapshot: snapshot.clone(),
+        truncated: false,
+    }));
+    assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);
+    assert_eq!(phases(&d), [SyncPhase::FirstSync, SyncPhase::Idle]);
+    assert_eq!(d.pull_request_source.calls.get()[0].2, None);
+    let tracked = session.tracked.unwrap();
+    assert_eq!(tracked.account(), &other_account());
+    assert_eq!(tracked.snapshot(), Some(&snapshot));
+    assert_eq!(
+        d.notifier.calls.get()[0].0.content(),
+        &NotificationContent::AbsenceSummary(AbsenceSummary::new(1).unwrap())
+    );
+}
+
+#[tokio::test]
+async fn source_failures_preserve_the_last_success() {
+    let reset = Timestamp::new(120_000);
+    for (error, failure) in [
+        (SourceError::Offline, SyncFailure::Offline),
+        (
+            SourceError::RateLimited { reset },
+            SyncFailure::RateLimited(reset),
+        ),
+        (SourceError::Unavailable, SyncFailure::GitHubFailing),
+    ] {
+        let (d, _) = setup();
+        d.pull_request_source.fetch.push(Err(error));
+        assert_failure(&d, failure).await;
+    }
+}
+
+#[tokio::test]
+async fn token_failures_preserve_the_last_success() {
+    let d = Doubles::default();
+    d.clock.set(Timestamp::new(60_000));
+    d.credential_store.load.push(Ok(Some(Credentials {
+        refresh_token: None,
+        expires_at: Some(Timestamp::new(1)),
+        ..credentials()
+    })));
+    assert_failure(&d, SyncFailure::LoginExpired).await;
+    assert!(d.pull_request_source.calls.get().is_empty());
+
+    let (d, _) = setup();
+    reject(&d, Err(AuthError::Offline));
+    assert_failure(&d, SyncFailure::Offline).await;
+
+    let (d, _) = setup();
+    reject(&d, Ok(credentials()));
+    d.pull_request_source
+        .fetch
+        .push(Err(SourceError::Unauthorized));
+    assert_failure(&d, SyncFailure::LoginRevoked).await;
+    assert_eq!(d.authentication.calls.get().len(), 1);
+    assert_eq!(d.pull_request_source.calls.get().len(), 2);
+}
+
+#[tokio::test]
+async fn failed_saves_leave_the_success_in_memory() {
+    let (d, mut session) = setup();
+    let result = fetched(vec![request(
+        1,
+        actor("bot", ActorKind::Bot),
+        MergeState::Clean,
+    )]);
+    d.pull_request_source.fetch.push(Ok(result.clone()));
+    d.snapshot_store
+        .save
+        .push(Err(StoreError::Failed("full".into())));
+    d.settings_store
+        .save
+        .push(Err(StoreError::Failed("full".into())));
+    assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);
+    assert_eq!(session.tracked.unwrap().snapshot(), Some(&result.snapshot));
+    assert_eq!(session.sync.last_success, Some(Timestamp::new(60_000)));
+    assert_eq!(
+        d.settings_store.calls.get(),
+        [SettingsStoreCall::Save(Box::new(session.settings.unwrap()))]
+    );
+    assert_eq!(phases(&d), [SyncPhase::FirstSync, SyncPhase::Idle]);
+}
+
+#[tokio::test]
+async fn no_account_returns_without_using_ports() {
+    let d = Doubles::default();
+    let mut session = Session::default();
+    assert_eq!(
+        sync(&d.ports(), &mut session).await,
+        SyncOutcome::Failed(SyncFailure::LoginRevoked)
+    );
+    assert_eq!(session, Session::default());
+    assert!(d.credential_store.calls.get().is_empty());
+    assert!(d.pull_request_source.calls.get().is_empty());
+    assert!(d.screen_events.calls.get().is_empty());
+    assert!(d.tray.calls.get().is_empty());
+    assert!(d.snapshot_store.calls.get().is_empty());
+    assert!(d.settings_store.calls.get().is_empty());
+    assert!(d.notifier.calls.get().is_empty());
+}
