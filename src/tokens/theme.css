@@ -38,6 +38,8 @@
   --ease-out: ease-out;
   --transition-duration-fast: 89ms;
   --transition-duration-medium: 144ms;
+  --animate-search: search-grow var(--transition-duration-medium) ease-out;
+  --animate-spin: spin 1s linear infinite;
   --default-transition-duration: var(--transition-duration-fast);
   --default-font-family: var(--font-sans);
   --default-mono-font-family: var(--font-mono);
@@ -227,6 +229,7 @@
   --color-row-secondary-text: var(--text-secondary);
   --color-row-faint-text: var(--text-faint);
   --color-new-dot-bg: var(--new-activity);
+  --color-pattern-slot-bg: var(--slot-fill);
   --color-search-highlight-bg: var(--search-highlight);
   --color-search-selected-highlight-bg: var(--selection-ring);
   --color-action-badge-review-requested-text: var(--action-review-requested);
@@ -314,6 +317,23 @@
   --color-button-pressed-ring: var(--selection-ring);
   --shadow-tabs-active: var(--control-shadow);
   --shadow-switch-thumb: var(--thumb-shadow);
+}
+
+@keyframes search-grow {
+  from {
+    clip-path: inset(0 0 0 calc(100% - var(--spacing-34)) round var(--radius-8));
+    opacity: 0.4;
+  }
+  to {
+    clip-path: inset(0 round var(--radius-8));
+    opacity: 1;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @utility min-w-0 {

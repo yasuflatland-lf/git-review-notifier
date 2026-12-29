@@ -1,0 +1,69 @@
+import { render, screen } from "@testing-library/react";
+
+import { expect, test } from "vitest";
+import type { PatternPreviewDto } from "@/ipc/generated/PatternPreviewDto";
+import { PatternPreview } from "./PatternPreview";
+
+test("groups show labels, tinted title ranges and an unmatched count", () => {
+  const preview: PatternPreviewDto = {
+    slots: [],
+    outcome: {
+      kind: "result",
+      unmatched: 1,
+      groups: [
+        {
+          key: "internal",
+          label: "OPS",
+          count: 2,
+          repository: null,
+          members: [
+            {
+              pullRequest: {
+                host: "github.com",
+                repository: { owner: "org", name: "repo" },
+                number: 1,
+              },
+              title: { text: "OPS-1 Fix tests", ranges: [{ start: 0, end: 5 }] },
+              reference: { text: "#1", ranges: [] },
+              emphasis: "normal",
+              newActivity: false,
+              muted: false,
+              url: "https://github.com/org/repo/pull/1",
+              viewerAuthored: false,
+              sequence: null,
+              actorLines: [],
+              statusLine: null,
+            },
+          ],
+        },
+      ],
+    },
+  };
+  const { container, rerender } = render(<PatternPreview preview={preview} dimmed={false} />);
+  screen.getByText("2 pull requests group under OPS");
+  const match = screen.getByText("OPS-1");
+  expect(match.classList.contains("bg-search-highlight-bg")).toBe(true);
+  expect(match.parentElement?.textContent).toBe("OPS-1 Fix tests");
+  expect(match.parentElement?.classList.contains("wrap-anywhere")).toBe(true);
+  screen.getByText("1 pull request did not match");
+  rerender(<PatternPreview preview={preview} dimmed />);
+  expect(container.firstElementChild?.getAttribute("data-dimmed")).toBe("true");
+  screen.getByText("OPS-1");
+});
+test("empty results still count unmatched requests, rejected previews draw nothing", () => {
+  const { container, rerender } = render(
+    <PatternPreview
+      preview={{ slots: [], outcome: { kind: "result", groups: [], unmatched: 3 } }}
+      dimmed={false}
+    />,
+  );
+  screen.getByText("No pull requests are grouped.");
+  screen.getByText("3 pull requests did not match");
+  rerender(
+    <PatternPreview
+      preview={{ slots: [], outcome: { kind: "rejected", error: { kind: "missingId" } } }}
+      dimmed
+    />,
+  );
+  expect(container.textContent).toBe("");
+});

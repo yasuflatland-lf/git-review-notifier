@@ -54,6 +54,15 @@ test("both appearances define every meaning and resolve every reference", () => 
   }
 });
 
+test("slot chips use review-requested blue at 16% in both appearances", () => {
+  expect(theme["color-pattern-slot-bg"]).toBe("var(--slot-fill)");
+  for (const meanings of [light, dark]) {
+    expect(meanings["slot-fill"]).toBe(
+      "color-mix(in srgb, var(--action-review-requested) 16%, transparent)",
+    );
+  }
+});
+
 test("the body leaves the desktop visible through translucent surfaces", () => {
   const body = css.match(/body\s*\{([^}]+)\}/)?.[1];
   expect(body).toBeDefined();
@@ -110,7 +119,7 @@ test("reduced motion disables animations and transitions", () => {
   ]);
 });
 
-test("Tailwind generates every part utility and omits default scales and private colors", () => {
+test("Tailwind generates every component and part utility and omits default scales and private colors", () => {
   const [block, normal, ease, blur] = compiler.candidatesToCss([
     "[&>div]:block!",
     "font-normal",
@@ -122,20 +131,26 @@ test("Tailwind generates every part utility and omits default scales and private
   expect(block).toContain("display: block !important");
   expect(normal).toContain("font-weight: var(--font-weight-normal)");
   expect(ease).toContain("transition-timing-function: var(--ease-out)");
-  const dir = "src/components/ui";
   const classes = new Set<string>();
-  for (const file of readdirSync(dir).filter(
-    (name) => name.endsWith(".tsx") && !name.endsWith(".test.tsx"),
-  )) {
-    // Parts keep utility lists in className attributes, cn calls and variant strings.
-    for (const [, list] of read(`${dir}/${file}`).matchAll(
-      /(?:className=|cn\(\s*|cva\(\s*|(?<! ):\s*)"([^"\n]+)"/g,
+  for (const dir of ["src/components", "src/components/ui"]) {
+    for (const file of readdirSync(dir).filter(
+      (name) => name.endsWith(".tsx") && !name.endsWith(".test.tsx"),
     )) {
-      if (list !== "default") for (const name of list.split(" ")) classes.add(name);
+      // Parts keep utility lists in className attributes, cn calls and variant strings.
+      const pattern = dir.endsWith("/ui")
+        ? /(?:className=|cn\(\s*|cva\(\s*|(?<! ):\s*)"([^"\n]+)"/g
+        : /className="([^"]+)"/g;
+      for (const [, list] of read(`${dir}/${file}`).matchAll(pattern)) {
+        if (list !== "default") for (const name of list.split(" ")) classes.add(name);
+      }
     }
   }
+  classes.add("bg-pattern-slot-bg");
+  classes.add("bg-search-highlight-bg");
   const names = [...classes];
   expect(names).toContain("duration-fast");
+  expect(names).toContain("animate-search");
+  expect(names).toContain("animate-spin");
   expect(names.filter((name) => /(?:^|:)duration-\d/.test(name))).toEqual([]);
   const rules = compiler.candidatesToCss(names);
   expect(names.filter((_, index) => !rules[index])).toEqual([]);
