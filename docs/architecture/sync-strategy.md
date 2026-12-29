@@ -84,7 +84,8 @@ If GitHub fails every detail request, the sync fails unless exactly one request 
 |---|---|
 | Network failure, or GitHub failing | The wait before the next sync doubles: 60, 120, 240 seconds, up to 15 minutes. A success resets it to 60 seconds. |
 | Rate limit reached | The app waits until the reported reset time unless GitHub specifies a delay in `Retry-After`. For HTTP 429 without `Retry-After`, it waits one minute unless the quota is exhausted and GitHub supplies a reset time (designer's call). |
-| Authentication failure | The app tries one token renewal. If that fails, sync stops and the viewer is asked to log in again. |
+| Authentication failure | The app tries one token renewal. If GitHub rejects the refresh token or the renewed access token, sync stops and the app asks the viewer to log in again. Rejection of the renewed access token counts as revocation. Network and GitHub outages during renewal follow the network failure rule above, as described in [GitHub integration](github-integration.md) (designer's call). |
+| The fetched snapshot belongs to a different account | The app discards the result and treats the sync as a GitHub failure (designer's call). |
 | Individual detail requests fail but the sync succeeds | The app keeps previous entries, omits new pull requests whose details failed, and updates the others. |
 
 If the reset time GitHub reports is at or before the current time, the next sync is 60 seconds later (designer's call). A network or GitHub failure during a rate limit wait does not end the wait (designer's call). The next timed sync runs when the rate limit resets or the doubled wait ends, whichever comes later (designer's call).
