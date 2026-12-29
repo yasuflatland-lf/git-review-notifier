@@ -110,6 +110,8 @@ A login method is a kind. The first version has two: the built-in OAuth app and 
 
 Tokens are kept in the OS credential store. They are never written to the settings file, the snapshot, or logs. They are stored per account. The app reaches the store through the `keyring` crate.
 
+The app uses the service name `git-review-notifier` and keeps one entry per host and login (designer's call).
+
 # Adding another host
 
 Supporting GitHub Enterprise means replacing the code that derives these from the host.[^design-session]

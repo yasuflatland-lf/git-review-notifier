@@ -10,6 +10,9 @@ notify-rust.workspace = true
 tauri = { workspace = true, features = ["tray-icon", "image-png"] }
 grn-domain.workspace = true
 grn-application.workspace = true
+keyring.workspace = true
+serde.workspace = true
+tempfile.workspace = true
 serde_json.workspace = true
 intl_pluralrules.workspace = true
 unic-langid.workspace = true
@@ -17,7 +20,7 @@ sys-locale.workspace = true
 tauri-plugin-autostart.workspace = true
 tauri-plugin-global-shortcut.workspace = true
 tauri-plugin-opener.workspace = true
-tokio = { workspace = true, features = ["sync"] }
+tokio = { workspace = true, features = ["rt", "sync"] }
 tracing.workspace = true
 
 [build-dependencies]
@@ -25,3 +28,4 @@ serde_json.workspace = true
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["macros", "rt"] }
+tracing-subscriber.workspace = true

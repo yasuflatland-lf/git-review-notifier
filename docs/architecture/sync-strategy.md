@@ -72,7 +72,7 @@ The builder measures the real cost of the queries from the usage figure GitHub r
 |---|---|
 | Network failure, or GitHub failing | The wait before the next sync doubles: 60, 120, 240 seconds, up to 15 minutes. A success resets it to 60 seconds. |
 | Rate limit reached | Sync stops until the reset time GitHub reports. |
-| Authentication failure | The app tries one token renewal. If that fails, sync stops and the viewer is asked to log in again. If GitHub also rejects the renewed token, the login counts as revoked (designer's call). |
+| Authentication failure | The app tries one token renewal. If GitHub rejects the refresh token or the renewed access token, sync stops and the app asks the viewer to log in again. Rejection of the renewed access token counts as revocation. Network and GitHub outages during renewal follow the network failure rule above (designer's call). |
 | Some pull requests fail to fetch | Those keep their previous state. The others update. |
 
 After a login failure, the app schedules no timer but still accepts triggers (designer's call).
@@ -82,6 +82,8 @@ After a login failure, the app schedules no timer but still accepts triggers (de
 # Saving the snapshot
 
 After each successful sync the snapshot is written to a file. The first sync after a restart compares against the saved snapshot. "Absence" in [Activity events](../domain/activity-events.md) covers the cases where no snapshot exists or five or more minutes have passed.
+
+Each account has a JSON snapshot file with format version 1. If the app cannot read or validate the file or does not recognize its version, it logs a warning and proceeds without a saved snapshot (designer's call).
 
 [^design-session]: User decisions from the design session
 [^gh-graphql-limits]: GitHub Docs, Rate limits and query limits for the GraphQL API

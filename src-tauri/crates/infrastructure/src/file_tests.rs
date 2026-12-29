@@ -1,0 +1,388 @@
+use crate::{account_file, settings_store::FileSettingsStore, snapshot_store::FileSnapshotStore};
+use grn_application::{
+    errors::StoreError,
+    ports::{SettingsStore, SnapshotStore},
+};
+use grn_domain::{
+    attention::{AttentionCategory, ReviewRequestTarget},
+    display::SectionKey,
+    grouping::{GroupKey, PatternKind, PatternRule},
+    identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
+    language::{LanguagePreference, Locale, ShippedLocales},
+    merge_readiness::{
+        Blocker, Blockers, FailedCheck, FailedChecks, MergeReadiness, WaitReason, WaitReasons,
+    },
+    open_target::OpenTarget,
+    pull_request::{
+        CheckRollup, Comment, CommentId, ConflictState, MergeInputs, MergeState,
+        PullRequestSnapshot, ReviewDecision, ReviewId, ReviewOpinion, ReviewVerdict, Snapshot,
+    },
+    settings::{CollapseKey, Modifier, Settings, Shortcut, View},
+    time::Timestamp,
+    tracking::TrackedPullRequests,
+};
+use serde_json::{Value, json};
+use std::{collections::BTreeMap, fs, path::Path};
+use tempfile::tempdir;
+
+fn host() -> Host {
+    Host::new("github.com").unwrap()
+}
+fn login(s: &str) -> Login {
+    Login::new(s).unwrap()
+}
+fn account(s: &str) -> Account {
+    Account::new(host(), login(s))
+}
+fn repository() -> RepositoryName {
+    RepositoryName::new("owner".into(), "project".into()).unwrap()
+}
+
+fn preferences(account: &Account) -> Settings {
+    let mut s = Settings::default_for(account.clone());
+    for (text, on) in [("ABC-{id} {n}", true), ("DEF-{id} {n}/{total}", false)] {
+        s.add_pattern(PatternRule::new(
+            PatternKind::FillInTemplate,
+            text.into(),
+            on,
+        ));
+    }
+    s.mute(host(), repository());
+    s.record_bot(login("build"));
+    s.record_bot(login("lint"));
+    s.set_bot_treatment(&login("build"), true).unwrap();
+    let shipped = ShippedLocales::new(vec!["en".into(), "fr".into()]).unwrap();
+    s.set_language(LanguagePreference::Explicit(
+        Locale::new("fr", &shipped).unwrap(),
+    ));
+    s.set_view(View::ByRepository);
+    for category in [
+        AttentionCategory::Respond,
+        AttentionCategory::Review,
+        AttentionCategory::Approved,
+        AttentionCategory::TeamRequest,
+    ] {
+        s.set_collapsed(CollapseKey::Section(SectionKey::Category(category)), true);
+    }
+    s.set_collapsed(
+        CollapseKey::Group(
+            SectionKey::Repository(repository()),
+            GroupKey::new("ABC-123".into()).unwrap(),
+        ),
+        true,
+    );
+    s.set_launch_at_login(false);
+    s.set_shortcut(
+        Shortcut::new(
+            vec![
+                Modifier::Control,
+                Modifier::Alt,
+                Modifier::Shift,
+                Modifier::Meta,
+            ],
+            "R".into(),
+        )
+        .unwrap(),
+    );
+    s
+}
+
+fn target(path: &str) -> OpenTarget {
+    OpenTarget::new(&format!("https://github.com/{path}"), &host()).unwrap()
+}
+fn checks() -> FailedChecks {
+    FailedChecks::new(vec![
+        FailedCheck::new("build".into(), target("checks")).unwrap(),
+    ])
+    .unwrap()
+}
+
+fn tracked(account: &Account) -> TrackedPullRequests {
+    let author = Actor::new(login("alice"), ActorKind::Human, "avatar".into());
+    let bot = Actor::new(login("build"), ActorKind::Bot, "bot-avatar".into());
+    let comment = |id: &str, time| {
+        Comment::new(
+            CommentId::new(id.into()),
+            bot.clone(),
+            Timestamp::new(time),
+            format!("text {id}"),
+            target(id),
+        )
+    };
+    let mut requests = vec![];
+    let mut readiness = BTreeMap::new();
+    let mut events = BTreeMap::new();
+    let states = [
+        MergeState::Clean,
+        MergeState::HasHooks,
+        MergeState::Unstable,
+        MergeState::Blocked,
+        MergeState::Behind,
+        MergeState::Dirty,
+        MergeState::Draft,
+        MergeState::Unknown,
+    ];
+    for (i, state) in states.into_iter().enumerate() {
+        let key = PullRequestRef::new(host(), repository(), i as u32 + 1).unwrap();
+        let conflict = [
+            ConflictState::Mergeable,
+            ConflictState::Conflicting,
+            ConflictState::Unknown,
+        ][i % 3];
+        let decision = [
+            Some(ReviewDecision::Approved),
+            Some(ReviewDecision::ChangesRequested),
+            Some(ReviewDecision::ReviewRequired),
+            None,
+        ][i % 4];
+        let checks_state = [
+            CheckRollup::Failing(checks()),
+            CheckRollup::Passing,
+            CheckRollup::Pending,
+            CheckRollup::None,
+        ][i % 4]
+            .clone();
+        let inputs = MergeInputs::new(conflict, state, decision, checks_state);
+        let mut request = PullRequestSnapshot::new(
+            key.clone(),
+            format!("Change {i}"),
+            target(&format!("pull/{i}")),
+            author.clone(),
+            state == MergeState::Draft,
+            Timestamp::new(31),
+            inputs,
+        );
+        if i == 0 {
+            request = request
+                .with_reviews(
+                    vec![ReviewRequestTarget::Me, ReviewRequestTarget::Team],
+                    vec![
+                        ReviewOpinion::new(
+                            ReviewId::new("a".into()),
+                            author.clone(),
+                            ReviewVerdict::Approved,
+                            Timestamp::new(11),
+                            target("approve"),
+                        ),
+                        ReviewOpinion::new(
+                            ReviewId::new("b".into()),
+                            bot.clone(),
+                            ReviewVerdict::ChangesRequested,
+                            Timestamp::new(12),
+                            target("changes"),
+                        ),
+                    ],
+                )
+                .with_comments(vec![comment("thread", 14)], vec![comment("top", 15)])
+                .with_latest_viewer_push(Some(Timestamp::new(16)))
+                .with_seen_ids(
+                    [CommentId::new("earlier".into())].into(),
+                    [ReviewId::new("previous".into())].into(),
+                );
+        }
+        requests.push(request);
+        let ready = match i % 3 {
+            0 => MergeReadiness::Blocked(
+                Blockers::new(vec![
+                    Blocker::Conflict,
+                    Blocker::FailedChecks(checks()),
+                    Blocker::BehindBase,
+                ])
+                .unwrap(),
+            ),
+            1 => MergeReadiness::Waiting(
+                WaitReasons::new(vec![
+                    WaitReason::MoreApprovalsNeeded,
+                    WaitReason::ChecksRunning,
+                    WaitReason::Draft,
+                    WaitReason::Computing,
+                    WaitReason::Unknown,
+                ])
+                .unwrap(),
+            ),
+            _ => MergeReadiness::Ready {
+                non_required_check_failed: i == 2,
+            },
+        };
+        readiness.insert(key.clone(), ready);
+        events.insert(key, Timestamp::new(20 + i as i64));
+    }
+    let snapshot =
+        Snapshot::new(Timestamp::new(35), Viewer::new(account.clone()), requests).unwrap();
+    let mut t = TrackedPullRequests::new(account.clone());
+    t.record_sync(snapshot, readiness, events);
+    t.record_panel_closed(Timestamp::new(23));
+    t
+}
+
+#[tokio::test]
+async fn accounts_and_stores_share_a_directory_without_overwriting_each_other() {
+    let temp = tempdir().unwrap();
+    let dir = temp.path().join("nested");
+    let snapshots = FileSnapshotStore::new(dir.clone());
+    let settings = FileSettingsStore::new(dir.clone());
+    let a = account("octocat");
+    let b = account("Octocat");
+    let full = tracked(&a);
+    let empty = TrackedPullRequests::new(b.clone());
+    let prefs = preferences(&a);
+    let defaults = Settings::default_for(b.clone());
+    snapshots.save(&full).await.unwrap();
+    snapshots.save(&empty).await.unwrap();
+    settings.save(&prefs).await.unwrap();
+    settings.save(&defaults).await.unwrap();
+    settings.save_current_account(Some(&b)).await.unwrap();
+    settings.save_current_account(Some(&a)).await.unwrap();
+    assert_eq!(fs::read_dir(&dir).unwrap().count(), 5);
+    assert_eq!(
+        settings.load_current_account().await.unwrap(),
+        Some(a.clone())
+    );
+    assert_eq!(settings.load(&a).await.unwrap(), Some(prefs));
+    assert_eq!(snapshots.load(&a).await.unwrap(), Some(full));
+    for _ in 0..2 {
+        snapshots.delete(&a).await.unwrap();
+        settings.save_current_account(None).await.unwrap();
+    }
+    assert_eq!(settings.load_current_account().await.unwrap(), None);
+    assert_eq!(snapshots.load(&a).await.unwrap(), None);
+    assert_eq!(settings.load(&b).await.unwrap(), Some(defaults));
+    assert_eq!(snapshots.load(&b).await.unwrap(), Some(empty));
+    assert_eq!(fs::read_dir(dir).unwrap().count(), 3);
+}
+
+#[test]
+fn login_encoding_is_injective_and_cannot_change_directories() {
+    let dir = Path::new("config");
+    let names = ["a", "A", "%41", "../a", "a/b", "a\\b", "_", "%", "é", "\0"];
+    let mut paths = std::collections::HashSet::new();
+    for name in names {
+        let path = account_file::path(dir, "settings", &account(name));
+        assert_eq!(path.parent(), Some(dir));
+        let file = path.file_name().unwrap().to_str().unwrap();
+        assert!(!file.contains(['/', '\\', '\0']));
+        assert!(file.is_ascii());
+        assert!(paths.insert(file.to_ascii_lowercase()));
+    }
+}
+
+fn read(path: &Path) -> Value {
+    serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
+}
+fn write(path: &Path, value: &Value) {
+    fs::write(path, serde_json::to_vec(value).unwrap()).unwrap()
+}
+fn duplicate(value: &mut Value) {
+    let items = value.as_array_mut().unwrap();
+    items.push(items[0].clone());
+}
+
+#[tokio::test]
+async fn settings_reject_invalid_values_and_duplicate_keys() {
+    let temp = tempdir().unwrap();
+    let a = account("a");
+    let store = FileSettingsStore::new(temp.path().into());
+    store.save(&preferences(&a)).await.unwrap();
+    let path = account_file::path(temp.path(), "settings", &a);
+    let original = read(&path);
+    for (pointer, bad) in [
+        ("/login", json!("other")),
+        ("/data/language", json!("")),
+        ("/data/shortcut/modifiers", json!([])),
+        ("/data/shortcut/key", json!(" ")),
+        ("/data/known_bots/0/0", json!("")),
+        ("/data/muted_repositories/0/0", json!("bad.host")),
+        ("/data/collapse_state/4/group", json!("")),
+    ] {
+        let mut file = original.clone();
+        *file.pointer_mut(pointer).unwrap() = bad;
+        write(&path, &file);
+        assert_eq!(store.load(&a).await.unwrap(), None, "{pointer}");
+    }
+    for field in ["known_bots", "muted_repositories", "collapse_state"] {
+        let mut file = original.clone();
+        duplicate(&mut file["data"][field]);
+        write(&path, &file);
+        assert_eq!(store.load(&a).await.unwrap(), None, "{field}");
+    }
+}
+
+#[tokio::test]
+async fn snapshot_rejects_invalid_values_duplicates_and_orphaned_entries() {
+    let temp = tempdir().unwrap();
+    let a = account("a");
+    let store = FileSnapshotStore::new(temp.path().into());
+    store.save(&tracked(&a)).await.unwrap();
+    let path = account_file::path(temp.path(), "snapshot", &a);
+    let original = read(&path);
+    for (pointer, bad) in [
+        ("/login", json!("other")),
+        ("/data/snapshot/pull_requests/0/reference/number", json!(0)),
+        ("/data/snapshot/pull_requests/0/author/login", json!("")),
+        (
+            "/data/snapshot/pull_requests/0/target",
+            json!("https://wrong.example/"),
+        ),
+        (
+            "/data/snapshot/pull_requests/0/opinions/0/target",
+            json!("http://github.com"),
+        ),
+        (
+            "/data/snapshot/pull_requests/0/top_level_comments/0/target",
+            json!("https://wrong.example/"),
+        ),
+        (
+            "/data/snapshot/pull_requests/0/check_rollup/Failing",
+            json!([]),
+        ),
+        (
+            "/data/readiness/0/1/Blocked/1/FailedChecks/0/1",
+            json!("https://wrong.example/"),
+        ),
+        ("/data/readiness/0/1/Blocked", json!([])),
+        ("/data/readiness/1/1/Waiting", json!([])),
+        ("/data/readiness/0/0/number", json!(999)),
+        ("/data/event_times/0/0/number", json!(999)),
+    ] {
+        let mut file = original.clone();
+        *file.pointer_mut(pointer).unwrap() = bad;
+        write(&path, &file);
+        assert_eq!(store.load(&a).await.unwrap(), None, "{pointer}");
+    }
+    for pointer in [
+        "/data/readiness",
+        "/data/event_times",
+        "/data/snapshot/pull_requests",
+        "/data/snapshot/pull_requests/0/seen_comments",
+        "/data/snapshot/pull_requests/0/seen_reviews",
+    ] {
+        let mut file = original.clone();
+        duplicate(file.pointer_mut(pointer).unwrap());
+        write(&path, &file);
+        assert_eq!(store.load(&a).await.unwrap(), None, "{pointer}");
+    }
+    for cleared in ["readiness", "event_times"] {
+        let mut file = original.clone();
+        file["data"]["snapshot"] = Value::Null;
+        file["data"][cleared] = json!([]);
+        write(&path, &file);
+        assert_eq!(store.load(&a).await.unwrap(), None);
+    }
+}
+
+#[tokio::test]
+async fn unreadable_files_are_ignored_but_write_and_delete_errors_propagate() {
+    let temp = tempdir().unwrap();
+    let dir = temp.path();
+    let a = account("a");
+    let snapshots = FileSnapshotStore::new(dir.into());
+    fs::create_dir(account_file::path(dir, "snapshot", &a)).unwrap();
+    assert_eq!(snapshots.load(&a).await.unwrap(), None);
+    assert!(
+        matches!(snapshots.save(&tracked(&a)).await,Err(StoreError::Failed(message)) if !message.is_empty())
+    );
+    assert!(
+        matches!(snapshots.delete(&a).await,Err(StoreError::Failed(message)) if !message.is_empty())
+    );
+    assert_eq!(fs::read_dir(dir).unwrap().count(), 1);
+}
