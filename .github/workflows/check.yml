@@ -58,8 +58,17 @@ jobs:
           tool: cargo-llvm-cov@0.9.4
       - run: cargo fmt --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: rm -rf ../src/ipc/generated
       - run: cargo llvm-cov --workspace --locked --lcov --output-path lcov.info
       - run: cargo test --workspace --doc --locked
+      - name: Check generated screen types
+        run: |
+          changes=$(git status --porcelain --untracked-files=all -- ../src/ipc/generated)
+          if [ -n "$changes" ]; then
+            echo "$changes"
+            echo "::error::Run cargo test in src-tauri and commit the regenerated types."
+            exit 1
+          fi
       - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         if: env.HAS_CODECOV_TOKEN == 'true' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)
         with:

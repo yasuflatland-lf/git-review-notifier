@@ -7,4 +7,5 @@ flags:
       - src/
 
 # Explain each exclusion in a comment next to its path.
-ignore: []
+ignore:
+  - src/ipc/generated/ # ts-rs generates type declarations with no runtime code.
