@@ -1,0 +1,10 @@
+flags:
+  rust:
+    paths:
+      - src-tauri/
+  frontend:
+    paths:
+      - src/
+
+# Explain each exclusion in a comment next to its path.
+ignore: []
