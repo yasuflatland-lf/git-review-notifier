@@ -15,7 +15,7 @@ function ScrollArea({
     >
       <ScrollAreaPrimitive.Viewport
         data-slot="scroll-area-viewport"
-        className="size-full [&>div]:block!"
+        className="size-full min-h-0 [&>div]:block!"
       >
         {children}
       </ScrollAreaPrimitive.Viewport>

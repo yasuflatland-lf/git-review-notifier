@@ -31,6 +31,7 @@ export function GroupHeader({
     <Collapsible open={!collapsed} onOpenChange={onToggle}>
       <h3>
         <CollapsibleTrigger
+          data-selected={selected || undefined}
           onPointerMove={onSelect}
           className={cn(
             heading,

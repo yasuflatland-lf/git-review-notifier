@@ -1,12 +1,13 @@
 import { CircleAlert, Info } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "./Button";
+import { selection } from "./listStyles";
 import { Alert, AlertDescription } from "./ui/alert";
 
 type Props = {
   kind: "notice" | "failure";
   text: ReactNode;
-  button?: { label: ReactNode; onClick: () => void };
+  button?: { label: ReactNode; onClick: () => void; selected?: boolean; onSelect?: () => void };
 };
 
 export function Banner({ kind, text, button }: Props) {
@@ -17,7 +18,13 @@ export function Banner({ kind, text, button }: Props) {
       <Icon aria-hidden className="mt-2 shrink-0" />
       <AlertDescription>{text}</AlertDescription>
       {button && (
-        <Button size="sm" onClick={button.onClick}>
+        <Button
+          size="sm"
+          data-selected={button.selected || undefined}
+          onPointerMove={button.onSelect}
+          className={button.selected ? `${selection} hover:bg-row-selected-bg` : undefined}
+          onClick={button.onClick}
+        >
           {button.label}
         </Button>
       )}

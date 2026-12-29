@@ -1,4 +1,5 @@
 import { Bot } from "lucide-react";
+import { EmptyState } from "@/components/EmptyState";
 import { SettingsPage } from "@/components/SettingsPage";
 import { ToggleRow } from "@/components/ToggleRow";
 import { useT } from "@/i18n";
@@ -25,9 +26,7 @@ export function BotsPage({ state }: PageProps) {
           ))}
         </Card>
       ) : (
-        <p className="p-55 text-center text-15 text-row-secondary-text">
-          {t("settings.bots.empty")}
-        </p>
+        <EmptyState text={t("settings.bots.empty")} />
       )}
     </SettingsPage>
   );

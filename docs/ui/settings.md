@@ -12,6 +12,8 @@ sources:
 
 Settings is a normal window opened from the footer of the [Panel](panel.md) or from the [Tray icon](tray-icon.md) menu. A list of pages is on the left and the selected page on the right. Changes are saved as they are made, and the window has no save button.
 
+The app saves settings in a separate JSON file for each account and records the current account in `current-account.json`. Both use format version 1. If the app cannot read or validate a file or does not recognize its version, it logs a warning and treats that file as missing (designer's call).
+
 Every page has the same frame: a title row, one line under it that says what the page does where that helps, and a body that scrolls beneath them. [Visual style](visual-style.md) gives the sizes.
 
 # Pages
@@ -75,7 +77,7 @@ With no patterns, nothing is grouped. The app ships with no patterns registered.
 
 The viewer picks the repositories that send no notifications and add nothing to the count.[^design-session] A muted repository also lights no dot on the tray icon. Its pull requests stay in the panel, drawn like every other row that is not counted. [Notifications](notifications.md) lists everything that stays silent.
 
-The page lists every repository that has an open pull request involving the viewer, plus every muted repository, in alphabetical order. Each row has the repository name, the number of its open pull requests, and a switch. Switching it on mutes the repository. A row keeps its place when its switch changes, so it never moves away from the pointer.
+The page lists every repository that has an open pull request involving the viewer, plus every muted repository, in alphabetical order by owner and then name, ignoring case (designer's call). Each row has the repository name, the number of its open pull requests, and a switch. Switching it on mutes the repository. A row keeps its place when its switch changes, so it never moves away from the pointer.
 
 Search opens from an icon, as it does in the [Panel](panel.md).[^design-session]
 

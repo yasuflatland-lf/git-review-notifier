@@ -32,12 +32,14 @@ The screens are assembled from a small set of shared components. The same look a
 | `SequenceTag` | The sequence | `Sequence` | Inside `PullRequestRow` |
 | `NewDot` | The new-activity dot | Nothing | Inside `PullRequestRow` |
 | `Button` | Wraps the shadcn/ui Button and is the only button screens may import | Label or icon, variant, size, click handler | The panel and settings |
+| `PasswordField` | A labeled field that masks typed text | Label, value, read-only state, change handler | Token login |
+| `ProgressMark` | A spinner with an accessible name | Label | Device login and `PanelFooter` |
 | `SearchField` | The search button, and the field it opens into with a match count and a close button | Query text, match count, open or closed | The panel and the muted repositories page |
 | `SegmentedControl` | The view switch | Options, selected value | The panel |
 | `Banner` | A message with an optional button | Kind, text, button | The panel and the [login screen](onboarding.md) |
 | `UndoToast` | Offers "Undo" for a fixed time | Text, undo handler | Settings |
 | `PanelFooter` | Update time, then Refresh and Settings with their shortcuts | Time of last update, sync progress, locale on failure and shortcuts | The panel |
-| `EmptyState` | What is shown when a list is empty | Text | The panel and each list in settings |
+| `EmptyState` | What is shown when a list is empty | Text, optional detail, icon and button | The panel and each list in settings |
 | `PatternField` | An input field that shows slots as chips | Pattern text, validation result | Settings |
 | `PatternPreview` | The preview result | The result | Settings |
 | `ToggleRow` | A name, an optional second line, and a switch | Name, second line, value, optional switch label | Settings |
@@ -55,7 +57,7 @@ The type names in the "Receives" column are fields of the display tree. They are
 The shared controls follow these rules in the panel and settings.[^issue-27]
 
 - `SearchField` shows the match count once the query contains a character other than a space (designer's call).
-- In the [panel](panel.md#search) and settings, pressing Esc in the search field closes it and clears the query, just like the close button. Both actions return focus to the search button (designer's call).
+- In the [panel](panel.md#search) and settings, pressing Esc in the search field closes it and clears the query, just like the close button. In settings, focus returns to the search button. In the panel, the input stays mounted when only the button is visible. Closing search or clicking a panel control focuses the input so an input method can start composing there (designer's call).
 - `UndoToast` hides itself when the user chooses "Undo" or the timer expires (designer's call). When the timer expires, the toast tells the screen whether "Undo" had focus (designer's call). The screen shows the next message in a new toast (designer's call).
 - `PanelFooter` reads "Updated just now" for the first minute after an update (designer's call). While fetching fails, it reads "Last updated 12:04" instead, using a 24-hour clock in the viewer's locale (designer's call).
 - A rejected pattern preview carries no result. [Settings](settings.md) keeps the last valid result visible but dimmed. The screen passes that result to `PatternPreview` with `dimmed` set to true (designer's call).
@@ -82,7 +84,7 @@ The user chose shadcn/ui and the latest Tailwind CSS for the screens.[^design-se
 
 | Shared component | shadcn/ui part |
 |---|---|
-| `SearchField`, `PatternField` | Input |
+| `SearchField`, `PatternField`, `PasswordField` | Input |
 | `SegmentedControl` | Tabs |
 | `SectionHeader`, `GroupHeader` | Collapsible |
 | `ActionBadge`, `SequenceTag` | Badge |

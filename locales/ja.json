@@ -74,7 +74,7 @@
   "login.token.submit": "ログイン",
   "login.failed.denied": "ログインが拒否されました。",
   "login.failed.missing_scope": "このトークンには {scope} スコープが必要です。",
-  "login.failed.not_configured": "このビルドには GitHub OAuth のクライアント ID がありません。トークンでログインできます。",
+  "login.failed.not_configured": "クライアント ID 未設定です。トークンでログインできます。",
   "login.failed.offline": "オフラインです。",
   "login.failed.unavailable": "GitHub が応答しませんでした。",
   "settings.title": "設定",

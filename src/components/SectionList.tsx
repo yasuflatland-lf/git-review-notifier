@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useT } from "@/i18n";
 import type { CollapseKeyDto } from "@/ipc/generated/CollapseKeyDto";
 import type { DisplayTreeDto } from "@/ipc/generated/DisplayTreeDto";
@@ -16,6 +17,8 @@ type Props = {
   onOpen: (url: string) => void;
   onToggle: (key: CollapseKeyDto) => void;
   now: number;
+  before?: ReactNode;
+  after?: ReactNode;
 };
 const categories = {
   respond: "panel.section.respond",
@@ -53,7 +56,16 @@ export function selectableIds(tree: DisplayTreeDto) {
   }
   return ids;
 }
-export function SectionList({ tree, selectedId, onSelect, onOpen, onToggle, now }: Props) {
+export function SectionList({
+  tree,
+  selectedId,
+  onSelect,
+  onOpen,
+  onToggle,
+  now,
+  before,
+  after,
+}: Props) {
   const t = useT();
   function renderRow(row: RowDto, indent: boolean) {
     return (
@@ -71,6 +83,7 @@ export function SectionList({ tree, selectedId, onSelect, onOpen, onToggle, now 
   }
   return (
     <ScrollArea className="flex min-h-0 flex-col overflow-hidden">
+      {before}
       <div className="px-5 pb-5 *:not-first:mt-8 *:not-first:border-t *:not-first:border-panel-separator *:not-first:pt-8">
         {tree.sections.map(({ key, count, muted, collapsed, entries }) => {
           const id = sectionId(key);
@@ -112,6 +125,7 @@ export function SectionList({ tree, selectedId, onSelect, onOpen, onToggle, now 
           );
         })}
       </div>
+      {after}
     </ScrollArea>
   );
 }

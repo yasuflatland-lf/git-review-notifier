@@ -87,6 +87,7 @@ export function StatusLine({ status: { readiness, url }, selected, onOpen, onSel
   return (
     <button
       type="button"
+      data-selected={selected === true || undefined}
       onClick={() => onOpen(url)}
       onPointerMove={onSelect}
       className={cn(

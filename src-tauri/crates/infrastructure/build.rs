@@ -16,4 +16,19 @@ fn main() {
     table.push(']');
     let output = PathBuf::from(env::var_os("OUT_DIR").unwrap());
     fs::write(output.join("catalogs.rs"), table).unwrap();
+
+    let icons = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../icons/tray");
+    let mut table = String::from("&[\n");
+    for name in (0..100)
+        .map(|n| n.to_string())
+        .chain(["99+".into(), "template".into()])
+    {
+        let plain = icons.join(format!("{name}.png"));
+        let dot = icons.join(format!("{name}-dot.png"));
+        table.push_str(&format!(
+            "[include_bytes!({plain:?}), include_bytes!({dot:?})],\n"
+        ));
+    }
+    table.push(']');
+    fs::write(output.join("icons.rs"), table).unwrap();
 }
