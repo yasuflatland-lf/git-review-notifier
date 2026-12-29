@@ -3,8 +3,11 @@ type: Domain Rule
 title: Attention rules
 description: Rules that place a pull request in a category and decide whether it is counted.
 tags: [domain, attention, badge]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T11:20:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:27:55Z" }
 sources:
+  - id: gh-search
+    resource: https://docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests
+    title: Searching issues and pull requests
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -27,17 +30,19 @@ A pull request belongs to at most one category. Check the rows from the top and 
 
 Only open pull requests are considered. Draft pull requests follow the same rules.
 
-Row 4 needs no list of the viewer's teams. GitHub's review-requested search returns a pull request when the viewer or one of the viewer's teams is asked, so a result with no request to the viewer by name is a team request. [Open questions](../product/open-questions.md) tracks the confirmation of that search behavior.
+GitHub includes requests to the viewer's teams in `review-requested:@me`.[^gh-search] For row 4 the app checks whether the viewer is named directly. It needs no team membership list.
 
 # Unanswered activity
 
 The viewer's pull request has unanswered activity when any of these holds.
 
 1. An unresolved review thread ends with a comment from another human, and that comment is newer than the viewer's latest push.
-2. A top-level comment from another human is newer than both the viewer's latest comment and the viewer's latest push.
+2. A top-level comment from another human is newer than both the viewer's latest top-level comment and the viewer's latest push.
 3. A review requesting changes is newer than the viewer's latest push.
 
-Under this definition, replying in the thread or pushing a fix clears the activity. A push counts as an answer to every thread. If each fixed comment also needed a reply, the count would stay up longer than the work does.
+Condition 2 uses the viewer's latest top-level comment because a reply in a review thread answers only that thread (designer's call).
+
+Under this definition, replying in a thread clears that thread's activity, and pushing a fix clears all of it. A push counts as an answer to every thread. If each fixed comment also needed a reply, the count would stay up longer than the work does.
 
 Bot comments do not count as comments from another human. Only bots the viewer has switched on in settings are treated like humans.[^design-session] The same holds for a bot's reviews: a change request or an approval from a bot that is not switched on is ignored in every condition on this page.
 
@@ -63,3 +68,4 @@ The badge count is the number of counted pull requests. A pull request in a mute
 | Team request | A team member submits a review | The row disappears once GitHub removes the request. |
 
 [^design-session]: User decisions from the design session
+[^gh-search]: Searching issues and pull requests
