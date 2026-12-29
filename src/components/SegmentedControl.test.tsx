@@ -20,6 +20,9 @@ function View() {
 test("arrows change the active tab and preserve typed values", async () => {
   const user = userEvent.setup();
   render(<View />);
+  for (const tab of screen.getAllByRole("tab")) {
+    expect(tab.hasAttribute("aria-controls")).toBe(false);
+  }
   await user.tab();
   expect(document.activeElement).toBe(screen.getByRole("tab", { selected: true, name: "One" }));
   await user.keyboard("{ArrowRight}");

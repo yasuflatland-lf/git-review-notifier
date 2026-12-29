@@ -31,11 +31,14 @@ it("reads fixture snapshots and records window requests without emitting changes
   ]);
   expect((await client.repositories("api")).entries[0].name.ranges).toEqual([{ start: 5, end: 8 }]);
   expect((await client.repositories("other")).entries).toEqual([]);
-  for (const source of [plaSource, opsSource]) {
+  for (const [source, count, repository] of [
+    [plaSource, 3, platform],
+    [opsSource, 2, web],
+  ] as const) {
     const preview = await client.previewPattern(source);
     for (const { slot, range } of preview.slots)
       expect(source.slice(range.start, range.end)).toBe(`{${slot}}`);
-    expect(preview.outcome.kind).toBe("result");
+    expect(preview.outcome).toMatchObject({ kind: "result", groups: [{ count, repository }] });
   }
   expect((await client.previewPattern("other")).outcome).toEqual({
     kind: "result",
@@ -134,7 +137,7 @@ it("publishes settings changes and updates the panel", async () => {
 it("uses the preview rejection when saving an invalid rule", async () => {
   const { client, panels, settings } = observe();
   const [rule] = (await client.settingsState()).patterns;
-  for (const source of ["PLA-", "PLA-{id}{id}", "PLA-{id} {total}", "{id}", "PLA-{id} {x}"]) {
+  for (const source of ["", "PLA-", "PLA-{id}{id}", "PLA-{id} {total}", "{id}", "PLA-{id} {x}"]) {
     const { outcome } = await client.previewPattern(source);
     expect(outcome.kind).toBe("rejected");
     await expect(client.savePatterns([rule, { ...rule, source }])).rejects.toEqual({
@@ -166,6 +169,8 @@ it("keeps an empty panel empty across view and search changes", async () => {
 it("emits device login completion and a replacement code pushed by the screen test", async () => {
   const { client, panels } = observe();
   const { showingCode, done } = createFixtures(now);
+  await client.logOut();
+  expect(panels.shift()?.account).toBeNull();
   await client.startLogin("publicOnly");
   expect(panels.shift()).toEqual(showingCode);
   client.pushPanelState(done);
@@ -212,4 +217,126 @@ it("can start on each login failure, sync failure, first sync and empty state", 
   ]) {
     expect(await new MockClient(now, state).panelState()).toEqual(state);
   }
+});
+
+it("normalizes panel searches and clears whitespace-only queries", async () => {
+  const client = new MockClient(now);
+  const initial = await client.panelState();
+  await client.setSearchQuery("Retry ");
+  expect(await client.panelState()).toMatchObject({ query: "retry", tree: { matchCount: 3 } });
+  await client.setSearchQuery(" ");
+  expect(await client.panelState()).toEqual(initial);
+});
+
+it("marks only the repository heading as muted, including during search", async () => {
+  const client = new MockClient(now);
+  await client.setView("byRepository");
+  const sections = (await client.panelState()).tree.sections;
+  expect(sections[2].muted).toBe(true);
+  expect(sections[2].entries[0]).toMatchObject({
+    group: { rows: [{ muted: false }, { muted: false }] },
+  });
+  await client.setRepositoryMuted(api, true);
+  for (const query of ["", "retry"]) {
+    await client.setSearchQuery(query);
+    const section = (await client.panelState()).tree.sections[1];
+    expect(section.muted).toBe(true);
+    expect(section.entries[0]).toMatchObject({ row: { muted: false, viewerAuthored: true } });
+  }
+  await client.setView("forYou");
+  expect((await client.panelState()).tree.sections[1].entries[0]).toMatchObject({
+    row: { muted: true },
+  });
+});
+
+it("saves disabled rules without validating their sources", async () => {
+  const client = new MockClient(now);
+  const patterns = [{ kind: "fillInTemplate", source: "", enabled: false }] as const;
+  await client.savePatterns([...patterns]);
+  expect((await client.settingsState()).patterns).toEqual(patterns);
+});
+
+const review = { kind: "section", section: { kind: "category", category: "review" } } as const;
+
+it("saves collapse changes during search without folding results", async () => {
+  const client = new MockClient(now);
+  const group = { kind: "group", section: review.section, group: "PLA-482" } as const;
+  await client.setCollapsed(group, true);
+  await client.setSearchQuery("retry");
+  await client.setCollapsed(review, true);
+  await client.setCollapsed(group, false);
+  const result = (await client.panelState()).tree.sections[0];
+  expect(result.collapsed).toBe(false);
+  expect(result.entries[0]).toMatchObject({ group: { collapsed: false } });
+  await client.setSearchQuery("");
+  const restored = (await client.panelState()).tree.sections[1];
+  expect(restored.collapsed).toBe(true);
+  expect(restored.entries[0]).toMatchObject({ group: { collapsed: false } });
+  await client.setSearchQuery("retry");
+  expect((await client.panelState()).tree.sections[0].collapsed).toBe(false);
+});
+
+it("keeps choices made on injected and pushed trees when fixtures replace them", async () => {
+  const { failedSyncs } = createFixtures(now);
+  const client = new MockClient(now, failedSyncs[0]);
+  await client.setCollapsed(review, true);
+  await client.setSearchQuery("retry");
+  await client.setSearchQuery("");
+  expect((await client.panelState()).tree.sections[1].collapsed).toBe(true);
+  client.pushPanelState(failedSyncs[1]);
+  await client.setCollapsed(review, false);
+  await client.setSearchQuery("retry");
+  await client.setSearchQuery("");
+  expect((await client.panelState()).tree.sections[1].collapsed).toBe(false);
+});
+
+it("restores the list after an initial or pushed search with no matches", async () => {
+  const { panel } = createFixtures(now);
+  const state = { ...panel, query: "zzz", tree: { sections: [], matchCount: 0 } };
+  const client = new MockClient(now, state);
+  await client.setSearchQuery("");
+  expect(await client.panelState()).toEqual(panel);
+  client.pushPanelState(state);
+  await client.setSearchQuery("");
+  expect(await client.panelState()).toEqual(panel);
+});
+
+it("keeps the current account and panel through re-login, failure and cancellation", async () => {
+  const { failedSyncs, showingCode } = createFixtures(now);
+  const client = new MockClient(now, failedSyncs[0]);
+  await client.setView("byRepository");
+  const panel = await client.panelState();
+  const settings = await client.settingsState();
+  await client.startLogin("publicOnly");
+  expect(await client.panelState()).toEqual({ ...panel, access: showingCode.access });
+  await client.cancelLogin();
+  expect(await client.panelState()).toEqual(panel);
+  expect(await client.settingsState()).toEqual(settings);
+  await client.startLogin("publicOnly");
+  await expect(client.loginWithToken("missing-scope")).rejects.toMatchObject({ kind: "failed" });
+  expect(await client.panelState()).toEqual({
+    ...panel,
+    access: {
+      kind: "login",
+      state: { kind: "failed", failure: { kind: "missingScope", scope: "publicOnly" } },
+    },
+  });
+  await client.cancelLogin();
+  expect(await client.panelState()).toEqual(panel);
+  expect(await client.settingsState()).toEqual(settings);
+  expect(settings.account).toEqual(panel.account);
+});
+
+it("returns to the current list after successful re-login", async () => {
+  const client = new MockClient(now);
+  const panel = await client.panelState();
+  await client.startLogin("publicOnly");
+  await client.loginWithToken("ok");
+  expect(await client.panelState()).toEqual({
+    ...panel,
+    access: { kind: "login", state: { kind: "done" } },
+  });
+  expect((await client.settingsState()).scope).toBe("publicOnly");
+  await client.refresh();
+  expect((await client.panelState()).access).toEqual({ kind: "loggedIn" });
 });

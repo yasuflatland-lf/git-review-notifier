@@ -131,6 +131,7 @@ pub struct Row {
     new_activity: bool,
     muted: bool,
     target: OpenTarget,
+    viewer_authored: bool,
     sequence: Option<Sequence>,
     actor_lines: Vec<ActorLine>,
     status_line: Option<StatusLine>,
@@ -154,10 +155,22 @@ impl Row {
             new_activity,
             muted,
             target,
+            viewer_authored: false,
             sequence: Default::default(),
             actor_lines: Default::default(),
             status_line: Default::default(),
         }
+    }
+
+    pub fn with_viewer_authored(self, viewer_authored: bool) -> Self {
+        Self {
+            viewer_authored,
+            ..self
+        }
+    }
+
+    pub fn viewer_authored(&self) -> bool {
+        self.viewer_authored
     }
 
     pub fn with_sequence(self, sequence: Option<Sequence>) -> Self {

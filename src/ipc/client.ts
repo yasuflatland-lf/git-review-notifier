@@ -10,6 +10,7 @@ import type { SettingsPageDto } from "./generated/SettingsPageDto";
 import type { SettingsStateDto } from "./generated/SettingsStateDto";
 import type { ShortcutDto } from "./generated/ShortcutDto";
 import type { ViewDto } from "./generated/ViewDto";
+
 export interface IpcClient {
   panelState(): Promise<PanelStateDto>;
   setView(view: ViewDto): Promise<void>;
