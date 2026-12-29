@@ -378,11 +378,13 @@ async fn unreadable_files_are_ignored_but_write_and_delete_errors_propagate() {
     let snapshots = FileSnapshotStore::new(dir.into());
     fs::create_dir(account_file::path(dir, "snapshot", &a)).unwrap();
     assert_eq!(snapshots.load(&a).await.unwrap(), None);
-    assert!(
-        matches!(snapshots.save(&tracked(&a)).await,Err(StoreError::Failed(message)) if !message.is_empty())
-    );
-    assert!(
-        matches!(snapshots.delete(&a).await,Err(StoreError::Failed(message)) if !message.is_empty())
-    );
+    assert!(matches!(
+        snapshots.save(&tracked(&a)).await,
+        Err(StoreError::Failed(message)) if !message.is_empty()
+    ));
+    assert!(matches!(
+        snapshots.delete(&a).await,
+        Err(StoreError::Failed(message)) if !message.is_empty()
+    ));
     assert_eq!(fs::read_dir(dir).unwrap().count(), 1);
 }
