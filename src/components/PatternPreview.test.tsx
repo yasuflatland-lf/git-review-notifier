@@ -15,6 +15,8 @@ test("groups show labels, tinted title ranges and an unmatched count", () => {
         {
           key: "internal",
           label: "OPS",
+          count: 2,
+          repository: null,
           members: [
             {
               pullRequest: {
@@ -28,6 +30,7 @@ test("groups show labels, tinted title ranges and an unmatched count", () => {
               newActivity: false,
               muted: false,
               url: "https://github.com/org/repo/pull/1",
+              viewerAuthored: false,
               sequence: null,
               actorLines: [],
               statusLine: null,
@@ -40,10 +43,11 @@ test("groups show labels, tinted title ranges and an unmatched count", () => {
   const { container, rerender } = render(
     <PatternPreview onOpen={onOpen} preview={preview} dimmed={false} />,
   );
-  const header = screen.getByRole("button", { name: "1 pull request groups under OPS" });
+  const header = screen.getByRole("button", { name: "2 pull requests group under OPS" });
   const match = screen.getByText("OPS-1");
   expect(match.classList.contains("bg-search-highlight-bg")).toBe(true);
   expect(match.parentElement?.textContent).toBe("OPS-1 Fix tests");
+  expect(match.parentElement?.classList.contains("wrap-anywhere")).toBe(true);
   screen.getByText("#1");
   fireEvent.click(match);
   expect(onOpen).toHaveBeenCalledWith("https://github.com/org/repo/pull/1");
@@ -51,7 +55,12 @@ test("groups show labels, tinted title ranges and an unmatched count", () => {
   expect(screen.queryByText("OPS-1")).toBeNull();
   fireEvent.click(header);
   screen.getByText("1 pull request did not match");
+  if (preview.outcome.kind !== "result") throw new Error("Expected preview groups");
+  const group = preview.outcome.groups[0];
+  group.count = 1;
+  group.repository = group.members[0].pullRequest.repository;
   rerender(<PatternPreview onOpen={onOpen} preview={preview} dimmed />);
+  screen.getByRole("button", { name: "1 pull request groups under OPS org/repo" });
   expect(container.firstElementChild?.getAttribute("data-dimmed")).toBe("true");
   screen.getByText("OPS-1");
 });

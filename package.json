@@ -8,7 +8,7 @@
     "dev": "vite",
     "dev:mock": "vite --mode mock",
     "build": "pnpm typecheck && vite build",
-    "check": "biome check . && node scripts/check-classes.ts",
+    "check": "biome check --error-on-warnings . && node scripts/check-classes.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
@@ -25,6 +25,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
+    "@tailwindcss/oxide": "4.3.5",
     "@tailwindcss/vite": "4.3.5",
     "@tauri-apps/cli": "2.13.1",
     "@testing-library/dom": "10.4.2",

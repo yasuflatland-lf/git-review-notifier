@@ -35,8 +35,8 @@ function PreviewGroup({ group, onOpen }: { group: PreviewGroupDto; onOpen: Props
   const now = Date.now();
   return (
     <GroupHeader
-      groupKey={t("settings.grouping.group", { count: group.members.length, group: group.label })}
-      repository={null}
+      groupKey={t("settings.grouping.group", { count: group.count, group: group.label })}
+      repository={group.repository}
       collapsed={collapsed}
       selected={false}
       onToggle={() => setCollapsed(!collapsed)}

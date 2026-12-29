@@ -1,5 +1,7 @@
 use super::*;
 use grn_application::credentials::{DeviceLogin, SecretToken};
+use grn_application::session::LoginCode;
+use grn_domain::settings::Settings;
 use grn_domain::{
     grouping::GroupKey,
     identity::{Host, Login},
@@ -8,7 +10,7 @@ use grn_domain::{
     open_target::OpenTarget,
     time::Timestamp,
 };
-use serde_json::{json, to_value};
+use serde_json::json;
 use std::time::Duration;
 
 fn host() -> Host {
@@ -56,6 +58,7 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
         true,
         target(),
     )
+    .with_viewer_authored(true)
     .with_sequence(Some(Sequence::new(2, Some(3)).unwrap()))
     .with_actor_lines(vec![line])
     .with_status_line(Some(status));
@@ -76,6 +79,7 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
                 "emphasis": "quiet",
                 "newActivity": true,
                 "muted": true,
+                "viewerAuthored": true,
                 "url": url,
                 "sequence": {"position": 2, "length": 3},
                 "actorLines": [{
@@ -99,9 +103,18 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
             }
         })
     );
+    let second = Row::new(
+        PullRequestRef::new(host(), repository(), 2).unwrap(),
+        marked("Follow-up"),
+        marked("#2"),
+        Emphasis::Quiet,
+        false,
+        false,
+        OpenTarget::new("https://github.com/acme/api/pull/2", &host()).unwrap(),
+    );
     let group = Group::new(
         GroupKey::new("PLA-1".into()).unwrap(),
-        vec![row.clone(), row],
+        vec![row, second],
         true,
     )
     .unwrap();
@@ -145,13 +158,14 @@ fn readiness_keeps_all_blockers_and_wait_reasons() {
 
 #[test]
 fn showing_code_never_exposes_device_code() {
-    let access = PanelAccess::Login(LoginState::ShowingCode(DeviceLogin {
+    let login = DeviceLogin {
         user_code: "ABCD-EFGH".into(),
         verification: target(),
         expires_at: Timestamp::new(900000),
         interval: Duration::from_secs(5),
         device_code: SecretToken::new("private-device-code".into()),
-    }));
+    };
+    let access = PanelAccess::Login(LoginState::ShowingCode(LoginCode::from(&login)));
     let payload = json!(PanelAccessDto::from(&access));
     assert!(!payload.to_string().contains("private-device-code"));
     assert_eq!(
@@ -253,7 +267,7 @@ fn template_errors_carry_the_slot_when_applicable() {
         ),
     ] {
         assert_eq!(
-            to_value(PatternOutcomeDto::Rejected { error }).unwrap(),
+            json!(PatternOutcomeDto::Rejected { error }),
             json!({"kind":"rejected","error":expected})
         );
     }
@@ -322,5 +336,78 @@ fn repository_and_preview_use_utf16_offsets() {
     assert_eq!(
         json!(result)["outcome"],
         json!({"kind":"rejected","error":{"kind":"duplicateSlot","slot":"id"}})
+    );
+}
+
+#[test]
+fn settings_state_preserves_preferences_and_account() {
+    let account = Account::new(host(), Login::new("mika").unwrap());
+    let shipped_locales = ShippedLocales::new(vec!["en".into(), "ja".into()]).unwrap();
+    let locale = Locale::new("ja", &shipped_locales).unwrap();
+    let mut settings = Settings::default_for(account.clone());
+    for (source, enabled) in [("PLA-{id}", true), ("OPS-{id}", false)] {
+        settings.add_pattern(PatternRule::new(
+            PatternKind::FillInTemplate,
+            source.into(),
+            enabled,
+        ));
+    }
+    settings.mute(host(), repository());
+    let trusted = Login::new("builder").unwrap();
+    settings.record_bot(trusted.clone());
+    settings.set_bot_treatment(&trusted, true).unwrap();
+    settings.record_bot(Login::new("checker").unwrap());
+    settings.set_language(LanguagePreference::Explicit(locale.clone()));
+    settings.set_view(View::ByRepository);
+    settings.set_launch_at_login(false);
+    settings.set_shortcut(
+        Shortcut::new(
+            vec![
+                Modifier::Control,
+                Modifier::Alt,
+                Modifier::Shift,
+                Modifier::Meta,
+            ],
+            "K".into(),
+        )
+        .unwrap(),
+    );
+    let state = SettingsState {
+        locale,
+        account,
+        settings,
+        scope: AccessScope::PrivateIncluded,
+        shipped_locales,
+    };
+    assert_eq!(
+        json!(SettingsStateDto::from(&state)),
+        json!({
+            "locale":"ja",
+            "account":{"host":"github.com","login":"mika"},
+            "scope":"privateIncluded",
+            "shippedLocales":["en","ja"],
+            "patterns":[
+                {"kind":"fillInTemplate","source":"PLA-{id}","enabled":true},
+                {"kind":"fillInTemplate","source":"OPS-{id}","enabled":false}
+            ],
+            "mutedRepositories":[{"owner":"acme","name":"api"}],
+            "knownBots":[{"login":"builder","trusted":true},{"login":"checker","trusted":false}],
+            "language":{"kind":"explicit","locale":"ja"},
+            "view":"byRepository",
+            "launchAtLogin":false,
+            "shortcut":{"modifiers":["control","alt","shift","meta"],"key":"K"}
+        })
+    );
+}
+
+#[test]
+fn shortcut_errors_keep_their_kind() {
+    assert_eq!(
+        json!(ShortcutErrorDto::from(&ShortcutError::Clash)),
+        json!({"kind":"clash"})
+    );
+    assert_eq!(
+        json!(ShortcutErrorDto::from(&ShortcutError::Unsupported)),
+        json!({"kind":"unsupported"})
     );
 }

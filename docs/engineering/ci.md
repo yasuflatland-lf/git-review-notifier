@@ -33,10 +33,10 @@ The check workflow runs separate Linux jobs for TypeScript, Rust, and specificat
 | Job | Steps |
 |---|---|
 | TypeScript | Install dependencies, Biome check, type check, Vitest with coverage, upload to Codecov with the flag `frontend` |
-| Rust | Install the Linux libraries, rustfmt check, clippy, cargo test with coverage, upload to Codecov with the flag `rust`. The job fails if the TypeScript types in `src/ipc/generated/` differ from what `cargo test` writes. |
+| Rust | Install the Linux libraries, rustfmt check, clippy, cargo test with coverage, doctests, upload to Codecov with the flag `rust`. The job fails if the TypeScript types in `src/ipc/generated/` differ from what `cargo test` writes. |
 | Specification | Validate the OKF bundle with the [validator](spec-management.md#validation) downloaded at runtime from a pinned OKF commit and check the `AGENTS.md` line limit.[^issue-3] |
 
-The upload steps run only when the repository secret `CODECOV_TOKEN` is available.[^issue-3]
+The upload steps run when the repository secret `CODECOV_TOKEN` is available.[^issue-3] They also run on pull requests from forks, which receive no repository secrets and upload without the token (designer's call).
 
 # Build
 

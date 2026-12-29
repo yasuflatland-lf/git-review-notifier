@@ -94,8 +94,20 @@ it.each([
   handler?.(message);
   const unlisten = vi.fn();
   resolve(unlisten);
-  await pending;
+  await vi.waitFor(() => expect(unlisten).toHaveBeenCalledTimes(1));
   handler?.(message);
   expect(listener).toHaveBeenCalledTimes(1);
-  expect(unlisten).toHaveBeenCalledTimes(1);
+});
+
+it("reports a failed subscription and allows later unsubscribe", async () => {
+  const error = new Error("registration failed");
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    vi.mocked(listen).mockRejectedValueOnce(error);
+    const stop = tauriClient.onPanelState(vi.fn());
+    await vi.waitFor(() => expect(log).toHaveBeenCalledWith("listen panel-state failed", error));
+    stop();
+  } finally {
+    log.mockRestore();
+  }
 });

@@ -8,6 +8,13 @@ test("a notice announces a status without an action", () => {
   expect(screen.getByRole("status").textContent).toBe("Limited");
   expect(screen.queryByRole("button")).toBeNull();
 });
+test("a notice can offer an action", async () => {
+  const user = userEvent.setup();
+  const onClick = vi.fn();
+  render(<Banner kind="notice" text="Limited" button={{ label: "Details", onClick }} />);
+  await user.click(screen.getByRole("button", { name: "Details" }));
+  expect(onClick).toHaveBeenCalledOnce();
+});
 test("a failure announces an alert and offers a keyboard action", async () => {
   const user = userEvent.setup();
   const onClick = vi.fn();

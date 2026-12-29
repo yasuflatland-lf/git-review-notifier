@@ -112,7 +112,7 @@ pub fn classify(
     Attention::new(category, counted && !is_muted, is_muted).ok()
 }
 
-pub(crate) fn viewer_is_author(pull_request: &PullRequestSnapshot, viewer: &Viewer) -> bool {
+pub fn viewer_is_author(pull_request: &PullRequestSnapshot, viewer: &Viewer) -> bool {
     pull_request.author().login() == viewer.account().login()
 }
 

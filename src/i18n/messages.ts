@@ -15,25 +15,23 @@ const files = import.meta.glob<Catalog>(["../../locales/*.json", "!../../locales
 export const catalogs = new Map(
   languages.map(({ tag }) => [tag, files[`../../locales/${tag}.json`]]),
 );
-const englishRules = new Intl.PluralRules("en");
 
 export function createTranslator(tag: string): Translator {
-  const chosen = catalogs.get(tag);
-  const rules = chosen ? new Intl.PluralRules(tag) : englishRules;
+  const sources = [tag, "en"].flatMap((source) => {
+    const catalog = catalogs.get(source);
+    return catalog ? [{ catalog, rules: new Intl.PluralRules(source) }] : [];
+  });
   return (key, params = {}) => {
-    const local = chosen && Object.hasOwn(chosen, key);
-    const catalog = local ? chosen : catalogs.get("en");
-    if (!catalog || !Object.hasOwn(catalog, key)) return key;
+    const source = sources.find(({ catalog }) => Object.hasOwn(catalog, key));
+    if (!source) return key;
 
-    const message = catalog[key];
+    const message = source.catalog[key];
     let template: string;
     if (typeof message === "string") {
       template = message;
     } else {
       const category =
-        typeof params.count === "number"
-          ? (local ? rules : englishRules).select(params.count)
-          : "other";
+        typeof params.count === "number" ? source.rules.select(params.count) : "other";
       template = message[category] ?? message.other;
     }
     return template.replace(/\{(\w+)\}/g, (slot, name) =>
@@ -61,7 +59,7 @@ export function formatClockTime(time: number, locale: string) {
 
 export function formatUpdate(time: number, now: number, t: Translator, failureLocale?: string) {
   if (failureLocale) return t("panel.last_updated", { time: formatClockTime(time, failureLocale) });
-  return now - time < 60000
+  return now - time < 60_000
     ? t("panel.updated_now")
     : t("panel.updated", { time: formatRelativeTime(time, now, t) });
 }

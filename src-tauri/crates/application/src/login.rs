@@ -3,7 +3,7 @@ use crate::{
     errors::{AuthError, StoreError},
     ports::Ports,
     publish_panel::publish_panel,
-    session::{LoginFailure, LoginState, Session},
+    session::{LoginCode, LoginFailure, LoginState, PendingLogin, Session},
 };
 use grn_domain::{
     identity::{Account, Host},
@@ -27,22 +27,23 @@ fn host(session: &Session) -> Host {
 }
 
 pub async fn start_login(ports: &Ports, session: &mut Session, scope: AccessScope) {
-    session.scope = scope;
-    request_code(ports, session).await;
+    request_code(ports, session, scope).await;
 }
 
-async fn request_code(ports: &Ports, session: &mut Session) -> LoginStep {
+async fn request_code(ports: &Ports, session: &mut Session, scope: AccessScope) -> LoginStep {
     let step = match ports
         .authentication
-        .start_device_login(&host(session), session.scope)
+        .start_device_login(&host(session), scope)
         .await
     {
         Ok(code) => {
             let interval = code.interval;
-            session.login = LoginState::ShowingCode(code);
+            session.login = LoginState::ShowingCode(LoginCode::from(&code));
+            session.pending_login = Some(PendingLogin { code, scope });
             LoginStep::PollAgainAfter(interval)
         }
         Err(error) => {
+            session.pending_login = None;
             session.login = LoginState::Failed(error.into());
             LoginStep::Finished
         }
@@ -52,11 +53,13 @@ async fn request_code(ports: &Ports, session: &mut Session) -> LoginStep {
 }
 
 pub async fn poll_login(ports: &Ports, session: &mut Session) -> LoginStep {
-    let LoginState::ShowingCode(code) = &mut session.login else {
+    let Some(pending) = &mut session.pending_login else {
         return LoginStep::Finished;
     };
+    let scope = pending.scope;
+    let code = &mut pending.code;
     if ports.clock.now() >= code.expires_at {
-        return request_code(ports, session).await;
+        return request_code(ports, session, scope).await;
     }
     let failure = match ports.authentication.poll_device_login(code).await {
         Ok(LoginPoll::Pending) | Err(AuthError::Offline | AuthError::Unavailable) => {
@@ -68,7 +71,7 @@ pub async fn poll_login(ports: &Ports, session: &mut Session) -> LoginStep {
             publish_panel(ports, session, None).await;
             return LoginStep::PollAgainAfter(interval);
         }
-        Err(AuthError::Expired) => return request_code(ports, session).await,
+        Err(AuthError::Expired) => return request_code(ports, session, scope).await,
         Err(error) => error.into(),
         Ok(LoginPoll::Granted(credentials)) => {
             match complete_login(ports, session, credentials).await {
@@ -77,12 +80,14 @@ pub async fn poll_login(ports: &Ports, session: &mut Session) -> LoginStep {
             }
         }
     };
+    session.pending_login = None;
     session.login = LoginState::Failed(failure);
     publish_panel(ports, session, None).await;
     LoginStep::Finished
 }
 
 pub async fn cancel_login(ports: &Ports, session: &mut Session) {
+    session.pending_login = None;
     session.login = LoginState::Idle;
     publish_panel(ports, session, None).await;
 }
@@ -153,6 +158,7 @@ async fn complete_login(
     session.avatar_url = Some(owner.avatar_url);
     session.scope = credentials.scope;
     session.settings = Some(settings);
+    session.pending_login = None;
     session.login = LoginState::Done;
     session.sync.failure = None;
     publish_panel(ports, session, None).await;

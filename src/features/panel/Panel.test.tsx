@@ -134,15 +134,24 @@ test("clicks open the supplied row, review, comment and status targets before cl
 
 test("failed commands leave the panel usable and a failed open keeps it open", async () => {
   const client = await setup();
-  vi.spyOn(client, "openTarget").mockRejectedValue(new Error());
-  vi.spyOn(client, "refresh").mockRejectedValue(new Error());
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const errors = [new Error("open"), new Error("refresh"), new Error("resize")];
+  vi.spyOn(client, "openTarget").mockRejectedValueOnce(errors[0]);
+  vi.spyOn(client, "refresh").mockRejectedValue(errors[1]);
+  vi.spyOn(client, "resizePanel").mockRejectedValue(errors[2]);
   const close = vi.spyOn(client, "panelClosed");
   await act(async () => {
     key("Enter");
     key("r", { ctrlKey: true });
+    resize(100);
   });
+  for (const error of errors) expect(log).toHaveBeenCalledWith(error);
   expect(close).not.toHaveBeenCalled();
   expect(selected()?.textContent).toContain(title);
+  await act(async () => {
+    key("Enter");
+  });
+  expect(close).toHaveBeenCalledOnce();
 });
 
 test("heading clicks and arrows toggle only the requested section or group", async () => {
@@ -384,10 +393,11 @@ test("relative times tick without IPC, including the empty state detail", async 
 });
 
 test("failures retain rows, show local clock times and put the banner action first", async () => {
+  vi.useFakeTimers({ now });
   const [offline, , , rateLimit, github] = fixtures.failedSyncs;
   const client = await setup(offline);
   screen.getByText(title);
-  screen.getByText("Last updated 12:04");
+  within(screen.getByRole("contentinfo")).getByText("Last updated 12:04");
   expect(screen.getByRole("alert").textContent).toContain("offline");
   expect(within(screen.getByRole("alert")).queryByRole("button")).toBeNull();
   act(() => client.pushPanelState(rateLimit));
@@ -404,6 +414,7 @@ test("failures retain rows, show local clock times and put the banner action fir
   expect(selected()).toBe(refresh);
   key("Enter");
   expect(screen.queryByRole("alert")).toBeNull();
+  within(screen.getByRole("contentinfo")).getByText("Updated just now");
   expect(selected()?.textContent).toContain(title);
 });
 
@@ -448,4 +459,266 @@ test("opening a search result closes the field and clears the query", async () =
   expect(client.openedUrls).toEqual(["https://github.com/acme/platform/pull/903"]);
   expect((await client.panelState()).query).toBe("");
   screen.getByRole("tab", { name: "For you" });
+});
+
+test.each([null, fixtures.failedSyncs[0].sync.failure])(
+  "idle before the first success with failure %j keeps the footer without an all-clear",
+  async (failure) => {
+    await setup({ ...fixtures.empty, sync: { phase: "idle", lastSuccess: null, failure } });
+    screen.getByRole("contentinfo");
+    expect(Boolean(screen.queryByRole("alert"))).toBe(Boolean(failure));
+    expect(screen.queryByText("Nothing needs you right now")).toBeNull();
+  },
+);
+
+test.each(["Escape", "erase", "spaces"])(
+  "%s hides stale zero matches until the next tree",
+  async (edit) => {
+    const client = await setup();
+    key("x");
+    screen.getByText(/No pull request matches/);
+    vi.spyOn(client, "setSearchQuery").mockResolvedValue();
+    if (edit === "Escape") key("Escape");
+    else type(edit === "erase" ? "" : "   ");
+    expect(screen.queryByText(/No pull request matches|Nothing needs you/)).toBeNull();
+  },
+);
+
+test("the focused input identifies the selected button across navigation and tree changes", async () => {
+  const state = structuredClone(fixtures.failedSyncs[4]);
+  for (const section of state.tree.sections)
+    for (const entry of section.entries)
+      if (entry.kind === "group") entry.group.key += " with spaces";
+  const client = await setup(state);
+  const field = input();
+  function active(target: HTMLElement) {
+    expect(document.activeElement).toBe(field);
+    const id = field.getAttribute("aria-activedescendant");
+    expect(id).toMatch(/^\S+$/);
+    expect(document.getElementById(id ?? "")).toBe(target);
+    expect(document.getElementById(field.getAttribute("aria-controls") ?? "")).toBe(
+      target.closest('[data-slot="scroll-area-viewport"]'),
+    );
+  }
+  active(button(title));
+  key("ArrowDown");
+  active(button(/mika.*Changes requested/));
+  key("ArrowUp");
+  active(button(title));
+  key("ArrowUp");
+  active(button(/Reply or fix/));
+  key("ArrowUp");
+  active(within(screen.getByRole("alert")).getByRole("button"));
+  for (const name of [/PLA-482/, /Ready to merge/, "Add retry policy type"]) {
+    fireEvent.pointerMove(button(name));
+    active(button(name));
+  }
+  key("Tab");
+  active(button("Add retry policy type"));
+  act(() => client.pushPanelState(fixtures.empty));
+  expect(field.hasAttribute("aria-activedescendant")).toBe(false);
+});
+
+function pendingOpen(client: MockClient) {
+  let finish!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const open = vi.spyOn(client, "openTarget").mockReturnValue(pending);
+  const close = vi.spyOn(client, "panelClosed");
+  return { finish, open, close };
+}
+
+test("held Enter is consumed without opening a target", async () => {
+  const client = await setup();
+  const bubbled = vi.fn();
+  const field = input();
+  field.addEventListener("keydown", bubbled);
+  expect(key("Enter", { repeat: true })).toBe(false);
+  expect(bubbled).not.toHaveBeenCalled();
+  expect(client.openedUrls).toEqual([]);
+});
+
+test("pending opens ignore clicks and Enter and still close after browser blur", async () => {
+  const { finish, open, close } = pendingOpen(await setup());
+  key("Enter");
+  key("Enter");
+  fireEvent.click(button(/Ready to merge/));
+  fireEvent.blur(window);
+  expect(open).toHaveBeenCalledOnce();
+  await act(async () => finish());
+  expect(close).toHaveBeenCalledOnce();
+});
+
+test.each(["Escape", "focus"])(
+  "late success after %s does not close the panel again",
+  async (event) => {
+    const { finish, close } = pendingOpen(await setup());
+    key("Enter");
+    if (event === "Escape") key("Escape");
+    else fireEvent.focus(window);
+    close.mockClear();
+    await act(async () => finish());
+    expect(close).not.toHaveBeenCalled();
+  },
+);
+
+test("whitespace allows a heading to collapse and expand", async () => {
+  await setup();
+  key("f", { ctrlKey: true });
+  type("  ");
+  const heading = button(/Review 5/);
+  fireEvent.click(heading);
+  expect(heading.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(heading);
+  expect(heading.getAttribute("aria-expanded")).toBe("true");
+});
+
+test("Tab switches from the last requested view before any echo", async () => {
+  const client = await setup();
+  const view = vi.spyOn(client, "setView").mockReturnValue(new Promise(() => {}));
+  key("Tab");
+  key("Tab");
+  expect(view.mock.calls.flat()).toEqual(["byRepository", "forYou"]);
+});
+
+test("pending collapses are independent and arrows act on the last request", async () => {
+  const client = await setup();
+  const collapse = vi.spyOn(client, "setCollapsed").mockReturnValue(new Promise(() => {}));
+  const group = button(/PLA-482/);
+  fireEvent.pointerMove(group);
+  key("ArrowLeft");
+  key("ArrowLeft");
+  fireEvent.click(button(/Review 5/));
+  key("ArrowRight");
+  fireEvent.click(button(/Review 5/));
+  expect(collapse.mock.calls.map(([key, value]) => [key.kind, value])).toEqual([
+    ["group", true],
+    ["section", true],
+    ["group", false],
+    ["section", false],
+  ]);
+});
+
+test("failed initial state logs the error and Escape still closes the panel", async () => {
+  const client = new MockClient(now);
+  const error = new Error("snapshot");
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(client, "panelState").mockRejectedValue(error);
+  const close = vi.spyOn(client, "panelClosed");
+  await act(async () => {
+    mount(client);
+  });
+  key("Escape");
+  expect(close).toHaveBeenCalledOnce();
+  expect(log).toHaveBeenCalledWith(error);
+});
+
+test.each([{ keyCode: 229 }, { isComposing: true }])(
+  "IME keys %j are ignored on both sides of composition",
+  async (options) => {
+    const client = await setup();
+    const search = vi.spyOn(client, "setSearchQuery");
+    const close = vi.spyOn(client, "panelClosed");
+    const row = selected();
+    function checkKeys() {
+      for (const name of [
+        "Enter",
+        "Escape",
+        "ArrowUp",
+        "ArrowDown",
+        "ArrowLeft",
+        "ArrowRight",
+        "x",
+      ]) {
+        expect(key(name, options, document.body)).toBe(true);
+        expect(selected()).toBe(row);
+      }
+      expect(client.openedUrls).toEqual([]);
+      expect(search).not.toHaveBeenCalled();
+      expect(close).not.toHaveBeenCalled();
+    }
+    checkKeys();
+    fireEvent.compositionStart(input());
+    fireEvent.compositionEnd(input());
+    search.mockClear();
+    checkKeys();
+  },
+);
+
+test("a restored query opens search with its text", async () => {
+  await setup({ ...fixtures.panel, query: "retry", tree: fixtures.retry.forYou });
+  expect(input().value).toBe("retry");
+  button("Close search");
+});
+
+test("arrows move through results while search is open", async () => {
+  await setup();
+  key("f", { ctrlKey: true });
+  type("retry");
+  const row = selected();
+  key("ArrowUp");
+  expect(selected()).toBe(button(/PLA-482/));
+  key("ArrowDown");
+  expect(selected()).toBe(row);
+});
+
+test("window blur ends composition even without compositionend", async () => {
+  await setup();
+  fireEvent.compositionStart(input());
+  fireEvent.blur(window);
+  key("ArrowDown");
+  expect(selected()).toBe(button(/mika.*Changes requested/));
+});
+
+test("window focus scrolls the list to the top", async () => {
+  await setup();
+  const viewport = screen.getByText(title).closest('[data-slot="scroll-area-viewport"]');
+  if (!viewport) throw new Error("missing viewport");
+  viewport.scrollTop = 150;
+  fireEvent.focus(window);
+  expect(viewport.scrollTop).toBe(0);
+});
+
+test("only the latest request settling restores the received view and heading state", async () => {
+  const client = await setup();
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const error = new Error("collapse");
+  const pending = new Promise<void>(() => {});
+  const view = vi
+    .spyOn(client, "setView")
+    .mockResolvedValue()
+    .mockResolvedValueOnce()
+    .mockReturnValueOnce(pending);
+  const collapse = vi
+    .spyOn(client, "setCollapsed")
+    .mockResolvedValue()
+    .mockResolvedValueOnce()
+    .mockReturnValueOnce(pending)
+    .mockRejectedValueOnce(error);
+  function toggleBoth() {
+    key("Tab");
+    fireEvent.click(button(/Review 5/));
+  }
+  const external = structuredClone(fixtures.panel);
+  external.view = "byRepository";
+  for (const section of external.tree.sections) section.collapsed = true;
+  await act(async () => {
+    toggleBoth();
+    toggleBoth();
+    client.pushPanelState(external);
+  });
+  await act(async () => {
+    toggleBoth();
+    client.pushPanelState(fixtures.panel);
+  });
+  expect(log).toHaveBeenCalledWith(error);
+  toggleBoth();
+  expect(view.mock.calls.flat()).toEqual([
+    "byRepository",
+    "forYou",
+    "byRepository",
+    "byRepository",
+  ]);
+  expect(collapse.mock.calls.map(([, value]) => value)).toEqual([true, false, true, true]);
 });

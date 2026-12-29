@@ -68,11 +68,13 @@ pub(crate) fn with_requests(
         }
     }
     let mut tracked = TrackedPullRequests::new(account.clone());
-    tracked.record_sync(
-        Snapshot::new(now, Viewer::new(account), requests).unwrap(),
-        readiness,
-        events,
-    );
+    tracked
+        .record_sync(
+            Snapshot::new(now, Viewer::new(account), requests).unwrap(),
+            readiness,
+            events,
+        )
+        .unwrap();
     session.tracked = Some(tracked);
     session
 }

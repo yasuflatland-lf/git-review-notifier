@@ -6,4 +6,4 @@ import type { PullRequestRefDto } from "./PullRequestRefDto";
 import type { SequenceDto } from "./SequenceDto";
 import type { StatusLineDto } from "./StatusLineDto";
 
-export type RowDto = { pullRequest: PullRequestRefDto, title: MarkedTextDto, reference: MarkedTextDto, emphasis: EmphasisDto, newActivity: boolean, muted: boolean, url: string, sequence: SequenceDto | null, actorLines: Array<ActorLineDto>, statusLine: StatusLineDto | null, };
+export type RowDto = { pullRequest: PullRequestRefDto, title: MarkedTextDto, reference: MarkedTextDto, emphasis: EmphasisDto, newActivity: boolean, muted: boolean, url: string, viewerAuthored: boolean, sequence: SequenceDto | null, actorLines: Array<ActorLineDto>, statusLine: StatusLineDto | null, };

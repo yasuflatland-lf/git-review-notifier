@@ -1,8 +1,15 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, useId, useLayoutEffect, useRef, useState } from "react";
 import { selectableIds } from "@/components/SectionList";
+import type { CollapseKeyDto } from "@/ipc/generated/CollapseKeyDto";
 import type { DisplayTreeDto } from "@/ipc/generated/DisplayTreeDto";
 
-export function useSelection(tree: DisplayTreeDto, bannerId?: string) {
+export function useSelection(
+  tree: DisplayTreeDto,
+  input: RefObject<HTMLInputElement | null>,
+  onToggle: (key: CollapseKeyDto, desired?: boolean) => void,
+  bannerId?: string,
+) {
+  const prefix = useId();
   const list = useRef<HTMLDivElement>(null);
   const ids = selectableIds(tree);
   if (bannerId) ids.unshift(bannerId);
@@ -16,9 +23,24 @@ export function useSelection(tree: DisplayTreeDto, bannerId?: string) {
   function element() {
     return list.current?.querySelector<HTMLElement>("[data-selected]");
   }
+  function button(target: HTMLElement | null | undefined) {
+    // Rows stretch their title button across the whole selection.
+    return target?.matches("button") ? target : target?.querySelector("button");
+  }
   useLayoutEffect(() => {
+    const target = element();
+    const viewport = list.current?.querySelector('[data-slot="scroll-area-viewport"]');
+    const active = button(target);
+    if (viewport && input.current) {
+      viewport.id ||= prefix;
+      input.current.setAttribute("aria-controls", viewport.id);
+      if (active && selectedId) {
+        active.id ||= prefix + encodeURIComponent(selectedId);
+        input.current.setAttribute("aria-activedescendant", active.id);
+      } else input.current.removeAttribute("aria-activedescendant");
+    }
     if (reveal.current) {
-      element()?.scrollIntoView?.({ block: "nearest" });
+      target?.scrollIntoView?.({ block: "nearest" });
       reveal.current = false;
     }
   });
@@ -41,13 +63,23 @@ export function useSelection(tree: DisplayTreeDto, bannerId?: string) {
   function activate() {
     const target = element();
     if (!target || target.hasAttribute("aria-expanded")) return;
-    // Rows stretch their title button across the whole selection.
-    (target.matches("button") ? target : target.querySelector("button"))?.click();
+    button(target)?.click();
   }
 
+  // The shared heading supplies its collapse key synchronously on click.
+  const desired = useRef<boolean | undefined>(undefined);
   function expand(open: boolean) {
     const target = element();
-    if (target?.getAttribute("aria-expanded") === String(!open)) target.click();
+    if (!target?.hasAttribute("aria-expanded")) return;
+    desired.current = !open;
+    try {
+      target.click();
+    } finally {
+      desired.current = undefined;
+    }
   }
-  return { list, selectedId, select, move, reset, activate, expand };
+  function toggle(key: CollapseKeyDto) {
+    onToggle(key, desired.current);
+  }
+  return { toggle, list, selectedId, select, move, reset, activate, expand };
 }

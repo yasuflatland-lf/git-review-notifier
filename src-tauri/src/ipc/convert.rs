@@ -225,6 +225,7 @@ impl From<&Row> for RowDto {
             new_activity: value.new_activity(),
             muted: value.muted(),
             url: value.target().as_str().into(),
+            viewer_authored: value.viewer_authored(),
             sequence: value.sequence().as_ref().map(Into::into),
             actor_lines: value.actor_lines().iter().map(Into::into).collect(),
             status_line: value.status_line().map(Into::into),
@@ -243,12 +244,13 @@ impl From<&Sequence> for SequenceDto {
 
 impl From<&MarkedText> for MarkedTextDto {
     fn from(value: &MarkedText) -> Self {
+        let text = value.text();
         Self {
-            text: value.text().into(),
+            text: text.into(),
             ranges: value
                 .ranges()
                 .iter()
-                .map(|range| utf16(value.text(), range))
+                .map(|range| utf16(text, range))
                 .collect(),
         }
     }
@@ -383,10 +385,10 @@ impl From<&LoginState> for LoginStateDto {
     fn from(value: &LoginState) -> Self {
         match value {
             LoginState::Idle => Self::Idle,
-            LoginState::ShowingCode(device) => Self::ShowingCode {
-                user_code: device.user_code.clone(),
-                verification_url: device.verification.as_str().into(),
-                expires_at: device.expires_at.millis(),
+            LoginState::ShowingCode(code) => Self::ShowingCode {
+                user_code: code.user_code.clone(),
+                verification_url: code.verification.as_str().into(),
+                expires_at: code.expires_at.millis(),
             },
             LoginState::Failed(failure) => Self::Failed {
                 failure: failure.into(),
@@ -690,9 +692,10 @@ fn preview_row(
         .as_ref()
         .ok_or(CommandErrorDto::InvalidInput)?;
     let reference = member.pull_request;
-    let request = tracked
-        .snapshot()
-        .and_then(|s| s.pull_requests().get(&reference))
+    let snapshot = tracked.snapshot().ok_or(CommandErrorDto::InvalidInput)?;
+    let request = snapshot
+        .pull_requests()
+        .get(&reference)
         .ok_or(CommandErrorDto::InvalidInput)?;
     let repo = reference.repository();
     let text = format!("{}/{} #{}", repo.owner(), repo.name(), reference.number());
@@ -709,6 +712,10 @@ fn preview_row(
         muted,
         request.target().clone(),
     )
+    .with_viewer_authored(grn_domain::attention::viewer_is_author(
+        request,
+        snapshot.viewer(),
+    ))
     .with_sequence(member.sequence);
     Ok((&row).into())
 }
@@ -733,6 +740,15 @@ impl PatternPreviewDto {
             PatternPreview::Result { groups, unmatched } => {
                 let mut previews = Vec::new();
                 for group in groups {
+                    let repository = group.members.first().and_then(|first| {
+                        let repo = first.pull_request.repository();
+                        group
+                            .members
+                            .iter()
+                            .all(|member| member.pull_request.repository() == repo)
+                            .then(|| repo.into())
+                    });
+                    let count = group.members.len();
                     let members = group
                         .members
                         .into_iter()
@@ -741,6 +757,8 @@ impl PatternPreviewDto {
                     previews.push(PreviewGroupDto {
                         key: group.key.name().into(),
                         label: group.key.display().into(),
+                        count,
+                        repository,
                         members,
                     });
                 }

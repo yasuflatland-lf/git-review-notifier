@@ -72,3 +72,48 @@ test("preserves actor and approval ids across reordering, filtering and changed 
     "pr:github.com/acme/api/1398:status",
   ]);
 });
+
+test.each([
+  ["forYou", ["Reply or fix 1", "Review 5", "Approved 3", "Team requests 1"]],
+  [
+    "byRepository",
+    ["acme/platform 4", "acme/api 2", "acme/web Muted (no notifications, not counted) 0"],
+  ],
+] as const)("names the section headings in display order in %s", (view, names) => {
+  const tree = listFixtures().trees[view];
+  render(
+    <SectionList
+      tree={tree}
+      selectedId={null}
+      onSelect={vi.fn()}
+      onToggle={vi.fn()}
+      onOpen={vi.fn()}
+      now={now}
+    />,
+  );
+  const headings = screen.getAllByRole("heading", { level: 2 });
+  expect(headings).toHaveLength(names.length);
+  names.forEach((name, index) => {
+    expect(screen.getByRole("heading", { level: 2, name })).toBe(headings[index]);
+  });
+});
+
+test("highlights the selected section, group, row, actor or status in the tree", () => {
+  const { retry } = listFixtures();
+  const tree = retry.forYou;
+  const ids = selectableIds(tree);
+  const [section, group, row, actor] = ids;
+  const status = ids[ids.length - 1];
+  const props = { tree, onSelect: vi.fn(), onToggle: vi.fn(), onOpen: vi.fn(), now };
+  const { rerender } = render(<SectionList {...props} selectedId={section} />);
+  const button = (name: string | RegExp) => screen.getByRole("button", { name });
+  expect(button("Review 2").className).toContain("bg-row-selected-bg");
+  rerender(<SectionList {...props} selectedId={group} />);
+  expect(button("PLA-482 2 acme/platform").className).toContain("bg-row-selected-bg");
+  rerender(<SectionList {...props} selectedId={row} />);
+  expect(button("Wire retry into webhook sender").closest(".bg-row-selected-bg")).toBeTruthy();
+  rerender(<SectionList {...props} selectedId={actor} />);
+  expect(button(/sora Review requested Wire/).className).toContain("bg-row-selected-bg");
+  rerender(<SectionList {...props} selectedId={status} />);
+  expect(button(/Ready to merge/).className).toContain("bg-row-selected-bg");
+});

@@ -8,14 +8,37 @@ import { SectionList } from "@/components/SectionList";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { Login } from "@/features/onboarding/Login";
 import { formatClockTime, formatUpdate, I18nProvider, useT } from "@/i18n";
+import type { CollapseKeyDto } from "@/ipc/generated/CollapseKeyDto";
 import type { PanelStateDto } from "@/ipc/generated/PanelStateDto";
 import { useIpc } from "@/ipc/IpcProvider";
+import { send } from "./send";
 import { usePanelHeight } from "./usePanelHeight";
 import { usePanelKeys } from "./usePanelKeys";
 import { useSelection } from "./useSelection";
 
-// Only a panel state can supply a failure banner. Keep the last state on command errors.
-function ignoreCommandError() {}
+function WaitingPanel() {
+  const ipc = useIpc();
+  usePanelKeys(() => send(ipc.panelClosed()));
+  return null;
+}
+
+// Only the latest command for each key can hand control back to received state.
+function usePending<T>() {
+  const requests = useRef(new Map<string, { value: T }>());
+  function request(key: string, value: T, command: Promise<void>) {
+    const current = { value };
+    requests.current.set(key, current);
+    send(
+      command.finally(() => {
+        if (requests.current.get(key) === current) requests.current.delete(key);
+      }),
+    );
+  }
+  return {
+    value: (key: string) => requests.current.get(key)?.value,
+    request,
+  };
+}
 
 export function Panel() {
   const ipc = useIpc();
@@ -24,7 +47,7 @@ export function Panel() {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const updateTime = () => setNow(Date.now());
-    const timer = setInterval(updateTime, 60000);
+    const timer = setInterval(updateTime, 60_000);
     window.addEventListener("focus", updateTime);
 
     let acceptInitial = true;
@@ -34,12 +57,11 @@ export function Panel() {
       setState(next);
     }
     const unsubscribe = ipc.onPanelState(receiveState);
-    void ipc
-      .panelState()
-      .then((initial) => {
+    send(
+      ipc.panelState().then((initial) => {
         if (acceptInitial) receiveState(initial);
-      })
-      .catch(ignoreCommandError);
+      }),
+    );
     return () => {
       acceptInitial = false;
       unsubscribe();
@@ -54,7 +76,7 @@ export function Panel() {
       data-testid="panel"
       className="panel-surface flex w-panel max-h-panel flex-col overflow-hidden rounded-13 inset-ring-1 inset-ring-panel-border"
     >
-      {state && (
+      {state ? (
         <I18nProvider tag={state.locale}>
           {state.access.kind === "login" ? (
             <LoginSlot>
@@ -64,6 +86,8 @@ export function Panel() {
             <PanelList state={state} now={now} />
           )}
         </I18nProvider>
+      ) : (
+        <WaitingPanel />
       )}
     </div>
   );
@@ -72,8 +96,8 @@ export function Panel() {
 function LoginSlot({ children }: { children: ReactNode }) {
   const ipc = useIpc();
   usePanelKeys(() => {
-    void ipc.setSearchQuery("").catch(ignoreCommandError);
-    void ipc.panelClosed().catch(ignoreCommandError);
+    send(ipc.setSearchQuery(""));
+    send(ipc.panelClosed());
   });
   return children;
 }
@@ -98,42 +122,74 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
   // IPC echoes may lag behind the next keystroke.
   const [query, setQuery] = useState(state.query);
 
+  const pendingView = usePending<PanelStateDto["view"]>();
+  const pendingCollapse = usePending<boolean>();
+  const opening = useRef(false);
+  const session = useRef(0);
+
+  function open(url: string) {
+    if (opening.current) return;
+    opening.current = true;
+    const started = session.current;
+    send(
+      ipc
+        .openTarget(url)
+        .then(() => {
+          if (session.current === started) close();
+        })
+        .finally(() => {
+          opening.current = false;
+        }),
+    );
+  }
   function changeQuery(text: string) {
     setQuery(text);
-    void ipc.setSearchQuery(text).catch(ignoreCommandError);
+    send(ipc.setSearchQuery(text));
   }
   function closeSearch() {
     setSearchOpen(false);
     changeQuery("");
   }
   function close() {
+    session.current++;
     closeSearch();
-    void ipc.panelClosed().catch(ignoreCommandError);
+    send(ipc.panelClosed());
   }
   function refresh() {
-    void ipc.refresh().catch(ignoreCommandError);
+    send(ipc.refresh());
   }
   function settings() {
-    void ipc.openSettings().catch(ignoreCommandError);
+    send(ipc.openSettings());
   }
   function setView(next: PanelStateDto["view"]) {
-    void ipc.setView(next).catch(ignoreCommandError);
+    pendingView.request("view", next, ipc.setView(next));
   }
   function login() {
-    void ipc
-      .settingsState()
-      .then(({ scope }) => ipc.startLogin(scope))
-      .catch(ignoreCommandError);
+    send(ipc.settingsState().then(({ scope }) => ipc.startLogin(scope)));
+  }
+  function toggle(key: CollapseKeyDto, desired?: boolean) {
+    if (query.trim() || state.query.trim()) return;
+    const id = JSON.stringify(key);
+    const section = tree.sections.find((s) => s.key === key.section);
+    const collapsed =
+      key.kind === "section"
+        ? section?.collapsed
+        : section?.entries.some(
+            (entry) =>
+              entry.kind === "group" && entry.group.key === key.group && entry.group.collapsed,
+          );
+    const current = pendingCollapse.value(id) ?? collapsed;
+    const next = desired ?? !current;
+    if (next !== current) pendingCollapse.request(id, next, ipc.setCollapsed(key, next));
   }
 
-  const button =
-    failure?.kind === "gitHubFailing"
-      ? { label: t("banner.refresh"), onClick: refresh }
-      : failure?.kind === "loginExpired" || failure?.kind === "loginRevoked"
-        ? { label: t("banner.log_in_again"), onClick: login }
-        : undefined;
-  const bannerId = button ? failure?.kind : undefined;
-  const selection = useSelection(tree, bannerId);
+  let action: { id: string; label: string; onClick: () => void } | undefined;
+  if (failure?.kind === "gitHubFailing") {
+    action = { id: failure.kind, label: t("banner.refresh"), onClick: refresh };
+  } else if (failure?.kind === "loginExpired" || failure?.kind === "loginRevoked") {
+    action = { id: failure.kind, label: t("banner.log_in_again"), onClick: login };
+  }
+  const selection = useSelection(tree, input, toggle, action?.id);
   usePanelKeys(close, {
     input,
     searchOpen,
@@ -141,7 +197,11 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
     selection,
     refresh,
     settings,
-    switchView: () => setView(view === "forYou" ? "byRepository" : "forYou"),
+    onFocus: () => {
+      session.current++;
+    },
+    switchView: () =>
+      setView((pendingView.value("view") ?? view) === "forYou" ? "byRepository" : "forYou"),
     openSearch(text) {
       if (text) return search.current?.openWith(query + text);
       setSearchOpen(true);
@@ -161,13 +221,12 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
             : undefined,
         )}
         button={
-          button && bannerId
-            ? {
-                ...button,
-                selected: selection.selectedId === bannerId,
-                onSelect: () => selection.select(bannerId),
-              }
-            : undefined
+          action && {
+            label: action.label,
+            onClick: action.onClick,
+            selected: selection.selectedId === action.id,
+            onSelect: () => selection.select(action.id),
+          }
         }
       />
     </div>
@@ -182,22 +241,23 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
       </>
     );
   } else if (!tree.sections.length) {
-    placeholder =
-      tree.matchCount === 0 && searchOpen ? (
+    if (tree.matchCount === 0 && searchOpen && query.trim() !== "") {
+      placeholder = (
         <EmptyState
           icon="search"
           text={t("panel.search.no_match", { query })}
           button={{ label: t("panel.search.close"), onClick: closeSearch }}
         />
-      ) : (
+      );
+    } else if (tree.matchCount === null && lastSuccess !== null) {
+      placeholder = (
         <EmptyState
           icon="check"
           text={t("panel.empty")}
-          detail={
-            lastSuccess === null ? undefined : formatUpdate(lastSuccess, now, t, failureLocale)
-          }
+          detail={formatUpdate(lastSuccess, now, t, failureLocale)}
         />
       );
+    }
   }
 
   return (
@@ -244,19 +304,8 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
             <p className="p-13 text-center text-11 text-row-secondary-text">{t("panel.limit")}</p>
           )
         }
-        onOpen={(url) => {
-          void ipc.openTarget(url).then(close).catch(ignoreCommandError);
-        }}
-        onToggle={(key) => {
-          if (query || state.query) return;
-          const section = tree.sections.find((s) => s.key === key.section);
-          const group = section?.entries.find(
-            (entry) =>
-              entry.kind === "group" && key.kind === "group" && entry.group.key === key.group,
-          );
-          const collapsed = group?.kind === "group" ? group.group.collapsed : section?.collapsed;
-          void ipc.setCollapsed(key, !collapsed).catch(ignoreCommandError);
-        }}
+        onOpen={open}
+        onToggle={selection.toggle}
       />
       <PanelFooter
         lastUpdate={lastSuccess}

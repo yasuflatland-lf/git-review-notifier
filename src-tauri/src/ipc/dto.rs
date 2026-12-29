@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 #[derive(Clone, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum ViewDto {
     ForYou,
@@ -10,7 +10,7 @@ pub enum ViewDto {
 }
 
 #[derive(Clone, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum AccessScopeDto {
     PrivateIncluded,
@@ -18,7 +18,7 @@ pub enum AccessScopeDto {
 }
 
 #[derive(Clone, Serialize, TS)]
-#[serde(rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum ActionDto {
     ReviewRequested,
@@ -28,7 +28,7 @@ pub enum ActionDto {
 }
 
 #[derive(Clone, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum AttentionCategoryDto {
     Respond,
@@ -38,7 +38,7 @@ pub enum AttentionCategoryDto {
 }
 
 #[derive(Clone, Serialize, TS)]
-#[serde(rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum ReviewRequestTargetDto {
     Me,
@@ -46,7 +46,7 @@ pub enum ReviewRequestTargetDto {
 }
 
 #[derive(Clone, Serialize, TS)]
-#[serde(rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum ActorKindDto {
     Human,
@@ -54,7 +54,7 @@ pub enum ActorKindDto {
 }
 
 #[derive(Clone, Serialize, TS)]
-#[serde(rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum EmphasisDto {
     Normal,
@@ -63,7 +63,7 @@ pub enum EmphasisDto {
 }
 
 #[derive(Clone, Serialize, TS)]
-#[serde(rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum SyncPhaseDto {
     Idle,
@@ -72,14 +72,14 @@ pub enum SyncPhaseDto {
 }
 
 #[derive(Clone, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum PatternKindDto {
     FillInTemplate,
 }
 
 #[derive(Clone, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum ModifierDto {
     Control,
@@ -89,11 +89,7 @@ pub enum ModifierDto {
 }
 
 #[derive(Clone, Serialize, TS)]
-#[serde(
-    rename_all = "camelCase",
-    rename_all_fields = "camelCase",
-    tag = "kind"
-)]
+#[serde(rename_all = "camelCase", tag = "kind")]
 #[ts(export)]
 pub enum WaitReasonDto {
     MoreApprovalsNeeded,
@@ -104,7 +100,7 @@ pub enum WaitReasonDto {
 }
 
 #[derive(Clone, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum SettingsPageDto {
     Grouping,
@@ -115,7 +111,7 @@ pub enum SettingsPageDto {
 }
 
 #[derive(Clone, Serialize, TS)]
-#[serde(rename_all = "camelCase", rename_all_fields = "camelCase")]
+#[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub enum SlotDto {
     Id,
@@ -132,6 +128,7 @@ pub struct PanelStateDto {
     pub account: Option<AccountDto>,
     pub avatar_url: Option<String>,
     pub view: ViewDto,
+    /// The normalized query can differ from the text the viewer typed. The screen keeps its own input value.
     pub query: String,
     pub tree: DisplayTreeDto,
     pub sync: SyncStatusDto,
@@ -197,6 +194,7 @@ pub struct RowDto {
     pub new_activity: bool,
     pub muted: bool,
     pub url: String,
+    pub viewer_authored: bool,
     pub sequence: Option<SequenceDto>,
     pub actor_lines: Vec<ActorLineDto>,
     pub status_line: Option<StatusLineDto>,
@@ -346,6 +344,8 @@ pub struct PatternSlotDto {
 pub struct PreviewGroupDto {
     pub key: String,
     pub label: String,
+    pub count: usize,
+    pub repository: Option<RepositoryNameDto>,
     pub members: Vec<RowDto>,
 }
 
@@ -540,11 +540,7 @@ pub enum PatternOutcomeDto {
 }
 
 #[derive(Clone, Serialize, TS)]
-#[serde(
-    rename_all = "camelCase",
-    rename_all_fields = "camelCase",
-    tag = "kind"
-)]
+#[serde(rename_all = "camelCase", tag = "kind")]
 #[ts(export)]
 pub enum CommandErrorDto {
     LoggedOut,
@@ -565,11 +561,7 @@ pub enum LoginErrorDto {
 }
 
 #[derive(Clone, Serialize, TS)]
-#[serde(
-    rename_all = "camelCase",
-    rename_all_fields = "camelCase",
-    tag = "kind"
-)]
+#[serde(rename_all = "camelCase", tag = "kind")]
 #[ts(export)]
 pub enum ShortcutErrorDto {
     Clash,

@@ -33,10 +33,7 @@ pub async fn sync(ports: &Ports, session: &mut Session) -> SyncOutcome {
     publish(ports, session).await;
 
     let outcome = match fetch(ports, &account, previous).await {
-        Ok(fetched) => {
-            apply(ports, session, account, fetched).await;
-            SyncOutcome::Succeeded
-        }
+        Ok(fetched) => apply(ports, session, account, fetched).await,
         Err(failure) => SyncOutcome::Failed(failure),
     };
     session.sync.phase = SyncPhase::Idle;
@@ -66,7 +63,20 @@ async fn fetch(
     })
 }
 
-async fn apply(ports: &Ports, session: &mut Session, account: Account, fetched: Fetched) {
+async fn apply(
+    ports: &Ports,
+    session: &mut Session,
+    account: Account,
+    fetched: Fetched,
+) -> SyncOutcome {
+    if fetched.snapshot.viewer().account() != &account
+        || session
+            .tracked
+            .as_ref()
+            .is_some_and(|tracked| tracked.account() != &account)
+    {
+        return SyncOutcome::Failed(SyncFailure::GitHubFailing);
+    }
     let now = ports.clock.now();
     let snapshot = fetched.snapshot;
     let mut defaults;
@@ -127,7 +137,9 @@ async fn apply(ports: &Ports, session: &mut Session, account: Account, fetched: 
     let tracked = session
         .tracked
         .get_or_insert_with(|| TrackedPullRequests::new(account));
-    tracked.record_sync(snapshot, readiness, activity.event_times);
+    tracked
+        .record_sync(snapshot, readiness, activity.event_times)
+        .expect("the snapshot and tracked account were checked before applying the sync");
     session.truncated = fetched.truncated;
     if let Err(error) = ports.snapshot_store.save(tracked).await {
         eprintln!("save tracked pull requests: {error}");
@@ -140,6 +152,7 @@ async fn apply(ports: &Ports, session: &mut Session, account: Account, fetched: 
     }
     session.sync.last_success = Some(now);
     session.sync.failure = None;
+    SyncOutcome::Succeeded
 }
 
 fn notifications(

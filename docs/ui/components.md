@@ -42,7 +42,7 @@ The screens are assembled from a small set of shared components. The same look a
 | `EmptyState` | What is shown when a list is empty | Text, optional detail, icon and button | The panel and each list in settings |
 | `PatternField` | An input field that shows slots as chips | Pattern text, validation result | Settings |
 | `PatternPreview` | The preview result | The result | Settings |
-| `ToggleRow` | A name, an optional second line, and a switch | Name, second line, value | Settings |
+| `ToggleRow` | A name, an optional second line, and a switch | Name, second line, value, optional switch label | Settings |
 | `SelectRow` | A name and a list to choose from | Name, options, value | The language setting |
 | `SettingsPage` | The frame of a settings page: a title row, an optional description, and a body that scrolls | Title, description | Every settings page |
 | `MutedMark` | The mark for a muted repository | Nothing | Inside `PullRequestRow` and `SectionHeader` |
@@ -57,15 +57,15 @@ The shared controls follow these rules in the panel and settings.[^issue-27]
 
 - `SearchField` shows the match count once the query contains a character other than a space (designer's call).
 - In the [panel](panel.md#search) and settings, pressing Esc in the search field closes it and clears the query, just like the close button. In settings, focus returns to the search button. In the panel, the input stays mounted when only the button is visible. Closing search or clicking a panel control focuses the input so an input method can start composing there (designer's call).
-- `UndoToast` hides itself when the user chooses "Undo" or the timer expires (designer's call). The screen shows the next message in a new toast (designer's call).
-- `PanelFooter` reads "Updated just now" for the first minute after an update (designer's call).
+- `UndoToast` hides itself when the user chooses "Undo" or the timer expires (designer's call). When the timer expires, the toast tells the screen whether "Undo" had focus (designer's call). The screen shows the next message in a new toast (designer's call).
+- `PanelFooter` reads "Updated just now" for the first minute after an update (designer's call). While fetching fails, it reads "Last updated 12:04" instead, using a 24-hour clock in the viewer's locale (designer's call).
 - A rejected pattern preview carries no result. [Settings](settings.md) keeps the last valid result visible but dimmed. The screen passes that result to `PatternPreview` with `dimmed` set to true (designer's call).
 
 # Rules for components
 
 - Components make no decisions. Category, count, order, and merge readiness arrive in the display data and are drawn as given.
 - `ActionBadge` and `StatusLine` never rely on color alone. A text label is always present.
-- `StatusLine` uses `status.join` to append the note about a failed non-required check to "Ready to merge" and to separate multiple reasons for waiting (designer's call).
+- `StatusLine` uses `status.join` to append the note about a failed non-required check to "Ready to merge" and to separate multiple blockers or reasons for waiting (designer's call).
 - The tokens below map actions and merge readiness to colors in one place. No component contains a color value.
 - A clickable element has two looks: selected and pressed. Hovering selects, as [Visual style](visual-style.md) describes.
 - Screens import shared components only. Biome rejects imports and re-exports from `src/components/ui/` in `src/features/`.[^issue-7]
@@ -77,7 +77,7 @@ The user chose shadcn/ui and the latest Tailwind CSS for the screens.[^design-se
 
 - The shadcn/ui command line tool copies each part into `src/components/ui/` as source. The repository owns those files.
 - A shared component wraps one or more shadcn/ui parts and fixes its variants. The expected pairs are in the table, and the builder may choose differently.
-- The Tailwind theme holds the tokens. Spacing, type, and radius come from [Visual style](visual-style.md). `pnpm check` rejects arbitrary Tailwind values such as `p-[7px]` under `src/`. State selectors such as `data-[state=open]:` are allowed.[^issue-7]
+- The Tailwind theme holds the tokens. Spacing, type, and radius come from [Visual style](visual-style.md). `pnpm check` rejects arbitrary Tailwind values such as `p-[7px]` and arbitrary breakpoint, media and supports variants under `src/`. State selectors such as `data-[state=open]:` are allowed.[^issue-7]
 - The theme variables shadcn/ui defines (background, foreground, primary, muted, border, ring, radius) belong to the meaning tier below. The action and merge readiness tokens are added next to them.
 - If the list is built on the shadcn/ui Command part, its own filtering is switched off. The match rule lives in the domain layer.
 
