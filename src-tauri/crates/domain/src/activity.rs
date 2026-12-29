@@ -202,10 +202,9 @@ pub fn derive(
     }
 
     events.sort_by_key(ActivityEvent::time);
-    // Later events overwrite earlier times for the same pull request.
     let mut event_times = BTreeMap::new();
     for event in &events {
-        event_times.insert(event.reference.clone(), event.time);
+        event_times.insert(event.reference.clone(), now);
     }
     let mut summary = None;
     if now.millis().saturating_sub(previous.fetched_at.millis()) >= ABSENCE_THRESHOLD_MILLIS {
@@ -230,7 +229,6 @@ pub fn derive(
 
 struct Replies<'a> {
     oldest: &'a Comment,
-    newest: Timestamp,
     count: u32,
 }
 
@@ -259,21 +257,19 @@ fn discussion_events(
         }
         let group = replies.entry(comment.author().login()).or_insert(Replies {
             oldest: comment,
-            newest: comment.time(),
             count: 0,
         });
         group.count += 1;
         if comment.time() < group.oldest.time() {
             group.oldest = comment;
         }
-        group.newest = group.newest.max(comment.time());
     }
     for group in replies.values() {
         events.push(item.event(
             EventKind::Replied(group.count),
             Some(group.oldest.author()),
             group.oldest.target(),
-            group.newest,
+            group.oldest.time(),
         ));
     }
     for review in pr.opinions() {
