@@ -1,6 +1,7 @@
-import { LoaderCircle, RefreshCw, Settings } from "lucide-react";
+import { RefreshCw, Settings } from "lucide-react";
 import { formatRelativeTime, useT } from "@/i18n";
 import { Button } from "./Button";
+import { ProgressMark } from "./ProgressMark";
 
 type Props = {
   lastUpdate: number | null;
@@ -16,13 +17,7 @@ export function PanelFooter({ lastUpdate, now, syncing, onRefresh, onSettings, s
   return (
     <footer className="flex shrink-0 items-center gap-5 border-t border-panel-separator py-5 pr-8 pl-13 text-11 text-row-secondary-text">
       <span className="mr-auto inline-flex items-center gap-5">
-        {syncing && (
-          <LoaderCircle
-            role="progressbar"
-            aria-label={t("panel.syncing")}
-            className="size-13 shrink-0 animate-spin"
-          />
-        )}
+        {syncing && <ProgressMark label={t("panel.syncing")} />}
         {lastUpdate !== null &&
           (now - lastUpdate < 60000
             ? t("panel.updated_now")
