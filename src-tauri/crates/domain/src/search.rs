@@ -40,31 +40,24 @@ pub struct FieldMatches {
 }
 
 pub fn match_fields(fields: &SearchableFields<'_>, query: &SearchQuery) -> Option<FieldMatches> {
-    let mut matches = FieldMatches {
-        title: Vec::new(),
-        repository: Vec::new(),
-        number: Vec::new(),
-        actor_names: vec![Vec::new(); fields.actor_names.len()],
+    let mut matcher = Matcher::new(query);
+    let matches = FieldMatches {
+        title: matcher.mark(fields.title),
+        repository: matcher.mark(fields.repository),
+        number: matcher.mark(fields.number),
+        actor_names: fields
+            .actor_names
+            .iter()
+            .map(|name| matcher.mark(name))
+            .collect(),
     };
-    let fixed = [
-        (fields.title, &mut matches.title),
-        (fields.repository, &mut matches.repository),
-        (fields.number, &mut matches.number),
-    ];
-    let actors = fields
-        .actor_names
-        .iter()
-        .copied()
-        .zip(&mut matches.actor_names);
-    match_all(fixed.into_iter().chain(actors), query)?;
-    Some(matches)
+    matcher.found_every_word().then_some(matches)
 }
 
 pub fn match_repository(name: &RepositoryName, query: &SearchQuery) -> Option<Vec<Range<usize>>> {
-    let repository = format!("{}/{}", name.owner(), name.name());
-    let mut ranges = Vec::new();
-    match_all([(repository.as_str(), &mut ranges)], query)?;
-    Some(ranges)
+    let mut matcher = Matcher::new(query);
+    let ranges = matcher.mark(&format!("{}/{}", name.owner(), name.name()));
+    matcher.found_every_word().then_some(ranges)
 }
 
 fn fold(c: char) -> impl Iterator<Item = char> {
@@ -72,21 +65,24 @@ fn fold(c: char) -> impl Iterator<Item = char> {
     c.to_lowercase().map(|ch| if ch == 'ς' { 'σ' } else { ch })
 }
 
-fn match_all<'a>(
-    fields: impl IntoIterator<Item = (&'a str, &'a mut Vec<Range<usize>>)>,
-    query: &SearchQuery,
-) -> Option<()> {
-    if query.is_empty() {
-        return Some(());
-    }
-    let words: Vec<Vec<char>> = query
-        .words()
-        .iter()
-        .map(|word| word.chars().flat_map(fold).collect())
-        .collect();
-    let mut found = vec![false; words.len()];
+struct Matcher {
+    words: Vec<Vec<char>>,
+    found: Vec<bool>,
+}
 
-    for (text, ranges) in fields {
+impl Matcher {
+    fn new(query: &SearchQuery) -> Self {
+        let words: Vec<Vec<char>> = query
+            .words()
+            .iter()
+            .map(|word| word.chars().flat_map(fold).collect())
+            .collect();
+        let found = vec![false; words.len()];
+        Self { words, found }
+    }
+
+    fn mark(&mut self, text: &str) -> Vec<Range<usize>> {
+        let mut ranges: Vec<Range<usize>> = Vec::new();
         let (chars, origins): (Vec<_>, Vec<_>) = text
             .char_indices()
             .flat_map(|(start, c)| fold(c).map(move |ch| (ch, start..start + c.len_utf8())))
@@ -94,7 +90,7 @@ fn match_all<'a>(
 
         // Visit every start in order so even self-overlapping matches merge as we go.
         for start in 0..chars.len() {
-            for (word, seen) in words.iter().zip(&mut found) {
+            for (word, seen) in self.words.iter().zip(&mut self.found) {
                 if !chars[start..].starts_with(word) {
                     continue;
                 }
@@ -108,6 +104,10 @@ fn match_all<'a>(
                 }
             }
         }
+        ranges
     }
-    found.into_iter().all(|seen| seen).then_some(())
+
+    fn found_every_word(&self) -> bool {
+        self.found.iter().all(|&seen| seen)
+    }
 }
