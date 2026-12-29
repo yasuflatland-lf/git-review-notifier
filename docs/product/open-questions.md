@@ -12,6 +12,7 @@ This document lists what the specification states without confirmation and what 
 
 | Item | Why it needs confirming | If it cannot be done |
 |---|---|---|
+| Wake and network return | The clock and route checks in [Sync strategy](../architecture/sync-strategy.md#triggers) have not been tried on macOS, Windows or Linux. | The next scheduled sync or a manual refresh picks up changes. |
 | Detecting a click on a notification, per OS | Tauri's notification plugin does not document click detection on desktop. See [Platform constraints](../architecture/platform-constraints.md). | On that OS a notification only informs. The viewer opens things from the panel. Record this in [Notifications](../ui/notifications.md). |
 | Opening the search field by typing with an input method | Composition has to start while the field is still closed. How each OS webview handles that is untested. | The viewer opens the field with the search button or the shortcut before typing. |
 | A notification icon that differs by kind (green for approved and mergeable, the reply arrow for a reply), per OS | It is not confirmed that each OS lets one notification carry its own icon. | On that OS the notification keeps the app icon, and its text alone says the pull request can merge. |
@@ -22,7 +23,7 @@ This document lists what the specification states without confirmation and what 
 | Item | Current state |
 |---|---|
 | OAuth endpoints on GitHub Enterprise | Unconfirmed. Out of scope for the first version; confirm when support is added. |
-| Whether a team's name can be read with the `repo` scope alone | Unconfirmed. The first version does not read team data. The first version does not read team data, so nothing depends on the answer. |
+| Whether a team's name can be read with the `repo` scope alone | Unconfirmed. The first version does not read team data, so nothing depends on the answer. |
 
 # Not yet decided
 

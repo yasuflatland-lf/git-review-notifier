@@ -98,6 +98,10 @@ fn checks() -> FailedChecks {
 }
 
 fn tracked(account: &Account) -> TrackedPullRequests {
+    tracked_with_counts(account, None)
+}
+
+fn tracked_with_counts(account: &Account, counts: Option<DiscussionCounts>) -> TrackedPullRequests {
     let author = Actor::new(login("alice"), ActorKind::Human, "avatar".into());
     let bot = Actor::new(login("build"), ActorKind::Bot, "bot-avatar".into());
     let comment = |id: &str, time| {
@@ -153,6 +157,9 @@ fn tracked(account: &Account) -> TrackedPullRequests {
             inputs,
         );
         if i == 0 {
+            if let Some(counts) = counts {
+                request = request.with_discussion_counts(counts);
+            }
             request = request
                 .with_reviews(
                     vec![ReviewRequestTarget::Me, ReviewRequestTarget::Team],
@@ -173,7 +180,6 @@ fn tracked(account: &Account) -> TrackedPullRequests {
                         ),
                     ],
                 )
-                .with_discussion_counts(DiscussionCounts::new(7, 2))
                 .with_comments(vec![comment("thread", 14)], vec![comment("top", 15)])
                 .with_latest_viewer_push(Some(Timestamp::new(16)))
                 .with_seen_ids(
@@ -224,7 +230,7 @@ async fn accounts_and_stores_share_a_directory_without_overwriting_each_other() 
     let settings = FileSettingsStore::new(dir.clone());
     let a = account("octocat");
     let b = account("Octocat");
-    let full = tracked(&a);
+    let full = tracked_with_counts(&a, Some(DiscussionCounts::new(7, 2)));
     let empty = TrackedPullRequests::new(b.clone());
     let prefs = preferences(&a);
     let defaults = Settings::default_for(b.clone());
@@ -472,10 +478,18 @@ async fn loads_version_one_files() {
         fs::write(account_file::path(dir, "settings", &a), raw).unwrap();
         assert_eq!(settings.load(&a).await.unwrap(), Some(expected));
     }
-    fs::write(
-        account_file::path(dir, "snapshot", &a),
-        include_str!("../fixtures/snapshot-v1.json"),
-    )
-    .unwrap();
+    let path = account_file::path(dir, "snapshot", &a);
+    fs::write(&path, include_str!("../fixtures/snapshot-v1.json")).unwrap();
+    assert_eq!(
+        snapshots.load(&a).await.unwrap(),
+        Some(tracked_with_counts(&a, Some(DiscussionCounts::new(7, 2))))
+    );
+
+    let mut legacy = read(&path);
+    legacy["data"]["snapshot"]["pull_requests"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("discussion_counts");
+    write(&path, &legacy);
     assert_eq!(snapshots.load(&a).await.unwrap(), Some(tracked(&a)));
 }

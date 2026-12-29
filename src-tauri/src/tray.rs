@@ -63,7 +63,6 @@ fn menu(app: &AppHandle, messages: &Messages, locale: &Locale) -> tauri::Result<
     Ok(menu)
 }
 
-#[allow(dead_code, reason = "Called on locale changes in #36")]
 pub async fn locale_changed(
     app: &AppHandle,
     messages: &Messages,

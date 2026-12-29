@@ -44,7 +44,7 @@ async fn keeps_tokens_outside_the_window_or_without_renewal() {
         d.credential_store.load.push(Ok(Some(stored.clone())));
         assert_eq!(
             usable_token(&d.ports(), &account()).await,
-            Ok(stored.access_token)
+            Ok((stored.access_token, stored.scope))
         );
     }
     assert!(d.authentication.calls.get().is_empty());
@@ -89,7 +89,7 @@ async fn renews_and_saves_both_tokens_at_five_minutes_or_less() {
         d.authentication.renew.push(Ok(renewed()));
         assert_eq!(
             usable_token(&d.ports(), &account()).await,
-            Ok(renewed().access_token)
+            Ok((renewed().access_token, renewed().scope))
         );
         assert_eq!(
             d.authentication.calls.get(),
@@ -118,7 +118,7 @@ async fn rejection_forces_renewal_and_retries_a_failed_save() {
         .push(Err(StoreError::Failed("locked".into())));
     assert_eq!(
         renew_after_rejection(&d.ports(), &account()).await,
-        Ok(renewed().access_token)
+        Ok((renewed().access_token, renewed().scope))
     );
     assert_eq!(
         d.credential_store.calls.get(),
@@ -130,7 +130,7 @@ async fn rejection_forces_renewal_and_retries_a_failed_save() {
     );
     assert_eq!(
         usable_token(&d.ports(), &account()).await,
-        Ok(renewed().access_token)
+        Ok((renewed().access_token, renewed().scope))
     );
     assert_eq!(
         d.ports().credential_store.load(&account()).await.unwrap(),
@@ -151,7 +151,7 @@ async fn three_failed_saves_still_return_the_renewed_access_token() {
     }
     assert_eq!(
         usable_token(&d.ports(), &account()).await,
-        Ok(renewed().access_token)
+        Ok((renewed().access_token, renewed().scope))
     );
     assert_eq!(
         d.credential_store.calls.get(),

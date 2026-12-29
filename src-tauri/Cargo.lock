@@ -1465,13 +1465,18 @@ dependencies = [
  "grn-infrastructure",
  "objc2",
  "objc2-app-kit",
+ "reqwest",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
+ "tauri-plugin-autostart",
+ "tauri-plugin-global-shortcut",
  "tauri-plugin-opener",
  "tauri-plugin-positioner",
+ "tokio",
  "tracing",
+ "tracing-subscriber",
  "ts-rs",
 ]
 

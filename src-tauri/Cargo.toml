@@ -56,13 +56,18 @@ grn-domain.workspace = true
 grn-application.workspace = true
 grn-infrastructure.workspace = true
 tauri = { workspace = true, features = ["tray-icon"] }
-tauri-plugin-positioner = { workspace = true, features = ["tray-icon"] }
 # The Tauri build reads plugin permissions from direct dependencies only.
+tauri-plugin-autostart.workspace = true
+tauri-plugin-global-shortcut.workspace = true
 tauri-plugin-opener.workspace = true
+tauri-plugin-positioner = { workspace = true, features = ["tray-icon"] }
 async-trait.workspace = true
+reqwest.workspace = true
 serde.workspace = true
-ts-rs.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 tracing.workspace = true
+tracing-subscriber.workspace = true
+ts-rs.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2.workspace = true
@@ -71,5 +76,7 @@ objc2-app-kit = { workspace = true, features = [
 ] }
 
 [dev-dependencies]
+grn-application = { workspace = true, features = ["test-support"] }
+tokio = { workspace = true, features = ["test-util"] }
 serde_json.workspace = true
 tauri = { workspace = true, features = ["test"] }

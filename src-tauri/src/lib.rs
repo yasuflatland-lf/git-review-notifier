@@ -2,53 +2,34 @@
 //! Presentation may use Tauri and the application layer. The composition root
 //! may also depend on the domain and infrastructure layers.
 
+mod compose;
 mod ipc;
+mod login_loop;
 mod shell;
+mod shell_actions;
+mod state;
+mod sync_loop;
 mod tray;
 mod windows;
-
-use grn_domain::language::Locale;
-use grn_infrastructure::messages::Messages;
-use shell::ShellActions;
-use std::sync::Arc;
-use tauri::Manager;
-
-struct Stub(tauri::AppHandle);
-
-impl ShellActions for Stub {
-    fn panel_opened(&self) {
-        eprintln!("panel_opened");
-    }
-    fn panel_closed(&self) {
-        eprintln!("panel_closed");
-    }
-    fn refresh(&self) {
-        eprintln!("refresh");
-    }
-    fn quit(&self) {
-        eprintln!("quit");
-        self.0.exit(0);
-    }
-}
 
 fn context() -> tauri::Context<tauri::Wry> {
     tauri::generate_context!()
 }
 
 pub fn run() {
+    tracing_subscriber::fmt::init();
     ipc::commands::register(tauri::Builder::default())
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
         .plugin(tauri_plugin_positioner::init())
+        .plugin(tauri_plugin_autostart::Builder::new().build())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(windows::PanelOpen::default())
         .on_window_event(windows::on_event)
-        .setup(|app| {
-            #[cfg(target_os = "macos")]
-            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
-            let messages = Messages::load();
-            let locale = Locale::new("en", &messages.shipped()).expect("English catalog");
-            app.manage(Arc::new(Stub(app.handle().clone())) as Arc<dyn ShellActions>);
-            tray::install(app.handle(), &messages, &locale)?;
-            Ok(())
-        })
+        .setup(compose::setup)
         .run(context())
         .expect("failed to run the Tauri application");
 }

@@ -58,7 +58,11 @@ The split keeps the app inside the rate limit. GitHub charges a query by the num
 | "Refresh" | Sync at once |
 | Another trigger during a sync | Ignored. One sync runs at a time. |
 
-If no sync has finished yet, opening the panel starts one (designer's call). While the app waits for the rate limit to reset, opening the panel does not start a sync (designer's call).
+Opening the panel starts a sync if no sync has finished yet or the clock has moved back to before the last sync finished (designer's call). While the app waits for the rate limit to reset, opening the panel does not start a sync (designer's call).
+
+The app checks the wall clock once a second. A jump of more than ten seconds in either direction counts as a wake from sleep (designer's call).
+
+Each tick also checks for an IPv4 or IPv6 route. The app connects a UDP socket to a documentation address (`192.0.2.1:9` or `[2001:db8::1]:9`) without sending a packet. It ignores loopback, link-local and unspecified local addresses. A change from no usable route to at least one counts as the network returning (designer's call).
 
 The interval values (60 seconds, 15 seconds) are not exposed as settings.
 
@@ -88,7 +92,7 @@ If GitHub fails every detail request, the sync fails unless exactly one request 
 | The fetched snapshot belongs to a different account | The app discards the result and treats the sync as a GitHub failure (designer's call). |
 | Individual detail requests fail but the sync succeeds | The app keeps previous entries, omits new pull requests whose details failed, and updates the others. |
 
-If the reset time GitHub reports is at or before the current time, the next sync is 60 seconds later (designer's call). A network or GitHub failure during a rate limit wait does not end the wait (designer's call). The next timed sync runs when the rate limit resets or the doubled wait ends, whichever comes later (designer's call).
+If the reset time GitHub reports is at or before the current time, the next timed sync is 60 seconds later (designer's call). A network or GitHub failure during a rate limit wait does not end the wait (designer's call). The next timed sync runs when the rate limit resets or the doubled wait ends, whichever comes later (designer's call).
 
 After a login failure, the app schedules no timer but still accepts triggers (designer's call).
 

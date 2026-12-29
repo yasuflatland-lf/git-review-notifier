@@ -1,5 +1,14 @@
 use super::dto::*;
 
+use crate::state::AppState;
+use grn_application::{
+    build_display, change_language, credentials::SecretToken, list_repositories, mute_repository,
+    open_target, preview_pattern, settings, sync_schedule::Trigger, update_patterns,
+};
+use grn_domain::identity::Login;
+use std::sync::Arc;
+use tauri::State;
+
 pub(crate) fn register<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
     builder.invoke_handler(tauri::generate_handler![
         panel_state,
@@ -28,42 +37,27 @@ pub(crate) fn register<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::
 }
 
 #[tauri::command]
-fn panel_state() -> Result<PanelStateDto, CommandErrorDto> {
-    Err(CommandErrorDto::NotWired)
+async fn panel_state(state: State<'_, Arc<AppState>>) -> Result<PanelStateDto, CommandErrorDto> {
+    Ok((&state.panel().await).into())
 }
 
 #[tauri::command]
-fn set_view(view: ViewDto) -> Result<(), CommandErrorDto> {
-    let _ = view;
-    Err(CommandErrorDto::NotWired)
+async fn refresh(state: State<'_, Arc<AppState>>) -> Result<(), CommandErrorDto> {
+    state.trigger(Trigger::Refresh);
+    Ok(())
 }
 
 #[tauri::command]
-fn set_search_query(query: String) -> Result<(), CommandErrorDto> {
-    let _ = query;
-    Err(CommandErrorDto::NotWired)
+async fn open_target(state: State<'_, Arc<AppState>>, url: String) -> Result<(), CommandErrorDto> {
+    let session = state.session.lock().await;
+    open_target::open_target(&state.ports, &session, &url)
+        .await
+        .map_err(|_| CommandErrorDto::InvalidInput)
 }
 
 #[tauri::command]
-fn set_collapsed(key: CollapseKeyDto, collapsed: bool) -> Result<(), CommandErrorDto> {
-    let _ = (key, collapsed);
-    Err(CommandErrorDto::NotWired)
-}
-
-#[tauri::command]
-fn refresh() -> Result<(), CommandErrorDto> {
-    Err(CommandErrorDto::NotWired)
-}
-
-#[tauri::command]
-fn open_target(url: String) -> Result<(), CommandErrorDto> {
-    let _ = url;
-    Err(CommandErrorDto::NotWired)
-}
-
-#[tauri::command]
-fn panel_closed() -> Result<(), CommandErrorDto> {
-    Err(CommandErrorDto::NotWired)
+fn panel_closed<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<(), CommandErrorDto> {
+    crate::windows::hide_panel(&app).map_err(|_| CommandErrorDto::WindowFailed)
 }
 
 #[tauri::command]
@@ -91,78 +85,178 @@ async fn open_settings<R: tauri::Runtime>(
 }
 
 #[tauri::command]
-fn start_login(scope: AccessScopeDto) -> Result<(), CommandErrorDto> {
-    let _ = scope;
-    Err(CommandErrorDto::NotWired)
+async fn start_login(
+    state: State<'_, Arc<AppState>>,
+    scope: AccessScopeDto,
+) -> Result<(), CommandErrorDto> {
+    state.start_login(scope.into()).await;
+    Ok(())
 }
 
 #[tauri::command]
-fn cancel_login() -> Result<(), CommandErrorDto> {
-    Err(CommandErrorDto::NotWired)
+async fn cancel_login(state: State<'_, Arc<AppState>>) -> Result<(), CommandErrorDto> {
+    state.cancel_login().await;
+    Ok(())
 }
 
 #[tauri::command]
-fn login_with_token(token: String) -> Result<(), LoginErrorDto> {
-    let _ = token;
-    Err(LoginErrorDto::NotWired)
+async fn log_out(state: State<'_, Arc<AppState>>) -> Result<(), CommandErrorDto> {
+    state.log_out().await;
+    Ok(())
 }
 
 #[tauri::command]
-fn log_out() -> Result<(), CommandErrorDto> {
-    Err(CommandErrorDto::NotWired)
+async fn login_with_token(
+    state: State<'_, Arc<AppState>>,
+    token: String,
+) -> Result<(), LoginErrorDto> {
+    state
+        .login_with_token(SecretToken::new(token))
+        .await
+        .map_err(Into::into)
 }
 
 #[tauri::command]
-fn settings_state() -> Result<SettingsStateDto, CommandErrorDto> {
-    Err(CommandErrorDto::NotWired)
+async fn settings_state(
+    state: State<'_, Arc<AppState>>,
+) -> Result<SettingsStateDto, CommandErrorDto> {
+    let session = state.session.lock().await;
+    settings::settings_state(&state.ports, &session)
+        .await
+        .as_ref()
+        .map(Into::into)
+        .ok_or(CommandErrorDto::LoggedOut)
 }
 
 #[tauri::command]
-fn repositories(query: String) -> Result<RepositoryListDto, CommandErrorDto> {
-    let _ = query;
-    Err(CommandErrorDto::NotWired)
+async fn repositories(
+    state: State<'_, Arc<AppState>>,
+    query: String,
+) -> Result<RepositoryListDto, CommandErrorDto> {
+    let session = state.session.lock().await;
+    let entries = list_repositories::repositories(&session, &query)
+        .into_iter()
+        .map(Into::into)
+        .collect();
+    Ok(RepositoryListDto { entries })
 }
 
 #[tauri::command]
-fn set_repository_muted(repository: RepositoryNameDto, muted: bool) -> Result<(), CommandErrorDto> {
-    let _ = (repository, muted);
-    Err(CommandErrorDto::NotWired)
+async fn preview_pattern(
+    state: State<'_, Arc<AppState>>,
+    source: String,
+) -> Result<PatternPreviewDto, CommandErrorDto> {
+    let session = state.session.lock().await;
+    PatternPreviewDto::new(
+        &source,
+        preview_pattern::preview(&session, &source),
+        &session,
+    )
 }
 
 #[tauri::command]
-fn set_bot_trusted(login: String, trusted: bool) -> Result<(), CommandErrorDto> {
-    let _ = (login, trusted);
-    Err(CommandErrorDto::NotWired)
+async fn set_view(state: State<'_, Arc<AppState>>, view: ViewDto) -> Result<(), CommandErrorDto> {
+    let mut session = state.session.lock().await;
+    build_display::set_view(&state.ports, &mut session, view.into()).await;
+    Ok(())
 }
 
 #[tauri::command]
-fn set_language(preference: LanguagePreferenceDto) -> Result<(), CommandErrorDto> {
-    let _ = preference;
-    Err(CommandErrorDto::NotWired)
+async fn set_search_query(
+    state: State<'_, Arc<AppState>>,
+    query: String,
+) -> Result<(), CommandErrorDto> {
+    let mut session = state.session.lock().await;
+    build_display::set_query(&state.ports, &mut session, &query).await;
+    Ok(())
 }
 
 #[tauri::command]
-fn set_launch_at_login(enabled: bool) -> Result<(), CommandErrorDto> {
-    let _ = enabled;
-    Err(CommandErrorDto::NotWired)
+async fn set_collapsed(
+    state: State<'_, Arc<AppState>>,
+    key: CollapseKeyDto,
+    collapsed: bool,
+) -> Result<(), CommandErrorDto> {
+    let mut session = state.session.lock().await;
+    build_display::set_collapsed(&state.ports, &mut session, key.try_into()?, collapsed).await;
+    Ok(())
 }
 
 #[tauri::command]
-fn set_shortcut(keys: Option<ShortcutDto>) -> Result<(), ShortcutErrorDto> {
-    let _ = keys;
-    Err(ShortcutErrorDto::NotWired)
+async fn set_repository_muted(
+    state: State<'_, Arc<AppState>>,
+    repository: RepositoryNameDto,
+    muted: bool,
+) -> Result<(), CommandErrorDto> {
+    let mut session = state.session.lock().await;
+    mute_repository::set_muted(&state.ports, &mut session, repository.try_into()?, muted).await;
+    Ok(())
 }
 
 #[tauri::command]
-fn save_patterns(patterns: Vec<PatternRuleDto>) -> Result<(), PatternErrorDto> {
-    let _ = patterns;
-    Err(PatternErrorDto::NotWired)
+async fn set_bot_trusted(
+    state: State<'_, Arc<AppState>>,
+    login: String,
+    trusted: bool,
+) -> Result<(), CommandErrorDto> {
+    let mut session = state.session.lock().await;
+    settings::set_bot_trusted(&state.ports, &mut session, Login::new(&login)?, trusted).await;
+    Ok(())
 }
 
 #[tauri::command]
-fn preview_pattern(source: String) -> Result<PatternPreviewDto, CommandErrorDto> {
-    let _ = source;
-    Err(CommandErrorDto::NotWired)
+async fn set_language(
+    state: State<'_, Arc<AppState>>,
+    preference: LanguagePreferenceDto,
+) -> Result<(), CommandErrorDto> {
+    let mut session = state.session.lock().await;
+    let preference = preference.resolve(&session.shipped_locales)?;
+    change_language::set_language(&state.ports, &mut session, preference).await;
+    Ok(())
+}
+
+#[tauri::command]
+async fn set_launch_at_login(
+    state: State<'_, Arc<AppState>>,
+    enabled: bool,
+) -> Result<(), CommandErrorDto> {
+    let mut session = state.session.lock().await;
+    settings::set_launch_at_login(&state.ports, &mut session, enabled)
+        .await
+        .map_err(|error| {
+            tracing::warn!(%error, "Could not set launch at login");
+            CommandErrorDto::SystemFailed
+        })
+}
+
+#[tauri::command]
+async fn set_shortcut(
+    state: State<'_, Arc<AppState>>,
+    keys: Option<ShortcutDto>,
+) -> Result<(), ShortcutErrorDto> {
+    let mut session = state.session.lock().await;
+    settings::set_shortcut(
+        &state.ports,
+        &mut session,
+        keys.map(TryInto::try_into).transpose()?,
+    )
+    .await
+    .map_err(|error| (&error).into())
+}
+
+#[tauri::command]
+async fn save_patterns(
+    state: State<'_, Arc<AppState>>,
+    patterns: Vec<PatternRuleDto>,
+) -> Result<(), PatternErrorDto> {
+    let mut session = state.session.lock().await;
+    update_patterns::save_patterns(
+        &state.ports,
+        &mut session,
+        patterns.into_iter().map(Into::into).collect(),
+    )
+    .await
+    .map_err(Into::into)
 }
 
 #[cfg(test)]
@@ -172,27 +266,60 @@ mod tests {
 
     #[test]
     fn accepts_client_calls() {
+        use grn_application::{
+            credentials::{TokenOwner, TokenScope},
+            errors::AuthError,
+            session::Session,
+            testing::Doubles,
+        };
+        use grn_domain::{
+            attention::AttentionCategory,
+            display::SectionKey,
+            grouping::{GroupKey, PatternKind, PatternRule},
+            identity::{Login, RepositoryName},
+            language::{Locale, ShippedLocales},
+            search::SearchQuery,
+            settings::{AccessScope, CollapseKey, View},
+        };
+        let doubles = Doubles::default();
+        doubles
+            .authentication
+            .start_device_login
+            .push(Err(AuthError::NotConfigured));
+        doubles.authentication.check_token.push(Ok(TokenOwner {
+            login: Login::new("me").unwrap(),
+            avatar_url: String::new(),
+            scope: TokenScope::Granted(AccessScope::PublicOnly),
+        }));
+        let session = Session {
+            shipped_locales: ShippedLocales::new(vec!["en".into(), "ja".into()]).unwrap(),
+            ..Session::default()
+        };
+        let locale = Locale::new("en", &session.shipped_locales).unwrap();
+        let (state, mut runs) = super::AppState::new(doubles.ports(), session, &locale);
         let app = super::register(test::mock_builder())
+            .manage(state.clone())
+            .manage(crate::windows::PanelOpen::default())
             .build(test::mock_context(test::noop_assets()))
             .unwrap();
         let webview = tauri::WebviewWindowBuilder::new(&app, "panel", Default::default())
             .build()
             .unwrap();
+        let bot = Login::new("codecov[bot]").unwrap();
         for (cmd, body) in [
             ("panel_state", json!({})),
-            ("set_view", json!({"view":"byRepository"})),
-            ("set_search_query", json!({"query":"retry"})),
-            (
-                "set_collapsed",
-                json!({"key":{"kind":"group","section":{"kind":"category","category":"review"},"group":"PLA-482"},"collapsed":true}),
-            ),
             ("refresh", json!({})),
             ("open_target", json!({"url":"https://github.com/"})),
             ("panel_closed", json!({})),
             ("start_login", json!({"scope":"publicOnly"})),
             ("cancel_login", json!({})),
             ("login_with_token", json!({"token":"test"})),
-            ("log_out", json!({})),
+            ("set_view", json!({"view":"byRepository"})),
+            (
+                "set_collapsed",
+                json!({"key":{"kind":"group","section":{"kind":"category","category":"review"},"group":"PLA-482"},"collapsed":true}),
+            ),
+            ("set_search_query", json!({"query":"retry"})),
             ("settings_state", json!({})),
             ("repositories", json!({"query":"api"})),
             (
@@ -219,9 +346,86 @@ mod tests {
             ("preview_pattern", json!({"source":"PLA-{id}"})),
             ("set_shortcut", json!({})),
         ] {
+            if cmd == "set_bot_trusted" {
+                state
+                    .session
+                    .blocking_lock()
+                    .settings
+                    .as_mut()
+                    .unwrap()
+                    .record_bot(bot.clone());
+            }
             let response = invoke(&webview, cmd, body);
-            assert_eq!(response.err(), Some(json!({"kind":"notWired"})), "{cmd}");
+            assert_eq!(response.err(), None, "{cmd}");
         }
+        {
+            let session = state.session.blocking_lock();
+            let settings = session.settings.as_ref().unwrap();
+            let repository = RepositoryName::new("acme".into(), "api".into()).unwrap();
+            assert!(
+                settings
+                    .muted_repositories()
+                    .repositories()
+                    .contains(&(settings.account().host().clone(), repository))
+            );
+            assert_eq!(settings.known_bots().bots().get(&bot), Some(&true));
+            assert!(
+                settings
+                    .collapse_state()
+                    .keys()
+                    .contains(&CollapseKey::Group(
+                        SectionKey::Category(AttentionCategory::Review),
+                        GroupKey::new("PLA-482".into()).unwrap()
+                    ))
+            );
+            assert_eq!(settings.view(), View::ByRepository);
+            assert_eq!(session.query, SearchQuery::parse("retry"));
+            assert_eq!(
+                settings.patterns(),
+                &[PatternRule::new(
+                    PatternKind::FillInTemplate,
+                    "PLA-{id}".into(),
+                    true
+                )]
+            );
+            assert!(!settings.launch_at_login());
+        }
+        assert!(runs.try_recv().is_ok());
+        assert_eq!(doubles.browser.calls.get().len(), 1);
+        assert_eq!(doubles.panel_shortcut.calls.get().len(), 3);
+        assert_eq!(doubles.tray.calls.get().last().unwrap().1.tag(), "ja");
+        for (cmd, body, kind) in [
+            (
+                "set_shortcut",
+                json!({"keys":{"modifiers":[],"key":"A"}}),
+                "unsupported",
+            ),
+            (
+                "set_collapsed",
+                json!({"key":{"kind":"group","section":{"kind":"category","category":"review"},"group":""},"collapsed":true}),
+                "invalidInput",
+            ),
+            (
+                "set_language",
+                json!({"preference":{"kind":"explicit","locale":"xx"}}),
+                "invalidInput",
+            ),
+            (
+                "open_target",
+                json!({"url":"https://example.org/"}),
+                "invalidInput",
+            ),
+        ] {
+            assert_eq!(
+                invoke(&webview, cmd, body).err(),
+                Some(json!({"kind":kind}))
+            );
+        }
+        invoke(&webview, "log_out", json!({})).unwrap();
+        assert_eq!(
+            invoke(&webview, "settings_state", json!({})).err(),
+            Some(json!({"kind":"loggedOut"}))
+        );
     }
 
     fn invoke(

@@ -155,7 +155,7 @@ Group and order returns a `DisplayTree` for the [Panel](../ui/panel.md).
 | `MarkedText` | Text and the ranges the query matched in it, used for titles, references and actor names |
 | `Emphasis` | Normal, quiet, or dimmed |
 
-The display tree's `Group` is a separate type from the `Group` under "Grouping".
+The display tree shows only the matching rows of each group during search.
 
 # Functions that carry the rules
 
@@ -169,7 +169,7 @@ These functions take value objects and return value objects. A function that nee
 | Batch notifications | A list of `ActivityEvent`, the `AbsenceSummary` when present, `MutedRepositories`, and each pull request's `GroupKey` when it has one | A list of `Notification` | [Notifications](../ui/notifications.md) |
 | Resolve language | `LanguagePreference`, OS language tags in order, `ShippedLocales` | A `Locale` | [Languages](../ui/languages.md) |
 | Match repository | `RepositoryName`, `SearchQuery` | Matched ranges, or nothing | [Settings](../ui/settings.md) |
-| Match | A pull request's searchable fields (title, repository name, number, actor names) and a `SearchQuery` | Matched ranges in each field, or nothing | [Panel](../ui/panel.md) |
+| Match | A classified pull request's searchable fields (title, repository name, number, actor names) and a `SearchQuery` | Matched ranges in each field, or nothing | [Panel](../ui/panel.md) |
 | Group and order | Classified pull requests, each with its `PullRequestSnapshot`, `Attention`, `MergeReadiness` and [new-activity flag](activity-events.md#new-activity) from the tracked pull requests aggregate, plus `Viewer`, `KnownBots`, the ordered list of `PatternRule`, `MutedRepositories`, `CollapseState`, `View` and `SearchQuery` | A `DisplayTree` of ordered sections, groups and rows. Group and order forms groups before it applies Match and keeps only the pull requests that match the query. Each row carries its new-activity flag and marks the matched ranges. The tree includes a match count when the query has words. | [Grouping](grouping.md) |
 | Count | Classified pull requests | `BadgeCount` | [Attention rules](attention.md) |
 

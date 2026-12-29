@@ -104,7 +104,7 @@ async fn device_login_checks_the_grant_and_saves_the_account_and_defaults() {
     assert_eq!(session.settings, Some(settings));
     assert_eq!(session.scope, scope);
     assert_eq!(session.login, LoginState::Done);
-    assert_eq!(session.pending_login, None);
+    assert!(session.pending_login.is_none());
     let states = panels(&d);
     assert_eq!(states.len(), 2);
     assert_eq!(
@@ -136,8 +136,11 @@ async fn slow_down_accumulates_and_pending_or_outages_keep_the_interval() {
             PollAgainAfter(Duration::from_secs(seconds))
         );
         assert_eq!(
-            session.pending_login.as_ref().unwrap().code.interval,
-            Duration::from_secs(seconds)
+            session.pending_login.as_ref().unwrap().code,
+            DeviceLogin {
+                interval: Duration::from_secs(seconds),
+                ..device_login()
+            }
         );
     }
     assert_eq!(panels(&d).len(), 1);

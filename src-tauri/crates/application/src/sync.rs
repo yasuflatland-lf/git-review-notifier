@@ -13,7 +13,7 @@ use grn_domain::{
     merge_readiness::{self, MergeReadiness},
     notification::{self, Notification},
     pull_request::{PullRequestSnapshot, Snapshot},
-    settings::Settings,
+    settings::{AccessScope, Settings},
     tracking::TrackedPullRequests,
 };
 
@@ -39,7 +39,7 @@ pub async fn sync(ports: &Ports, session: &mut Session) -> SyncOutcome {
     };
     publish(ports, session).await;
 
-    let outcome = match fetch(ports, &account, previous).await {
+    let outcome = match fetch(ports, &account, previous, &mut session.scope).await {
         Ok(fetched) if fetched.snapshot.viewer().account() != &account => {
             SyncOutcome::Failed(SyncFailure::GitHubFailing)
         }
@@ -58,12 +58,15 @@ async fn fetch(
     ports: &Ports,
     account: &Account,
     previous: Option<&Snapshot>,
+    scope: &mut AccessScope,
 ) -> Result<Fetched, SyncFailure> {
     let source = &ports.pull_request_source;
-    let token = usable_token(ports, account).await?;
+    let (token, granted) = usable_token(ports, account).await?;
+    *scope = granted;
     let result = match source.fetch(account, &token, previous).await {
         Err(SourceError::Unauthorized) => {
-            let renewed = renew_after_rejection(ports, account).await?;
+            let (renewed, granted) = renew_after_rejection(ports, account).await?;
+            *scope = granted;
             source.fetch(account, &renewed, previous).await
         }
         result => result,

@@ -4,19 +4,22 @@ use crate::{
     ports::Ports,
     session::SyncFailure,
 };
-use grn_domain::identity::Account;
+use grn_domain::{identity::Account, settings::AccessScope};
 
 const SAVE_ATTEMPTS: usize = 3;
 const RENEWAL_WINDOW_MS: i64 = 5 * 60 * 1000;
 
-pub async fn usable_token(ports: &Ports, account: &Account) -> Result<SecretToken, SyncFailure> {
+pub async fn usable_token(
+    ports: &Ports,
+    account: &Account,
+) -> Result<(SecretToken, AccessScope), SyncFailure> {
     access_token(ports, account, false).await
 }
 
 pub async fn renew_after_rejection(
     ports: &Ports,
     account: &Account,
-) -> Result<SecretToken, SyncFailure> {
+) -> Result<(SecretToken, AccessScope), SyncFailure> {
     access_token(ports, account, true).await
 }
 
@@ -24,7 +27,7 @@ async fn access_token(
     ports: &Ports,
     account: &Account,
     rejected: bool,
-) -> Result<SecretToken, SyncFailure> {
+) -> Result<(SecretToken, AccessScope), SyncFailure> {
     let credentials = ports
         .credential_store
         .load(account)
@@ -49,10 +52,10 @@ async fn access_token(
         if expires_within(0) {
             return Err(SyncFailure::LoginExpired);
         }
-        return Ok(credentials.access_token);
+        return Ok((credentials.access_token, credentials.scope));
     }
     if !rejected && !expires_within(RENEWAL_WINDOW_MS) {
-        return Ok(credentials.access_token);
+        return Ok((credentials.access_token, credentials.scope));
     }
     let renewed = ports
         .authentication
@@ -75,7 +78,7 @@ async fn access_token(
             Err(_) => continue,
         }
     }
-    Ok(renewed.access_token)
+    Ok((renewed.access_token, renewed.scope))
 }
 
 #[cfg(test)]

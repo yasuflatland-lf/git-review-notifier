@@ -177,7 +177,7 @@ test("handles a rejection without a state event and clears the error for device 
       kind: "failed",
       failure: { kind: "missingScope", scope: "publicOnly" },
     })
-    .mockRejectedValueOnce({ kind: "notWired" });
+    .mockRejectedValueOnce({ kind: "systemFailed" });
   await user.type(input, "token{Enter}");
   expect(screen.getByRole("alert").textContent).toBe(
     "This token is missing the public_repo scope.",
