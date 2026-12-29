@@ -75,7 +75,11 @@ export function Panel({ renderLogin }: Props) {
     <div
       ref={panel}
       data-testid="panel"
-      className="panel-surface flex w-panel max-h-panel flex-col overflow-hidden rounded-13 inset-ring-1 inset-ring-panel-border"
+      className={
+        state
+          ? "panel-surface flex w-panel max-h-panel flex-col overflow-hidden rounded-13 inset-ring-1 inset-ring-panel-border"
+          : "h-screen overflow-hidden rounded-13 bg-panel-solid-bg"
+      }
     >
       {state ? (
         <I18nProvider tag={state.locale}>
@@ -167,7 +171,6 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
     send(ipc.settingsState().then(({ scope }) => ipc.startLogin(scope)));
   }
   function toggle(key: CollapseKeyDto, desired?: boolean) {
-    if (query.trim() || state.query.trim()) return;
     const id = JSON.stringify(key);
     const section = tree.sections.find((s) => s.key === key.section);
     const collapsed =

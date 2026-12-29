@@ -3,8 +3,11 @@ type: Domain Rule
 title: Merge readiness
 description: Rules that decide whether an approved pull request can be merged and, if it cannot, why.
 tags: [domain, merge, checks]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T07:39:33Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T14:00:00Z" }
 sources:
+  - id: gh-commits
+    resource: https://docs.github.com/en/graphql/reference/commits
+    title: GitHub GraphQL API reference, Commits
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -32,6 +35,12 @@ The app reads five things from GitHub: whether the pull request conflicts, its d
 3. Collect wait reasons. With one or more, the result is waiting and carries all of them.
 4. With neither, the result is ready.
 
+# Check rollup
+
+GitHub reports `StatusCheckRollup.state` as a `StatusState` with five possible values.[^gh-commits] The app treats `SUCCESS` as passing, `PENDING` and `EXPECTED` as pending, and `FAILURE` and `ERROR` as failing (designer's call). A missing rollup means there are no checks (designer's call).
+
+A check run fails if it concludes with `ACTION_REQUIRED`, `CANCELLED`, `FAILURE`, `STALE`, `STARTUP_FAILURE` or `TIMED_OUT`, and a status context fails in `FAILURE` or `ERROR` (designer's call). If the rollup is failing but the app finds no failed check, it treats the rollup as a [value it cannot convert](../architecture/github-integration.md#fields-read-from-a-pull-request) (designer's call).
+
 # Blockers
 
 | Blocker | Condition | Shown as | On click |
@@ -55,7 +64,6 @@ When several apply, show them all in the order of this table. List up to three f
 
 When the detailed merge state is `UNSTABLE`, GitHub considers the pull request mergeable while some commit status is not passing.[^gh-graphql-pulls] The result is ready, with the note "a non-required check failed".
 
-The full list of check rollup values has not been confirmed in official documentation. [Open questions](../product/open-questions.md) tracks it.
-
 [^design-session]: User decisions from the design session
 [^gh-graphql-pulls]: GitHub GraphQL API reference, Pulls
+[^gh-commits]: GitHub GraphQL API reference, Commits

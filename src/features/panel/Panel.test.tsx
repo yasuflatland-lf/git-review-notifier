@@ -74,6 +74,21 @@ function type(text: string) {
   fireEvent.change(input(), { target: { value: text } });
 }
 
+test("Panel fills the window with a solid rounded placeholder until state arrives", async () => {
+  const client = new MockClient(now);
+  vi.spyOn(client, "panelState").mockReturnValue(new Promise(() => {}));
+  mount(client);
+  const panel = screen.getByTestId("panel");
+  expect(panel.hasChildNodes()).toBe(false);
+  expect(Array.from(panel.classList)).toEqual(
+    expect.arrayContaining(["h-screen", "overflow-hidden", "rounded-13", "bg-panel-solid-bg"]),
+  );
+  await act(async () => client.pushPanelState(fixtures.panel));
+  expect(panel.classList.contains("h-screen")).toBe(false);
+  expect(panel.classList.contains("panel-surface")).toBe(true);
+  button(title);
+});
+
 test("the first push wins over a late snapshot and unmount unsubscribes", async () => {
   const client = new MockClient(now);
   const unsubscribe = vi.fn();
@@ -233,9 +248,10 @@ test("Enter acts on the selection even with focus on tabs, headings or footer bu
 
 test("opening and closing search, no matches, view shortcuts and protected collapse state", async () => {
   const client = await setup();
-  const collapse = vi.spyOn(client, "setCollapsed");
   const close = vi.spyOn(client, "panelClosed");
   const user = userEvent.setup();
+  await user.click(button(/PLA-482/));
+  expect(button(/PLA-482/).getAttribute("aria-expanded")).toBe("false");
   await user.click(button("Search"));
   expect(screen.queryByRole("tab")).toBeNull();
   type("retry");
@@ -247,7 +263,8 @@ test("opening and closing search, no matches, view shortcuts and protected colla
   expect(input().selectionStart).toBe(1);
   await user.keyboard("{ArrowRight}{ArrowUp}");
   expect(input().selectionStart).toBe(2);
-  expect(collapse).not.toHaveBeenCalled();
+  expect(button(/Review 2/).getAttribute("aria-expanded")).toBe("true");
+  expect(button(/PLA-482/).getAttribute("aria-expanded")).toBe("true");
   expect(key("Tab")).toBe(false);
   expect((await client.panelState()).view).toBe("byRepository");
   expect(key("Tab", { shiftKey: true })).toBe(false);
@@ -256,6 +273,8 @@ test("opening and closing search, no matches, view shortcuts and protected colla
   expect(document.activeElement).toBe(input());
   await user.click(button("Close search"));
   expect((await client.panelState()).query).toBe("");
+  expect(button(/Review 5/).getAttribute("aria-expanded")).toBe("true");
+  expect(button(/PLA-482/).getAttribute("aria-expanded")).toBe("false");
   expect(document.activeElement).toBe(input());
   key("x", {}, document.body);
   screen.getByText("No pull request matches “x”");
