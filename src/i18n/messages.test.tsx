@@ -24,10 +24,16 @@ function signature(catalog: RawCatalog) {
       for (const { index } of key.matchAll(/\./g)) {
         expect(Object.hasOwn(catalog, key.slice(0, index)), key).toBe(false);
       }
-      if (typeof message !== "string") expect(typeof message.other).toBe("string");
-      const forms = typeof message === "string" ? [message] : Object.values(message);
-      const slots = forms.flatMap((form) => form.match(/\{\w+\}/g) ?? []);
-      return [key, [...new Set(slots)].sort()];
+      const forms = typeof message === "string" ? { other: message } : message;
+      expect(typeof forms.other, key).toBe("string");
+      const slots = new Set(Object.values(forms).flatMap((form) => form.match(/\{\w+\}/g) ?? []));
+      for (const [category, form] of Object.entries(forms)) {
+        for (const slot of slots) {
+          if (category !== "other" && slot === "{count}") continue;
+          expect(form, `${key}.${category}`).toContain(slot);
+        }
+      }
+      return [key, [...slots].sort()];
     });
 }
 
@@ -41,12 +47,33 @@ it("ships every English key and placeholder in tag order", () => {
   for (const catalog of catalogs.values()) checkCatalog(catalog, en);
 });
 
-it("checks the union of slots and rejects keys, forms and slots that disagree", () => {
-  const reference = { "time.test": { one: "{name}", other: "{count}" } };
+function checkCategories(tag: string, catalog: RawCatalog) {
+  const categories = new Intl.PluralRules(tag).resolvedOptions().pluralCategories.sort();
+  for (const [key, message] of Object.entries(catalog)) {
+    if (typeof message === "string") continue;
+    expect(Object.keys(message).sort(), `${tag}: ${key}`).toEqual(categories);
+  }
+}
+
+it("requires exactly the plural categories of each language", () => {
+  for (const [tag, catalog] of catalogs) checkCategories(tag, catalog);
+  expect(() => checkCategories("en", { "time.test": { oen: "a", other: "b" } })).toThrow();
+  expect(() => checkCategories("en", { "time.test": { other: "b" } })).toThrow();
+});
+
+it("requires matching keys and slots and allows only {count} to be omitted outside other", () => {
+  const reference = { "time.test": { one: "{name}", other: "{name} {count}" } };
   checkCatalog({ "time.test": "{name} {count}" }, reference);
   expect(() => checkCatalog({ "time.missing": "{name} {count}" }, reference)).toThrow();
   expect(() => checkCatalog({ "time.test": { one: "{name} {count}" } }, reference)).toThrow();
   expect(() => checkCatalog({ "time.test": "{count}" }, reference)).toThrow();
+  for (const forms of [
+    { one: "{name} {count}", other: "{name}" },
+    { one: "{name}", other: "{count}" },
+    { one: "{count}", other: "{name} {count}" },
+  ]) {
+    expect(() => checkCatalog({ "time.test": forms }, reference)).toThrow();
+  }
 });
 
 it("rejects a key that is also a prefix of another key", () => {
