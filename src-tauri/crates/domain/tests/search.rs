@@ -74,6 +74,8 @@ fn highlights_use_original_byte_offsets_and_join_connected_matches() {
         ("Fix fix FIX", "fix", vec![0..3, 4..7, 8..11]),
         ("aaa", "aa", one(0..3)),
         ("abcde", "cde abc", one(0..5)),
+        ("abcd", "abcd b", one(0..4)),
+        ("fix", "fix fi", one(0..3)),
         ("abcdef", "def abc", one(0..6)),
         ("🦀Été", "ÉTÉ", one(4..9)),
         ("İxİ", "i", vec![0..2, 3..5]),
