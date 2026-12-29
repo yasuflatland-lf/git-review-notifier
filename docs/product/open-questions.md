@@ -3,7 +3,7 @@ type: Open Questions
 title: Open questions
 description: Facts to confirm at the start of implementation and decisions not yet made.
 tags: [product, risk]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:01:36Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:10:40Z" }
 ---
 
 This document lists what the specification states without confirmation and what nobody has decided yet. When an item is settled, write the result into the document it belongs to and delete the row here.
@@ -26,7 +26,6 @@ This document lists what the specification states without confirmation and what 
 | The full list of values for the check rollup state (success, failure, pending, and so on) | Unconfirmed. [Merge readiness](../domain/merge-readiness.md) uses descriptive names for now. |
 | OAuth endpoints on GitHub Enterprise | Unconfirmed. Out of scope for the first version; confirm when support is added. |
 | Whether a team's name can be read with the `repo` scope alone | Unconfirmed. The first version does not read team data. The first version does not read team data, so nothing depends on the answer. |
-| Renovate option names | Unconfirmed. [Dependency updates](../engineering/dependency-updates.md) states the intent only. |
 | How Tauri reports the OS's preferred languages | Unconfirmed. [Languages](../ui/languages.md) needs the ordered list to resolve "Match system". |
 
 # Not yet decided
@@ -40,3 +39,4 @@ This document lists what the specification states without confirmation and what 
 | Source and license of the notification icons | The user supplied `reply.svg` and `check-circle.svg` in `docs/ui/assets/`. Confirm where they come from and their license before the first release. |
 | Code signing and notarization | Not done in the first version. The Tauri documentation says Windows notifications show the correct name only for an installed app. |
 | The OAuth app registered on GitHub | The user registers it and passes its client ID as build-time configuration. The device flow must be enabled in the app's settings. |
+| How a security fix reaches a package that appears only in a lock file | Renovate proposes none. See [Dependency updates](../engineering/dependency-updates.md). |
