@@ -166,7 +166,7 @@ impl<'a> Unanswered<'a> {
 }
 
 /// Returns an empty list if the viewer did not write the pull request.
-/// Entries are in login order, with the oldest unanswered comment first.
+/// Entries are in login order. Each entry's comments are oldest first.
 pub fn unanswered_activity<'a>(
     pull_request: &'a PullRequestSnapshot,
     viewer: &Viewer,
