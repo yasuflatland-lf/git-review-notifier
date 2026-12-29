@@ -3,7 +3,7 @@ type: Reference
 title: Platform constraints
 description: What Tauri and each OS can and cannot do, as confirmed in official documentation.
 tags: [architecture, tauri, platform, linux, windows, macos]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T07:39:33Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T12:31:00Z" }
 sources:
   - id: tauri-tray
     resource: https://v2.tauri.app/learn/system-tray/
@@ -29,6 +29,9 @@ sources:
   - id: tauri-opener
     resource: https://v2.tauri.app/plugin/opener/
     title: Tauri v2, Opener plugin
+  - id: sys-locale
+    resource: https://docs.rs/sys-locale/0.3.2/sys_locale/
+    title: sys-locale crate
   - id: tauri-github-pipeline
     resource: https://v2.tauri.app/distribute/pipelines/github/
     title: Tauri v2, GitHub pipeline
@@ -71,6 +74,7 @@ Opening a target from a notification click will probably need a library other th
 | Global shortcut | The platform table lists macOS, Windows, and Linux. Wayland is not stated.[^tauri-global-shortcut] |
 | Launch at login | The platform table lists macOS, Windows, and Linux. The mechanism is not stated.[^tauri-autostart] |
 | Opening a URL in the default browser | A plugin exists for it, and a permission can limit which URLs it opens.[^tauri-opener] |
+| OS language preferences | The app uses the `sys-locale` crate to read preferred languages in order on macOS, Windows, and Linux. On Linux, the crate checks the `LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, and `LANG` environment variables in that order.[^sys-locale] |
 
 The permission for opening URLs is limited to https URLs on the account's host.
 
@@ -82,4 +86,5 @@ The permission for opening URLs is limited to https URLs on the account's host.
 [^tauri-global-shortcut]: Tauri v2, Global Shortcut plugin
 [^tauri-autostart]: Tauri v2, Autostart plugin
 [^tauri-opener]: Tauri v2, Opener plugin
+[^sys-locale]: sys-locale crate
 [^tauri-github-pipeline]: Tauri v2, GitHub pipeline

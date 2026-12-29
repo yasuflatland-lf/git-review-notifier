@@ -7,4 +7,7 @@ flags:
       - src/
 
 # Explain each exclusion in a comment next to its path.
-ignore: []
+ignore:
+  - src-tauri/crates/infrastructure/src/browser.rs # Opens the system browser through Tauri.
+  - src-tauri/crates/infrastructure/src/login_item.rs # Changes OS login items.
+  - src-tauri/crates/infrastructure/src/panel_shortcut/mod.rs # Registers shortcuts and receives OS key events.

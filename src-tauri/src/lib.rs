@@ -6,6 +6,7 @@
 use grn_application as _;
 use grn_domain as _;
 use grn_infrastructure as _;
+use tauri_plugin_opener as _;
 
 fn context() -> tauri::Context<tauri::Wry> {
     tauri::generate_context!()
