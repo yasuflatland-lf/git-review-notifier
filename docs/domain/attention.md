@@ -1,0 +1,65 @@
+---
+type: Domain Rule
+title: Attention rules
+description: Rules that place a pull request in a category and decide whether it is counted.
+tags: [domain, attention, badge]
+generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T07:39:33Z" }
+sources:
+  - id: design-session
+    resource: Design session with the user (2026-12-29)
+    title: User decisions from the design session
+---
+
+The attention rules take one pull request snapshot and the viewer, and return the category the pull request belongs to and whether it is counted. They are implemented as a function with no input or output. The [Glossary](../product/glossary.md) defines the terms.
+
+State comes from GitHub. The app has no "mark as read" action.[^design-session] When the viewer replies, pushes, or reviews on GitHub, the row disappears at the next sync.
+
+# Category conditions
+
+A pull request belongs to at most one category. Check the rows from the top and use the first that matches. A pull request that matches none is not shown.
+
+| Order | Category | Applies to | Condition | Counted |
+|---|---|---|---|---|
+| 1 | Reply or fix | The viewer's pull requests | It has unanswered activity | Yes |
+| 2 | Approved | The viewer's pull requests | It has one or more standing approvals | Yes when [Merge readiness](merge-readiness.md) is ready or blocked. No when it is waiting. |
+| 3 | Review | Other people's pull requests | The viewer is named in the review requests | Yes |
+| 4 | Team request | Other people's pull requests | The pull request is in the results of the review-requested search, and the viewer is not named as a user in its review requests | No |
+
+Only open pull requests are considered. Draft pull requests follow the same rules.
+
+Row 4 needs no list of the viewer's teams. GitHub's review-requested search returns a pull request when the viewer or one of the viewer's teams is asked, so a result with no request to the viewer by name is a team request. [Open questions](../product/open-questions.md) tracks the confirmation of that search behavior.
+
+# Unanswered activity
+
+The viewer's pull request has unanswered activity when any of these holds.
+
+1. An unresolved review thread ends with a comment from another human, and that comment is newer than the viewer's latest push.
+2. A top-level comment from another human is newer than both the viewer's latest comment and the viewer's latest push.
+3. A review requesting changes is newer than the viewer's latest push.
+
+Under this definition, replying in the thread or pushing a fix clears the activity. A push counts as an answer to every thread. If each fixed comment also needed a reply, the count would stay up longer than the work does.
+
+Bot comments do not count as comments from another human. Only bots the viewer has switched on in settings are treated like humans.[^design-session] The same holds for a bot's reviews: a change request or an approval from a bot that is not switched on is ignored in every condition on this page.
+
+A review request is different, because the request is addressed to the viewer whoever opened the pull request. A pull request opened by a bot, such as a dependency update, is in "Review" and counted when it requests the viewer's review.
+
+# Standing approvals
+
+A standing approval is a reviewer's latest opinion when that opinion is an approval. If a reviewer approves and later requests changes, their approval no longer stands.
+
+If any reviewer's change request is newer than the viewer's latest push, condition 1 applies and the pull request goes to "Reply or fix".
+
+# Badge count
+
+The badge count is the number of counted pull requests. A pull request in a muted repository keeps its category and is never counted.[^design-session] Pull requests inside a group are counted one by one. When the count is zero, the tray icon shows no number. [Tray icon](../ui/tray-icon.md) defines the display.
+
+# When a row disappears
+
+| Category | What the viewer does on GitHub | Result |
+|---|---|---|
+| Reply or fix | Replies, or pushes | The row disappears once no unanswered activity is left. If approvals stand, it moves to "Approved". |
+| Approved | Merges or closes the pull request | The row disappears. |
+| Review | Submits a review | GitHub removes the viewer from the review requests, so the row disappears. A new request brings it back. |
+| Team request | A team member submits a review | The row disappears once GitHub removes the request. |
+
+[^design-session]: User decisions from the design session

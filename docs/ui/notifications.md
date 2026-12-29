@@ -1,0 +1,84 @@
+---
+type: UI Spec
+title: Notifications
+description: OS notification text, batching, and what a click does.
+tags: [ui, notification, interaction]
+generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T10:50:00Z" }
+sources:
+  - id: design-session
+    resource: Design session with the user (2026-12-29)
+    title: User decisions from the design session
+---
+
+Notifications report [Activity events](../domain/activity-events.md) through the OS. They exist so that the viewer notices replies, change requests, approvals, and a mergeable state without opening the site.[^design-session]
+
+# Text
+
+Every notification has two lines. The first says who did what. The second names the pull request and says what state it is in now.
+
+| Event | First line | Second line |
+|---|---|---|
+| Review requested | sora requested your review | Extract backoff helper · acme/platform |
+| Replied | ken replied | Fix token refresh race · 2 comments |
+| Changes requested | mika requested changes | Fix token refresh race · 8 comments |
+| Approved, ready | mika approved | Bump retry default to 3 · Ready to merge |
+| Approved, blocked | sora approved | Add audit log export · Checks failed: unit-test, lint |
+| Approved, waiting | mika approved | Tighten rate limit · Needs more approvals |
+| Became mergeable | Ready to merge | Add audit log export |
+| Became blocked | No longer mergeable | Rename billing module · Conflicts |
+| Absence summary | 6 updates while you were away | Click to open the list |
+
+An approval notification is sent for each approval.[^design-session] Its second line carries the [Merge readiness](../domain/merge-readiness.md) text, so the notification alone tells the viewer whether they can merge.
+
+# Icon
+
+The icon tells the kind of notification before the text is read.[^design-session]
+
+| Notification | Icon |
+|---|---|
+| Approved | The check circle on green. The user supplied the drawing, kept as [check-circle.svg](assets/check-circle.svg). |
+| Became mergeable | The pull request mark on green |
+| Replied | The reply arrow on blue. The user supplied the drawing, kept as [reply.svg](assets/reply.svg). |
+| Everything else | The pull request mark on blue |
+
+The user chose all three. An approval is green whatever the merge readiness, and the second line of the notification says when something still blocks the merge. A notification that batches several events takes the icon of the heaviest one, in the order given under "Batching".
+
+Whether each OS lets one notification carry its own icon is unconfirmed. [Open questions](../product/open-questions.md) tracks it.
+
+# Batching
+
+Events from one sync are combined into one notification per pull request. A burst of notifications for the same pull request is what makes people switch notifications off. Review requests are also combined per person, so a bot that opens many pull requests at once produces one notification.
+
+| Case | Notification |
+|---|---|
+| One event on a pull request | As in the table above |
+| Several events from one person on a pull request | Pick the heaviest. From heaviest: changes requested, approved, replied. |
+| Events from several people on a pull request | The first line lists them: "mika requested changes, ken replied". With three or more people it reads "mika and 2 others". |
+| Review requested by one person on several pull requests at once | One notification. The first line is "sora requested your review". The second line is "3 pull requests in PLA-482 · acme/platform" when all of them are in one group, "4 pull requests · acme/platform" when they share a repository, and "4 pull requests in 2 repositories" otherwise.[^design-session] |
+| Absence summary | Sent alone. No individual notifications go out. |
+
+# What a click opens
+
+| Notification | Opens |
+|---|---|
+| One event | That event's open target[^design-session] |
+| Several events on one pull request | The oldest unanswered comment on that pull request |
+| Review requests on several pull requests | The panel |
+| Absence summary | The panel |
+
+Whether a click on a notification can be detected has to be confirmed with a prototype on each OS. Where it cannot, the notification only informs and the viewer opens things from the panel. [Open questions](../product/open-questions.md) tracks this.
+
+# What stays silent
+
+- Bot comments, unless the viewer has switched the bot on.[^design-session]
+- Team review requests.[^design-session]
+- Events in muted repositories.[^design-session] The row in the panel still gets its new-activity dot. An absence summary leaves these events out of its number.
+- The viewer's own actions.
+
+# OS settings
+
+Do Not Disturb and Focus modes follow the OS. The app has no quiet hours of its own, and it uses the default OS notification sound.
+
+How long a notification stays on screen and whether it remains in the notification center are left to the OS. The app does not withdraw notifications.
+
+[^design-session]: User decisions from the design session

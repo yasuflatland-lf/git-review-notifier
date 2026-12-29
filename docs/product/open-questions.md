@@ -1,0 +1,42 @@
+---
+type: Open Questions
+title: Open questions
+description: Facts to confirm at the start of implementation and decisions not yet made.
+tags: [product, risk]
+generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T10:50:00Z" }
+---
+
+This document lists what the specification states without confirmation and what nobody has decided yet. When an item is settled, write the result into the document it belongs to and delete the row here.
+
+# Confirm with a prototype first
+
+| Item | Why it needs confirming | If it cannot be done |
+|---|---|---|
+| Detecting a click on a notification, per OS | Tauri's notification plugin does not document click detection on desktop. See [Platform constraints](../architecture/platform-constraints.md). | On that OS a notification only informs. The viewer opens things from the panel. Record this in [Notifications](../ui/notifications.md). |
+| Detecting a left click on the tray icon on Linux | The documentation says it works only with the `linux-ksni` feature. | On Linux the viewer opens the panel from the right-click menu. |
+| Opening the search field by typing with an input method | Composition has to start while the field is still closed. How each OS webview handles that is untested. | The viewer opens the field with the search button or the shortcut before typing. |
+| A notification icon that differs by kind (green for approved and mergeable, the reply arrow for a reply), per OS | It is not confirmed that each OS lets one notification carry its own icon. | On that OS the notification keeps the app icon, and its text alone says the pull request can merge. |
+| Global shortcuts under Wayland | The documentation says nothing about Wayland. | Where the shortcut does not work, the settings screen says so under the shortcut field. |
+
+# Confirm in official documentation during implementation
+
+| Item | Current state |
+|---|---|
+| Exact meaning of the search qualifiers `review-requested:@me`, `author:@me`, and `archived:false` | Unconfirmed. The official search page could not be fetched. The design tells personal requests from team requests by the type of the requested reviewer, so it does not depend on a qualifier for that. |
+| The full list of values for the check rollup state (success, failure, pending, and so on) | Unconfirmed. [Merge readiness](../domain/merge-readiness.md) uses descriptive names for now. |
+| OAuth endpoints on GitHub Enterprise | Unconfirmed. Out of scope for the first version; confirm when support is added. |
+| Whether a team's name can be read with the `repo` scope alone | Unconfirmed. The first version does not read team data. The first version does not read team data, so nothing depends on the answer. |
+| Renovate option names | Unconfirmed. [Dependency updates](../engineering/dependency-updates.md) states the intent only. |
+| Which library to use for the OS credential store | The documentation read so far did not list per-OS backends. The builder chooses. |
+| How Tauri reports the OS's preferred languages | Unconfirmed. [Languages](../ui/languages.md) needs the ordered list to resolve "Match system". |
+| Which library reads the message catalogs on the Rust side and on the TypeScript side, plural forms included | Not chosen. Both sides must read the same files. The builder chooses. |
+
+# Not yet decided
+
+| Item | Current placeholder |
+|---|---|
+| Product name | The repository name `git-review-notifier` stands in. The name becomes the bundle identifier, so decide before the first release. |
+| License of the repository | Not chosen. The repository is public, so choose one before the first release or the first outside contribution. |
+| Source and license of the notification icons | The user supplied `reply.svg` and `check-circle.svg` in `docs/ui/assets/`. Confirm where they come from and their license before the first release. |
+| Code signing and notarization | Not done in the first version. The Tauri documentation says Windows notifications show the correct name only for an installed app. |
+| The OAuth app registered on GitHub | The user registers it and passes its client ID as build-time configuration. The device flow must be enabled in the app's settings. |

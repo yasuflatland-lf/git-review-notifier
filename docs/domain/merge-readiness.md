@@ -1,0 +1,61 @@
+---
+type: Domain Rule
+title: Merge readiness
+description: Rules that decide whether an approved pull request can be merged and, if it cannot, why.
+tags: [domain, merge, checks]
+generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T07:39:33Z" }
+sources:
+  - id: design-session
+    resource: Design session with the user (2026-12-29)
+    title: User decisions from the design session
+  - id: gh-graphql-pulls
+    resource: https://docs.github.com/en/graphql/reference/pulls
+    title: GitHub GraphQL API reference, Pulls
+---
+
+Merge readiness describes whether a pull request in the "Approved" category of the [Attention rules](attention.md) can be merged now. It has three values. The user decided that the app announces an approval as soon as one arrives and, when GitHub does not consider the pull request mergeable, shows the reason too.[^design-session]
+
+| Value | Meaning | Counted |
+|---|---|---|
+| Ready | GitHub considers the pull request mergeable | Yes |
+| Blocked | Stopped by a reason the viewer can fix (a blocker) | Yes |
+| Waiting | Stopped by a reason the viewer cannot fix (a wait reason) | No |
+
+Blocked pull requests are counted because the viewer acts next. Waiting pull requests depend on someone else's approval or on checks finishing, so they are shown and left out of the count.
+
+# Order of evaluation
+
+The app reads five things from GitHub: whether the pull request conflicts, its detailed merge state, the overall review decision, the check rollup, and whether it is a draft.[^gh-graphql-pulls] Evaluate them in this order.
+
+1. If the conflict state or the detailed merge state is still being computed (`UNKNOWN`), reuse the value from the previous sync. With no previous value, the result is waiting (computing). This keeps the value from flipping between syncs and firing notifications.
+2. Collect blockers. With one or more, the result is blocked and carries all of them.
+3. Collect wait reasons. With one or more, the result is waiting and carries all of them.
+4. With neither, the result is ready.
+
+# Blockers
+
+| Blocker | Condition | Shown as | On click |
+|---|---|---|---|
+| Conflict | The conflict state is `CONFLICTING`, or the detailed merge state is `DIRTY` | Conflicts | Opens the pull request |
+| Failed checks | The check rollup has failed and the detailed merge state is `BLOCKED` | Checks failed: the names of the failed checks | Opens the first failed check. A check whose result page is on another host opens the pull request's checks tab. |
+| Behind base | The detailed merge state is `BEHIND` | Branch out of date | Opens the pull request |
+
+When several apply, show them all in the order of this table. List up to three failed check names and write "and n more" for the others.
+
+# Wait reasons
+
+| Wait reason | Condition | Shown as |
+|---|---|---|
+| More approvals needed | The overall review decision is `REVIEW_REQUIRED` | Needs more approvals |
+| Checks running | The check rollup is pending | Checks running |
+| Draft | The pull request is a draft | Draft |
+| Unknown | The detailed merge state is `BLOCKED` and nothing above applies | GitHub is blocking the merge |
+
+# A note on "ready"
+
+When the detailed merge state is `UNSTABLE`, GitHub considers the pull request mergeable while some commit status is not passing.[^gh-graphql-pulls] The result is ready, with the note "a non-required check failed".
+
+The full list of check rollup values has not been confirmed in official documentation. [Open questions](../product/open-questions.md) tracks it.
+
+[^design-session]: User decisions from the design session
+[^gh-graphql-pulls]: GitHub GraphQL API reference, Pulls

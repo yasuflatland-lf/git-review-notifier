@@ -1,0 +1,170 @@
+---
+type: UI Spec
+title: Panel
+description: The list that opens from the tray icon, with its two views, row layout, interactions, and states.
+tags: [ui, panel, interaction]
+generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T07:39:33Z" }
+sources:
+  - id: design-session
+    resource: Design session with the user (2026-12-29)
+    title: User decisions from the design session
+---
+
+The panel is a small list that opens when the viewer clicks the [Tray icon](tray-icon.md). The viewer reads who did what to them and opens the matching place in the browser. The panel makes no decisions. It draws the display tree it receives from the application layer. [Shared components](components.md) defines the parts.
+
+# Layout
+
+```
++------------------------------------------+
+| [ For you ] [ By repository ]        (Q) |  view switch and search button
++------------------------------------------+
+| Reply or fix                           1 |  section heading and count
+|  Fix token refresh race           5m ago |  pull request row
+|  acme/api #1412                          |
+|   (MK) mika  [Changes requested]  5m ago |  actor line
+|   (KN) ken   [Replied 2] "Can this..." 18m|
++------------------------------------------+
+| Review                                 3 |
+|  PLA-482                   acme/platform |  group heading
+|   3/3 Wire retry into webhook sender     |
+|   2/3 Add retry policy type              |
+|   1/3 Extract backoff helper             |
++------------------------------------------+
+| Approved                               1 |
+|  Bump retry default to 3                 |
+|   (MK) mika  [Approved]                  |
+|   Ready to merge                         |  status line
++------------------------------------------+
+| Updated 1m ago     Refresh ^R  Settings ^, |  footer
++------------------------------------------+
+```
+
+The panel is 377px wide. Its height follows the content up to 610px, and anything beyond that scrolls. [Visual style](visual-style.md) gives every size, the type scale, and how much emphasis each element gets.
+
+The header row holds the view switch and the search button and nothing else. The user asked for no count label there; the tray icon carries the count.[^design-session] The footer shows the shortcut beside "Refresh" and "Settings".
+
+# Two views
+
+The viewer switches between "For you" and "By repository".[^design-session] Both views use the same components and differ only in how sections are cut. The app saves the last view chosen and restores it the next time the panel opens.
+
+| | For you | By repository |
+|---|---|---|
+| Section | A category | A repository |
+| Section order | Reply or fix, Review, Approved, Team requests | Most counted pull requests first. Ties go to the most recent activity. |
+| Count in the heading | Pull requests in the category | Counted pull requests in the repository |
+| Repository name on the row | Shown | Hidden, because the heading has it |
+| Team requests | Dimmed, in the "Team requests" section | Dimmed, at the end of each repository |
+
+A section with no pull requests is not shown. Clicking a section heading collapses the section, and the collapsed state is saved.
+
+Rows inside a section are ordered by most recent activity, newest at the top. The rule is the same in every section and in both views.[^design-session] Merge readiness does not change the order. Groups follow [Grouping](../domain/grouping.md). In the "For you" view a group can hold pull requests from several repositories. Its heading shows a repository name only when all members share one, and each row shows its own repository name either way.
+
+# Search
+
+The header row ends with a search button, a magnifier icon. A click on it opens the search field, and the viewer narrows the list by typing. The user asked for search by text, for the field to stay out of sight until it is wanted, and approved the motion that opens it.[^design-session]
+
+The field opens and closes like this.
+
+- It opens in place. It grows leftward from the button until it fills the header row, and the view switch gives way to it. The list below does not move.
+- Typing any character also opens the field, with that character already in it. So does Ctrl or Command with F.
+- The open field shows the number of matches at its right end, followed by a close button where the search button was.
+- Esc, the close button, and "Close search" each close the field and clear the query. A closed field always means an unfiltered list.
+- The view switch is hidden while the field is open. Tab still switches the view and keeps the query.
+- The field also closes when the panel closes. A query left behind would hide pull requests the next time the panel opens.
+
+A query matches like this.
+
+- A pull request matches when every word of the query appears in its title, its repository name, its number written as `#1412`, or the name of one of its actors. Case is ignored. A group key is part of the title, so `PLA-482` finds the group.
+- Search works in both views. Sections and groups with no match are hidden, and a section heading counts the matches.
+- Collapsed sections and groups are shown expanded while the field holds a query. Their saved state does not change.
+- The matched text is highlighted in the title, the reference, and the actor name.
+- The tray count does not change with the query.
+
+Two other forms were weighed. A field in a row of its own pushes the list down under the pointer each time it opens. A field beside the view switch leaves room for about ten characters.
+
+The match rule lives in the domain layer. The screen sends the query and receives a filtered display tree with the matched ranges marked, as [Layers](../architecture/layers.md) describes.
+
+# Row
+
+A row is one pull request.[^design-session] It has these elements.
+
+| Element | Content | Shown when |
+|---|---|---|
+| Title | The pull request title. Inside a group, the text the pattern matched is left out, because the group heading and the sequence already show it. | Always |
+| Reference | Repository name and pull request number. The viewer's own pull requests add "yours". | Always. The repository name appears in the "For you" view only. |
+| Sequence | `2/3` | The row is in a group, or it stands alone and has a sequence |
+| Actor line | The actor's avatar, name, action badge, excerpt, and time | One line per actor, newest first. "Actor lines" below says who gets a line. |
+| Status line | The [Merge readiness](../domain/merge-readiness.md) text | The row is in "Approved" |
+| New-activity dot | A mark that an event arrived since the panel was last closed | The row has such an event |
+| Muted mark | A small bell with a stroke through it, after the reference | The repository is muted. In the "By repository" view the mark is on the section heading. |
+
+# Actor lines
+
+Actor lines are built from the current snapshot. They do not depend on which events the app happened to observe, so the panel looks the same after a restart.
+
+| Category | Who gets a line | Badge | Time |
+|---|---|---|---|
+| Reply or fix | Each person with unanswered activity. Standing approvals are not shown. | "Changes requested" when their change request is unanswered, otherwise "Replied" with the number of their unanswered comments | Their latest unanswered activity |
+| Review | The pull request author | "Review requested" | The pull request's last update |
+| Approved | Each reviewer whose approval stands | "Approved" | The approval |
+| Team request | The pull request author | "Review requested from your team" | The pull request's last update |
+
+A person with both an unanswered change request and unanswered comments gets one line with "Changes requested". The excerpt is the start of that person's latest unanswered comment, cut to fit one line. Lines other than "Replied" have no excerpt.
+
+In an "Approved" row with several approvers, the avatars overlap and the names share one line.
+
+The count in a "Replied" notification is different: it is the number of comments new in that sync. [Notifications](notifications.md) defines it.
+
+# What a click does
+
+| Click target | Result |
+|---|---|
+| The title, or empty space in the row | Opens the pull request in the browser |
+| An actor line | Opens that person's comment or review in the browser[^design-session] |
+| The status line "Checks failed" | Opens the first failed check, or the pull request's checks tab when the check's page is on another host |
+| Any other status line | Opens the pull request |
+| The search button | Opens the search field |
+| The close button in the search field, or "Close search" | Closes the search field and clears the query |
+| A section heading | Collapses or expands the section |
+| A group heading | Collapses or expands the group |
+| Refresh | Runs one sync |
+| Settings | Opens the [Settings](settings.md) window |
+
+The panel closes after it opens something in the browser. It also closes on a click outside it and on Esc.
+
+# Keyboard
+
+| Key | Result |
+|---|---|
+| The shortcut set in settings | Opens or closes the panel from any app |
+| Any character | Opens the search field and types into it |
+| Ctrl or Command with F | Opens the search field |
+| Up, Down | Moves through the banner button, section headings, group headings, rows, actor lines, and status lines |
+| Enter | Opens the selected row or actor line |
+| Tab | Switches the view |
+| Left, Right | Collapses or expands the selected section or group while the search field is closed. While it is open they move the caret. |
+| Ctrl or Command with R | Refresh |
+| Ctrl or Command with comma | Opens settings |
+| Esc | Closes the search field when it is open. Otherwise closes the panel. |
+
+When the panel opens, the search field is closed and the first row is selected. The arrow keys move the selection whether the field is open or closed. Tab switches the view and does not move focus, so every control is reachable with the keys above.
+
+# States
+
+| State | Display |
+|---|---|
+| No pull request in any section | "Nothing needs you right now" and the time of the last update |
+| The query matches nothing | "No pull request matches" followed by the query, and a "Close search" button |
+| First sync in progress | Three placeholder rows |
+| Later sync in progress | The list stays. A progress mark appears next to the update time in the footer. |
+| Fetch failing | A banner at the top gives the reason and the fix in one line. The previous list stays, labeled "Last updated 12:04". |
+| Not logged in | The [login screen](onboarding.md) replaces the list |
+| Either fetched set reached its limit of 100 | A line at the end reads "Some older pull requests are not shown" |
+
+[First run and login](onboarding.md) defines the banner text.
+
+# New-activity dot
+
+A row gets the dot when an event arrived after the panel was last closed. The dots stay visible while the panel is open and clear when it closes. Clearing them on open would remove them before the viewer has seen which rows are new.
+
+[^design-session]: User decisions from the design session

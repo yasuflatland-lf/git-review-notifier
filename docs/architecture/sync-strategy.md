@@ -1,0 +1,84 @@
+---
+type: Architecture Decision
+title: Sync strategy
+description: How the app learns about activity on GitHub, with the fetch interval, the fetch steps, and failure handling.
+tags: [architecture, sync, polling, rate-limit]
+generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T07:39:33Z" }
+sources:
+  - id: design-session
+    resource: Design session with the user (2026-12-29)
+    title: User decisions from the design session
+  - id: gh-graphql-limits
+    resource: https://docs.github.com/en/graphql/overview/rate-limits-and-query-limits-for-the-graphql-api
+    title: GitHub Docs, Rate limits and query limits for the GraphQL API
+  - id: gh-rest-notifications
+    resource: https://docs.github.com/en/rest/activity/notifications
+    title: GitHub Docs, REST API endpoints for notifications
+---
+
+GitHub has no way to push activity to a desktop app, so the app asks GitHub on a timer. This document records what it asks for and how each fetch proceeds.
+
+# The chosen approach
+
+About once a minute the app fetches the state of the open pull requests that involve the viewer and compares it with the previous state to derive [Activity events](../domain/activity-events.md).[^design-session]
+
+# Alternatives considered
+
+| Option | What it does | Advantage | Drawback | Outcome |
+|---|---|---|---|---|
+| A. Fetch pull request state every time | Fetches the state of open pull requests in one pass and compares it with the previous state | Shows approvals, replies, check results, and conflicts. One source of truth. | Fetches even when nothing changed | Chosen |
+| B. Watch the GitHub notification inbox | Fetches a pull request's details only when the inbox changes | Costs no rate limit when nothing changed[^gh-rest-notifications] | Check results and conflicts never reach the inbox. It depends on the viewer's GitHub notification settings. Only some token types work.[^gh-rest-notifications] | Rejected |
+| C. Notice with B, confirm with A | Polls the inbox about every minute and pull request state about every five minutes | Uses the least rate limit | Two sources that can disagree. Check results and conflicts arrive up to five minutes late. | Rejected |
+| D. Receive pushes through a relay server | A server receives GitHub's webhooks and forwards them to the app | No delay | Needs a server to run and setup on the organization's side | Rejected |
+
+A was chosen because the screens are made of pull request state: whose turn it is, and what is blocking the merge. B cannot show the blockers defined in [Merge readiness](../domain/merge-readiness.md). The app can move from A to C later if rate limit use becomes a problem.
+
+# Fetch steps
+
+One sync fetches in two steps.
+
+| Step | Covers | Fields | Purpose |
+|---|---|---|---|
+| 1. List | Open pull requests the viewer wrote, and open pull requests with a review requested from the viewer | Title, author, update time, draft or not, review request targets, each reviewer's latest opinion, the inputs to merge readiness, comment and thread counts | Detects change cheaply and supplies most of each row |
+| 2. Detail | Only the pull requests whose update time or counts changed since the previous sync | The last comment of each unresolved thread, new top-level comments, names and URLs of failed checks | Supplies comment text and open targets |
+
+Step 1 covers up to 100 pull requests of each kind, most recent first. [Panel](../ui/panel.md) says what is shown beyond that. [GitHub integration](github-integration.md) gives the exact field names.
+
+The split keeps the app inside the rate limit. GitHub charges a query by the number of items it could return.[^gh-graphql-limits] Asking for threads and comments on every pull request each time would spend a large share of the limit even when nothing changed.
+
+# Triggers
+
+| Trigger | Result |
+|---|---|
+| 60 seconds after the previous sync finished | Sync |
+| Wake from sleep, or the network returning | Sync at once |
+| The panel opens | Sync if the previous sync was 15 or more seconds ago |
+| "Refresh" | Sync at once |
+| Another trigger during a sync | Ignored. One sync runs at a time. |
+
+The interval values (60 seconds, 15 seconds) are not exposed as settings.
+
+# Rate limit estimate
+
+GitHub allows 5,000 points per hour and 2,000 points per minute.[^gh-graphql-limits] A query costs the number of items it could return divided by 100.[^gh-graphql-limits]
+
+The builder measures the real cost of the queries from the usage figure GitHub returns with each response. If one sync costs more than 20 points, reduce the number of items requested. At 20 points a sync, an hour costs 1,200 points, a quarter of the limit.
+
+# Failure handling
+
+| Failure | Result |
+|---|---|
+| Network failure, or GitHub failing | The wait before the next sync doubles: 60, 120, 240 seconds, up to 15 minutes. A success resets it to 60 seconds. |
+| Rate limit reached | Sync stops until the reset time GitHub reports. |
+| Authentication failure | The app tries one token renewal. If that fails, sync stops and the viewer is asked to log in again. |
+| Some pull requests fail to fetch | Those keep their previous state. The others update. |
+
+[First run and login](../ui/onboarding.md) defines the messages. A failed sync does not replace the snapshot. Comparing against a partial result would report pull requests as gone when they are still open.
+
+# Saving the snapshot
+
+After each successful sync the snapshot is written to a file. The first sync after a restart compares against the saved snapshot. "Absence" in [Activity events](../domain/activity-events.md) covers the cases where no snapshot exists or five or more minutes have passed.
+
+[^design-session]: User decisions from the design session
+[^gh-graphql-limits]: GitHub Docs, Rate limits and query limits for the GraphQL API
+[^gh-rest-notifications]: GitHub Docs, REST API endpoints for notifications

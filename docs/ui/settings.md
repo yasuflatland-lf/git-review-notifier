@@ -1,0 +1,107 @@
+---
+type: UI Spec
+title: Settings
+description: The settings window for grouping, muted repositories, bots, language, startup, and the shortcut.
+tags: [ui, settings, grouping]
+generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T07:39:33Z" }
+sources:
+  - id: design-session
+    resource: Design session with the user (2026-12-29)
+    title: User decisions from the design session
+---
+
+Settings is a normal window opened from the footer of the [Panel](panel.md) or from the [Tray icon](tray-icon.md) menu. A list of pages is on the left and the selected page on the right. Changes are saved as they are made, and the window has no save button.
+
+Every page has the same frame: a title row, one line under it that says what the page does where that helps, and a body that scrolls beneath them. [Visual style](visual-style.md) gives the sizes.
+
+# Pages
+
+| Page | Content |
+|---|---|
+| Grouping | Register, reorder, and preview patterns |
+| Muted | The repositories whose notifications are switched off |
+| Bots | The bots seen so far, and whether each is treated like a human |
+| General | Language, launch at login, and the shortcut |
+| Account | The logged-in account, its permission, and log out |
+
+# Grouping
+
+The viewer registers several patterns because title formats change.[^design-session] [Grouping](../domain/grouping.md) defines the rules.
+
+```
++--------------------------------------------------+
+| :: PLA-{id} {n}/{total}                     [On] |  pattern list
+| :: [PLA-{id}] ({n} of {total})              [On] |  (tried from the top)
+| :: OPS-{id} part {n}                       [Off] |
+| + Add pattern                                    |
++--------------------------------------------------+
+| Selected pattern                                 |
+| [ PLA-{id} {n}/{total}                         ] |  input field
+| Text up to {id} is the group name. {n} sets the  |
+| order.                                           |
++--------------------------------------------------+
+| Result on your open pull requests                |
+| 3 pull requests group under PLA-482              |
+|   [PLA-482 3/3] Wire retry into webhook sender   |  matched part is tinted
+|   [PLA-482 2/3] Add retry policy type            |
+|   [PLA-482 1/3] Extract backoff helper           |
+| 4 pull requests did not match                    |
++--------------------------------------------------+
+```
+
+| Action | Result |
+|---|---|
+| Typing in the input field | The result updates on each keystroke. The pattern is saved once it is no longer a rejected form. |
+| Dragging a row | Changes the priority. By keyboard: select the row and press Alt with Up or Down. |
+| Switching a pattern on or off | A pattern that is off is not tried. It stays in the list. |
+| Clicking delete on a row | Removes the pattern. "Undo" appears for five seconds. |
+| Add pattern | Adds an empty row at the end of the list and moves to the input field |
+
+For a rejected template, the reason appears in one line under the input field, and the result area keeps its last valid content, dimmed. The reason text comes from the "Templates that are rejected" table in [Grouping](../domain/grouping.md).
+
+The input field shows `{id}`, `{n}`, and `{total}` as tinted chips. The result area tints the part of each title that the pattern matched. The viewer can then check how the rule was read before relying on it.
+
+The sentence "Patterns are tried from the top. The first match groups the pull request." sits under the page title and stays there while the page scrolls, because the order of this list changes the result and a list does not say so by itself.
+
+With no patterns, nothing is grouped. The app ships with no patterns registered.
+
+# Muted
+
+The viewer picks the repositories that send no notifications and add nothing to the count.[^design-session] A muted repository also lights no dot on the tray icon. Its pull requests stay in the panel, drawn like every other row that is not counted. [Notifications](notifications.md) lists everything that stays silent.
+
+The page lists every repository that has an open pull request involving the viewer, plus every muted repository, in alphabetical order. Each row has the repository name, the number of its open pull requests, and a switch. Switching it on mutes the repository. A row keeps its place when its switch changes, so it never moves away from the pointer.
+
+Search opens from an icon, as it does in the [Panel](panel.md).[^design-session]
+
+- The title row ends with a search button. A click on it, Ctrl or Command with F, or typing a character opens the field in place. The page title stays where it is and the list does not move.
+- The list narrows to the repositories whose name contains every word of the query. Case is ignored.
+- The matched text is highlighted, and the field shows the number of matches.
+- Esc, the close button, and "Close search" each close the field and clear the query. Leaving the page does the same.
+- A switch changed inside a search result keeps the query and the focus.
+
+| State | Display |
+|---|---|
+| No repository to list | "No repositories yet." |
+| The query matches nothing | "No repository matches" followed by the query, and a "Close search" button |
+
+# Bots
+
+The page lists the bots found during syncs, each with a switch that treats the bot like a person. Every switch starts off.[^design-session] The line under the page title says that bot comments are ignored unless the bot is switched on. Comments from a bot that is switched on are handled like human comments in the [Attention rules](../domain/attention.md) and in [Notifications](notifications.md).
+
+# General
+
+| Setting | Default | Notes |
+|---|---|---|
+| Language | Match system | A list with "Match system" first, then each language under its own name.[^design-session] [Languages](languages.md) defines the rest. |
+| Launch at login | On | Registers the app with the OS login items |
+| Shortcut to open the panel | Not set | The viewer presses the keys to register them. If the keys clash with another app and cannot be registered, a line under the field says so. |
+
+The sync interval is not a setting. [Sync strategy](../architecture/sync-strategy.md) defines the value.
+
+# Account
+
+The page has two rows. The first shows the avatar, login name, and host of the logged-in account, with "Log out" beside them. The second shows the granted permission (private repositories included, or public only), with "Log in again with a different permission" beside it.
+
+The first version handles one account. There is no action to add another.[^design-session]
+
+[^design-session]: User decisions from the design session

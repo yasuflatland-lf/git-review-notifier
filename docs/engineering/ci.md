@@ -1,0 +1,65 @@
+---
+type: Engineering Standard
+title: CI
+description: The checks, the builds for three operating systems, and the release run in GitHub Actions.
+tags: [engineering, ci, github-actions, build, release]
+generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T10:50:00Z" }
+sources:
+  - id: design-session
+    resource: Design session with the user (2026-12-29)
+    title: User decisions from the design session
+  - id: tauri-github-pipeline
+    resource: https://v2.tauri.app/distribute/pipelines/github/
+    title: Tauri v2, GitHub pipeline
+---
+
+Builds run in GitHub Actions.[^design-session] [Toolchain](toolchain.md) lists the tools. The repository is public on GitHub, and the user installs the Renovate and Codecov apps on it.[^design-session] The work is split into three workflows, one per purpose.
+
+# Workflows
+
+| Workflow | Trigger | What it does |
+|---|---|---|
+| Check | A pull request, or a push to the default branch | Formatting and linting, type checking, tests, coverage measurement, and upload to Codecov |
+| Build | A pull request, or a push to the default branch | Builds the app for three operating systems and stores the artifacts |
+| Release | A push of a tag that starts with `v` | Builds for three operating systems and attaches the artifacts to a draft GitHub Release |
+
+# Check
+
+The check workflow runs on Linux, with Rust and TypeScript in separate jobs.
+
+| Job | Steps |
+|---|---|
+| TypeScript | Install dependencies, Biome check, type check, Vitest with coverage, upload to Codecov with the flag `frontend` |
+| Rust | Install the Linux libraries, rustfmt check, clippy, cargo test with coverage, upload to Codecov with the flag `rust` |
+| Specification | Validate the OKF bundle as described in [Specification management](spec-management.md) |
+
+The Codecov token is supplied as a repository secret.
+
+# Build
+
+Builds use Tauri's official action with these targets.[^tauri-github-pipeline]
+
+| Runner | Targets |
+|---|---|
+| macOS | Apple silicon and Intel |
+| Ubuntu 22.04 | x86_64 |
+| Windows | x86_64 |
+
+On the Linux runner, the libraries Tauri needs are installed before the build. [Platform constraints](../architecture/platform-constraints.md) lists them.
+
+Linux on Arm is not a target in the first version.
+
+# Release
+
+A release is created as a draft, and the user reviews it before publishing. The first version does no code signing or notarization. [Open questions](../product/open-questions.md) tracks that.
+
+The OAuth app's client ID reaches the build as an environment variable, held as a repository variable. It is not a secret, and it still stays out of the source code. [GitHub integration](../architecture/github-integration.md) explains how it is used.
+
+# Rules
+
+- Merging into the default branch requires the check and build workflows to succeed.
+- Actions used in workflows are pinned to a version. Updates follow [Dependency updates](dependency-updates.md).
+- Rust build output and downloaded dependencies are cached to shorten runs.
+
+[^design-session]: User decisions from the design session
+[^tauri-github-pipeline]: Tauri v2, GitHub pipeline

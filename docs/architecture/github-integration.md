@@ -1,0 +1,128 @@
+---
+type: Integration
+title: GitHub integration
+description: The fields fetched, authentication, token storage, and what to swap when another host is added.
+tags: [architecture, github, graphql, auth, oauth]
+generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T07:39:33Z" }
+sources:
+  - id: design-session
+    resource: Design session with the user (2026-12-29)
+    title: User decisions from the design session
+  - id: gh-graphql-pulls
+    resource: https://docs.github.com/en/graphql/reference/pulls
+    title: GitHub GraphQL API reference, Pulls
+  - id: gh-oauth-authorizing
+    resource: https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps
+    title: GitHub Docs, Authorizing OAuth apps
+  - id: gh-oauth-scopes
+    resource: https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/scopes-for-oauth-apps
+    title: GitHub Docs, Scopes for OAuth apps
+  - id: ghes-graphql
+    resource: https://docs.github.com/en/enterprise-server@latest/graphql/guides/forming-calls-with-graphql
+    title: GitHub Enterprise Server Docs, Forming calls with GraphQL
+  - id: gitify-source
+    resource: https://github.com/gitify-app/gitify
+    title: Gitify source code
+---
+
+This document defines what the infrastructure layer exchanges with GitHub. The ports table in [Layers](layers.md) shows where it fits, and [Sync strategy](sync-strategy.md) covers how a fetch proceeds.
+
+# Fetching
+
+The app uses GitHub's GraphQL API. On github.com the endpoint is `https://api.github.com/graphql`.
+
+## Which pull requests
+
+| Set | Search query |
+|---|---|
+| Open pull requests the viewer wrote | `is:pr is:open author:@me archived:false` |
+| Open pull requests with a review requested from the viewer | `is:pr is:open review-requested:@me archived:false` |
+
+The exact meaning of these qualifiers is unconfirmed; see [Open questions](../product/open-questions.md). The app tells personal requests from team requests by the type of the requested reviewer and does not use a qualifier for that.
+
+## Fields read from a pull request
+
+The official reference lists every field below.[^gh-graphql-pulls]
+
+| Field | Used for |
+|---|---|
+| `url`, `title`, `isDraft`, `updatedAt` | Row display, open targets, change detection |
+| `reviewRequests` and its `requestedReviewer` | Personal request or team request. The app reads the reviewer's type and, for a user, the login. |
+| `latestOpinionatedReviews` | Each reviewer's latest opinion (approval or change request) |
+| `reviewDecision` | The overall review decision: `APPROVED`, `CHANGES_REQUESTED`, `REVIEW_REQUIRED` |
+| `mergeable` | Conflict state: `MERGEABLE`, `CONFLICTING`, `UNKNOWN` |
+| `mergeStateStatus` | Detailed merge state: `CLEAN`, `HAS_HOOKS`, `UNSTABLE`, `BLOCKED`, `BEHIND`, `DIRTY`, `DRAFT`, `UNKNOWN` |
+| `statusCheckRollup` | The check rollup and the individual checks |
+| `reviewThreads` with `isResolved` and `comments` | The last comment of each unresolved thread |
+| `comments` | Top-level comments on the pull request |
+| `url` on a review comment | A link straight to the comment |
+
+The app does not read a team's name or members. Whether team data is readable with the `repo` scope alone is unconfirmed, and the `read:org` scope may be required. A requested reviewer that is a team, or that comes back empty because the token cannot see it, is treated as "not the viewer", and the row reads "Review requested from your team". The user decided against requesting `read:org` in the first version, so a row does not name the team.[^design-session]
+
+These fields supply the inputs to [Merge readiness](../domain/merge-readiness.md) and the [Attention rules](../domain/attention.md). The time of the viewer's latest push comes from the pull request's latest commit. The builder chooses which timestamp field to read.
+
+The infrastructure layer converts values from GitHub into [Value objects](../domain/value-objects.md). When a value cannot be converted (an unknown enum value, for example), that pull request keeps its previous state for the sync and the problem is logged.
+
+# Authentication
+
+## Method
+
+The main login method is the OAuth app device flow.[^design-session] The viewer types a code the app displays into the browser, and the app polls GitHub until access is granted. This flow needs no client secret in the app.[^gh-oauth-authorizing]
+
+| Step | Endpoint |
+|---|---|
+| Get the codes | `POST https://github.com/login/device/code` |
+| Where the viewer enters the code | `https://github.com/login/device` |
+| Poll for approval and receive the token | `POST https://github.com/login/oauth/access_token` |
+
+The app polls at the interval GitHub returns. On a "slow down" response it adds five seconds to the interval.[^gh-oauth-authorizing]
+
+The user registers the OAuth app on GitHub and passes its client ID to the build as configuration. The device flow must be enabled in the OAuth app's settings.[^gh-oauth-authorizing]
+
+## Permissions
+
+| Viewer's choice | Scope requested | What is visible |
+|---|---|---|
+| Include private repositories (default) | `repo` | Public and private repositories |
+| Public repositories only | `public_repo` | Public repositories |
+
+`repo` grants both read and write access to private repositories.[^gh-oauth-scopes] OAuth apps have no read-only scope for them. The user chose an OAuth app knowing this.[^design-session] The app makes no call that writes.
+
+The two-tier choice follows Gitify, an app of the same kind.[^gitify-source] Gitify also requests the notifications scope. This app does not read the notification inbox and does not request it.
+
+## Token expiry
+
+OAuth apps registered on GitHub from January 5, 2027 receive expiring tokens only. The access token lasts eight hours, and the refresh token expires after six months without use.[^gh-oauth-authorizing] The authentication code therefore does three things.
+
+- It stores both the access token and the refresh token.
+- It gets a new access token with the refresh token before the access token expires, or when a call fails authentication.
+- When renewal fails, it asks the viewer to log in again.
+
+## Logging in with a token
+
+As a second method the viewer can paste a classic personal access token they created themselves, with the `repo` or `public_repo` scope. Fine-grained tokens are not supported in the first version: each one covers a single owner, so one token cannot show pull requests across organizations. It serves viewers whose organization has not approved the OAuth app. The app checks a pasted token by fetching the viewer's profile once and reading the scopes GitHub reports for the token. It stores the token when one of the two scopes is present and otherwise says which scope is missing. Pasted tokens are not renewed automatically.
+
+## Kinds of login method
+
+A login method is a kind. The first version has two: the built-in OAuth app and a pasted token. Gitify has two more, the viewer's own OAuth app and the `gh` CLI login.[^gitify-source] The first version builds neither.
+
+# Storing tokens
+
+Tokens are kept in the OS credential store. They are never written to the settings file, the snapshot, or logs. They are stored per account. The builder chooses the library.
+
+# Adding another host
+
+Supporting GitHub Enterprise means replacing the code that derives these from the host.[^design-session]
+
+| Derived value | github.com | GitHub Enterprise Server |
+|---|---|---|
+| GraphQL API | `https://api.github.com/graphql` | `https://HOSTNAME/api/graphql`[^ghes-graphql] |
+| Authentication endpoints | `https://github.com/login/...` | Unconfirmed |
+| Host accepted for open targets | `github.com` | That hostname |
+
+[^design-session]: User decisions from the design session
+[^gh-graphql-pulls]: GitHub GraphQL API reference, Pulls
+[^gh-oauth-authorizing]: GitHub Docs, Authorizing OAuth apps
+[^gh-oauth-scopes]: GitHub Docs, Scopes for OAuth apps
+[^ghes-graphql]: GitHub Enterprise Server Docs, Forming calls with GraphQL
+[^gitify-source]: Gitify source code

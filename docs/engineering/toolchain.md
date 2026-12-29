@@ -1,0 +1,76 @@
+---
+type: Engineering Standard
+title: Toolchain
+description: The languages, frameworks, lint and test tools, and how coverage is measured.
+tags: [engineering, tauri, rust, typescript, tailwind, shadcn, biome, vitest, codecov]
+generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T07:39:33Z" }
+sources:
+  - id: design-session
+    resource: Design session with the user (2026-12-29)
+    title: User decisions from the design session
+  - id: npm-registry
+    resource: https://www.npmjs.com/
+    title: npm registry, package versions read on 2026-12-29
+---
+
+This document lists the tools used to build the app. [Layers](../architecture/layers.md) covers how the code is divided, and [CI](ci.md) covers how the tools run in automation.
+
+# Tools the user chose
+
+The user specified these.[^design-session]
+
+| Purpose | Tool |
+|---|---|
+| Desktop app framework | Tauri with Rust |
+| Screen language | TypeScript |
+| Styling | Tailwind CSS, latest version |
+| Component library | shadcn/ui |
+| TypeScript formatting and linting | Biome |
+| TypeScript tests | Vitest |
+| Builds | GitHub Actions |
+| Dependency updates | Renovate |
+| Coverage reporting | Codecov |
+
+On 2026-12-29 the npm registry listed `tailwindcss` 4.3.5 and the `shadcn` command line tool 4.24.1.[^npm-registry] The project starts on the newest versions published when it is scaffolded, and Renovate keeps them current under the rules in [Dependency updates](dependency-updates.md). [Shared components](../ui/components.md) says how the two are used.
+
+# Tools the designer chose
+
+The designer proposed these and the user approved them.[^design-session]
+
+| Purpose | Tool | Reason |
+|---|---|---|
+| Tauri version | v2 | [Platform constraints](../architecture/platform-constraints.md) was checked against the v2 documentation. |
+| Screen library | React | shadcn/ui is a React library, so the user's choice of shadcn/ui settles this. |
+| Tailwind build | `@tailwindcss/vite` | It runs inside the Vite build that Tauri already uses. |
+| Icons | The icon set shadcn/ui installs | One set for every screen |
+| Screen build | Vite | The default pairing for Tauri and Vitest |
+| Rust formatting and linting | rustfmt, clippy | Standard for Rust |
+| Rust tests | cargo test | Standard for Rust |
+| Rust coverage | cargo-llvm-cov | Writes a format Codecov reads |
+| TypeScript coverage | Vitest's coverage support | Needs no extra tool |
+| Package manager | The builder chooses | It does not affect the specification. |
+
+# What passes
+
+| Subject | Criterion |
+|---|---|
+| TypeScript | No Biome lint or format violations. Type checking succeeds. |
+| Rust | rustfmt reports no diff. clippy reports no warnings. |
+| Tests | All pass. |
+
+# Where tests go
+
+Each layer is tested in its own way, as listed under "Tests per layer" in [Layers](../architecture/layers.md).
+
+Domain tests are written as tables copied from the tables in the rule documents. A change to a rule updates the document table and the test table in the same change.
+
+# Coverage
+
+Rust and TypeScript coverage are measured separately and both go to Codecov. Codecov flags (`rust`, `frontend`) keep the two apart so that each has its own trend.
+
+The first version uses Codecov's default threshold, which fails a change that lowers coverage. The user sets a fixed target once real numbers exist.
+
+The domain layer has no input or output, so tests cover every branch of every rule. OS-dependent infrastructure code (notifications, the tray icon, the credential store) may be left out of automated tests. Code left out is excluded in the Codecov configuration, with the reason written next to it.
+
+[^design-session]: User decisions from the design session
+[^npm-registry]: npm registry, package versions read on 2026-12-29

@@ -1,0 +1,123 @@
+---
+type: UI Spec
+title: Shared components
+description: The parts the screens are built from, design tokens, and accessibility criteria.
+tags: [ui, components, design-tokens, accessibility]
+generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T10:50:00Z" }
+sources:
+  - id: design-session
+    resource: Design session with the user (2026-12-29)
+    title: User decisions from the design session
+---
+
+The screens are assembled from a small set of shared components. The same look and behavior is never implemented in two places. The user asked for components to be shared.[^design-session] Component names follow the terms in the [Glossary](../product/glossary.md) and the type names in [Value objects](../domain/value-objects.md).
+
+# Components
+
+| Component | Role | Receives | Used in |
+|---|---|---|---|
+| `SectionList` | Draws a tree of sections, groups, and rows | The display tree | Both views of the [Panel](panel.md) |
+| `SectionHeader` | A section heading with a name, a count, and collapse | Name, count, collapsed or not | Category headings and repository headings |
+| `GroupHeader` | A group heading with the group key, a count, and the repository name when all members share one | `GroupKey`, count, repository name when shared | The panel, and the result area in settings |
+| `PullRequestRow` | A pull request row with title, reference, sequence, and child lines | Row data | The panel and the result area in settings |
+| `ActorActionLine` | An actor line with avatar, name, action badge, excerpt, and time | `Actor`, `Action`, count, excerpt, time | Inside `PullRequestRow` |
+| `ActionBadge` | The label for an action | `Action` | Inside `ActorActionLine` |
+| `StatusLine` | The merge readiness line | `MergeReadiness` | Inside `PullRequestRow` |
+| `SequenceTag` | The sequence | `Sequence` | Inside `PullRequestRow` |
+| `NewDot` | The new-activity dot | Nothing | Inside `PullRequestRow` |
+| `SearchField` | The search button, and the field it opens into with a match count and a close button | Query text, match count, open or closed | The panel and the muted repositories page |
+| `SegmentedControl` | The view switch | Options, selected value | The panel |
+| `Banner` | A message with an optional button | Kind, text, button | The panel and the [login screen](onboarding.md) |
+| `UndoToast` | Offers "Undo" for a fixed time | Text, undo handler | Settings |
+| `PanelFooter` | Update time, then Refresh and Settings with their shortcuts | Time of last update, syncing or not | The panel |
+| `EmptyState` | What is shown when a list is empty | Text | The panel and each list in settings |
+| `PatternField` | An input field that shows slots as chips | Pattern text, validation result | Settings |
+| `PatternPreview` | The preview result | The result | Settings |
+| `ToggleRow` | A name, an optional second line, and a switch | Name, second line, value | Settings |
+| `SelectRow` | A name and a list to choose from | Name, options, value | The language setting |
+| `SettingsPage` | The frame of a settings page: a title row, an optional description, and a body that scrolls | Title, description | Every settings page |
+| `MutedMark` | The mark for a muted repository | Nothing | Inside `PullRequestRow` and `SectionHeader` |
+
+The type names in the "Receives" column are fields of the display tree. They are transfer types generated from the Rust definitions and named after the value objects they carry; the value objects themselves stay in the domain layer.
+
+"For you" and "By repository" both pass a display tree to `SectionList`. The only difference between the views is how the domain layer cuts sections when it builds the tree. The screen code has no branch per view.
+
+# Rules for components
+
+- Components make no decisions. Category, count, order, and merge readiness arrive in the display data and are drawn as given.
+- `ActionBadge` and `StatusLine` never rely on color alone. A text label is always present.
+- The tokens below map actions and merge readiness to colors in one place. No component contains a color value.
+- A clickable element has two looks: selected and pressed. Hovering selects, as [Visual style](visual-style.md) describes.
+- Screens import shared components only. They never import a shadcn/ui part directly.
+- A component holds no screen text. Every string comes from a message catalog, as [Languages](languages.md) describes.
+
+# Built on shadcn/ui and Tailwind CSS
+
+The user chose shadcn/ui and the latest Tailwind CSS for the screens.[^design-session]
+
+- The shadcn/ui command line tool copies each part into `src/components/ui/` as source. The repository owns those files.
+- A shared component wraps one or more shadcn/ui parts and fixes its variants. The expected pairs are in the table, and the builder may choose differently.
+- The Tailwind theme holds the tokens. Spacing, type, and radius come from [Visual style](visual-style.md). Utilities with arbitrary values such as `p-[7px]` are not used, and the builder decides how to enforce that.
+- The theme variables shadcn/ui defines (background, foreground, primary, muted, border, ring, radius) belong to the meaning tier below. The action and merge readiness tokens are added next to them.
+- If the list is built on the shadcn/ui Command part, its own filtering is switched off. The match rule lives in the domain layer.
+
+| Shared component | shadcn/ui part |
+|---|---|
+| `SearchField`, `PatternField` | Input |
+| `SegmentedControl` | Tabs |
+| `SectionHeader`, `GroupHeader` | Collapsible |
+| `ActionBadge`, `SequenceTag` | Badge |
+| The avatar in `ActorActionLine` | Avatar |
+| `Banner` | Alert |
+| `ToggleRow` | Switch |
+| `SelectRow` | Select |
+| `SectionList` | Scroll Area |
+| Placeholder rows during the first sync | Skeleton |
+| Buttons in the footer and in settings | Button |
+
+# Variants
+
+| Component | Axis | Values |
+|---|---|---|
+| `ActionBadge` | Action | Review requested, replied, changes requested, approved |
+| `ActionBadge` | Look | Pill, or plain text for review requested |
+| `SearchField` | State | Closed (a button), or open (a field) |
+| `StatusLine` | Merge readiness | Ready, blocked, waiting |
+| `PullRequestRow` | Emphasis | Normal, quiet (not counted), or dimmed (team requests, and the result area while a template is rejected) |
+| `PullRequestRow` | Indent | None, or inside a group |
+| `Banner` | Kind | Notice, failure |
+
+# Design tokens
+
+Color, spacing, and type size are defined in three tiers. Components refer to the third tier only. [Visual style](visual-style.md) gives the raw values for spacing, type, and radius, and they are defined once, in the Tailwind theme.
+
+| Tier | Example | Role |
+|---|---|---|
+| 1. Raw value | `blue-500`, `space-2` | The value itself |
+| 2. Meaning | `color-action-approve`, `color-status-blocked`, `color-text-secondary` | What it is used for |
+| 3. Component | `action-badge-approve-bg`, `status-line-blocked-text` | Which part of which component uses it |
+
+The meaning tier defines at least these.
+
+| Subject | Tokens |
+|---|---|
+| Action | Review requested, replied, changes requested, approved |
+| Merge readiness | Ready, blocked, waiting |
+| Surface | Panel background, section heading background, selected row |
+| Text | Primary, secondary, faint |
+| Marks | New-activity dot, selection ring, search highlight |
+
+Light and dark appearance follow the OS setting. The difference is absorbed where raw values map to meanings, so the component tier does not know which appearance is active. The color values come from the reference mock described in [Visual style](visual-style.md).
+
+# Accessibility
+
+These are acceptance criteria.
+
+- Every action can be done with the keyboard alone. [Panel](panel.md) lists the keys.
+- The selected element is recognizable by something other than hue: a filled background with an inner ring.
+- A screen reader reads actor, action, then title. Example: "mika, changes requested, Fix token refresh race, 5 minutes ago".
+- Text has a contrast ratio of at least 4.5:1 against its background.
+- With the OS "reduce motion" setting on, nothing animates.
+- Text size follows the OS setting, and rows wrap at larger sizes with no text cut off.
+
+[^design-session]: User decisions from the design session

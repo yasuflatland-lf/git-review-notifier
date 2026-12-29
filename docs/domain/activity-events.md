@@ -1,0 +1,62 @@
+---
+type: Domain Rule
+title: Activity events
+description: Rules that derive the events behind notifications from the difference between two snapshots.
+tags: [domain, events, diff]
+generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T07:39:33Z" }
+sources:
+  - id: design-session
+    resource: Design session with the user (2026-12-29)
+    title: User decisions from the design session
+---
+
+Event derivation takes the previous snapshot and the current one and returns the events that happened between them. It is implemented as a function with no input or output. [Notifications](../ui/notifications.md) defines how events become notification text.
+
+GitHub does not tell the app what happened. The app fetches state twice and compares. [Sync strategy](../architecture/sync-strategy.md) explains why.
+
+# Kinds of event
+
+| Event | Derived when | Actor | Open target |
+|---|---|---|---|
+| Review requested | The pull request is in "Review" now and was not before | The pull request author | The pull request |
+| Replied | The viewer's pull request has a comment from another human that was absent before | The commenter | That person's oldest new comment |
+| Changes requested | The viewer's pull request has a change-request review that was absent before | The reviewer | That review |
+| Approved | The viewer's pull request has an approving review that was absent before | The reviewer | The pull request |
+| Became mergeable | The pull request was and is in "Approved", and its [Merge readiness](merge-readiness.md) went from blocked or waiting to ready | None | The pull request |
+| Became blocked | The pull request was and is in "Approved", and it has a blocker that was absent before | None | The open target of that blocker |
+
+Several new comments from one person on one pull request make a single "Replied" event that carries the number of comments new in this sync.
+
+An "Approved" event carries the merge readiness at that moment, so the approval notification can add "Ready to merge" or "Checks failed".[^design-session]
+
+# When no event is emitted
+
+| Case | Reason |
+|---|---|
+| The actor is the viewer | The viewer does not need to hear about their own action. |
+| A comment or review comes from a bot the viewer has not switched on | Bot activity is left out by default.[^design-session] A review request on a bot's pull request is still announced, because it adds to the count. |
+| The pull request entered "Team request" | Team requests stay silent.[^design-session] |
+| There is no previous snapshot | Nothing to compare with. See "Absence" below. |
+
+# Telling new from old
+
+Comments and reviews are recognized as new by the identifier GitHub gives them. Comparing timestamps alone drops or repeats items at the edge of a fetch. Each pull request in a snapshot holds the identifiers of the comments and reviews already seen.
+
+# New activity
+
+When a sync derives an event for a pull request, it records the event's time on that pull request in the tracked pull requests aggregate. A row has new activity when that time is later than the time the panel was last closed. The time is saved with the snapshot, so the mark survives a restart, and it is recorded even when the events are folded into an absence summary.
+
+Events in a muted repository are derived like any other, so the row still shows new activity. [Notifications](../ui/notifications.md) drops them before anything is sent.
+
+# Absence
+
+In either of these cases the function returns one absence summary in place of individual events.
+
+- There is no previous snapshot (the first sync).
+- The previous sync was five or more minutes ago (right after launch, wake, or a network recovery).
+
+The absence summary carries the number of events derived outside muted repositories. With zero events it returns nothing. The first sync cannot derive events, so it uses the number of counted pull requests.
+
+Snapshots are saved to disk so that the comparison still works after a restart. [Layers](../architecture/layers.md) lists the port that stores them.
+
+[^design-session]: User decisions from the design session
