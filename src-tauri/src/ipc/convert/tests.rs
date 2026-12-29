@@ -266,7 +266,9 @@ fn template_errors_carry_the_slot_when_applicable() {
         ),
     ] {
         assert_eq!(
-            json!(PatternOutcomeDto::Rejected { error: error.into() }),
+            json!(PatternOutcomeDto::Rejected {
+                error: error.into()
+            }),
             json!({"kind":"rejected","error":expected})
         );
     }
