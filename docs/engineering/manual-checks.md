@@ -1,0 +1,123 @@
+---
+type: Engineering Standard
+title: Manual checks
+description: How to check the app on macOS, Windows, and Linux before each release and record the results.
+tags: [engineering, testing, release, platform]
+status: draft
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T13:53:52Z" }
+sources:
+  - id: issue-37
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/37
+    title: "[37/37] Manual checks on three operating systems"
+---
+
+Before each release, a person runs these checks on macOS, Windows, and Linux. An agent prepares the checklist and pull request and enters only what a person reports. Each result names the OS version the tester used.[^issue-37]
+
+# Preparation
+
+- Install matching bundles from one [Build workflow](ci.md) run (Apple silicon or Intel on macOS, x86_64 on Windows and Linux). For a release, use the Release workflow's draft release bundles or its manual dry run artifacts.
+- Include a Linux Wayland session. Note the desktop, session type, tray extension if any (especially on GNOME), and notification server. Check [Platform constraints](../architecture/platform-constraints.md) when comparing desktops.
+- Have an input method and screen reader ready. Allow notifications and turn off Focus or Do Not Disturb.
+- Use a GitHub account and an unmuted test repository. For [device login](../ui/onboarding.md#login-steps), use a build with an OAuth client ID and device flow enabled. Choose "Log in with GitHub", then "Copy and open browser" and approve the code. Alternatively, choose "Log in with a token" and paste a classic personal access token with the chosen scope.
+- In the test repository, protect the target branch so that merging requires two approving reviews and a passing status check you can fail and rerun (designer's call). Arrange for two other people or accounts to approve your pull requests. Ask one to request your review, comment on your pull requests and request changes. For "Approved, waiting" in check 3, let the check pass and sync after the first approval, before the second. Wait for the first sync before creating events.
+
+# Results
+
+Start with empty cells for each run. Enter the outcome and OS version in each cell. On failure, describe what you saw and which step failed. Keep different Linux sessions distinct. Leave untried cases blank.
+
+| Check | macOS | Windows | Linux |
+|---|---|---|---|
+| The tray icon shows the count, the dot, and `!` | | | |
+| A left click opens the panel at the right place, and it hides on blur | | | |
+| A notification appears for each kind, with its icon | | | |
+| A click on a notification opens its target | | | |
+| Typing with an input method opens the search field | | | |
+| The global shortcut opens the panel (Wayland included on Linux) | | | |
+| Launch at login works | | | |
+| The whole panel can be used with the keyboard and a screen reader | | | |
+| "Reduce motion" stops every animation, and a larger text size cuts nothing off | | | |
+| Light and dark appearance match the reference mock | | | |
+
+# Checks
+
+The linked specifications give the expected behavior. The examples use a required check to control merge readiness (designer's call).
+
+## 1. Tray states
+
+Close the panel and have someone request your review directly on a new pull request. After sync, look for a higher [tray count](../ui/tray-icon.md#states) beside the icon on macOS and Linux or drawn into it on Windows, plus a dot. Open and close the panel to clear the dot. Disconnect and use "Refresh" until [three consecutive fetches fail](../ui/onboarding.md#messages-when-fetching-fails). Expect `!` in place of the count and dot. Reconnect and refresh.
+
+## 2. Panel position and focus
+
+Left-click the [tray icon](../ui/tray-icon.md#form-on-each-os). Look directly below it on macOS and directly above it on Windows. On Linux, record what the left click does, then right-click and choose "Open". Look at the top right of the screen. Click another window and check that the [panel](../ui/panel.md#what-a-click-does) hides.
+
+## 3. Notification kinds and icons
+
+Allow a sync between [events](../domain/activity-events.md). Compare each banner's two lines and image with [Notifications](../ui/notifications.md). On macOS look for the image to the right of the text.
+
+| Kind | How to trigger it | Expected icon |
+|---|---|---|
+| Review requested | Have the author request your review directly. | Blue pull request mark |
+| Replied | Ask for a comment on your pull request. | Blue reply arrow |
+| Changes requested | Ask for a review requesting changes. | Blue pull request mark |
+| Approved | Get separate approvals with the pull request ready, blocked and waiting. Check the readiness text each time. | Green check circle in all three cases |
+| Became blocked | Fail a required check while the pull request stays in "Approved". | Blue pull request mark |
+| Became mergeable | Rerun the check successfully to clear the last blocker while still in "Approved". | Green pull request mark |
+| Absence summary | Quit for at least five minutes, have someone comment, then relaunch. Expect only the summary. | Blue pull request mark |
+
+## 4. Notification targets
+
+Click each [notification body](../ui/notifications.md#what-a-click-opens) before it disappears. Compare the browser destination with the [event target](../domain/activity-events.md#kinds-of-event). Expect the oldest new comment for a reply, the review for changes requested, the [blocker's target](../domain/merge-readiness.md#blockers) for a new blocker, and the pull request for other single events.
+
+Between two syncs, arrange several events on one pull request. Expect the earliest comment or review target, otherwise the pull request. Have one author request your review on several pull requests in one sync. Both that batch and the absence summary should open the panel.
+
+## 5. Input method
+
+With [panel search](../ui/panel.md#search) closed, start composing a title word. Check that the field opens, keeps focus and preserves the first character. Choose a candidate. Expect filtering only after you commit the text. Press Esc to restore the full list.
+
+## 6. Global shortcut
+
+In [Settings under General](../ui/settings.md#general), select "Shortcut to open the panel" and press an unused modifier and key together. Focus another app. Press the shortcut twice to [open and close the panel](../ui/panel.md#keyboard). Repeat under Wayland. Note any message under the field.
+
+## 7. Launch at login
+
+Turn on "Launch at login" in [Settings under General](../ui/settings.md#general). Sign out of the OS and back in. Look for the tray icon without starting the app yourself. Turn the setting off and repeat. Expect no automatic launch.
+
+## 8. Keyboard and screen reader
+
+Enable the screen reader and use only the [panel keys](../ui/panel.md#keyboard). Try both views with Tab and Shift+Tab. Move with Up and Down, collapse and expand sections and groups with Left and Right, and use Enter on rows, actor lines, status lines and any banner button. Hold Command on macOS or Ctrl elsewhere. Try F for search, R for Refresh and comma for Settings. Use Esc to close search, then the panel.
+
+Check that the selection stays visible with a fill and inner ring. Listen for [actor, action, title and time](../ui/components.md#accessibility) in that order on each actor line.
+
+## 9. Motion and text size
+
+Enable the OS "Reduce motion" setting. Open and close search, switch views, expand groups and refresh. Check for [no animation](../ui/components.md#accessibility) throughout. Increase the OS text size and inspect long titles, actor lines and status lines. Expect larger text and wrapping without clipping.
+
+## 10. Appearance
+
+Restore normal text size. Open the [reference mock](../ui/assets/prototype.html) in a browser and select the matching OS. Set both the OS and mock to light, then dark. Compare the panel, selection, badges, search highlights, settings, login and notifications against the [visual style](../ui/visual-style.md#reference-mock).
+
+# Wake and network return
+
+Try each [sync trigger](../architecture/sync-strategy.md#triggers) separately on each OS. Start just after a successful sync with the panel closed. First put the machine to sleep for more than ten seconds, then wake it. In a second trial, disconnect all network routes, wait a few seconds and reconnect. In each trial, have someone comment while the machine is asleep or offline. Return well before the next 60-second sync. Watch for a notification or tray dot without opening the panel or refreshing. Expect an immediate sync. Record both outcomes and OS versions below the table.
+
+# Applying the results
+
+Record OS limitations in [Platform constraints](../architecture/platform-constraints.md). The last column names the row under [Confirm with a prototype first](../product/open-questions.md#confirm-with-a-prototype-first).
+
+| Check | Owning document | Open question row |
+|---|---|---|
+| 1. Tray states | [Tray icon](../ui/tray-icon.md#states) | None |
+| 2. Panel position and focus | [Tray icon](../ui/tray-icon.md#form-on-each-os) | Detecting a left click on the tray icon on Linux |
+| 3. Notification kinds and icons | [Notifications](../ui/notifications.md#icon) | A notification icon that differs by kind (green for approved and mergeable, the reply arrow for a reply), per OS |
+| 4. Notification targets | [Notifications](../ui/notifications.md#what-a-click-opens) | Detecting a click on a notification, per OS |
+| 5. Input method | [Panel](../ui/panel.md#search) | Opening the search field by typing with an input method |
+| 6. Global shortcut | [Settings](../ui/settings.md#general) | Global shortcuts under Wayland |
+| 7. Launch at login | [Settings](../ui/settings.md#general) | None |
+| 8. Keyboard and screen reader | [Panel](../ui/panel.md#keyboard) | None |
+| 9. Motion and text size | [Shared components](../ui/components.md#accessibility) | None |
+| 10. Appearance | [Visual style](../ui/visual-style.md#reference-mock) | None |
+| Wake and network return | [Sync strategy](../architecture/sync-strategy.md#triggers) | Wake and network return |
+
+For each confirmed behavior, state what worked and on which OS versions in the owning document. Where a capability is unavailable, apply the fallback in that row, document it and open a follow-up issue if code must change. Remove each row once all affected platforms have a confirmed result or an applied fallback. Leave code signing, notarization and the product name in Open questions.[^issue-37]
+
+[^issue-37]: Manual checks on three operating systems, issue #37
