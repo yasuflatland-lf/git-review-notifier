@@ -3,7 +3,7 @@ type: UI Spec
 title: Panel
 description: The list that opens from the tray icon, with its two views, row layout, interactions, and states.
 tags: [ui, panel, interaction]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T23:00:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T00:00:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -132,7 +132,9 @@ The count in a "Replied" notification is different: it is the number of comments
 | Refresh | Runs one sync |
 | Settings | Opens the [Settings](settings.md) window |
 
-The panel closes after it opens something in the browser. If the request to open the target fails, the panel stays open (designer's call). The panel also closes on a click outside it and on Esc. Losing window focus clears the search (designer's call).
+The panel closes after it opens something in the browser. If the request fails, the panel stays open (designer's call). The panel also closes on a click outside it and on Esc. Losing window focus clears the search (designer's call).
+
+The panel ignores repeated Enter events and further attempts to open a target while a request is pending. If the viewer reopens the panel, the earlier request cannot close it (designer's call).
 
 # Keyboard
 
@@ -153,13 +155,15 @@ When the panel opens, the search field is closed and the first row is selected. 
 
 The pointer and keys move the same selection. A state update or view switch keeps the selection if the item is still visible. Otherwise the panel selects the first visible pull request row as soon as one is available. Each time the window gains focus, selection starts again on that first row (designer's call).
 
+The focused search input points to the selected item so a screen reader can follow the selection. If the viewer presses a key again before the app responds, the key acts on the last request (designer's call).
+
 The keys work even if a button has focus. On the login screen, only Esc applies to the panel (designer's call).
 
 # States
 
 | State | Display |
 |---|---|
-| No pull request in any section | "Nothing needs you right now" and the time of the last update |
+| No pull request in any section | "Nothing needs you right now" and the time of the last update. The panel shows this message only after the first successful sync (designer's call). |
 | The query matches nothing | "No pull request matches" followed by the query, and a "Close search" button |
 | First sync in progress | Three placeholder rows |
 | Later sync in progress | The list stays. A progress mark appears next to the update time in the footer. |

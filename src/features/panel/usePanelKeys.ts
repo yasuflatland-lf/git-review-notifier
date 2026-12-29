@@ -7,6 +7,7 @@ type Controls = {
   openSearch: (text?: string) => void;
   closeSearch: () => void;
   selection: ReturnType<typeof useSelection>;
+  onFocus: () => void;
   switchView: () => void;
   refresh: () => void;
   settings: () => void;
@@ -47,7 +48,7 @@ export function usePanelKeys(close: () => void, controls?: Controls) {
           selection.move(-1);
           break;
         case "Enter":
-          selection.activate();
+          if (!event.repeat) selection.activate();
           break;
         case "Tab":
           controls.switchView();
@@ -72,6 +73,7 @@ export function usePanelKeys(close: () => void, controls?: Controls) {
   });
 
   const focus = useEffectEvent(() => {
+    controls?.onFocus();
     controls?.selection.reset();
     controls?.input.current?.focus({ preventScroll: true });
   });

@@ -10,15 +10,35 @@ import { formatClockTime, formatUpdate, I18nProvider, useT } from "@/i18n";
 import type { CollapseKeyDto } from "@/ipc/generated/CollapseKeyDto";
 import type { PanelStateDto } from "@/ipc/generated/PanelStateDto";
 import { useIpc } from "@/ipc/IpcProvider";
+import { send } from "./send";
 import { usePanelHeight } from "./usePanelHeight";
 import { usePanelKeys } from "./usePanelKeys";
 import { useSelection } from "./useSelection";
 
 type Props = { renderLogin?: (state: PanelStateDto) => ReactNode };
 
-// Only a panel state can supply a failure banner. Keep the last state on command errors.
-function send(command: Promise<void>) {
-  void command.catch(() => {});
+function WaitingPanel() {
+  const ipc = useIpc();
+  usePanelKeys(() => send(ipc.panelClosed()));
+  return null;
+}
+
+// Only the latest command for each key can hand control back to received state.
+function usePending<T>() {
+  const requests = useRef(new Map<string, { value: T }>());
+  function request(key: string, value: T, command: Promise<void>) {
+    const current = { value };
+    requests.current.set(key, current);
+    send(
+      command.finally(() => {
+        if (requests.current.get(key) === current) requests.current.delete(key);
+      }),
+    );
+  }
+  return {
+    value: (key: string) => requests.current.get(key)?.value,
+    request,
+  };
 }
 
 export function Panel({ renderLogin }: Props) {
@@ -57,7 +77,7 @@ export function Panel({ renderLogin }: Props) {
       data-testid="panel"
       className="panel-surface flex w-panel max-h-panel flex-col overflow-hidden rounded-13 inset-ring-1 inset-ring-panel-border"
     >
-      {state && (
+      {state ? (
         <I18nProvider tag={state.locale}>
           {state.access.kind === "login" ? (
             <LoginSlot state={state} renderLogin={renderLogin} />
@@ -65,6 +85,8 @@ export function Panel({ renderLogin }: Props) {
             <PanelList state={state} now={now} />
           )}
         </I18nProvider>
+      ) : (
+        <WaitingPanel />
       )}
     </div>
   );
@@ -99,6 +121,26 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
   // IPC echoes may lag behind the next keystroke.
   const [query, setQuery] = useState(state.query);
 
+  const pendingView = usePending<PanelStateDto["view"]>();
+  const pendingCollapse = usePending<boolean>();
+  const opening = useRef(false);
+  const session = useRef(0);
+
+  function open(url: string) {
+    if (opening.current) return;
+    opening.current = true;
+    const started = session.current;
+    send(
+      ipc
+        .openTarget(url)
+        .then(() => {
+          if (session.current === started) close();
+        })
+        .finally(() => {
+          opening.current = false;
+        }),
+    );
+  }
   function changeQuery(text: string) {
     setQuery(text);
     send(ipc.setSearchQuery(text));
@@ -108,6 +150,7 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
     changeQuery("");
   }
   function close() {
+    session.current++;
     closeSearch();
     send(ipc.panelClosed());
   }
@@ -118,13 +161,14 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
     send(ipc.openSettings());
   }
   function setView(next: PanelStateDto["view"]) {
-    send(ipc.setView(next));
+    pendingView.request("view", next, ipc.setView(next));
   }
   function login() {
     send(ipc.settingsState().then(({ scope }) => ipc.startLogin(scope)));
   }
-  function toggle(key: CollapseKeyDto) {
-    if (query || state.query) return;
+  function toggle(key: CollapseKeyDto, desired?: boolean) {
+    if (query.trim() || state.query.trim()) return;
+    const id = JSON.stringify(key);
     const section = tree.sections.find((s) => s.key === key.section);
     const collapsed =
       key.kind === "section"
@@ -133,7 +177,9 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
             (entry) =>
               entry.kind === "group" && entry.group.key === key.group && entry.group.collapsed,
           );
-    send(ipc.setCollapsed(key, !collapsed));
+    const current = pendingCollapse.value(id) ?? collapsed;
+    const next = desired ?? !current;
+    if (next !== current) pendingCollapse.request(id, next, ipc.setCollapsed(key, next));
   }
 
   let action: { id: string; label: string; onClick: () => void } | undefined;
@@ -142,7 +188,7 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
   } else if (failure?.kind === "loginExpired" || failure?.kind === "loginRevoked") {
     action = { id: failure.kind, label: t("banner.log_in_again"), onClick: login };
   }
-  const selection = useSelection(tree, action?.id);
+  const selection = useSelection(tree, input, toggle, action?.id);
   usePanelKeys(close, {
     input,
     searchOpen,
@@ -150,7 +196,11 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
     selection,
     refresh,
     settings,
-    switchView: () => setView(view === "forYou" ? "byRepository" : "forYou"),
+    onFocus: () => {
+      session.current++;
+    },
+    switchView: () =>
+      setView((pendingView.value("view") ?? view) === "forYou" ? "byRepository" : "forYou"),
     openSearch(text) {
       if (text) return search.current?.openWith(query + text);
       setSearchOpen(true);
@@ -190,22 +240,23 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
       </>
     );
   } else if (!tree.sections.length) {
-    placeholder =
-      tree.matchCount === 0 && searchOpen ? (
+    if (tree.matchCount === 0 && searchOpen && query.trim() !== "") {
+      placeholder = (
         <EmptyState
           icon="search"
           text={t("panel.search.no_match", { query })}
           button={{ label: t("panel.search.close"), onClick: closeSearch }}
         />
-      ) : (
+      );
+    } else if (tree.matchCount === null && lastSuccess !== null) {
+      placeholder = (
         <EmptyState
           icon="check"
           text={t("panel.empty")}
-          detail={
-            lastSuccess === null ? undefined : formatUpdate(lastSuccess, now, t, failureLocale)
-          }
+          detail={formatUpdate(lastSuccess, now, t, failureLocale)}
         />
       );
+    }
   }
 
   return (
@@ -252,10 +303,8 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
             <p className="p-13 text-center text-11 text-row-secondary-text">{t("panel.limit")}</p>
           )
         }
-        onOpen={(url) => {
-          send(ipc.openTarget(url).then(close));
-        }}
-        onToggle={toggle}
+        onOpen={open}
+        onToggle={selection.toggle}
       />
       <PanelFooter
         lastUpdate={lastSuccess}
