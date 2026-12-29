@@ -43,6 +43,8 @@ fn panel_is_the_only_window() {
     assert_eq!((windows[0].width, windows[0].height), (377.0, 610.0));
     assert!(!windows[0].decorations);
     assert!(!windows[0].resizable);
+    assert!(!windows[0].minimizable);
+    assert!(windows[0].transparent);
     assert!(!windows[0].visible);
     assert!(windows[0].skip_taskbar);
     assert!(windows[0].always_on_top);

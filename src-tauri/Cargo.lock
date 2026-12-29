@@ -1463,6 +1463,8 @@ dependencies = [
  "grn-application",
  "grn-domain",
  "grn-infrastructure",
+ "objc2",
+ "objc2-app-kit",
  "reqwest",
  "serde",
  "serde_json",

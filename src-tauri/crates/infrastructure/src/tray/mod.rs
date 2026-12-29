@@ -6,16 +6,27 @@ pub use appearance::{Os, TrayAppearance, TrayImage, appearance};
 
 use tauri::image::Image;
 
-// Rows 0 through 99, overflow, then the macOS template. Linux shares Windows zero.
+pub const TRAY_ID: &str = "main";
+
+const OVERFLOW: usize = 100;
+const TEMPLATE: usize = 101;
+
+// build.rs writes the rows. Rows 0 through 99 are the counts.
+// Linux uses the Windows zero as its glyph.
 const ICONS: &[[&[u8]; 2]; 102] = include!(concat!(env!("OUT_DIR"), "/icons.rs"));
 
 fn image(icon: &TrayImage) -> tauri::Result<Image<'static>> {
     let bytes = match *icon {
         TrayImage::Glyph { dot } => {
-            ICONS[if cfg!(target_os = "macos") { 101 } else { 0 }][dot as usize]
+            let row = if cfg!(target_os = "macos") {
+                TEMPLATE
+            } else {
+                0
+            };
+            ICONS[row][dot as usize]
         }
         TrayImage::Count { count, dot } => ICONS[count as usize][dot as usize],
-        TrayImage::Overflow { dot } => ICONS[100][dot as usize],
+        TrayImage::Overflow { dot } => ICONS[OVERFLOW][dot as usize],
         TrayImage::CannotFetch => include_bytes!("../../../../icons/tray/!.png"),
     };
     Image::from_bytes(bytes)
@@ -28,7 +39,7 @@ pub fn initial_image() -> tauri::Result<Image<'static>> {
 #[test]
 fn embedded_icons_decode_at_tray_sizes() {
     for (index, [plain, dot]) in ICONS.iter().enumerate() {
-        let size = if index == 101 { 44 } else { 32 };
+        let size = if index == TEMPLATE { 44 } else { 32 };
         assert_ne!(plain, dot);
         for bytes in [plain, dot] {
             let icon = Image::from_bytes(bytes).unwrap();
@@ -37,4 +48,26 @@ fn embedded_icons_decode_at_tray_sizes() {
     }
     let error = image(&TrayImage::CannotFetch).unwrap();
     assert_eq!((error.width(), error.height()), (32, 32));
+}
+
+#[test]
+fn tray_images_match_their_pngs() {
+    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../icons/tray");
+    let glyph = if cfg!(target_os = "macos") {
+        "template"
+    } else {
+        "0"
+    };
+    for dot in [false, true] {
+        let suffix = if dot { "-dot" } else { "" };
+        for (icon, name) in [
+            (TrayImage::Count { count: 5, dot }, "5"),
+            (TrayImage::Overflow { dot }, "99+"),
+            (TrayImage::Glyph { dot }, glyph),
+        ] {
+            let file = format!("{name}{suffix}.png");
+            let expected = Image::from_path(directory.join(&file)).unwrap();
+            assert_eq!(image(&icon).unwrap().rgba(), expected.rgba(), "{file}");
+        }
+    }
 }

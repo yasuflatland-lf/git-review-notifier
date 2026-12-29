@@ -3,7 +3,7 @@ type: Reference
 title: Platform constraints
 description: What Tauri and each OS can and cannot do, as confirmed in official documentation.
 tags: [architecture, tauri, platform, linux, windows, macos]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:39:40Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T16:00:32Z" }
 sources:
   - id: tauri-tray
     resource: https://v2.tauri.app/learn/system-tray/
@@ -23,6 +23,9 @@ sources:
   - id: notification-test
     resource: https://github.com/yasuflatland-lf/git-review-notifier/pull/60
     title: Notification test on macOS 27.2.1 while implementing issue 21
+  - id: wry-wkwebview
+    resource: https://github.com/tauri-apps/wry/blob/wry-v0.58.2/src/wkwebview/mod.rs
+    title: wry 0.58.2, WKWebView source
   - id: tauri-positioner
     resource: https://v2.tauri.app/plugin/positioner/
     title: Tauri v2, Positioner plugin
@@ -62,9 +65,11 @@ This table is the basis for the per-OS forms in [Tray icon](../ui/tray-icon.md).
 
 A Linux build needs tray libraries. Tauri's sample workflow installs `libwebkit2gtk-4.1-dev`, `libappindicator3-dev`, `librsvg2-dev`, `patchelf`, and `xdg-utils`.[^tauri-github-pipeline]
 
-# Panel position
+# Panel window
 
-Tauri's positioner plugin can place a window relative to the tray icon. To use this, enable the plugin's `tray-icon` feature and forward tray icon events to the plugin.[^tauri-positioner] Linux provides neither the events nor the position, so the panel uses a screen-relative position there, such as the top right.
+Windows uses Tauri's positioner plugin to place the panel above the tray icon.[^tauri-positioner] On macOS, the app converts the icon and display bounds to points to position the panel below the icon. On Linux, the panel opens at the top right of the work area because the tray provides no icon position.[^tauri-tray-api]
+
+The panel window is transparent so the panel can have rounded corners. On macOS, the webview library wry enables transparency through a private webview API, the `drawsBackground` key.[^wry-wkwebview] As a result, the app cannot be distributed through the Mac App Store (designer's call). The panel surface stays solid until background blur is added (designer's call).
 
 # Notifications
 
@@ -118,6 +123,7 @@ The permission for opening URLs is limited to https URLs on the account's host.
 [^notify-rust]: notify-rust crate
 [^notify-rust-source]: notify-rust 4.19.1 source code
 [^notification-test]: Notification test on macOS 27.2.1 while implementing issue 21
+[^wry-wkwebview]: wry 0.58.2, WKWebView source
 [^tauri-positioner]: Tauri v2, Positioner plugin
 [^tauri-global-shortcut]: Tauri v2, Global Shortcut plugin
 [^tauri-autostart]: Tauri v2, Autostart plugin
