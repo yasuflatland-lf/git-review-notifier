@@ -128,7 +128,7 @@ pub fn batch(
 
     let mut requests = BTreeMap::new();
     for (index, event) in visible.iter().enumerate() {
-        if let (EventKind::ReviewRequested, Some(actor)) = (event.kind(), event.actor()) {
+        if let Some(actor) = requester(event) {
             let (_, _, refs) = requests
                 .entry(actor.login())
                 .or_insert_with(|| (index, actor, BTreeSet::new()));
@@ -155,7 +155,7 @@ pub fn batch(
 
     let mut by_pr = BTreeMap::new();
     for (index, event) in visible.into_iter().enumerate() {
-        if let (EventKind::ReviewRequested, Some(actor)) = (event.kind(), event.actor())
+        if let Some(actor) = requester(event)
             && requests.contains_key(actor.login())
         {
             continue;
@@ -173,6 +173,13 @@ pub fn batch(
         .into_iter()
         .map(|(_, notification)| notification)
         .collect()
+}
+
+fn requester(event: &ActivityEvent) -> Option<&Actor> {
+    match event.kind() {
+        EventKind::ReviewRequested => event.actor(),
+        _ => None,
+    }
 }
 
 fn request_scope(
@@ -214,37 +221,7 @@ fn pull_request_notification(events: &[&ActivityEvent]) -> Notification {
             )
     };
 
-    if let Some((content, icon)) = activity_content(events) {
-        return Notification::new(content, icon, NotificationTarget::Open(target));
-    }
-
-    let reference = first.reference().clone();
-    let title = first.title().to_owned();
-    let (content, icon) = if let Some(blocker) = events
-        .iter()
-        .filter_map(|event| match event.kind() {
-            EventKind::BecameBlocked(blocker) => Some(blocker),
-            _ => None,
-        })
-        .min_by_key(|blocker| match blocker {
-            Blocker::Conflict => 0,
-            Blocker::FailedChecks(_) => 1,
-            Blocker::BehindBase => 2,
-        }) {
-        (
-            NotificationContent::BecameBlocked {
-                reference,
-                title,
-                blocker: blocker.clone(),
-            },
-            NotificationIcon::PullRequest,
-        )
-    } else {
-        (
-            NotificationContent::BecameMergeable { reference, title },
-            NotificationIcon::Mergeable,
-        )
-    };
+    let (content, icon) = activity_content(events).unwrap_or_else(|| state_content(events));
     Notification::new(content, icon, NotificationTarget::Open(target))
 }
 
@@ -323,6 +300,38 @@ fn activity_content(events: &[&ActivityEvent]) -> Option<(NotificationContent, N
         detail: first.detail,
     };
     Some((content, first.icon))
+}
+
+fn state_content(events: &[&ActivityEvent]) -> (NotificationContent, NotificationIcon) {
+    let first = events[0];
+    let reference = first.reference().clone();
+    let title = first.title().to_owned();
+    let blocker = events
+        .iter()
+        .filter_map(|event| match event.kind() {
+            EventKind::BecameBlocked(blocker) => Some(blocker),
+            _ => None,
+        })
+        .min_by_key(|blocker| match blocker {
+            Blocker::Conflict => 0,
+            Blocker::FailedChecks(_) => 1,
+            Blocker::BehindBase => 2,
+        });
+    if let Some(blocker) = blocker {
+        (
+            NotificationContent::BecameBlocked {
+                reference,
+                title,
+                blocker: blocker.clone(),
+            },
+            NotificationIcon::PullRequest,
+        )
+    } else {
+        (
+            NotificationContent::BecameMergeable { reference, title },
+            NotificationIcon::Mergeable,
+        )
+    }
 }
 
 fn pull_request_page(pr: &PullRequestRef) -> OpenTarget {
