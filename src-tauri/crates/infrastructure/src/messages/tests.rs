@@ -55,7 +55,7 @@ fn check_catalog(reference: &Value, catalog: &Value) -> Result<(), String> {
 #[test]
 fn catalogs_have_matching_keys_and_placeholders() {
     let messages = Messages::load();
-    let english = messages.catalogs.iter().find(|c| c.tag == "en").unwrap();
+    let english = messages.catalog("en").unwrap();
     for catalog in &messages.catalogs {
         check_catalog(&english.messages, &catalog.messages)
             .unwrap_or_else(|error| panic!("{}: {error}", catalog.tag));
@@ -111,7 +111,7 @@ fn selects_plural_forms_and_substitutes_once() {
     let messages = Messages::load();
     let en = Locale::new("en", &messages.shipped()).unwrap();
     let ja = Locale::new("ja", &messages.shipped()).unwrap();
-    let japanese = messages.catalogs.iter().find(|c| c.tag == "ja").unwrap();
+    let japanese = messages.catalog("ja").unwrap();
     let tooltip = "tray.tooltip";
     assert_eq!(
         messages.text(&ja, tooltip, &[("count", Number(1))]),
