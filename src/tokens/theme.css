@@ -12,6 +12,7 @@
   --spacing-34: 34px;
   --spacing-55: 55px;
   --spacing-89: 89px;
+  --blur-21: var(--spacing-21);
   --text-11: 0.6875rem;
   --text-11--line-height: 1.125rem;
   --text-13: 0.8125rem;
@@ -37,6 +38,8 @@
   --ease-out: ease-out;
   --transition-duration-fast: 89ms;
   --transition-duration-medium: 144ms;
+  --width-panel: 377px;
+  --max-height-panel: 610px;
   --animate-search: search-grow var(--transition-duration-medium) ease-out;
   --animate-spin: spin 1s linear infinite;
   --default-transition-duration: var(--transition-duration-fast);
@@ -142,7 +145,6 @@
   --action-changes-requested-ring: var(--raw-yellow-500);
   --status-ready-fill: color-mix(in srgb, var(--status-ready) 12%, transparent);
   --status-blocked-fill: color-mix(in srgb, var(--status-blocked) 12%, transparent);
-  --slot: color-mix(in srgb, var(--action-review-requested) 16%, transparent);
   --search-highlight: color-mix(in srgb, var(--highlight) 34%, transparent);
   --slot-fill: color-mix(in srgb, var(--action-review-requested) 16%, transparent);
   --match-fill: color-mix(in srgb, var(--highlight) 24%, transparent);
@@ -204,7 +206,6 @@
     );
     --status-ready-fill: color-mix(in srgb, var(--status-ready) 12%, transparent);
     --status-blocked-fill: color-mix(in srgb, var(--status-blocked) 12%, transparent);
-    --slot: color-mix(in srgb, var(--action-review-requested) 16%, transparent);
     --search-highlight: color-mix(in srgb, var(--highlight) 34%, transparent);
     --slot-fill: color-mix(in srgb, var(--action-review-requested) 16%, transparent);
     --match-fill: color-mix(in srgb, var(--highlight) 24%, transparent);
@@ -230,7 +231,7 @@
   --color-row-secondary-text: var(--text-secondary);
   --color-row-faint-text: var(--text-faint);
   --color-new-dot-bg: var(--new-activity);
-  --color-pattern-slot-bg: var(--slot);
+  --color-pattern-slot-bg: var(--slot-fill);
   --color-search-highlight-bg: var(--search-highlight);
   --color-search-selected-highlight-bg: var(--selection-ring);
   --color-action-badge-review-requested-text: var(--action-review-requested);
@@ -284,6 +285,7 @@
   --color-tabs-active-bg: var(--control-active);
   --color-tabs-active-text: var(--foreground);
   --color-avatar-bg: var(--muted);
+  --color-avatar-selected-bg: color-mix(in srgb, var(--on-selected) 12%, var(--selected));
   --color-avatar-text: var(--foreground);
   --color-avatar-ring: var(--background);
   --color-alert-bg: var(--muted);
@@ -319,6 +321,17 @@
   --shadow-switch-thumb: var(--thumb-shadow);
 }
 
+@utility panel-surface {
+  background: var(--background);
+  @supports (backdrop-filter: blur(1px)) {
+    background: var(--surface);
+    backdrop-filter: blur(var(--spacing-34)) saturate(1.6);
+  }
+  & [data-slot="scroll-area-viewport"] {
+    scroll-padding-top: calc(var(--text-11--line-height) + var(--spacing-5) + 3 * var(--spacing-3));
+  }
+}
+
 @keyframes search-grow {
   from {
     clip-path: inset(0 0 0 calc(100% - var(--spacing-34)) round var(--radius-8));
@@ -334,6 +347,24 @@
   to {
     transform: rotate(360deg);
   }
+}
+
+@utility min-w-0 {
+  min-width: 0;
+}
+
+@utility min-h-0 {
+  min-height: 0;
+}
+
+@utility top-0 {
+  top: 0;
+}
+
+@utility row-target {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-8);
 }
 
 @utility size-badge-icon {

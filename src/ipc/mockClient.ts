@@ -117,6 +117,10 @@ export class MockClient implements IpcClient {
   }
 
   async setCollapsed(key: CollapseKeyDto, collapsed: boolean) {
+    if (this.panel.query !== "") {
+      this.emitPanel();
+      return;
+    }
     const choice = this.collapseChoices.find(
       ({ key: saved }) =>
         sameSection(saved.section, key.section) &&
@@ -126,7 +130,7 @@ export class MockClient implements IpcClient {
     );
     if (choice) choice.collapsed = collapsed;
     else this.collapseChoices.push({ key: structuredClone(key), collapsed });
-    if (this.panel.query === "") this.applyCollapse(key, collapsed);
+    this.applyCollapse(key, collapsed);
     this.emitPanel();
   }
 

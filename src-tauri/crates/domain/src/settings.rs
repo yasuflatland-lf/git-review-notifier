@@ -2,7 +2,7 @@ use crate::{
     display::SectionKey,
     error::ValueError,
     grouping::{GroupKey, PatternRule},
-    identity::{Account, Host, Login, RepositoryName},
+    identity::{Account, Host, Login, PullRequestRef, RepositoryName},
     language::LanguagePreference,
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -78,6 +78,11 @@ impl MutedRepositories {
         Ok(Self { repositories })
     }
 
+    pub fn contains(&self, reference: &PullRequestRef) -> bool {
+        self.repositories
+            .contains(&(reference.host().clone(), reference.repository().clone()))
+    }
+
     pub fn repositories(&self) -> &BTreeSet<(Host, RepositoryName)> {
         &self.repositories
     }
@@ -151,6 +156,10 @@ impl Settings {
             launch_at_login: true,
             shortcut: None,
         }
+    }
+
+    pub fn set_patterns(&mut self, patterns: Vec<PatternRule>) {
+        self.patterns = patterns;
     }
 
     pub fn add_pattern(&mut self, rule: PatternRule) {

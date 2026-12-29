@@ -258,20 +258,24 @@ it("saves disabled rules without validating their sources", async () => {
 
 const review = { kind: "section", section: { kind: "category", category: "review" } } as const;
 
-it("saves collapse changes during search without folding results", async () => {
-  const client = new MockClient(now);
+it("publishes search results without changing saved section or group choices", async () => {
+  const { client, panels } = observe();
   const group = { kind: "group", section: review.section, group: "PLA-482" } as const;
   await client.setCollapsed(group, true);
   await client.setSearchQuery("retry");
+  const results = await client.panelState();
+  panels.length = 0;
   await client.setCollapsed(review, true);
+  expect(panels.shift()).toEqual(results);
   await client.setCollapsed(group, false);
+  expect(panels.shift()).toEqual(results);
   const result = (await client.panelState()).tree.sections[0];
   expect(result.collapsed).toBe(false);
   expect(result.entries[0]).toMatchObject({ group: { collapsed: false } });
   await client.setSearchQuery("");
   const restored = (await client.panelState()).tree.sections[1];
-  expect(restored.collapsed).toBe(true);
-  expect(restored.entries[0]).toMatchObject({ group: { collapsed: false } });
+  expect(restored.collapsed).toBe(false);
+  expect(restored.entries[0]).toMatchObject({ group: { collapsed: true } });
   await client.setSearchQuery("retry");
   expect((await client.panelState()).tree.sections[0].collapsed).toBe(false);
 });
