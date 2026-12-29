@@ -5,6 +5,7 @@ pub mod browser;
 pub mod clock;
 pub mod login_item;
 pub mod messages;
+pub mod notifier;
 pub mod panel_shortcut;
 pub mod system_languages;
 pub mod tray;

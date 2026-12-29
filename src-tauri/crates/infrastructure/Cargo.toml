@@ -6,6 +6,7 @@ publish.workspace = true
 
 [dependencies]
 async-trait.workspace = true
+notify-rust.workspace = true
 tauri = { workspace = true, features = ["tray-icon", "image-png"] }
 grn-domain.workspace = true
 grn-application.workspace = true
