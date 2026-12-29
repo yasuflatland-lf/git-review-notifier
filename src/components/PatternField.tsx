@@ -51,10 +51,12 @@ export function PatternField({ ref, source, slots, errorKey, onChange }: Props) 
             source,
             slots.map((slot) => slot.range),
           )}
+          <span className="inline-block w-2" />
         </div>
         <Input
           ref={ref}
           spellCheck={false}
+          autoComplete="off"
           aria-label={t("settings.grouping.selected")}
           aria-invalid={errorKey !== null}
           aria-describedby={errorKey ? error : undefined}

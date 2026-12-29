@@ -15,6 +15,8 @@ test("groups show labels, tinted title ranges and an unmatched count", () => {
         {
           key: "internal",
           label: "OPS",
+          count: 2,
+          repository: null,
           members: [
             {
               pullRequest: {
@@ -28,6 +30,7 @@ test("groups show labels, tinted title ranges and an unmatched count", () => {
               newActivity: false,
               muted: false,
               url: "https://github.com/org/repo/pull/1",
+              viewerAuthored: false,
               sequence: null,
               actorLines: [],
               statusLine: null,
@@ -44,6 +47,7 @@ test("groups show labels, tinted title ranges and an unmatched count", () => {
   const match = screen.getByText("OPS-1");
   expect(match.classList.contains("bg-search-highlight-bg")).toBe(true);
   expect(match.parentElement?.textContent).toBe("OPS-1 Fix tests");
+  expect(match.parentElement?.classList.contains("wrap-anywhere")).toBe(true);
   screen.getByText("#1");
   fireEvent.click(match);
   expect(onOpen).toHaveBeenCalledWith("https://github.com/org/repo/pull/1");

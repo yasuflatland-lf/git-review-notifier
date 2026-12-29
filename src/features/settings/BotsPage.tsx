@@ -18,6 +18,7 @@ export function BotsPage({ state }: PageProps) {
               key={login}
               icon={<Bot />}
               name={login}
+              switchLabel={t("settings.bots.switch")}
               value={trusted}
               onChange={(value) => client.setBotTrusted(login, value)}
             />

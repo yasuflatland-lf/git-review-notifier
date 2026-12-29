@@ -8,9 +8,16 @@ afterEach(() => {
 });
 test("a new callback keeps the original deadline and a new key starts again", () => {
   vi.useFakeTimers();
+  const onUndo = vi.fn();
   const onExpire = vi.fn();
   const toast = (key: number) => (
-    <UndoToast onExpire={onExpire} key={key} text="Deleted" duration={5000} onUndo={vi.fn()} />
+    <UndoToast
+      onExpire={onExpire}
+      key={key}
+      text="Deleted"
+      duration={5000}
+      onUndo={() => onUndo()}
+    />
   );
   const { rerender } = render(toast(1));
   act(() => {
@@ -23,6 +30,7 @@ test("a new callback keeps the original deadline and a new key starts again", ()
     vi.advanceTimersByTime(1);
   });
   expect(screen.queryByRole("status")).toBeNull();
+  expect(onUndo).not.toHaveBeenCalled();
   expect(onExpire).toHaveBeenCalledWith(true);
   rerender(toast(2));
   screen.getByRole("status");

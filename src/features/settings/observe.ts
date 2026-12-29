@@ -8,9 +8,11 @@ export function observe<T>(
     acceptInitial = false;
     update(state);
   });
-  read().then((state) => {
-    if (acceptInitial) update(state);
-  });
+  read()
+    .then((state) => {
+      if (acceptInitial) update(state);
+    })
+    .catch((error) => console.error(error));
   return () => {
     acceptInitial = false;
     unsubscribe();
