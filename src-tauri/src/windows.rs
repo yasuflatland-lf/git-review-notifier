@@ -1,4 +1,8 @@
-use crate::{ipc::dto::SettingsPageDto, shell::ShellActions, tray::PanelClick};
+use crate::{
+    ipc::dto::SettingsPageDto,
+    shell::ShellActions,
+    tray::{PanelClick, TRAY_ID},
+};
 use std::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
@@ -20,6 +24,39 @@ fn panel<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWindow<R>> {
         .ok_or(tauri::Error::WindowNotFound)
 }
 
+fn is_panel_open<R: Runtime>(app: &AppHandle<R>) -> bool {
+    app.state::<PanelOpen>().0.load(Ordering::SeqCst)
+}
+
+// Seed the plugin even if a shortcut opens the panel before the first tray event.
+fn seed_tray_position<R: Runtime>(app: &AppHandle<R>) {
+    let Some(icon) = app.tray_by_id(TRAY_ID) else {
+        return;
+    };
+    let mut rect = match icon.rect() {
+        Ok(Some(rect)) => rect,
+        Ok(None) => return,
+        Err(error) => {
+            eprintln!("Could not read tray position: {error}");
+            return;
+        }
+    };
+    let mut position = rect.position.to_physical::<f64>(1.0);
+    // TrayBottomCenter uses the top edge. Tao sets the frame there verbatim.
+    if cfg!(target_os = "macos") {
+        position.y += rect.size.to_physical::<f64>(1.0).height;
+        rect.position = position.into();
+    }
+    tauri_plugin_positioner::on_tray_event(
+        app,
+        &tauri::tray::TrayIconEvent::Move {
+            id: icon.id().clone(),
+            position,
+            rect,
+        },
+    );
+}
+
 fn position<R: Runtime>(window: &WebviewWindow<R>) {
     let target = if cfg!(target_os = "macos") {
         Position::TrayBottomCenter
@@ -29,30 +66,7 @@ fn position<R: Runtime>(window: &WebviewWindow<R>) {
         Position::TopRight
     };
     if !cfg!(target_os = "linux") {
-        // Seed the plugin even if a shortcut opens the panel before the first tray event.
-        let app = window.app_handle();
-        if let Some(icon) = app.tray_by_id("main") {
-            match icon.rect() {
-                Ok(Some(mut rect)) => {
-                    let mut position = rect.position.to_physical::<f64>(1.0);
-                    // TrayBottomCenter uses the top edge. Tao sets the frame there verbatim.
-                    if cfg!(target_os = "macos") {
-                        position.y += rect.size.to_physical::<f64>(1.0).height;
-                        rect.position = position.into();
-                    }
-                    tauri_plugin_positioner::on_tray_event(
-                        app,
-                        &tauri::tray::TrayIconEvent::Move {
-                            id: icon.id().clone(),
-                            position,
-                            rect,
-                        },
-                    );
-                }
-                Ok(None) => (),
-                Err(error) => eprintln!("Could not read tray position: {error}"),
-            }
-        }
+        seed_tray_position(window.app_handle());
     }
     if let Err(error) = window.move_window_constrained(target) {
         eprintln!("Could not position panel: {error}");
@@ -88,7 +102,7 @@ pub fn hide_panel<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
 }
 
 pub fn toggle_panel<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
-    if app.state::<PanelOpen>().0.load(Ordering::SeqCst) {
+    if is_panel_open(app) {
         hide_panel(app)
     } else {
         show_panel(app)
@@ -102,7 +116,7 @@ pub fn on_event<R: Runtime>(window: &tauri::Window<R>, event: &WindowEvent) {
     let app = window.app_handle();
     match event {
         WindowEvent::CloseRequested { api, .. } => api.prevent_close(),
-        WindowEvent::Focused(false) if app.state::<PanelOpen>().0.load(Ordering::SeqCst) => {
+        WindowEvent::Focused(false) if is_panel_open(app) => {
             app.state::<PanelClick>().blurred();
         }
         _ => return,
@@ -126,7 +140,7 @@ fn panel_height(height: f64) -> tauri::Result<f64> {
 pub fn resize_panel<R: Runtime>(app: &AppHandle<R>, height: f64) -> tauri::Result<()> {
     let window = panel(app)?;
     window.set_size(LogicalSize::new(377.0, panel_height(height)?))?;
-    if app.state::<PanelOpen>().0.load(Ordering::SeqCst) {
+    if is_panel_open(app) {
         position(&window);
     }
     Ok(())

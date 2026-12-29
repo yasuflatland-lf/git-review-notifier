@@ -3,6 +3,7 @@ use crate::{
     windows::{self, SettingsTitle},
 };
 use grn_domain::language::Locale;
+pub use grn_infrastructure::tray::TRAY_ID;
 use grn_infrastructure::{messages::Messages, tray::initial_image};
 use std::{
     sync::{Arc, Mutex},
@@ -26,6 +27,10 @@ struct Click {
 impl PanelClick {
     pub fn blurred(&self) {
         self.0.lock().unwrap().blur = Some(Instant::now());
+    }
+
+    fn should_toggle(&self, button: MouseButtonState) -> bool {
+        self.0.lock().unwrap().should_toggle(button, Instant::now())
     }
 }
 
@@ -65,7 +70,7 @@ pub async fn locale_changed(
     locale: &Locale,
 ) -> tauri::Result<()> {
     let icon = app
-        .tray_by_id("main")
+        .tray_by_id(TRAY_ID)
         .ok_or_else(|| std::io::Error::other("Missing main tray icon"))?;
     icon.set_menu(Some(menu(app, messages, locale)?))?;
     let state = app.state::<SettingsTitle>();
@@ -104,7 +109,7 @@ pub fn install(app: &AppHandle, messages: &Messages, locale: &Locale) -> tauri::
         messages.text(locale, "settings.title", &[]).into(),
     ));
     app.manage(PanelClick::default());
-    TrayIconBuilder::with_id("main")
+    TrayIconBuilder::with_id(TRAY_ID)
         .icon_templated(initial_image()?)
         .menu(&menu(app, messages, locale)?)
         .show_menu_on_left_click(false)
@@ -118,12 +123,7 @@ pub fn install(app: &AppHandle, messages: &Messages, locale: &Locale) -> tauri::
                 ..
             } = event
             {
-                let toggle = app
-                    .state::<PanelClick>()
-                    .0
-                    .lock()
-                    .unwrap()
-                    .should_toggle(button_state, Instant::now());
+                let toggle = app.state::<PanelClick>().should_toggle(button_state);
                 if toggle && let Err(error) = windows::toggle_panel(app) {
                     eprintln!("Could not toggle panel: {error}");
                 }
