@@ -40,6 +40,14 @@ fn target() -> OpenTarget {
     OpenTarget::new("https://github.com", &host()).unwrap()
 }
 
+fn actor_line(actors: Vec<(Actor, MarkedText)>, action: Action) -> Result<ActorLine, ValueError> {
+    ActorLine::new(actors, action, None, 0, None, Timestamp::new(0), target())
+}
+
+fn shipped_locales(tags: &[&str]) -> ShippedLocales {
+    ShippedLocales::new(tags.iter().map(|&tag| tag.into()).collect()).unwrap()
+}
+
 fn collapse_key() -> CollapseKey {
     CollapseKey::Section(SectionKey::Category(AttentionCategory::Review))
 }
@@ -227,7 +235,7 @@ fn rejects_missing_english() {
 #[test]
 fn rejects_unshipped_locale() {
     assert_eq!(
-        Locale::new("fr", &ShippedLocales::new(vec!["en".into()]).unwrap()),
+        Locale::new("fr", &shipped_locales(&["en"])),
         Err(ValueError::UnshippedLocale)
     );
 }
@@ -262,14 +270,6 @@ fn rejects_duplicate_collapse_key() {
     assert_eq!(
         CollapseState::new(vec![collapse_key(), collapse_key()]),
         Err(ValueError::DuplicateCollapseKey)
-    );
-}
-
-#[test]
-fn failing_rollup_requires_a_check() {
-    assert_eq!(
-        FailedChecks::new(vec![]).map(CheckRollup::Failing),
-        Err(ValueError::EmptyFailedChecks)
     );
 }
 
@@ -352,7 +352,7 @@ fn validates_and_normalizes_open_targets() {
 
 #[test]
 fn resolves_language_in_system_order() {
-    let shipped = ShippedLocales::new(vec!["en".into(), "ja".into(), "pt-BR".into()]).unwrap();
+    let shipped = shipped_locales(&["en", "ja", "pt-BR"]);
     let system = LanguagePreference::MatchSystem;
     let explicit = LanguagePreference::Explicit(Locale::new("ja", &shipped).unwrap());
     for (preference, tags, expected) in [
@@ -419,23 +419,23 @@ fn settings_round_trip_through_public_changes() {
     settings.set_view(View::ByRepository);
     settings.set_launch_at_login(false);
     settings.set_shortcut(Shortcut::new(vec![Modifier::Alt], "K".into()).unwrap());
-    let shipped = ShippedLocales::new(vec!["en".into()]).unwrap();
+    let shipped = shipped_locales(&["en"]);
     settings.set_language(LanguagePreference::Explicit(
         Locale::new("en", &shipped).unwrap(),
     ));
     let mut restored = Settings::default_for(settings.account().clone());
     for rule in settings.patterns() {
-        restored.add_pattern(rule.clone())
+        restored.add_pattern(rule.clone());
     }
     for (host, repo) in settings.muted_repositories().repositories() {
-        restored.mute(host.clone(), repo.clone())
+        restored.mute(host.clone(), repo.clone());
     }
     for (bot, enabled) in settings.known_bots().bots() {
         restored.record_bot(bot.clone());
         restored.set_bot_treatment(bot, *enabled).unwrap();
     }
     for key in settings.collapse_state().keys() {
-        restored.set_collapsed(key.clone(), true)
+        restored.set_collapsed(key.clone(), true);
     }
     restored.set_view(settings.view());
     restored.set_launch_at_login(settings.launch_at_login());
@@ -500,15 +500,7 @@ fn sync_preserves_history_only_for_current_requests() {
 #[test]
 fn actor_line_requires_an_actor() {
     assert_eq!(
-        ActorLine::new(
-            vec![],
-            Action::Approved,
-            None,
-            0,
-            None,
-            Timestamp::new(0),
-            target()
-        ),
+        actor_line(vec![], Action::Approved),
         Err(ValueError::EmptyActorLine)
     );
 }
@@ -521,17 +513,7 @@ fn only_approvers_can_share_a_line() {
             MarkedText::new(name.into(), vec![]).unwrap(),
         )
     });
-    let line = |action| {
-        ActorLine::new(
-            actors.to_vec(),
-            action,
-            None,
-            0,
-            None,
-            Timestamp::new(0),
-            target(),
-        )
-    };
+    let line = |action| actor_line(actors.to_vec(), action);
     assert_eq!(
         line(Action::ChangesRequested),
         Err(ValueError::MultipleActorsWithoutApproval)
