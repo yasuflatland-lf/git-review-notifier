@@ -1,0 +1,15 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["group:monorepos"],
+  "dependencyDashboard": { "enabled": true },
+  "minimumReleaseAge": "3 days",
+  "internalChecksFilter": "strict",
+  "cargo": { "minimumReleaseAgePackageManagerSync": true },
+  "packageRules": [
+    {
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    }
+  ],
+  "vulnerabilityAlerts": { "enabled": false }
+}

@@ -3,7 +3,7 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:20:47Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T18:32:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -132,7 +132,7 @@ Two things have an identity and change over time.
 
 | Aggregate | Identity | Holds | Changed by |
 |---|---|---|---|
-| Tracked pull requests | `Account` | The latest `Snapshot`, the time the panel was last closed, and for each pull request its last evaluated `MergeReadiness` and the time of its latest activity event | A sync, closing the panel |
+| Tracked pull requests | `Account` | The latest `Snapshot`, the time the panel was last closed, and for each pull request its last evaluated `MergeReadiness` and the time of the latest sync that detected activity on it | A sync, closing the panel |
 | Settings | `Account` | The ordered list of `PatternRule`, the `MutedRepositories`, `KnownBots`, `LanguagePreference`, `View`, `CollapseState`, launch at login and a `Shortcut` when set | The settings screen, the panel and sync |
 
 The tracked pull requests aggregate records a sync only when the snapshot's `Viewer` matches the aggregate's `Account`. Otherwise, the aggregate stays unchanged (designer's call).
@@ -164,12 +164,12 @@ These functions take value objects and return value objects. A function that nee
 |---|---|---|---|
 | Classify | `PullRequestSnapshot`, `Viewer`, `KnownBots`, `MutedRepositories`, the pull request's `MergeReadiness` | `Attention`, or nothing | [Attention rules](attention.md) |
 | Evaluate merge readiness | `PullRequestSnapshot`, the previous `MergeReadiness` | `MergeReadiness` | [Merge readiness](merge-readiness.md) |
-| Derive events | For the previous and current sync, each `PullRequestSnapshot` with its `Attention` when classified and its `MergeReadiness`. Also the previous fetch time, `Viewer`, `KnownBots`, `MutedRepositories` and current time | The `ActivityEvent` list, an `AbsenceSummary` when the sync is an absence and the count is positive, and the latest event time of each pull request that had an event, muted repositories included. The list is empty during an absence. | [Activity events](activity-events.md) |
-| Batch notifications | A list of `ActivityEvent`, the `AbsenceSummary` when present, `MutedRepositories`, each pull request's `GroupKey` when it has one, and the open target of each pull request's oldest unanswered comment when it has one | A list of `Notification` | [Notifications](../ui/notifications.md) |
+| Derive events | For the previous and current sync, each `PullRequestSnapshot` with its `Attention` when classified and its `MergeReadiness`. Also the previous fetch time, `Viewer`, `KnownBots`, `MutedRepositories` and current time | The `ActivityEvent` list, an `AbsenceSummary` when the sync is an absence and the count is positive, and the current sync time for each pull request that had an event, muted repositories included. The list is empty during an absence. | [Activity events](activity-events.md) |
+| Batch notifications | A list of `ActivityEvent`, the `AbsenceSummary` when present, `MutedRepositories`, and each pull request's `GroupKey` when it has one | A list of `Notification` | [Notifications](../ui/notifications.md) |
 | Resolve language | `LanguagePreference`, OS language tags in order, `ShippedLocales` | A `Locale` | [Languages](../ui/languages.md) |
 | Match repository | `RepositoryName`, `SearchQuery` | Matched ranges, or nothing | [Settings](../ui/settings.md) |
-| Match | A classified pull request, a `SearchQuery` | Whether it matches, and the matched ranges in its title, reference, and actor names | [Panel](../ui/panel.md) |
-| Group and order | Classified pull requests, each with its `PullRequestSnapshot` and `MergeReadiness`, `Viewer`, `KnownBots`, the list of `PatternRule`, `MutedRepositories`, `View`, `CollapseState`, `SearchQuery`, each pull request's latest event time, the time the panel was last closed | A `DisplayTree` of sections, groups, and rows, with the new-activity flag set on each row and the matched ranges marked. Group and order applies Match and keeps only the pull requests that match the query. | [Grouping](grouping.md) |
+| Match | A pull request's searchable fields (title, repository name, number, actor names) and a `SearchQuery` | Matched ranges in each field, or nothing | [Panel](../ui/panel.md) |
+| Group and order | Classified pull requests, each with its `PullRequestSnapshot` and `MergeReadiness`, `Viewer`, `KnownBots`, the list of `PatternRule`, `MutedRepositories`, `View`, `CollapseState`, `SearchQuery`, the time of the last sync that derived an event for each pull request, the time the panel was last closed | A `DisplayTree` of sections, groups, and rows, with the new-activity flag set on each row and the matched ranges marked. Group and order applies Match and keeps only the pull requests that match the query. | [Grouping](grouping.md) |
 | Count | Classified pull requests | `BadgeCount` | [Attention rules](attention.md) |
 
 [^design-session]: User decisions from the design session
