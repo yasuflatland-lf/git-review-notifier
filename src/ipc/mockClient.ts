@@ -20,6 +20,7 @@ import type { ViewDto } from "./generated/ViewDto";
 function sameRepository(a: RepositoryNameDto, b: RepositoryNameDto) {
   return a.owner === b.owner && a.name === b.name;
 }
+
 function sameSection(a: SectionKeyDto, b: SectionKeyDto) {
   return a.kind === "category"
     ? b.kind === "category" && a.category === b.category
@@ -89,16 +90,15 @@ export class MockClient implements IpcClient {
 
   private selectTree() {
     const { query, view } = this.panel;
-    if (!this.hasRows) {
-      this.panel.tree = { sections: [], matchCount: query === "" ? null : 0 };
-      return;
+    if (query === "" && this.hasRows) {
+      this.panel.tree = this.fixtures.trees[view];
+    } else if (query === "") {
+      this.panel.tree = { sections: [], matchCount: null };
+    } else if (query === "retry" && this.hasRows) {
+      this.panel.tree = this.fixtures.retry[view];
+    } else {
+      this.panel.tree = { sections: [], matchCount: 0 };
     }
-    this.panel.tree =
-      query === ""
-        ? this.fixtures.trees[view]
-        : query === "retry"
-          ? this.fixtures.retry[view]
-          : { sections: [], matchCount: 0 };
   }
 
   async setView(view: ViewDto) {
@@ -154,10 +154,8 @@ export class MockClient implements IpcClient {
     const { trees, retry } = this.fixtures;
     for (const tree of new Set([
       this.panel.tree,
-      trees.forYou,
-      trees.byRepository,
-      retry.forYou,
-      retry.byRepository,
+      ...Object.values(trees),
+      ...Object.values(retry),
     ])) {
       yield* tree.sections;
     }
@@ -220,13 +218,15 @@ export class MockClient implements IpcClient {
 
   async repositories(query: string) {
     const entries = this.fixtures.repositories;
-    const result =
-      query === ""
-        ? entries
-        : query === "api"
-          ? [{ ...entries[0], name: marked("acme/api", 5, 8) }]
-          : [];
-    return { entries: structuredClone(result) };
+    if (query === "") {
+      return { entries: structuredClone(entries) };
+    }
+    if (query === "api") {
+      return {
+        entries: structuredClone([{ ...entries[0], name: marked("acme/api", 5, 8) }]),
+      };
+    }
+    return { entries: [] };
   }
 
   async setRepositoryMuted(repository: RepositoryNameDto, muted: boolean) {

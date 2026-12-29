@@ -8,7 +8,7 @@ use grn_domain::{
     open_target::OpenTarget,
     time::Timestamp,
 };
-use serde_json::{json, to_value};
+use serde_json::json;
 use std::time::Duration;
 
 fn host() -> Host {
@@ -253,7 +253,7 @@ fn template_errors_carry_the_slot_when_applicable() {
         ),
     ] {
         assert_eq!(
-            to_value(PatternOutcomeDto::Rejected { error }).unwrap(),
+            json!(PatternOutcomeDto::Rejected { error }),
             json!({"kind":"rejected","error":expected})
         );
     }

@@ -237,14 +237,16 @@ impl From<&Sequence> for SequenceDto {
 
 impl From<&MarkedText> for MarkedTextDto {
     fn from(value: &MarkedText) -> Self {
+        let text = value.text();
+        let utf16_offset = |byte_offset: usize| text[..byte_offset].encode_utf16().count();
         Self {
-            text: value.text().into(),
+            text: text.into(),
             ranges: value
                 .ranges()
                 .iter()
                 .map(|range| Utf16RangeDto {
-                    start: value.text()[..range.start].encode_utf16().count(),
-                    end: value.text()[..range.end].encode_utf16().count(),
+                    start: utf16_offset(range.start),
+                    end: utf16_offset(range.end),
                 })
                 .collect(),
         }

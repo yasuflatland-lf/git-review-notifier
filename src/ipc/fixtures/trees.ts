@@ -7,6 +7,7 @@ import type { RepositoryNameDto } from "../generated/RepositoryNameDto";
 import type { RowDto } from "../generated/RowDto";
 import type { SectionDto } from "../generated/SectionDto";
 import type { ViewDto } from "../generated/ViewDto";
+
 export const api = { owner: "acme", name: "api" };
 export const platform = { owner: "acme", name: "platform" };
 export const web = { owner: "acme", name: "web" };
@@ -34,9 +35,11 @@ function row(repository: RepositoryNameDto, number: number, title: string): RowD
 function single(row: RowDto): EntryDto {
   return { kind: "row", row };
 }
+
 function short(row: RowDto): RowDto {
   return { ...row, reference: marked(`#${row.pullRequest.number}`) };
 }
+
 function group(
   key: string,
   repository: RepositoryNameDto,
@@ -45,6 +48,7 @@ function group(
 ): EntryDto {
   return { kind: "group", group: { key, label: key, repository, count, rows, collapsed: false } };
 }
+
 function category(
   category: AttentionCategoryDto,
   count: number,
@@ -52,6 +56,7 @@ function category(
 ): SectionDto {
   return { key: { kind: "category", category }, count, entries, collapsed: false, muted: false };
 }
+
 function repo(
   repository: RepositoryNameDto,
   count: number,
