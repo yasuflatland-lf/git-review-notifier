@@ -87,6 +87,8 @@ Search opens from an icon, as it does in the [Panel](panel.md).[^design-session]
 - Esc, the close button, and "Close search" each close the field and clear the query. Leaving the page does the same.
 - A switch changed inside a search result keeps the query and the focus.
 
+Space does not open the field, so it can still toggle a focused switch (designer's call). Typing in another input, or composing text with an input method, does not open it either (designer's call). While the field is open, Ctrl or Command with F returns focus to it and keeps the query (designer's call). Esc closes it even when a switch has focus (designer's call).
+
 | State | Display |
 |---|---|
 | No repository to list | "No repositories yet." |

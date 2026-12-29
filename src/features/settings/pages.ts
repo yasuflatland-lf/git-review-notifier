@@ -7,7 +7,7 @@ import { AccountPage } from "./AccountPage";
 import { BotsPage } from "./BotsPage";
 import { GeneralPage } from "./GeneralPage";
 import { GroupingPage } from "./grouping/GroupingPage";
-import { MutedPlaceholder } from "./PlaceholderPage";
+import { MutedPage } from "./muted/MutedPage";
 
 export type PageProps = { state: SettingsStateDto };
 
@@ -27,7 +27,7 @@ export const pages: {
     id: "muted",
     title: "settings.page.muted",
     icon: BellOff,
-    component: MutedPlaceholder,
+    component: MutedPage,
   },
   {
     id: "bots",
