@@ -3,7 +3,7 @@ type: UI Spec
 title: First run and login
 description: The login steps, the permission choice, and the messages shown when fetching fails.
 tags: [ui, onboarding, auth, errors]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T07:39:33Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T12:36:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -24,7 +24,7 @@ When the viewer opens the [Panel](panel.md) while logged out, the login screen r
 | 3. Wait | "Enter the code in your browser" and a progress mark | Pastes the code in the browser and approves |
 | 4. Done | "Logged in as mika". The first sync starts. | Nothing |
 
-GitHub sets how long the code is valid (15 minutes by default).[^gh-oauth-authorizing] When it expires, the screen returns to step 2 with a new code.
+GitHub sets how long the code is valid (15 minutes by default).[^gh-oauth-authorizing] When it expires, the screen returns to step 2 with a new code. If a poll cannot reach GitHub, the app keeps the code on screen and polls again until the code expires (designer's call).
 
 Step 1 defaults to "Include private repositories". Because of how GitHub scopes work, that choice requests write access along with read access. The screen states this and adds that the app never writes.
 

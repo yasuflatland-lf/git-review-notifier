@@ -1,0 +1,410 @@
+use super::LoginStep::{Finished, PollAgainAfter};
+use super::*;
+use crate::{
+    credentials::{DeviceLogin, TokenOwner},
+    session::{SyncFailure, SyncStatus},
+    testing::{
+        AuthenticationCall, CredentialStoreCall, Doubles, ScreenEventsCall, SettingsStoreCall,
+        fixtures::{account, credentials, device_login},
+    },
+    view_state::{PanelAccess, PanelState},
+};
+use grn_domain::{
+    identity::Login,
+    language::{LanguagePreference, Locale, ShippedLocales},
+    settings::View,
+    time::Timestamp,
+    tracking::TrackedPullRequests,
+};
+
+fn owner(scope: TokenScope) -> TokenOwner {
+    TokenOwner {
+        login: account().login().clone(),
+        avatar_url: "https://example.org/avatar".into(),
+        scope,
+    }
+}
+
+fn panels(d: &Doubles) -> Vec<PanelState> {
+    let calls = d.screen_events.calls.get();
+    let debug = format!("{calls:?}");
+    for secret in ["access-secret", "refresh-secret"] {
+        assert!(!debug.contains(secret));
+    }
+    calls
+        .into_iter()
+        .map(|call| match call {
+            ScreenEventsCall::PanelChanged(panel) => panel,
+            _ => panic!("unexpected settings update"),
+        })
+        .collect()
+}
+
+async fn start(d: &Doubles) -> Session {
+    let mut session = Session::default();
+    d.authentication.start_device_login.push(Ok(device_login()));
+    start_login(&d.ports(), &mut session, AccessScope::PublicOnly).await;
+    session
+}
+
+#[tokio::test]
+async fn device_login_checks_the_grant_and_saves_the_account_and_defaults() {
+    let d = Doubles::default();
+    let mut session = start(&d).await;
+    let scope = AccessScope::PublicOnly;
+    let host = account().host().clone();
+    let viewer = owner(TokenScope::Granted(scope));
+    d.authentication
+        .poll_device_login
+        .push(Ok(LoginPoll::Granted(credentials())));
+    d.authentication.check_token.push(Ok(viewer.clone()));
+    assert_eq!(poll_login(&d.ports(), &mut session).await, Finished);
+    assert_eq!(
+        d.authentication.calls.get(),
+        [
+            AuthenticationCall::StartDeviceLogin(host.clone(), scope),
+            AuthenticationCall::PollDeviceLogin(device_login()),
+            AuthenticationCall::CheckToken(host, credentials().access_token)
+        ]
+    );
+    let saved = Credentials {
+        scope,
+        ..credentials()
+    };
+    assert_eq!(
+        d.credential_store.calls.get(),
+        [CredentialStoreCall::Save(account(), saved)]
+    );
+    let settings = Settings::default_for(account());
+    assert_eq!(
+        d.settings_store.calls.get(),
+        [
+            SettingsStoreCall::SaveCurrentAccount(Some(account())),
+            SettingsStoreCall::Load(account()),
+            SettingsStoreCall::Save(Box::new(settings.clone()))
+        ]
+    );
+    assert_eq!(session.settings, Some(settings));
+    assert_eq!(session.scope, scope);
+    assert_eq!(session.login, LoginState::Done);
+    let states = panels(&d);
+    assert_eq!(states.len(), 2);
+    assert_eq!(
+        states[0].access,
+        PanelAccess::Login(LoginState::ShowingCode(device_login()))
+    );
+    assert_eq!(states[0].account, None);
+    assert_eq!(states[0].locale.tag(), "en");
+    assert_eq!(states[1].access, PanelAccess::Login(LoginState::Done));
+    assert_eq!(states[1].account, Some(account()));
+    assert_eq!(states[1].avatar_url, Some(viewer.avatar_url));
+    assert_eq!(states[1].view, View::ForYou);
+}
+
+#[tokio::test]
+async fn slow_down_accumulates_and_pending_or_outages_keep_the_interval() {
+    let d = Doubles::default();
+    let mut session = start(&d).await;
+    for (response, seconds) in [
+        (Ok(LoginPoll::SlowDown), 10),
+        (Ok(LoginPoll::SlowDown), 15),
+        (Ok(LoginPoll::Pending), 15),
+        (Err(AuthError::Offline), 15),
+        (Err(AuthError::Unavailable), 15),
+    ] {
+        d.authentication.poll_device_login.push(response);
+        assert_eq!(
+            poll_login(&d.ports(), &mut session).await,
+            PollAgainAfter(Duration::from_secs(seconds))
+        );
+        assert_eq!(
+            session.login,
+            LoginState::ShowingCode(DeviceLogin {
+                interval: Duration::from_secs(seconds),
+                ..device_login()
+            })
+        );
+    }
+    assert_eq!(panels(&d).len(), 3);
+}
+
+#[tokio::test]
+async fn expiry_restarts_with_the_original_scope_and_new_interval() {
+    for local in [true, false] {
+        let d = Doubles::default();
+        let mut session = start(&d).await;
+        if local {
+            d.clock.set(device_login().expires_at);
+        } else {
+            d.authentication
+                .poll_device_login
+                .push(Err(AuthError::Expired));
+        }
+        let next = DeviceLogin {
+            user_code: "NEXT-CODE".into(),
+            interval: Duration::from_secs(7),
+            expires_at: Timestamp::new(1_800_000),
+            ..device_login()
+        };
+        d.authentication.start_device_login.push(Ok(next.clone()));
+        assert_eq!(
+            poll_login(&d.ports(), &mut session).await,
+            PollAgainAfter(next.interval)
+        );
+        let calls = d.authentication.calls.get();
+        assert_eq!(calls.len(), if local { 2 } else { 3 });
+        assert_eq!(
+            calls.last(),
+            Some(&AuthenticationCall::StartDeviceLogin(
+                account().host().clone(),
+                AccessScope::PublicOnly
+            ))
+        );
+        assert_eq!(
+            panels(&d)[1].access,
+            PanelAccess::Login(LoginState::ShowingCode(next))
+        );
+    }
+}
+
+#[tokio::test]
+async fn failed_start_and_failed_restart_publish_the_failure() {
+    let d = Doubles::default();
+    let mut session = Session::default();
+    d.authentication
+        .start_device_login
+        .push(Err(AuthError::NotConfigured));
+    start_login(&d.ports(), &mut session, AccessScope::PublicOnly).await;
+    assert_eq!(
+        panels(&d)[0].access,
+        PanelAccess::Login(LoginState::Failed(LoginFailure::NotConfigured))
+    );
+    let mut session = start(&d).await;
+    d.clock.set(device_login().expires_at);
+    d.authentication
+        .start_device_login
+        .push(Err(AuthError::Offline));
+    assert_eq!(poll_login(&d.ports(), &mut session).await, Finished);
+    assert_eq!(
+        panels(&d)[2].access,
+        PanelAccess::Login(LoginState::Failed(LoginFailure::Offline))
+    );
+}
+
+#[tokio::test]
+async fn terminal_poll_errors_end_login() {
+    for (error, failure) in [
+        (AuthError::Denied, LoginFailure::Denied),
+        (AuthError::Revoked, LoginFailure::Denied),
+        (AuthError::NotConfigured, LoginFailure::NotConfigured),
+    ] {
+        let d = Doubles::default();
+        let mut session = start(&d).await;
+        d.authentication.poll_device_login.push(Err(error));
+        assert_eq!(poll_login(&d.ports(), &mut session).await, Finished);
+        assert_eq!(
+            panels(&d)[1].access,
+            PanelAccess::Login(LoginState::Failed(failure))
+        );
+    }
+}
+
+#[tokio::test]
+async fn device_completion_reports_missing_scope_or_failed_save() {
+    let scope = AccessScope::PublicOnly;
+    for (grant, failure) in [
+        (
+            TokenScope::Missing(scope),
+            LoginFailure::MissingScope(scope),
+        ),
+        (TokenScope::Granted(scope), LoginFailure::Unavailable),
+    ] {
+        let d = Doubles::default();
+        let mut session = start(&d).await;
+        d.authentication
+            .poll_device_login
+            .push(Ok(LoginPoll::Granted(credentials())));
+        d.authentication.check_token.push(Ok(owner(grant)));
+        d.credential_store
+            .save
+            .push(Err(StoreError::Failed("locked".into())));
+        assert_eq!(poll_login(&d.ports(), &mut session).await, Finished);
+        assert_eq!(session.account, None);
+        assert_eq!(
+            panels(&d)[1].access,
+            PanelAccess::Login(LoginState::Failed(failure))
+        );
+        assert!(d.settings_store.calls.get().is_empty());
+    }
+}
+
+#[tokio::test]
+async fn pasted_token_is_checked_once_and_saved_with_either_granted_scope() {
+    for scope in [AccessScope::PrivateIncluded, AccessScope::PublicOnly] {
+        let d = Doubles::default();
+        let mut session = Session::default();
+        d.authentication
+            .check_token
+            .push(Ok(owner(TokenScope::Granted(scope))));
+        let token = credentials().access_token;
+        login_with_token(&d.ports(), &mut session, token.clone())
+            .await
+            .unwrap();
+        assert_eq!(
+            d.authentication.calls.get(),
+            [AuthenticationCall::CheckToken(
+                account().host().clone(),
+                token.clone()
+            )]
+        );
+        assert_eq!(
+            d.credential_store.calls.get(),
+            [CredentialStoreCall::Save(
+                account(),
+                Credentials {
+                    access_token: token,
+                    refresh_token: None,
+                    expires_at: None,
+                    method: LoginMethod::PastedToken,
+                    scope
+                }
+            )]
+        );
+        assert_eq!(session.scope, scope);
+        assert_eq!(panels(&d)[0].access, PanelAccess::Login(LoginState::Done));
+    }
+}
+
+#[tokio::test]
+async fn rejected_or_insufficient_token_leaves_the_session_and_stores_alone() {
+    let scope = AccessScope::PublicOnly;
+    for (response, failure) in [
+        (
+            Ok(owner(TokenScope::Missing(scope))),
+            LoginFailure::MissingScope(scope),
+        ),
+        (Err(AuthError::Revoked), LoginFailure::Denied),
+    ] {
+        let d = Doubles::default();
+        let mut session = signed_in();
+        let before = session.clone();
+        d.authentication.check_token.push(response);
+        assert_eq!(
+            login_with_token(&d.ports(), &mut session, credentials().access_token).await,
+            Err(failure)
+        );
+        assert_eq!(session, before);
+        assert!(panels(&d).is_empty());
+        assert!(d.credential_store.calls.get().is_empty());
+        assert!(d.settings_store.calls.get().is_empty());
+    }
+}
+
+#[tokio::test]
+async fn failed_settings_save_leaves_the_previous_session_intact() {
+    let d = Doubles::default();
+    let mut session = signed_in();
+    let before = session.clone();
+    d.authentication
+        .check_token
+        .push(Ok(owner(TokenScope::Granted(AccessScope::PublicOnly))));
+    d.settings_store
+        .save
+        .push(Err(StoreError::Failed("disk full".into())));
+    assert_eq!(
+        login_with_token(&d.ports(), &mut session, credentials().access_token).await,
+        Err(LoginFailure::Unavailable)
+    );
+    assert_eq!(session, before);
+    assert!(panels(&d).is_empty());
+}
+
+fn signed_in() -> Session {
+    Session {
+        account: Some(account()),
+        settings: Some(Settings::default_for(account())),
+        tracked: Some(TrackedPullRequests::new(account())),
+        truncated: true,
+        query: SearchQuery::parse("review"),
+        sync: SyncStatus {
+            failure: Some(SyncFailure::LoginExpired),
+            last_success: Some(Timestamp::new(10)),
+            ..SyncStatus::default()
+        },
+        ..Session::default()
+    }
+}
+
+#[tokio::test]
+async fn same_account_keeps_tracking_and_loads_the_saved_view_and_language() {
+    let d = Doubles::default();
+    let mut session = signed_in();
+    session.shipped_locales = ShippedLocales::new(vec!["en".into(), "fr".into()]).unwrap();
+    let mut settings = Settings::default_for(account());
+    settings.set_view(View::ByRepository);
+    settings.set_language(LanguagePreference::Explicit(
+        Locale::new("fr", &session.shipped_locales).unwrap(),
+    ));
+    d.settings_store.load.push(Ok(Some(settings.clone())));
+    d.authentication
+        .check_token
+        .push(Ok(owner(TokenScope::Granted(session.scope))));
+    login_with_token(&d.ports(), &mut session, credentials().access_token)
+        .await
+        .unwrap();
+    assert_eq!(session.settings, Some(settings));
+    assert_eq!(
+        d.settings_store.calls.get(),
+        [
+            SettingsStoreCall::SaveCurrentAccount(Some(account())),
+            SettingsStoreCall::Load(account())
+        ]
+    );
+    assert_eq!(session.tracked, signed_in().tracked);
+    assert_eq!(session.sync.failure, None);
+    assert_eq!(session.sync.last_success, signed_in().sync.last_success);
+    let panel = &panels(&d)[0];
+    assert_eq!(panel.locale.tag(), "fr");
+    assert_eq!(panel.view, View::ByRepository);
+    assert!(panel.truncated);
+    assert_eq!(panel.query, signed_in().query);
+}
+
+#[tokio::test]
+async fn switching_accounts_drops_previous_tracking_and_sync_state() {
+    let d = Doubles::default();
+    let mut session = signed_in();
+    let other = Login::new("alex").unwrap();
+    d.authentication.check_token.push(Ok(TokenOwner {
+        login: other.clone(),
+        ..owner(TokenScope::Granted(session.scope))
+    }));
+    login_with_token(&d.ports(), &mut session, credentials().access_token)
+        .await
+        .unwrap();
+    assert_eq!(
+        session.account,
+        Some(Account::new(account().host().clone(), other))
+    );
+    assert_eq!(session.tracked, None);
+    assert!(!session.truncated);
+    assert_eq!(session.query, Session::default().query);
+    assert_eq!(session.sync, SyncStatus::default());
+}
+
+#[tokio::test]
+async fn cancel_returns_to_idle_and_stops_polling() {
+    let d = Doubles::default();
+    let mut session = start(&d).await;
+    cancel_login(&d.ports(), &mut session).await;
+    assert_eq!(session.login, LoginState::Idle);
+    assert_eq!(poll_login(&d.ports(), &mut session).await, Finished);
+    assert_eq!(d.clock.calls.get(), []);
+    assert_eq!(d.authentication.calls.get().len(), 1);
+    assert_eq!(panels(&d).len(), 2);
+    assert_eq!(panels(&d)[1].access, PanelAccess::Login(LoginState::Idle));
+    let mut session = signed_in();
+    session.login = LoginState::Done;
+    cancel_login(&d.ports(), &mut session).await;
+    assert_eq!(panels(&d)[2].access, PanelAccess::LoggedIn);
+}
