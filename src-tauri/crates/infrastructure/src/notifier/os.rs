@@ -10,6 +10,48 @@ use std::{fs, path::PathBuf, sync::Arc, thread};
 use tauri::Manager;
 use tokio::sync::mpsc::Sender;
 
+const ICONS: &[(NotificationIcon, &str, &[u8])] = &[
+    (
+        NotificationIcon::Approved,
+        "approved.png",
+        include_bytes!("../../../../icons/notifications/approved.png"),
+    ),
+    (
+        NotificationIcon::Mergeable,
+        "mergeable.png",
+        include_bytes!("../../../../icons/notifications/mergeable.png"),
+    ),
+    (
+        NotificationIcon::Reply,
+        "reply.png",
+        include_bytes!("../../../../icons/notifications/reply.png"),
+    ),
+    (
+        NotificationIcon::PullRequest,
+        "pull-request.png",
+        include_bytes!("../../../../icons/notifications/pull-request.png"),
+    ),
+];
+
+fn write_icons(app: &tauri::AppHandle) -> Vec<(NotificationIcon, PathBuf)> {
+    let Ok(cache) = app.path().app_cache_dir() else {
+        return Vec::new();
+    };
+    let dir = cache.join("notifications");
+    if fs::create_dir_all(&dir).is_err() {
+        return Vec::new();
+    }
+
+    ICONS
+        .iter()
+        .filter_map(|&(icon, name, bytes)| {
+            let path = dir.join(name);
+            fs::write(&path, bytes).ok()?;
+            Some((icon, path))
+        })
+        .collect()
+}
+
 pub struct OsNotifier {
     messages: Arc<Messages>,
     clicks: Sender<NotificationTarget>,
@@ -24,52 +66,18 @@ impl OsNotifier {
         messages: Arc<Messages>,
         clicks: Sender<NotificationTarget>,
     ) -> Self {
+        // Set the identity before the first send to avoid the AppleScript lookup.
         #[cfg(target_os = "macos")]
-        {
-            // Set the identity before the first send to avoid the AppleScript lookup.
-            let _ = notify_rust::set_application(if tauri::is_dev() {
-                "com.apple.Terminal"
-            } else {
-                &app.config().identifier
-            });
-        }
+        let _ = notify_rust::set_application(if tauri::is_dev() {
+            "com.apple.Terminal"
+        } else {
+            &app.config().identifier
+        });
 
-        let mut icons = Vec::new();
-        if let Ok(cache) = app.path().app_cache_dir() {
-            let dir = cache.join("notifications");
-            if fs::create_dir_all(&dir).is_ok() {
-                let mut write = |icon, name: &str, bytes: &[u8]| {
-                    let path = dir.join(name);
-                    if fs::write(&path, bytes).is_ok() {
-                        icons.push((icon, path));
-                    }
-                };
-                write(
-                    NotificationIcon::Approved,
-                    "approved.png",
-                    include_bytes!("../../../../icons/notifications/approved.png"),
-                );
-                write(
-                    NotificationIcon::Mergeable,
-                    "mergeable.png",
-                    include_bytes!("../../../../icons/notifications/mergeable.png"),
-                );
-                write(
-                    NotificationIcon::Reply,
-                    "reply.png",
-                    include_bytes!("../../../../icons/notifications/reply.png"),
-                );
-                write(
-                    NotificationIcon::PullRequest,
-                    "pull-request.png",
-                    include_bytes!("../../../../icons/notifications/pull-request.png"),
-                );
-            }
-        }
         Self {
             messages,
             clicks,
-            icons,
+            icons: write_icons(&app),
             #[cfg(windows)]
             app_id: app.config().identifier.clone(),
         }

@@ -1,5 +1,5 @@
 use crate::messages::{
-    MessageArg::{Number, Text},
+    MessageArg::{self, Number, Text},
     Messages,
 };
 use grn_domain::{
@@ -15,8 +15,7 @@ pub fn render(
     locale: &Locale,
     messages: &Messages,
 ) -> (String, String) {
-    let text =
-        |key: &str, args: &[(&str, crate::messages::MessageArg)]| messages.text(locale, key, args);
+    let text = |key: &str, args: &[(&str, MessageArg)]| messages.text(locale, key, args);
     let sentence = |actor: &Actor, action: &Action| {
         let key = match action {
             Action::ReviewRequested => "notification.review_requested",
@@ -175,8 +174,8 @@ fn blocker_text(blocker: &Blocker, locale: &Locale, messages: &Messages) -> Stri
         Blocker::BehindBase => messages.text(locale, "status.blocker.behind_base", &[]),
         Blocker::FailedChecks(checks) => {
             const LIMIT: usize = 3;
+            let checks = checks.items();
             let mut names = checks
-                .items()
                 .iter()
                 .take(LIMIT)
                 .map(|check| check.name().to_owned())
@@ -188,13 +187,13 @@ fn blocker_text(blocker: &Blocker, locale: &Locale, messages: &Messages) -> Stri
                     )
                 })
                 .unwrap_or_default();
-            if checks.items().len() > LIMIT {
+            if checks.len() > LIMIT {
                 names = messages.text(
                     locale,
                     "status.more_checks",
                     &[
                         ("names", Text(&names)),
-                        ("count", Number((checks.items().len() - LIMIT) as u64)),
+                        ("count", Number((checks.len() - LIMIT) as u64)),
                     ],
                 );
             }
