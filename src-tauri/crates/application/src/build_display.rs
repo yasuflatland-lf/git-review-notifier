@@ -201,11 +201,13 @@ mod tests {
         let ready = MergeReadiness::Ready {
             non_required_check_failed: false,
         };
-        tracked.record_sync(
-            Snapshot::new(now, Viewer::new(account), vec![request]).unwrap(),
-            [(reference.clone(), ready)].into(),
-            event.then_some((reference, now)).into_iter().collect(),
-        );
+        tracked
+            .record_sync(
+                Snapshot::new(now, Viewer::new(account), vec![request]).unwrap(),
+                [(reference.clone(), ready)].into(),
+                event.then_some((reference, now)).into_iter().collect(),
+            )
+            .unwrap();
         session.tracked = Some(tracked);
         session
     }
