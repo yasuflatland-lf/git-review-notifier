@@ -78,18 +78,17 @@ impl Messages {
         .unwrap()
     }
 
+    fn catalog(&self, tag: &str) -> Option<&Catalog> {
+        self.catalogs.iter().find(|c| c.tag == tag)
+    }
+
     pub fn text(&self, locale: &Locale, key: &str, args: &[(&str, MessageArg)]) -> String {
         let argument = |name: &str| args.iter().find(|(k, _)| *k == name).map(|(_, v)| v);
         let count = match argument("count") {
             Some(MessageArg::Number(n)) => Some(*n),
             _ => None,
         };
-        let lookup = |tag: &str| {
-            self.catalogs
-                .iter()
-                .find(|c| c.tag == tag)?
-                .template(key, count)
-        };
+        let lookup = |tag: &str| self.catalog(tag)?.template(key, count);
         let Some(mut rest) = lookup(locale.tag()).or_else(|| lookup("en")) else {
             return key.to_owned();
         };

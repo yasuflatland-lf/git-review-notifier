@@ -14,6 +14,8 @@ test("groups show labels, tinted title ranges and an unmatched count", () => {
         {
           key: "internal",
           label: "OPS",
+          count: 1,
+          repository: { owner: "org", name: "repo" },
           members: [
             {
               pullRequest: {
@@ -26,6 +28,7 @@ test("groups show labels, tinted title ranges and an unmatched count", () => {
               emphasis: "normal",
               newActivity: false,
               muted: false,
+              viewerAuthored: false,
               url: "https://github.com/org/repo/pull/1",
               sequence: null,
               actorLines: [],

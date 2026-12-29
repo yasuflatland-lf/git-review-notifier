@@ -28,7 +28,7 @@ export function SectionHeader({
   const Chevron = collapsed ? ChevronRight : ChevronDown;
   return (
     <Collapsible open={!collapsed} onOpenChange={onToggle}>
-      <h2 className="sticky top-0 z-10 bg-section-header-bg pt-5 pb-3">
+      <h2 className="sticky top-0 z-10 bg-section-header-bg backdrop-blur-21 pt-5 pb-3">
         <CollapsibleTrigger
           data-selected={selected || undefined}
           onPointerMove={onSelect}

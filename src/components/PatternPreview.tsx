@@ -16,11 +16,11 @@ export function PatternPreview({ preview, dimmed }: Props) {
       className="divide-y divide-panel-separator text-13 data-[dimmed=true]:opacity-45 [&>div]:px-8 [&>div]:py-5"
     >
       {outcome.groups.length === 0 && <div>{t("settings.grouping.empty")}</div>}
-      {outcome.groups.map(({ key, label, members }) => (
+      {outcome.groups.map(({ key, label, count, members }) => (
         <Fragment key={key}>
           <div className="flex items-center gap-5 font-semibold">
             <Layers aria-hidden className="size-13 shrink-0 text-row-faint-text" />
-            {t("settings.grouping.group", { count: members.length, group: label })}
+            {t("settings.grouping.group", { count, group: label })}
           </div>
           {members.map(({ url, title }) => (
             <div key={url}>

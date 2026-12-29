@@ -20,6 +20,7 @@ import type { ViewDto } from "./generated/ViewDto";
 function sameRepository(a: RepositoryNameDto, b: RepositoryNameDto) {
   return a.owner === b.owner && a.name === b.name;
 }
+
 function sameSection(a: SectionKeyDto, b: SectionKeyDto) {
   return a.kind === "category"
     ? b.kind === "category" && a.category === b.category
@@ -32,6 +33,7 @@ export class MockClient implements IpcClient {
   private readonly fixtures;
   private panel: PanelStateDto;
   private hasRows: boolean;
+  private readonly collapseChoices: { key: CollapseKeyDto; collapsed: boolean }[] = [];
   private readonly settings: SettingsStateDto;
   private readonly panelListeners = new Set<(state: PanelStateDto) => void>();
   private readonly settingsListeners = new Set<(state: SettingsStateDto) => void>();
@@ -45,8 +47,8 @@ export class MockClient implements IpcClient {
     initial?: PanelStateDto,
   ) {
     this.fixtures = createFixtures(now);
-    this.panel = initial ? structuredClone(initial) : this.fixtures.panel;
-    this.hasRows = this.panel.tree.sections.length > 0;
+    this.panel = structuredClone(initial ?? this.fixtures.panel);
+    this.hasRows = this.panel.tree.sections.length > 0 || this.panel.query !== "";
     this.settings = this.fixtures.settings;
     this.settings.view = this.panel.view;
   }
@@ -79,7 +81,7 @@ export class MockClient implements IpcClient {
 
   pushPanelState(state: PanelStateDto) {
     this.panel = structuredClone(state);
-    this.hasRows = state.tree.sections.length > 0;
+    this.hasRows = state.tree.sections.length > 0 || state.query !== "";
     this.emitPanel();
   }
 
@@ -89,16 +91,16 @@ export class MockClient implements IpcClient {
 
   private selectTree() {
     const { query, view } = this.panel;
-    if (!this.hasRows) {
-      this.panel.tree = { sections: [], matchCount: query === "" ? null : 0 };
-      return;
+    if (query === "" && this.hasRows) {
+      this.panel.tree = structuredClone(this.fixtures.trees[view]);
+      for (const { key, collapsed } of this.collapseChoices) this.applyCollapse(key, collapsed);
+    } else if (query === "") {
+      this.panel.tree = { sections: [], matchCount: null };
+    } else if (query === "retry" && this.hasRows) {
+      this.panel.tree = structuredClone(this.fixtures.retry[view]);
+    } else {
+      this.panel.tree = { sections: [], matchCount: 0 };
     }
-    this.panel.tree =
-      query === ""
-        ? this.fixtures.trees[view]
-        : query === "retry"
-          ? this.fixtures.retry[view]
-          : { sections: [], matchCount: 0 };
   }
 
   async setView(view: ViewDto) {
@@ -109,12 +111,26 @@ export class MockClient implements IpcClient {
   }
 
   async setSearchQuery(query: string) {
-    this.panel.query = query;
+    this.panel.query = query.split(/\s+/).filter(Boolean).join(" ").toLowerCase();
     this.selectTree();
     this.emitPanel();
   }
 
   async setCollapsed(key: CollapseKeyDto, collapsed: boolean) {
+    const choice = this.collapseChoices.find(
+      ({ key: saved }) =>
+        sameSection(saved.section, key.section) &&
+        (saved.kind === "section"
+          ? key.kind === "section"
+          : key.kind === "group" && saved.group === key.group),
+    );
+    if (choice) choice.collapsed = collapsed;
+    else this.collapseChoices.push({ key: structuredClone(key), collapsed });
+    if (this.panel.query === "") this.applyCollapse(key, collapsed);
+    this.emitPanel();
+  }
+
+  private applyCollapse(key: CollapseKeyDto, collapsed: boolean) {
     const section = this.panel.tree.sections.find((s) => sameSection(s.key, key.section));
     if (section) {
       if (key.kind === "section") section.collapsed = collapsed;
@@ -125,12 +141,17 @@ export class MockClient implements IpcClient {
         }
       }
     }
-    this.emitPanel();
   }
 
   async refresh() {
-    if (this.panel.sync.phase === "firstSync") {
+    const { access } = this.panel;
+    if (
+      this.panel.sync.phase === "firstSync" ||
+      (access.kind === "login" && access.state.kind === "done")
+    ) {
       this.panel.access = { kind: "loggedIn" };
+    }
+    if (this.panel.sync.phase === "firstSync") {
       this.hasRows = true;
       this.selectTree();
     }
@@ -154,17 +175,16 @@ export class MockClient implements IpcClient {
     const { trees, retry } = this.fixtures;
     for (const tree of new Set([
       this.panel.tree,
-      trees.forYou,
-      trees.byRepository,
-      retry.forYou,
-      retry.byRepository,
+      ...Object.values(trees),
+      ...Object.values(retry),
     ])) {
       yield* tree.sections;
     }
   }
 
-  private *rows() {
+  private *rows(kind?: SectionKeyDto["kind"]) {
     for (const section of this.sections()) {
+      if (kind && section.key.kind !== kind) continue;
       for (const entry of section.entries) {
         if (entry.kind === "row") yield entry.row;
         else yield* entry.group.rows;
@@ -182,6 +202,11 @@ export class MockClient implements IpcClient {
   }
 
   private showLogin(state: PanelStateDto) {
+    if (this.panel.account !== null) {
+      this.panel.access = structuredClone(state.access);
+      this.emitPanel();
+      return;
+    }
     this.pushPanelState({ ...state, locale: this.settings.locale, view: this.settings.view });
   }
 
@@ -192,12 +217,16 @@ export class MockClient implements IpcClient {
 
   async cancelLogin() {
     this.requestedScope = undefined;
-    this.showLogin(this.fixtures.loggedOut);
+    this.showLogin(this.panel.account === null ? this.fixtures.loggedOut : this.fixtures.panel);
   }
 
   async logOut() {
     this.requestedScope = undefined;
-    this.showLogin(this.fixtures.loggedOut);
+    this.pushPanelState({
+      ...this.fixtures.loggedOut,
+      locale: this.settings.locale,
+      view: this.settings.view,
+    });
   }
 
   async loginWithToken(token: string) {
@@ -220,13 +249,15 @@ export class MockClient implements IpcClient {
 
   async repositories(query: string) {
     const entries = this.fixtures.repositories;
-    const result =
-      query === ""
-        ? entries
-        : query === "api"
-          ? [{ ...entries[0], name: marked("acme/api", 5, 8) }]
-          : [];
-    return { entries: structuredClone(result) };
+    if (query === "") {
+      return { entries: structuredClone(entries) };
+    }
+    if (query === "api") {
+      return {
+        entries: structuredClone([{ ...entries[0], name: marked("acme/api", 5, 8) }]),
+      };
+    }
+    return { entries: [] };
   }
 
   async setRepositoryMuted(repository: RepositoryNameDto, muted: boolean) {
@@ -242,7 +273,7 @@ export class MockClient implements IpcClient {
       if (section.key.kind === "repository" && sameRepository(section.key.repository, repository))
         section.muted = muted;
     }
-    for (const row of this.rows()) {
+    for (const row of this.rows("category")) {
       if (sameRepository(row.pullRequest.repository, repository)) row.muted = muted;
     }
     this.emitSettings();
@@ -286,7 +317,8 @@ export class MockClient implements IpcClient {
   }
 
   async savePatterns(patterns: PatternRuleDto[]) {
-    for (const [index, { source }] of patterns.entries()) {
+    for (const [index, { source, enabled }] of patterns.entries()) {
+      if (!enabled) continue;
       const outcome = this.fixtures.previews.get(source)?.outcome;
       if (outcome?.kind === "rejected")
         throw {
