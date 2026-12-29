@@ -2,9 +2,9 @@ use super::fixtures::*;
 use super::*;
 use crate::{
     credentials::LoginPoll,
-    errors::{AuthError, ShortcutError, StoreError},
+    errors::{AuthError, ShortcutError, StoreError, SystemError},
     fetched::Fetched,
-    session::Session,
+    session::{LoginCode, LoginState, PendingLogin, Session},
     view_state::{PanelAccess, PanelState, SettingsState, TrayState},
 };
 use grn_domain::{
@@ -12,14 +12,66 @@ use grn_domain::{
     attention::BadgeCount,
     display::DisplayTree,
     identity::{Host, Viewer},
-    language::{Locale, ShippedLocales},
+    language::Locale,
     notification::{Notification, NotificationContent, NotificationIcon, NotificationTarget},
     pull_request::Snapshot,
-    settings::{Settings, View},
+    settings::{AccessScope, Settings, View},
     time::Timestamp,
     tracking::TrackedPullRequests,
 };
 use std::time::Duration;
+
+#[test]
+fn default_session_ships_only_english_and_has_no_pending_login() {
+    let session = Session::default();
+    assert_eq!(session.shipped_locales.tags(), ["en"]);
+    assert_eq!(session.pending_login, None);
+}
+
+#[tokio::test]
+async fn pending_login_keeps_the_requested_scope_and_publishes_only_the_display_code() {
+    let doubles = Doubles::default();
+    let pending = PendingLogin {
+        code: device_login(),
+        scope: AccessScope::PublicOnly,
+    };
+    let session = Session {
+        login: LoginState::ShowingCode(LoginCode::from(&pending.code)),
+        pending_login: Some(pending),
+        ..Session::default()
+    };
+    let pending = session.pending_login.unwrap();
+    assert_eq!(pending.scope, AccessScope::PublicOnly);
+    assert_eq!(session.scope, AccessScope::PrivateIncluded);
+
+    let panel = PanelState {
+        locale: Locale::new("en", &session.shipped_locales).unwrap(),
+        access: PanelAccess::Login(session.login),
+        account: session.account,
+        avatar_url: session.avatar_url,
+        view: View::ForYou,
+        query: session.query,
+        tree: DisplayTree::new(vec![], None),
+        sync: session.sync,
+        truncated: session.truncated,
+    };
+    doubles.ports().screen_events.panel_changed(&panel).await;
+    let calls = doubles.screen_events.calls.get();
+    let [ScreenEventsCall::PanelChanged(panel)] = calls.as_slice() else {
+        panic!("expected one panel change");
+    };
+    let PanelAccess::Login(LoginState::ShowingCode(code)) = &panel.access else {
+        panic!("expected a login code");
+    };
+    let LoginCode {
+        user_code,
+        verification,
+        expires_at,
+    } = code;
+    assert_eq!(user_code, &pending.code.user_code);
+    assert_eq!(verification, &pending.code.verification);
+    assert_eq!(expires_at, &pending.code.expires_at);
+}
 
 #[test]
 fn debug_redacts_access_refresh_and_device_tokens() {
@@ -137,6 +189,22 @@ async fn failed_save_preserves_stored_credentials() {
 }
 
 #[tokio::test]
+async fn credential_store_reports_load_and_delete_errors_without_losing_credentials() {
+    let doubles = Doubles::default();
+    let ports = doubles.ports();
+    let store = &ports.credential_store;
+    let account = account();
+    let credentials = credentials();
+    store.save(&account, &credentials).await.unwrap();
+    let error = StoreError::Failed("store locked".into());
+    doubles.credential_store.load.push(Err(error.clone()));
+    assert_eq!(store.load(&account).await, Err(error.clone()));
+    doubles.credential_store.delete.push(Err(error.clone()));
+    assert_eq!(store.delete(&account).await, Err(error));
+    assert_eq!(store.load(&account).await, Ok(Some(credentials)));
+}
+
+#[tokio::test]
 async fn snapshot_scripts_override_one_call_at_a_time() {
     let doubles = Doubles::default();
     let ports = doubles.ports();
@@ -187,15 +255,46 @@ async fn settings_store_tracks_settings_and_the_current_account() {
         store.load_current_account().await,
         Ok(Some(account.clone()))
     );
+    store.save_current_account(None).await.unwrap();
+    assert_eq!(store.load_current_account().await, Ok(None));
     assert_eq!(
         doubles.settings_store.calls.get(),
         [
             SettingsStoreCall::Save(Box::new(settings)),
             SettingsStoreCall::Load(account.clone()),
             SettingsStoreCall::SaveCurrentAccount(Some(account.clone())),
+            SettingsStoreCall::LoadCurrentAccount,
+            SettingsStoreCall::SaveCurrentAccount(None),
             SettingsStoreCall::LoadCurrentAccount
         ]
     );
+}
+
+#[tokio::test]
+async fn settings_store_reports_errors_and_preserves_settings_and_the_current_account() {
+    let doubles = Doubles::default();
+    let ports = doubles.ports();
+    let store = &ports.settings_store;
+    let fake = &doubles.settings_store;
+    let account = account();
+    let settings = Settings::default_for(account.clone());
+    store.save(&settings).await.unwrap();
+    store.save_current_account(Some(&account)).await.unwrap();
+
+    let error = StoreError::Failed("store locked".into());
+    let mut replacement = settings.clone();
+    replacement.set_launch_at_login(!settings.launch_at_login());
+    fake.save.push(Err(error.clone()));
+    assert_eq!(store.save(&replacement).await, Err(error.clone()));
+    fake.load.push(Err(error.clone()));
+    assert_eq!(store.load(&account).await, Err(error.clone()));
+    assert_eq!(store.load(&account).await, Ok(Some(settings)));
+
+    fake.save_current_account.push(Err(error.clone()));
+    assert_eq!(store.save_current_account(None).await, Err(error.clone()));
+    fake.load_current_account.push(Err(error.clone()));
+    assert_eq!(store.load_current_account().await, Err(error));
+    assert_eq!(store.load_current_account().await, Ok(Some(account)));
 }
 
 #[tokio::test]
@@ -205,8 +304,7 @@ async fn notifier_tray_and_screens_record_published_values() {
     let account = account();
     let settings = Settings::default_for(account.clone());
     let session = Session::default();
-    let shipped = ShippedLocales::new(vec!["en".into()]).unwrap();
-    let locale = Locale::new("en", &shipped).unwrap();
+    let locale = Locale::new("en", &session.shipped_locales).unwrap();
 
     let notification = Notification::new(
         NotificationContent::AbsenceSummary(AbsenceSummary::new(2).unwrap()),
@@ -243,7 +341,7 @@ async fn notifier_tray_and_screens_record_published_values() {
         settings,
         account,
         scope: session.scope,
-        shipped_locales: shipped,
+        shipped_locales: session.shipped_locales,
     };
     ports.screen_events.panel_changed(&panel).await;
     ports.screen_events.settings_changed(&state).await;
@@ -279,7 +377,10 @@ async fn browser_login_item_and_shortcut_record_requests() {
     assert_eq!(doubles.browser.calls.get(), [login.verification]);
 
     assert_eq!(ports.login_item.set_enabled(true).await, Ok(()));
-    assert_eq!(doubles.login_item.calls.get(), [true]);
+    let error = SystemError::Failed("permission denied".into());
+    doubles.login_item.set_enabled.push(Err(error.clone()));
+    assert_eq!(ports.login_item.set_enabled(false).await, Err(error));
+    assert_eq!(doubles.login_item.calls.get(), [true, false]);
 
     doubles
         .panel_shortcut
