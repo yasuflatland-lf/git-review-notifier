@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { createTranslator } from "@/i18n";
 import type { RepositoryListDto } from "@/ipc/generated/RepositoryListDto";
@@ -99,32 +99,49 @@ test("typing shortcuts ignore editing, composition, modifiers, space and handled
   expect(screen.queryByRole("textbox")).toBeNull();
 });
 
-test.each(["Escape", "close button", "Escape on switch", "Close search"])(
-  "%s clears the query and restores the list",
-  async (method) => {
-    const user = await mount();
-    await user.click(search());
-    if (method === "Close search") {
-      await user.keyboard("missing");
-      await screen.findByText(t("settings.muted.no_match", { query: "missing" }));
-      screen.getByText(matches(0));
-      await user.click(screen.getByText(t("settings.muted.search.close")));
-    } else {
-      await user.keyboard("api");
-      await screen.findByText(matches(1));
-      if (method === "close button")
-        await user.click(screen.getByRole("button", { name: t("settings.muted.search.close") }));
-      else {
-        if (method === "Escape on switch") screen.getByRole("switch").focus();
-        await user.keyboard("{Escape}");
-      }
-    }
-    expect(screen.queryByRole("textbox")).toBeNull();
-    await waitFor(() => expect(screen.getAllByRole("switch")).toHaveLength(4));
-    await user.click(search());
-    expect(input().value).toBe("");
+test.each([
+  {
+    name: "Escape",
+    query: "api",
+    count: 1,
+    close: (user: UserEvent) => user.keyboard("{Escape}"),
   },
-);
+  {
+    name: "close button",
+    query: "api",
+    count: 1,
+    close: (user: UserEvent) =>
+      user.click(screen.getByRole("button", { name: t("settings.muted.search.close") })),
+  },
+  {
+    name: "Escape on switch",
+    query: "api",
+    count: 1,
+    close: async (user: UserEvent) => {
+      screen.getByRole("switch").focus();
+      await user.keyboard("{Escape}");
+    },
+  },
+  {
+    name: "Close search",
+    query: "missing",
+    count: 0,
+    close: async (user: UserEvent) => {
+      screen.getByText(t("settings.muted.no_match", { query: "missing" }));
+      await user.click(screen.getByText(t("settings.muted.search.close")));
+    },
+  },
+])("$name clears the query and restores the list", async ({ query, count, close }) => {
+  const user = await mount();
+  await user.click(search());
+  await user.keyboard(query);
+  await screen.findByText(matches(count));
+  await close(user);
+  expect(screen.queryByRole("textbox")).toBeNull();
+  await waitFor(() => expect(screen.getAllByRole("switch")).toHaveLength(4));
+  await user.click(search());
+  expect(input().value).toBe("");
+});
 
 test("muting a match reads the same query again and keeps the focused switch in place", async () => {
   const client = new MockClient();

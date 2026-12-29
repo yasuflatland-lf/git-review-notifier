@@ -12,8 +12,8 @@ import { useRepositories } from "./useRepositories";
 function isEditing(target: EventTarget | null) {
   return (
     target instanceof HTMLElement &&
-    (target.isContentEditable ||
-      target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])'))
+    target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])') !==
+      null
   );
 }
 
