@@ -1,4 +1,5 @@
 import { type ReactNode, useId } from "react";
+import { RowIcon } from "./RowIcon";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 
 type Props = {
@@ -13,11 +14,7 @@ export function SelectRow({ name, options, value, onChange, icon }: Props) {
   const label = useId();
   return (
     <div className="flex min-h-34 items-center gap-8 px-13 text-13">
-      {icon && (
-        <span aria-hidden className="shrink-0 text-row-secondary-text [&>svg]:size-13">
-          {icon}
-        </span>
-      )}
+      {icon && <RowIcon>{icon}</RowIcon>}
       <span id={label} className="min-w-1 flex-1 truncate font-medium">
         {name}
       </span>

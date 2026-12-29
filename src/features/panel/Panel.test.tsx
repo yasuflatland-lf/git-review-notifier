@@ -384,10 +384,11 @@ test("relative times tick without IPC, including the empty state detail", async 
 });
 
 test("failures retain rows, show local clock times and put the banner action first", async () => {
+  vi.useFakeTimers({ now });
   const [offline, , , rateLimit, github] = fixtures.failedSyncs;
   const client = await setup(offline);
   screen.getByText(title);
-  screen.getByText("Last updated 12:04");
+  within(screen.getByRole("contentinfo")).getByText("Last updated 12:04");
   expect(screen.getByRole("alert").textContent).toContain("offline");
   expect(within(screen.getByRole("alert")).queryByRole("button")).toBeNull();
   act(() => client.pushPanelState(rateLimit));
@@ -404,6 +405,7 @@ test("failures retain rows, show local clock times and put the banner action fir
   expect(selected()).toBe(refresh);
   key("Enter");
   expect(screen.queryByRole("alert")).toBeNull();
+  within(screen.getByRole("contentinfo")).getByText("Updated just now");
   expect(selected()?.textContent).toContain(title);
 });
 

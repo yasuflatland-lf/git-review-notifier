@@ -85,7 +85,9 @@ test("parent opening uses the repository placeholder and shows zero but hides nu
   };
   const { rerender } = render(<SearchField {...props} open={false} matchCount={null} />);
   rerender(<SearchField {...props} open matchCount={0} />);
-  screen.getByPlaceholderText("Search repositories");
+  const input = screen.getByPlaceholderText("Search repositories");
+  expect(input.getAttribute("spellcheck")).toBe("false");
+  expect(input.getAttribute("autocomplete")).toBe("off");
   expectCaret("repo");
   screen.getByText("0 matches");
   rerender(<SearchField {...props} open matchCount={null} />);
@@ -94,19 +96,27 @@ test("parent opening uses the repository placeholder and shows zero but hides nu
 
 test("composition stays local through Escape and Enter, then sends the final text once", () => {
   const report = vi.fn();
+  const bubble = vi.fn();
   render(<Field report={report} />);
+  document.body.addEventListener("keydown", bubble);
   fireEvent.click(screen.getByRole("button"));
   const input = screen.getByRole<HTMLInputElement>("textbox");
-  fireEvent.keyDown(input, { key: "Escape", isComposing: true });
-  fireEvent.keyDown(input, { key: "Escape", keyCode: 229 });
+  for (const key of ["Escape", "Enter"]) {
+    fireEvent.keyDown(input, { key, isComposing: true });
+    fireEvent.keyDown(input, { key, keyCode: 229 });
+  }
   fireEvent.compositionStart(input);
   fireEvent.change(input, { target: { value: "a" } });
   fireEvent.keyDown(input, { key: "Escape" });
-  fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(bubble).not.toHaveBeenCalled();
   expect(input.value).toBe("a");
   expect(report).not.toHaveBeenCalled();
   fireEvent.change(input, { target: { value: "accent" } });
   fireEvent.compositionEnd(input);
+  fireEvent.keyDown(input, { key: "Enter" });
+  document.body.removeEventListener("keydown", bubble);
+  expect(bubble).toHaveBeenCalledOnce();
   fireEvent.input(input, { target: { value: "accent" } });
   expect(report).toHaveBeenCalledExactlyOnceWith("accent");
   fireEvent.compositionStart(input);

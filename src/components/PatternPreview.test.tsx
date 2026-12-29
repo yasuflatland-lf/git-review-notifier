@@ -14,8 +14,8 @@ test("groups show labels, tinted title ranges and an unmatched count", () => {
         {
           key: "internal",
           label: "OPS",
-          count: 1,
-          repository: { owner: "org", name: "repo" },
+          count: 2,
+          repository: null,
           members: [
             {
               pullRequest: {
@@ -28,8 +28,8 @@ test("groups show labels, tinted title ranges and an unmatched count", () => {
               emphasis: "normal",
               newActivity: false,
               muted: false,
-              viewerAuthored: false,
               url: "https://github.com/org/repo/pull/1",
+              viewerAuthored: false,
               sequence: null,
               actorLines: [],
               statusLine: null,
@@ -40,11 +40,11 @@ test("groups show labels, tinted title ranges and an unmatched count", () => {
     },
   };
   const { container, rerender } = render(<PatternPreview preview={preview} dimmed={false} />);
-  screen.getByText("1 pull request groups under OPS");
+  screen.getByText("2 pull requests group under OPS");
   const match = screen.getByText("OPS-1");
   expect(match.classList.contains("bg-search-highlight-bg")).toBe(true);
   expect(match.parentElement?.textContent).toBe("OPS-1 Fix tests");
-  expect(match.parentElement?.classList.contains("truncate")).toBe(true);
+  expect(match.parentElement?.classList.contains("wrap-anywhere")).toBe(true);
   screen.getByText("1 pull request did not match");
   rerender(<PatternPreview preview={preview} dimmed />);
   expect(container.firstElementChild?.getAttribute("data-dimmed")).toBe("true");

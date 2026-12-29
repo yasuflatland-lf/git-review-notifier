@@ -24,7 +24,7 @@ export function PatternPreview({ preview, dimmed }: Props) {
           </div>
           {members.map(({ url, title }) => (
             <div key={url}>
-              <div className="ml-13 truncate pl-5">
+              <div className="ml-13 wrap-anywhere pl-5">
                 {tintRanges(title.text, title.ranges, "bg-search-highlight-bg")}
               </div>
             </div>

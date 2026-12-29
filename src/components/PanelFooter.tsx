@@ -24,7 +24,7 @@ export function PanelFooter({
   const t = useT();
   const UpdateIcon = failureLocale ? TriangleAlert : Clock;
   return (
-    <footer className="flex shrink-0 items-center gap-5 border-t border-panel-separator py-5 pr-8 pl-13 text-11 text-row-secondary-text">
+    <footer className="flex shrink-0 flex-wrap items-center gap-5 border-t border-panel-separator py-5 pr-8 pl-13 text-11 text-row-secondary-text">
       <span className="mr-auto inline-flex items-center gap-5">
         {syncing ? (
           <LoaderCircle
