@@ -3,8 +3,11 @@ type: Engineering Standard
 title: Specification management
 description: How this specification is written and kept in Open Knowledge Format, and the language rule for all written material.
 tags: [engineering, okf, documentation, language]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T07:39:33Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T11:54:00Z" }
 sources:
+  - id: issue-3
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/3
+    title: Check workflow
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -90,8 +93,9 @@ To retire a document, keep the file, set `status: deprecated`, and set `supersed
 
 # Validation
 
-The bundle is checked with the validator script that ships with the OKF authoring guide.[^okf-generate] The check runs in the check workflow described in [CI](ci.md). The builder decides how the script is brought in (a vendored copy, or a download at run time).
+`validate.py` is the validator script that ships with the OKF authoring guide.[^okf-generate] On each run, the specification job in the [Check workflow](ci.md#check) downloads `validate.py` from a pinned commit in the OKF repository.[^issue-3] It runs `validate.py docs/ --strict` so warnings fail the job (designer's call). The job also fails if `AGENTS.md` exceeds its [50-line limit](#where-things-go).
 
+[^issue-3]: Check workflow, issue #3
 [^design-session]: User decisions from the design session
 [^okf-spec]: Open Knowledge Format v0.3 specification
 [^okf-generate]: OKF authoring guide (okf-generate skill)
