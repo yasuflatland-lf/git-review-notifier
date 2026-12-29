@@ -3,7 +3,7 @@ type: Reference
 title: Platform constraints
 description: What Tauri and each OS can and cannot do, as confirmed in official documentation.
 tags: [architecture, tauri, platform, linux, windows, macos]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T13:00:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:39:05Z" }
 sources:
   - id: tauri-tray
     resource: https://v2.tauri.app/learn/system-tray/
@@ -21,7 +21,7 @@ sources:
     resource: https://docs.rs/crate/notify-rust/4.19.1/source/src/
     title: notify-rust 4.19.1 source code
   - id: notification-test
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/21
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/pull/60
     title: Notification test on macOS 27.2.1 while implementing issue 21
   - id: tauri-positioner
     resource: https://v2.tauri.app/plugin/positioner/
@@ -87,7 +87,7 @@ Only macOS 27.2.1 was tested. Notification Center accepted notifications with al
 | Item | notify-rust 4.19.1 source only[^notify-rust-source] |
 |---|---|
 | Click | The library reports toast activation while it waits. It stops waiting when the toast is dismissed or times out. |
-| Image | Each toast contains its own image. |
+| Image | The library places the image below the toast text, not in the app icon position. The placement comes from its toast backend, the `tauri-winrt-notification` 0.8.1 source. |
 | Identity | An installed app passes its app identifier. A development build uses the library's default identity. |
 
 ## Linux (XDG)
@@ -95,7 +95,8 @@ Only macOS 27.2.1 was tested. Notification Center accepted notifications with al
 | Item | notify-rust 4.19.1 source only[^notify-rust-source] |
 |---|---|
 | Click | The library reports a click on the notification body only if the notification has a `default` action. |
-| Image | The library passes each notification's image as the `image-path` hint. The notification server decides whether to show it. |
+| Image | The library passes the notification image in the `image-path` hint. The app also sets the app icon to the executable name as a fallback for servers that ignore `image-path`. |
+| Body | The library sends the body to the server unchanged. When the server reports the `body-markup` capability, the app escapes `&`, `<` and `>` in the body. |
 
 # Other capabilities
 

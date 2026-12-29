@@ -89,6 +89,35 @@ fn failed(names: &[&str]) -> Blocker {
 }
 
 #[test]
+fn escapes_markup_in_a_title() {
+    let title = r#"Fix <a href="x"> & links"#;
+    assert_eq!(
+        escape_markup(title),
+        r#"Fix &lt;a href="x"&gt; &amp; links"#
+    );
+}
+
+#[test]
+fn failed_check_name_limit() {
+    let names = ja("status.check_names", &[("first", "a"), ("next", "b")]);
+    let names = ja("status.check_names", &[("first", &names), ("next", "c")]);
+    let more = ja("status.more_checks", &[("names", &names), ("count", "1")]);
+    let checks = ["a", "b", "c", "d"];
+    for (count, english, japanese) in [
+        (3, "Fix · Checks failed: a, b, c", names),
+        (4, "Fix · Checks failed: a, b, c and 1 more", more),
+    ] {
+        approval(
+            "ken",
+            "Fix",
+            MergeReadiness::Blocked(Blockers::new(vec![failed(&checks[..count])]).unwrap()),
+            ("ken approved", english),
+            ja("status.blocker.failed_checks", &[("names", &japanese)]),
+        );
+    }
+}
+
+#[test]
 fn review_requested() {
     let title = "Extract backoff helper";
     check(
