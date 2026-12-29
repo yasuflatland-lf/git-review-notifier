@@ -155,6 +155,16 @@ pub struct Unanswered<'a> {
     pub comments: Vec<&'a Comment>,
 }
 
+impl<'a> Unanswered<'a> {
+    fn new(by: &'a Actor) -> Self {
+        Self {
+            by,
+            change_request: None,
+            comments: Vec::new(),
+        }
+    }
+}
+
 /// Returns an empty list if the viewer did not write the pull request.
 /// Entries are in login order, with the oldest unanswered comment first.
 pub fn unanswered_activity<'a>(
@@ -174,9 +184,8 @@ pub fn unanswered_activity<'a>(
             entries.insert(
                 by.login(),
                 Unanswered {
-                    by,
                     change_request: Some(opinion),
-                    comments: Vec::new(),
+                    ..Unanswered::new(by)
                 },
             );
         }
@@ -201,11 +210,7 @@ pub fn unanswered_activity<'a>(
         if by.login() != me && treated_as_human(by, bots) && Some(comment.time()) > push {
             entries
                 .entry(by.login())
-                .or_insert_with(|| Unanswered {
-                    by,
-                    change_request: None,
-                    comments: Vec::new(),
-                })
+                .or_insert_with(|| Unanswered::new(by))
                 .comments
                 .push(comment);
         }
