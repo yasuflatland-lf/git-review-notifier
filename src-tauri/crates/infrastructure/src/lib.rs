@@ -3,6 +3,7 @@
 #[macro_use]
 mod stored_enum;
 mod account_file;
+pub mod auth;
 pub mod browser;
 pub mod clock;
 pub mod credential_store;
