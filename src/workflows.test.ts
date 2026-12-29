@@ -79,10 +79,27 @@ test("builds save workflow artifacts and use the Tauri version for macOS archive
   });
 });
 
-test("build and release share the Rust cache for each target", () => {
+test("builds cache dependencies and Rust output by default", () => {
+  const { build } = parse(readFileSync(".github/workflows/build.yml", "utf8")).jobs;
+  expect(setup.inputs.cache.default).toBe("true");
+  expect([undefined, "true"]).toContain(step(build.steps, "Set up the build").with?.cache);
   const cache = step(setup.runs.steps, "Swatinem/rust-cache");
+  expect(cache.if).toBe("inputs.cache == 'true'");
   expect(cache.with?.["shared-key"]).toBe("${{ inputs.target }}");
   expect(cache.with).not.toHaveProperty("key");
+  expect(step(setup.runs.steps, "actions/setup-node").with?.cache).toBe(
+    "${{ inputs.cache == 'true' && 'pnpm' || '' }}",
+  );
+});
+
+test("release runs restore no cache", () => {
+  expect(step(release.steps, "Set up the build").with?.cache).toBe("false");
+  const jobs: Record<string, { steps: Step[] }> = workflow.jobs;
+  for (const job of Object.values(jobs)) {
+    for (const s of job.steps) {
+      expect(s.uses ?? "").not.toMatch(/^(actions\/cache|Swatinem\/rust-cache)[/@]/i);
+    }
+  }
 });
 
 describe.skipIf(process.platform === "win32")("release scripts", () => {

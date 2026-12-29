@@ -70,7 +70,8 @@ A manual run is always a dry run that builds all four targets and saves the bund
 
 - Merging into the default branch requires the check and build workflows to succeed.
 - Actions used in workflows are pinned to a version. Updates follow [Dependency updates](dependency-updates.md).
-- Rust build output and downloaded dependencies are cached to shorten runs.
+- Check and build runs cache Rust build output and downloaded dependencies to save time.
+- Release runs restore no cache, so nothing cached by another run reaches a released bundle (designer's call).
 
 [^issue-3]: Check workflow, issue #3
 [^design-session]: User decisions from the design session

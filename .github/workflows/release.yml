@@ -70,6 +70,7 @@ jobs:
         uses: ./.github/actions/setup-build
         with:
           target: ${{ matrix.target }}
+          cache: "false"
 
       - name: Build bundles and save workflow artifacts
         id: build
