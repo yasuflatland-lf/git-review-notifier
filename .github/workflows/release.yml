@@ -1,0 +1,155 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  draft:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    outputs:
+      release_id: ${{ steps.release.outputs.id }}
+    steps:
+      - name: Find or create the draft release
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          endpoint="repos/$GITHUB_REPOSITORY/releases"
+          # The lookup by tag only returns published releases.
+          releases=$(gh api --paginate --slurp "$endpoint?per_page=100")
+          id=$(jq -r --arg tag "$TAG" '
+            .[][] | select(.tag_name == $tag) |
+            if .draft then .id else error("Release \($tag) is already published; use a new tag") end
+          ' <<< "$releases")
+          if [[ -z "$id" ]]; then
+            id=$(gh api "$endpoint" -f tag_name="$TAG" -f name="$TAG" -F draft=true --jq '.id')
+          fi
+          if ! [[ "$id" =~ ^[0-9]+$ ]]; then
+            echo "::error::Expected one draft release for $TAG, got IDs ${id//$'\n'/ }. Delete the extra drafts before re-running."
+            exit 1
+          fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: draft
+    if: ${{ !cancelled() && (needs.draft.result == 'success' || needs.draft.result == 'skipped') }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-26
+            target: aarch64-apple-darwin
+          - os: macos-26
+            target: x86_64-apple-darwin
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+          - os: windows-2025
+            target: x86_64-pc-windows-msvc
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the build
+        uses: ./.github/actions/setup-build
+        with:
+          target: ${{ matrix.target }}
+          cache: "false"
+
+      - name: Build bundles and save workflow artifacts
+        id: build
+        uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # action-v1.0.1
+        env:
+          GRN_OAUTH_CLIENT_ID: ${{ vars.OAUTH_CLIENT_ID }}
+        with:
+          args: --target ${{ matrix.target }}
+          uploadUpdaterJson: false
+          uploadWorkflowArtifacts: true
+
+      - name: Rename the macOS app archive
+        id: archive
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          VERSION: ${{ steps.build.outputs.appVersion }}
+        run: |
+          case "$TARGET" in
+            aarch64-apple-darwin) arch=aarch64 ;;
+            x86_64-apple-darwin) arch=x64 ;;
+            *) echo "::error::Unexpected macOS target $TARGET"; exit 1 ;;
+          esac
+          dir="src-tauri/target/$TARGET/release/bundle/macos"
+          path="$dir/git-review-notifier_${VERSION}_${arch}.app.tar.gz"
+          mv "$dir/git-review-notifier.app.tar.gz" "$path"
+          echo "arch=$arch" >> "$GITHUB_OUTPUT"
+          echo "path=$path" >> "$GITHUB_OUTPUT"
+
+      - name: Save the macOS app archive
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: darwin-${{ steps.archive.outputs.arch }}-app-tar
+          path: ${{ steps.archive.outputs.path }}
+          if-no-files-found: error
+
+  upload:
+    needs: [draft, release]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download all bundles
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: bundles
+
+      - name: Upload bundles to the draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          RELEASE_ID: ${{ needs.draft.outputs.release_id }}
+        run: |
+          # The raw .app tree loses file modes. Use its tarball instead.
+          files=()
+          for file in bundles/*/*; do
+            if [[ -f "$file" ]]; then
+              files+=("$file")
+            fi
+          done
+          if (( ${#files[@]} == 0 )); then
+            echo "::error::No bundles found for $TAG"
+            exit 1
+          fi
+
+          release=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID")
+          if ! jq -e '.draft == true' <<< "$release" > /dev/null; then
+            echo "::error::Release for $TAG is already published; use a new tag"
+            exit 1
+          fi
+          stale=$(jq -r --args '([.assets[].name] - $ARGS.positional) | join(", ")' "${files[@]##*/}" <<< "$release")
+          if [[ -n "$stale" ]]; then
+            echo "::error::This run did not build $stale. Delete these assets from the draft and re-run the failed job."
+            exit 1
+          fi
+
+          gh release upload "$TAG" "${files[@]}" --clobber

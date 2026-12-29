@@ -77,7 +77,7 @@
   "login.token.submit": "Log in",
   "login.failed.denied": "Login was denied.",
   "login.failed.missing_scope": "This token is missing the {scope} scope.",
-  "login.failed.not_configured": "This build has no GitHub OAuth client ID. You can still log in with a token.",
+  "login.failed.not_configured": "This build has no OAuth client ID. Use a token.",
   "login.failed.offline": "You're offline.",
   "login.failed.unavailable": "GitHub did not respond.",
   "settings.title": "Settings",
