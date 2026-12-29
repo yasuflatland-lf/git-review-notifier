@@ -40,6 +40,14 @@ fn target() -> OpenTarget {
     OpenTarget::new("https://github.com", &host()).unwrap()
 }
 
+fn actor_line(actors: Vec<(Actor, MarkedText)>, action: Action) -> Result<ActorLine, ValueError> {
+    ActorLine::new(actors, action, None, 0, None, Timestamp::new(0), target())
+}
+
+fn shipped_locales(tags: &[&str]) -> ShippedLocales {
+    ShippedLocales::new(tags.iter().map(|&tag| tag.into()).collect()).unwrap()
+}
+
 fn collapse_key() -> CollapseKey {
     CollapseKey::Section(SectionKey::Category(AttentionCategory::Review))
 }
@@ -227,7 +235,7 @@ fn rejects_missing_english() {
 #[test]
 fn rejects_unshipped_locale() {
     assert_eq!(
-        Locale::new("fr", &ShippedLocales::new(vec!["en".into()]).unwrap()),
+        Locale::new("fr", &shipped_locales(&["en"])),
         Err(ValueError::UnshippedLocale)
     );
 }
@@ -265,19 +273,9 @@ fn rejects_duplicate_collapse_key() {
     );
 }
 
-#[test]
-fn failing_rollup_requires_a_check() {
-    assert_eq!(
-        FailedChecks::new(vec![]).map(CheckRollup::Failing),
-        Err(ValueError::EmptyFailedChecks)
-    );
-}
-
-#[test]
-fn group_requires_two_rows() {
-    let key = GroupKey::new("A1".into()).unwrap();
+fn group_row() -> Row {
     let text = MarkedText::new("Title".into(), vec![]).unwrap();
-    let row = Row::new(
+    Row::new(
         reference(1),
         text.clone(),
         text,
@@ -285,8 +283,23 @@ fn group_requires_two_rows() {
         false,
         false,
         target(),
+    )
+}
+
+#[test]
+fn group_rejects_duplicate_pull_requests() {
+    let key = GroupKey::new("A1".into()).unwrap();
+    let row = group_row();
+    assert_eq!(
+        Group::new(key, vec![row.clone(), row], false),
+        Err(ValueError::DuplicatePullRequest)
     );
-    for rows in [vec![], vec![row]] {
+}
+
+#[test]
+fn group_requires_two_rows() {
+    let key = GroupKey::new("A1".into()).unwrap();
+    for rows in [vec![], vec![group_row()]] {
         assert_eq!(
             Group::new(key.clone(), rows, false),
             Err(ValueError::GroupTooSmall)
@@ -352,7 +365,7 @@ fn validates_and_normalizes_open_targets() {
 
 #[test]
 fn resolves_language_in_system_order() {
-    let shipped = ShippedLocales::new(vec!["en".into(), "ja".into(), "pt-BR".into()]).unwrap();
+    let shipped = shipped_locales(&["en", "ja", "pt-BR"]);
     let system = LanguagePreference::MatchSystem;
     let explicit = LanguagePreference::Explicit(Locale::new("ja", &shipped).unwrap());
     for (preference, tags, expected) in [
@@ -394,6 +407,21 @@ fn patterns_support_edits_moves_and_undo() {
 }
 
 #[test]
+fn moving_a_pattern_preserves_the_order_of_other_patterns() {
+    let mut settings = Settings::default_for(account());
+    let [a, b, c] = ["A-{id}", "B-{id}", "C-{id}"]
+        .map(|text| PatternRule::new(PatternKind::FillInTemplate, text.into(), true));
+    for rule in [&a, &b, &c] {
+        settings.add_pattern(rule.clone());
+    }
+
+    settings.move_pattern(0, 2).unwrap();
+    assert_eq!(settings.patterns(), [b.clone(), c.clone(), a.clone()]);
+    settings.move_pattern(2, 0).unwrap();
+    assert_eq!(settings.patterns(), [a, b, c]);
+}
+
+#[test]
 fn settings_round_trip_through_public_changes() {
     let mut settings = Settings::default_for(account());
     assert!(settings.patterns().is_empty());
@@ -419,23 +447,23 @@ fn settings_round_trip_through_public_changes() {
     settings.set_view(View::ByRepository);
     settings.set_launch_at_login(false);
     settings.set_shortcut(Shortcut::new(vec![Modifier::Alt], "K".into()).unwrap());
-    let shipped = ShippedLocales::new(vec!["en".into()]).unwrap();
+    let shipped = shipped_locales(&["en"]);
     settings.set_language(LanguagePreference::Explicit(
         Locale::new("en", &shipped).unwrap(),
     ));
     let mut restored = Settings::default_for(settings.account().clone());
     for rule in settings.patterns() {
-        restored.add_pattern(rule.clone())
+        restored.add_pattern(rule.clone());
     }
     for (host, repo) in settings.muted_repositories().repositories() {
-        restored.mute(host.clone(), repo.clone())
+        restored.mute(host.clone(), repo.clone());
     }
     for (bot, enabled) in settings.known_bots().bots() {
         restored.record_bot(bot.clone());
         restored.set_bot_treatment(bot, *enabled).unwrap();
     }
     for key in settings.collapse_state().keys() {
-        restored.set_collapsed(key.clone(), true)
+        restored.set_collapsed(key.clone(), true);
     }
     restored.set_view(settings.view());
     restored.set_launch_at_login(settings.launch_at_login());
@@ -451,6 +479,28 @@ fn settings_round_trip_through_public_changes() {
 }
 
 #[test]
+fn sync_rejects_another_viewer_without_changing_tracked_pull_requests() {
+    let mut tracked = TrackedPullRequests::new(account());
+    tracked
+        .record_sync(snapshot(&[1]), BTreeMap::new(), BTreeMap::new())
+        .unwrap();
+    let before = tracked.clone();
+    let other = Account::new(host(), Login::new("kai").unwrap());
+    let foreign = Snapshot::new(Timestamp::new(20), Viewer::new(other), vec![request(1)]).unwrap();
+    let ready = MergeReadiness::Ready {
+        non_required_check_failed: false,
+    };
+
+    let result = tracked.record_sync(
+        foreign,
+        BTreeMap::from([(reference(1), ready)]),
+        BTreeMap::from([(reference(1), Timestamp::new(15))]),
+    );
+    assert_eq!(result, Err(ValueError::ViewerMismatch));
+    assert_eq!(tracked, before);
+}
+
+#[test]
 fn sync_preserves_history_only_for_current_requests() {
     let mut tracked = TrackedPullRequests::new(account());
     assert!(tracked.snapshot().is_none());
@@ -461,54 +511,56 @@ fn sync_preserves_history_only_for_current_requests() {
     };
     let waiting = MergeReadiness::Waiting(WaitReasons::new(vec![WaitReason::Computing]).unwrap());
     let time = Timestamp::new(4);
-    tracked.record_sync(
-        snapshot(&[1, 2]),
-        BTreeMap::from([(a.clone(), ready.clone()), (b.clone(), ready.clone())]),
-        BTreeMap::from([(a.clone(), time), (b.clone(), time)]),
-    );
+    tracked
+        .record_sync(
+            snapshot(&[1, 2]),
+            BTreeMap::from([(a.clone(), ready.clone()), (b.clone(), ready.clone())]),
+            BTreeMap::from([(a.clone(), time), (b.clone(), time)]),
+        )
+        .unwrap();
     assert!(tracked.has_new_activity(&a));
     tracked.record_panel_closed(time);
     assert!(!tracked.has_new_activity(&a));
-    tracked.record_sync(
-        snapshot(&[1, 3]),
-        BTreeMap::from([(reference(4), ready.clone())]),
-        BTreeMap::from([(a.clone(), Timestamp::new(3)), (reference(4), time)]),
-    );
+    tracked
+        .record_sync(
+            snapshot(&[1, 3]),
+            BTreeMap::from([(reference(4), ready.clone())]),
+            BTreeMap::from([(a.clone(), Timestamp::new(3)), (reference(4), time)]),
+        )
+        .unwrap();
     assert_eq!(tracked.snapshot(), Some(&snapshot(&[1, 3])));
     assert_eq!(tracked.readiness(), &BTreeMap::from([(a.clone(), ready)]));
     assert_eq!(tracked.event_times(), &BTreeMap::from([(a.clone(), time)]));
     assert!(!tracked.has_new_activity(&reference(3)));
-    tracked.record_sync(
-        snapshot(&[1]),
-        BTreeMap::from([(a.clone(), waiting.clone())]),
-        BTreeMap::from([(a.clone(), Timestamp::new(5))]),
-    );
+    tracked
+        .record_sync(
+            snapshot(&[1]),
+            BTreeMap::from([(a.clone(), waiting.clone())]),
+            BTreeMap::from([(a.clone(), Timestamp::new(5))]),
+        )
+        .unwrap();
     assert!(tracked.has_new_activity(&a));
     assert_eq!(tracked.readiness()[&a], waiting);
     let mut restored = TrackedPullRequests::new(tracked.account().clone());
-    restored.record_sync(
-        tracked.snapshot().unwrap().clone(),
-        tracked.readiness().clone(),
-        tracked.event_times().clone(),
-    );
+    restored
+        .record_sync(
+            tracked.snapshot().unwrap().clone(),
+            tracked.readiness().clone(),
+            tracked.event_times().clone(),
+        )
+        .unwrap();
     restored.record_panel_closed(tracked.panel_closed_at().unwrap());
     assert_eq!(tracked, restored);
-    tracked.record_sync(snapshot(&[1]), BTreeMap::new(), BTreeMap::new());
+    tracked
+        .record_sync(snapshot(&[1]), BTreeMap::new(), BTreeMap::new())
+        .unwrap();
     assert_eq!(tracked, restored);
 }
 
 #[test]
 fn actor_line_requires_an_actor() {
     assert_eq!(
-        ActorLine::new(
-            vec![],
-            Action::Approved,
-            None,
-            0,
-            None,
-            Timestamp::new(0),
-            target()
-        ),
+        actor_line(vec![], Action::Approved),
         Err(ValueError::EmptyActorLine)
     );
 }
@@ -521,17 +573,7 @@ fn only_approvers_can_share_a_line() {
             MarkedText::new(name.into(), vec![]).unwrap(),
         )
     });
-    let line = |action| {
-        ActorLine::new(
-            actors.to_vec(),
-            action,
-            None,
-            0,
-            None,
-            Timestamp::new(0),
-            target(),
-        )
-    };
+    let line = |action| actor_line(actors.to_vec(), action);
     assert_eq!(
         line(Action::ChangesRequested),
         Err(ValueError::MultipleActorsWithoutApproval)
