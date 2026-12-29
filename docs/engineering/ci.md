@@ -3,7 +3,7 @@ type: Engineering Standard
 title: CI
 description: The checks, the builds for three operating systems, and the release run in GitHub Actions.
 tags: [engineering, ci, github-actions, build, release]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T10:50:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T12:00:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -21,7 +21,7 @@ Builds run in GitHub Actions.[^design-session] [Toolchain](toolchain.md) lists t
 |---|---|---|
 | Check | A pull request, or a push to the default branch | Formatting and linting, type checking, tests, coverage measurement, and upload to Codecov |
 | Build | A pull request, or a push to the default branch | Builds the app for three operating systems and stores the artifacts |
-| Release | A push of a tag that starts with `v` | Builds for three operating systems and attaches the artifacts to a draft GitHub Release |
+| Release | A push of a tag that starts with `v`, or a manual dry run (designer's call) | Builds for three operating systems and uploads bundles to a draft release on tag pushes or saves them as workflow artifacts on manual runs |
 
 # Check
 
@@ -49,11 +49,13 @@ On the Linux runner, the libraries Tauri needs are installed before the build. [
 
 Linux on Arm is not a target in the first version.
 
+Both workflows pass the repository variable `OAUTH_CLIENT_ID` to the build as the environment variable `GRN_OAUTH_CLIENT_ID`. The build succeeds even when the variable is empty. The client ID is public and stays out of the source code. [GitHub integration](../architecture/github-integration.md) explains how the app uses it.
+
 # Release
 
-A release is created as a draft, and the user reviews it before publishing. The first version does no code signing or notarization. [Open questions](../product/open-questions.md) tracks that.
+On a tag push, the workflow creates a draft release named after the tag or reuses the existing draft for that tag. The user reviews the release before publishing it. The first version does no code signing or notarization. [Open questions](../product/open-questions.md) tracks that.
 
-The OAuth app's client ID reaches the build as an environment variable, held as a repository variable. It is not a secret, and it still stays out of the source code. [GitHub integration](../architecture/github-integration.md) explains how it is used.
+A manual run is always a dry run that builds all four targets and saves the bundles as workflow artifacts for inspection without creating or changing a release (designer's call).
 
 # Rules
 

@@ -1,0 +1,78 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  draft:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    outputs:
+      release_id: ${{ steps.release.outputs.id }}
+    steps:
+      - name: Find or create the draft release
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          endpoint="repos/$GITHUB_REPOSITORY/releases"
+          # The lookup by tag only returns published releases.
+          releases=$(gh api --paginate --slurp "$endpoint?per_page=100")
+          id=$(jq -r --arg tag "$TAG" '
+            .[][] | select(.tag_name == $tag) |
+            if .draft then .id else error("Release is already published") end
+          ' <<< "$releases")
+          if [[ -z "$id" ]]; then
+            id=$(gh api "$endpoint" -f tag_name="$TAG" -f name="$TAG" -F draft=true --jq '.id')
+          fi
+          [[ "$id" =~ ^[0-9]+$ ]]
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: draft
+    if: ${{ !cancelled() && (needs.draft.result == 'success' || needs.draft.result == 'skipped') }}
+    permissions:
+      contents: write
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-26
+            target: aarch64-apple-darwin
+          - os: macos-26
+            target: x86_64-apple-darwin
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+          - os: windows-2025
+            target: x86_64-pc-windows-msvc
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up the build
+        uses: ./.github/actions/setup-build
+        with:
+          target: ${{ matrix.target }}
+
+      - name: Build and upload bundles
+        uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # action-v1.0.1
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GRN_OAUTH_CLIENT_ID: ${{ vars.OAUTH_CLIENT_ID }}
+        with:
+          args: --target ${{ matrix.target }}
+          uploadUpdaterJson: false
+          releaseId: ${{ needs.draft.outputs.release_id }}
+          uploadWorkflowArtifacts: ${{ github.event_name == 'workflow_dispatch' }}
