@@ -149,6 +149,8 @@ pub struct Derivation {
     pub event_times: BTreeMap<PullRequestRef, Timestamp>,
 }
 
+const ABSENCE_THRESHOLD_MILLIS: i64 = 5 * 60 * 1_000;
+
 /// Compare evaluated snapshots, retaining activity times even during an absence.
 pub fn derive(
     previous: Option<Previous<'_>>,
@@ -161,8 +163,7 @@ pub fn derive(
     let Some(previous) = previous else {
         let counted = current
             .iter()
-            .filter_map(|item| item.attention.as_ref())
-            .filter(|a| a.counted())
+            .filter(|item| item.attention.as_ref().is_some_and(Attention::counted))
             .count();
         return Derivation {
             summary: AbsenceSummary::new(counted as u32).ok(),
@@ -195,9 +196,8 @@ pub fn derive(
         if let Some(old) = old
             && before == Some(AttentionCategory::Approved)
             && after == before
-            && let Some(event) = readiness_event(&old.readiness, item, now)
         {
-            events.push(event);
+            events.extend(readiness_event(&old.readiness, item, now));
         }
     }
 
@@ -208,7 +208,7 @@ pub fn derive(
         event_times.insert(event.reference.clone(), event.time);
     }
     let mut summary = None;
-    if now.millis().saturating_sub(previous.fetched_at.millis()) >= 300_000 {
+    if now.millis().saturating_sub(previous.fetched_at.millis()) >= ABSENCE_THRESHOLD_MILLIS {
         let count = events
             .iter()
             .filter(|event| {

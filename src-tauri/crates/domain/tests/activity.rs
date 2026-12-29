@@ -1,13 +1,17 @@
 use grn_domain::{
     activity::{
-        AbsenceSummary, ActivityEvent, Derivation, Evaluated, EventKind::*, Previous, derive,
+        AbsenceSummary, ActivityEvent, Derivation, Evaluated,
+        EventKind::{self, *},
+        Previous, derive,
     },
     attention::{
         Attention,
         AttentionCategory::{self, Approved as ApprovedCategory, Respond, Review, TeamRequest},
     },
     identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
-    merge_readiness::{Blocker, Blockers, FailedCheck, MergeReadiness, WaitReason, WaitReasons},
+    merge_readiness::{
+        Blocker, Blockers, FailedCheck, FailedChecks, MergeReadiness, WaitReason, WaitReasons,
+    },
     open_target::OpenTarget,
     pull_request::{
         CheckRollup, Comment, CommentId, ConflictState, MergeInputs, MergeState,
@@ -115,14 +119,30 @@ fn sync(previous: Option<(&[Evaluated<'_>], i64)>, current: &[Evaluated<'_>]) ->
     )
 }
 
-fn request(pr: &PullRequestSnapshot) -> ActivityEvent {
+fn event(
+    pr: &PullRequestSnapshot,
+    kind: EventKind,
+    actor: Option<Actor>,
+    target: OpenTarget,
+    time: i64,
+) -> ActivityEvent {
     ActivityEvent::new(
-        ReviewRequested,
+        kind,
         pr.reference().clone(),
         pr.title().into(),
+        actor,
+        target,
+        Timestamp::new(time),
+    )
+}
+
+fn request(pr: &PullRequestSnapshot) -> ActivityEvent {
+    event(
+        pr,
+        ReviewRequested,
         Some(pr.author().clone()),
         pr.target().clone(),
-        Timestamp::new(NOW),
+        NOW,
     )
 }
 
@@ -222,21 +242,13 @@ fn actor_filtering_on_new_pull_requests() {
         let result = sync(Some((&[], NOW)), &[item(&pull, None)]);
         let expected = if emits {
             vec![
-                ActivityEvent::new(
-                    Replied(1),
-                    pull.reference().clone(),
-                    pull.title().into(),
-                    Some(actor(name)),
-                    target("reply"),
-                    Timestamp::new(10),
-                ),
-                ActivityEvent::new(
+                event(&pull, Replied(1), Some(actor(name)), target("reply"), 10),
+                event(
+                    &pull,
                     Approved(ready()),
-                    pull.reference().clone(),
-                    pull.title().into(),
                     Some(actor(name)),
                     pull.target().clone(),
-                    Timestamp::new(20),
+                    20,
                 ),
             ]
         } else {
@@ -248,18 +260,11 @@ fn actor_filtering_on_new_pull_requests() {
 
 #[test]
 fn readiness_changes_while_approved() {
-    use Blocker::*;
+    use Blocker::{BehindBase, Conflict};
     let pull = pr("app", "me");
     let checks = |name: &str| {
-        FailedChecks(
-            grn_domain::merge_readiness::FailedChecks::new(
-                vec![name, "second"]
-                    .into_iter()
-                    .map(|n| FailedCheck::new(n.into(), target(n)).unwrap())
-                    .collect(),
-            )
-            .unwrap(),
-        )
+        let items = [name, "second"].map(|n| FailedCheck::new(n.into(), target(n)).unwrap());
+        Blocker::FailedChecks(FailedChecks::new(items.into()).unwrap())
     };
     let waiting =
         MergeReadiness::Waiting(WaitReasons::new(vec![WaitReason::ChecksRunning]).unwrap());
@@ -310,14 +315,7 @@ fn readiness_changes_while_approved() {
         assert_eq!(
             result.events,
             expected
-                .map(|(kind, link)| ActivityEvent::new(
-                    kind,
-                    pull.reference().clone(),
-                    pull.title().into(),
-                    None,
-                    link,
-                    Timestamp::new(NOW)
-                ))
+                .map(|(kind, link)| event(&pull, kind, None, link, NOW))
                 .as_slice()
         );
     }
@@ -383,21 +381,13 @@ fn absence_and_event_times() {
         assert_eq!(
             result.events,
             [
-                ActivityEvent::new(
-                    Replied(1),
-                    mine.reference().clone(),
-                    mine.title().into(),
-                    Some(actor("ken")),
-                    target("reply"),
-                    Timestamp::new(10)
-                ),
-                ActivityEvent::new(
+                event(&mine, Replied(1), Some(actor("ken")), target("reply"), 10),
+                event(
+                    &mine,
                     Approved(ready()),
-                    mine.reference().clone(),
-                    mine.title().into(),
                     Some(actor("ken")),
                     mine.target().clone(),
-                    Timestamp::new(20)
+                    20
                 ),
                 request(&quiet),
                 request(&app),
