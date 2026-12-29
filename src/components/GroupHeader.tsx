@@ -8,7 +8,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./ui/collap
 
 type Props = {
   groupKey: string;
-  count: number;
+  count?: number;
   repository: RepositoryNameDto | null;
   collapsed: boolean;
   selected: boolean;
@@ -41,7 +41,7 @@ export function GroupHeader({
         >
           <Chevron aria-hidden className="size-13 shrink-0" />
           <span className="truncate tabular-nums">{groupKey}</span>{" "}
-          <span className={countBadge(selected)}>{count}</span>{" "}
+          {count !== undefined && <span className={countBadge(selected)}>{count}</span>}{" "}
           {repository && (
             <span
               className={cn(

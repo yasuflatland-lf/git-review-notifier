@@ -1,10 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import type { PatternPreviewDto } from "@/ipc/generated/PatternPreviewDto";
 import { PatternPreview } from "./PatternPreview";
 
 test("groups show labels, tinted title ranges and an unmatched count", () => {
+  const onOpen = vi.fn();
   const preview: PatternPreviewDto = {
     slots: [],
     outcome: {
@@ -36,20 +37,28 @@ test("groups show labels, tinted title ranges and an unmatched count", () => {
       ],
     },
   };
-  const { container, rerender } = render(<PatternPreview preview={preview} dimmed={false} />);
-  screen.getByText("1 pull request groups under OPS");
+  const { container, rerender } = render(
+    <PatternPreview onOpen={onOpen} preview={preview} dimmed={false} />,
+  );
+  const header = screen.getByRole("button", { name: "1 pull request groups under OPS" });
   const match = screen.getByText("OPS-1");
   expect(match.classList.contains("bg-search-highlight-bg")).toBe(true);
   expect(match.parentElement?.textContent).toBe("OPS-1 Fix tests");
-  expect(match.parentElement?.classList.contains("truncate")).toBe(true);
+  screen.getByText("#1");
+  fireEvent.click(match);
+  expect(onOpen).toHaveBeenCalledWith("https://github.com/org/repo/pull/1");
+  fireEvent.click(header);
+  expect(screen.queryByText("OPS-1")).toBeNull();
+  fireEvent.click(header);
   screen.getByText("1 pull request did not match");
-  rerender(<PatternPreview preview={preview} dimmed />);
+  rerender(<PatternPreview onOpen={onOpen} preview={preview} dimmed />);
   expect(container.firstElementChild?.getAttribute("data-dimmed")).toBe("true");
   screen.getByText("OPS-1");
 });
 test("empty results still count unmatched requests, rejected previews draw nothing", () => {
   const { container, rerender } = render(
     <PatternPreview
+      onOpen={vi.fn()}
       preview={{ slots: [], outcome: { kind: "result", groups: [], unmatched: 3 } }}
       dimmed={false}
     />,
@@ -58,6 +67,7 @@ test("empty results still count unmatched requests, rejected previews draw nothi
   screen.getByText("3 pull requests did not match");
   rerender(
     <PatternPreview
+      onOpen={vi.fn()}
       preview={{ slots: [], outcome: { kind: "rejected", error: { kind: "missingId" } } }}
       dimmed
     />,

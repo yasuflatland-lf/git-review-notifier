@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useState } from "react";
+import { createRef, useState } from "react";
 import { expect, test, vi } from "vitest";
 import { PatternField } from "./PatternField";
 
@@ -19,9 +19,11 @@ test("the labelled field accepts keyboard edits without parsing", async () => {
   expect(input.hasAttribute("aria-describedby")).toBe(false);
 });
 test("the mirror clamps stale UTF-16 ranges, follows scroll and links the error", () => {
+  const ref = createRef<HTMLInputElement>();
   const source = "🚀 {id} {n";
   const { container } = render(
     <PatternField
+      ref={ref}
       source={source}
       slots={[
         { slot: "id", range: { start: 3, end: 7 } },
@@ -33,6 +35,7 @@ test("the mirror clamps stale UTF-16 ranges, follows scroll and links the error"
     />,
   );
   const input = screen.getByRole("textbox", { description: "The group key cannot be determined." });
+  expect(ref.current).toBe(input);
   expect(input.getAttribute("aria-invalid")).toBe("true");
   const mirror = container.querySelector('[aria-hidden="true"]');
   expect(mirror?.textContent).toBe(source);

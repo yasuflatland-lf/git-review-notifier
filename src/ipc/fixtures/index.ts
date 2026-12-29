@@ -123,6 +123,7 @@ export function createFixtures(now = Date.now()) {
         },
       },
     ],
+    ["", { slots: [], outcome: { kind: "rejected", error: { kind: "missingId" } } }],
     ["PLA-", { slots: [], outcome: { kind: "rejected", error: { kind: "missingId" } } }],
     [
       "PLA-{id}{id}",
