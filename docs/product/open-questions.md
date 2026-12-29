@@ -3,7 +3,7 @@ type: Open Questions
 title: Open questions
 description: Facts to confirm at the start of implementation and decisions not yet made.
 tags: [product, risk]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T11:20:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T12:10:00Z" }
 ---
 
 This document lists what the specification states without confirmation and what nobody has decided yet. When an item is settled, write the result into the document it belongs to and delete the row here.
@@ -38,3 +38,4 @@ This document lists what the specification states without confirmation and what 
 | Source and license of the notification icons | The user supplied `reply.svg` and `check-circle.svg` in `docs/ui/assets/`. Confirm where they come from and their license before the first release. |
 | Code signing and notarization | Not done in the first version. The Tauri documentation says Windows notifications show the correct name only for an installed app. |
 | The OAuth app registered on GitHub | The user registers it and passes its client ID as build-time configuration. The device flow must be enabled in the app's settings. |
+| Text contrast | The app keeps the approved mock colors. Some pairs fall below the [4.5 to 1 minimum](../ui/components.md#accessibility). These include white text on badges and status lines with a 20% white fill over the accent color, secondary text on that same fill in selected rows, and text over the search highlight tint. `src/tokens/theme.test.ts` checks the ratios for each pair. The user needs to decide whether to change the colors. |
