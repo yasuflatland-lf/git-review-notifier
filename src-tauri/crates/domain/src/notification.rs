@@ -112,10 +112,7 @@ pub fn batch(
     let mut visible: Vec<_> = events
         .iter()
         .filter(|event| {
-            let pr = event.reference();
-            !muted
-                .repositories()
-                .contains(&(pr.host().clone(), pr.repository().clone()))
+            !muted.contains(event.reference())
                 && (event.actor().is_some()
                     || matches!(
                         event.kind(),

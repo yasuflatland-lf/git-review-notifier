@@ -212,6 +212,29 @@ impl MergeInputs {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DiscussionCounts {
+    comments: u32,
+    unresolved_threads: u32,
+}
+
+impl DiscussionCounts {
+    pub fn new(comments: u32, unresolved_threads: u32) -> Self {
+        Self {
+            comments,
+            unresolved_threads,
+        }
+    }
+
+    pub fn comments(&self) -> u32 {
+        self.comments
+    }
+
+    pub fn unresolved_threads(&self) -> u32 {
+        self.unresolved_threads
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PullRequestSnapshot {
     reference: PullRequestRef,
@@ -219,6 +242,7 @@ pub struct PullRequestSnapshot {
     target: OpenTarget,
     author: Actor,
     draft: bool,
+    discussion_counts: Option<DiscussionCounts>,
     updated_at: Timestamp,
     merge_inputs: MergeInputs,
     review_requests: Vec<ReviewRequestTarget>,
@@ -246,6 +270,7 @@ impl PullRequestSnapshot {
             target,
             author,
             draft,
+            discussion_counts: None,
             updated_at,
             merge_inputs,
             review_requests: Default::default(),
@@ -256,6 +281,17 @@ impl PullRequestSnapshot {
             seen_comments: Default::default(),
             seen_reviews: Default::default(),
         }
+    }
+
+    pub fn with_discussion_counts(self, counts: DiscussionCounts) -> Self {
+        Self {
+            discussion_counts: Some(counts),
+            ..self
+        }
+    }
+
+    pub fn discussion_counts(&self) -> Option<DiscussionCounts> {
+        self.discussion_counts
     }
 
     pub fn with_reviews(

@@ -13,6 +13,7 @@ pub mod panel_seen;
 pub mod ports;
 pub mod session;
 pub mod sync;
+pub mod sync_schedule;
 pub mod view_state;
 
 #[cfg(any(test, feature = "test-support"))]

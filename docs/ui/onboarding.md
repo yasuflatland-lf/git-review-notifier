@@ -3,7 +3,7 @@ type: UI Spec
 title: First run and login
 description: The login steps, the permission choice, and the messages shown when fetching fails.
 tags: [ui, onboarding, auth, errors]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T12:36:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T20:19:02Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -42,9 +42,13 @@ When a fetch fails, a banner appears at the top of the panel. It gives the reaso
 | The login expired and automatic renewal failed | Your login has expired. | Log in again |
 | The token was revoked | GitHub revoked this login. | Log in again |
 | Rate limit reached | GitHub's request limit was reached. Updates resume at 12:30. | None |
-| GitHub is failing | GitHub isn't responding. The app will retry shortly. | Refresh |
+| GitHub is failing | GitHub isn't responding. Retrying shortly. | Refresh |
+
+The wording "GitHub isn't responding. Retrying shortly." fits on one line beside the Refresh button (designer's call).
 
 For "offline" and "GitHub is failing", one failure does not show the banner. It appears after three failures in a row, so that a brief failure does not make `!` flicker.
+
+Only offline and GitHub failures since the last successful sync count toward the three failures and the growing wait between retries (designer's call). A banner stays visible until a sync succeeds or a newer banner replaces it (designer's call).
 
 The app renews the login in the background. The viewer sees a message only when renewal fails.
 
