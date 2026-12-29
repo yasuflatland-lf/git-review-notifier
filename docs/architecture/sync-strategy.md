@@ -91,6 +91,8 @@ If GitHub fails every detail request, the sync fails unless exactly one request 
 
 After each successful sync the snapshot is written to a file. The first sync after a restart compares against the saved snapshot. "Absence" in [Activity events](../domain/activity-events.md) covers the cases where no snapshot exists or five or more minutes have passed.
 
+Each account has a JSON snapshot file with format version 1. If the app cannot read or validate the file or does not recognize its version, it logs a warning and proceeds without a saved snapshot (designer's call).
+
 [^design-session]: User decisions from the design session
 [^gh-graphql-limits]: GitHub Docs, Rate limits and query limits for the GraphQL API
 [^gh-rest-notifications]: GitHub Docs, REST API endpoints for notifications

@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "host": "github.com",
+  "login": "a",
+  "data": {
+    "patterns": [],
+    "muted_repositories": [],
+    "known_bots": [],
+    "language": null,
+    "view": "ForYou",
+    "collapse_state": [],
+    "launch_at_login": true,
+    "shortcut": null
+  }
+}

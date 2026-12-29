@@ -3,7 +3,7 @@ type: UI Spec
 title: Settings
 description: The settings window for grouping, muted repositories, bots, language, startup, and the shortcut.
 tags: [ui, settings, grouping]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T07:39:33Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T12:30:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -11,6 +11,8 @@ sources:
 ---
 
 Settings is a normal window opened from the footer of the [Panel](panel.md) or from the [Tray icon](tray-icon.md) menu. A list of pages is on the left and the selected page on the right. Changes are saved as they are made, and the window has no save button.
+
+The app saves settings in a separate JSON file for each account and records the current account in `current-account.json`. Both use format version 1. If the app cannot read or validate a file or does not recognize its version, it logs a warning and treats that file as missing (designer's call).
 
 Every page has the same frame: a title row, one line under it that says what the page does where that helps, and a body that scrolls beneath them. [Visual style](visual-style.md) gives the sizes.
 
