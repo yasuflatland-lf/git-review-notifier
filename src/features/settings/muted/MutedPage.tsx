@@ -12,8 +12,8 @@ import { useRepositories } from "./useRepositories";
 function isEditing(target: EventTarget | null) {
   return (
     target instanceof HTMLElement &&
-    (target.isContentEditable ||
-      target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])'))
+    target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])') !==
+      null
   );
 }
 
@@ -52,8 +52,17 @@ export function MutedPage() {
         field.current?.openWith(key);
       }
     }
+    function handleMouseDown(event: MouseEvent) {
+      if (open && event.target instanceof Element && event.target.closest('[role="switch"]')) {
+        event.preventDefault();
+      }
+    }
     window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
+    window.addEventListener("mousedown", handleMouseDown);
+    return () => {
+      window.removeEventListener("keydown", handleKey);
+      window.removeEventListener("mousedown", handleMouseDown);
+    };
   }, [open, query, close]);
 
   return (
@@ -88,6 +97,7 @@ export function MutedPage() {
                   ? t("settings.muted.no_open")
                   : t("settings.muted.open", { count: openPullRequests })
               }
+              switchLabel={t("settings.muted.switch")}
               value={muted}
               onChange={(value) => setMuted(repository, value)}
             />
