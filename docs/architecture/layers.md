@@ -3,7 +3,7 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T11:20:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T12:30:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -100,21 +100,21 @@ A module has one job. These rules keep it that way.
 
 The application layer declares these ports for everything outside the app. Infrastructure implements all but screen events. Rust presentation code implements screen events and wires in all the adapters at startup.
 
-| Port | What it does | First implementation |
-|---|---|---|
-| Pull request source | Takes an account and an access token and returns a snapshot | GitHub GraphQL API |
-| Authentication | Starts a login, waits for it, renews tokens | OAuth device flow, pasted token |
-| Credential store | Saves, reads, and deletes tokens | The OS credential store |
-| Snapshot store | Saves and loads the snapshot | A file in the app data directory |
-| Settings store | Saves and loads settings | A file in the app config directory |
-| Notifier | Takes a `Notification` and a `Locale`, sends the notification and reports its `NotificationTarget` on click | OS notifications |
-| Tray | Takes the tray state and a `Locale` and updates the icon, count and tooltip | The Tauri tray |
-| Screen events | Sends the display tree and state changes to the screen | Tauri events |
-| Browser | Opens a URL | The default browser |
-| System languages | Returns the OS's preferred language tags in order | OS language preferences |
-| Login item | Switches launch at login on or off | OS login items |
-| Panel shortcut | Registers the global panel shortcut and reports a clash | Global shortcut plugin |
-| Clock | Returns the current time | The system clock |
+| Port | Trait | What it does | First implementation |
+|---|---|---|---|
+| Pull request source | `PullRequestSource` | Takes an account, an access token and the previous snapshot if available. Returns a snapshot and reports whether either search reached 100 pull requests. | GitHub GraphQL API |
+| Authentication | `Authentication` | Starts and polls a device login, checks tokens and renews credentials | OAuth device flow, pasted token |
+| Credential store | `CredentialStore` | Saves, loads and deletes credentials per account | The OS credential store |
+| Snapshot store | `SnapshotStore` | Saves, loads and deletes tracked pull requests per account | A file in the app data directory |
+| Settings store | `SettingsStore` | Saves and loads settings per account and keeps track of the current account | A file in the app config directory |
+| Notifier | `Notifier` | Takes a `Notification` and a `Locale`, sends the notification and reports its `NotificationTarget` on click | OS notifications |
+| Tray | `Tray` | Takes the tray state and a `Locale` and updates the icon, count and tooltip | The Tauri tray |
+| Screen events | `ScreenEvents` | Sends panel and settings state changes to the screens | Tauri events |
+| Browser | `Browser` | Opens an `OpenTarget` | The default browser |
+| System languages | `SystemLanguages` | Returns the OS's preferred language tags in order | OS language preferences |
+| Login item | `LoginItem` | Switches launch at login on or off | OS login items |
+| Panel shortcut | `PanelShortcut` | Registers or clears the global panel shortcut and reports clashes or unsupported shortcuts | Global shortcut plugin |
+| Clock | `Clock` | Returns the current time | The system clock |
 
 The clock is a port so that tests can fix the time when they exercise rules that depend on it (absence, new activity).
 
