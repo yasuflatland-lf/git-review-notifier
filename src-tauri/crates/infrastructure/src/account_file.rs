@@ -1,0 +1,124 @@
+use grn_application::errors::StoreError;
+use grn_domain::identity::{Account, Host, Login};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use std::{
+    fmt::Write,
+    fs,
+    io::{self, BufWriter, ErrorKind, Write as _},
+    path::{Path, PathBuf},
+};
+use tempfile::NamedTempFile;
+use tokio::task::spawn_blocking;
+
+const VERSION: u64 = 1;
+pub type Invalid = Box<dyn std::error::Error + Send + Sync>;
+
+#[derive(Deserialize)]
+struct Header {
+    version: u64,
+}
+
+#[derive(Serialize, Deserialize)]
+struct AccountFile<T> {
+    version: u64,
+    host: String,
+    login: String,
+    data: T,
+}
+
+pub fn path(dir: &Path, kind: &str, account: &Account) -> PathBuf {
+    // The separator cannot occur in either encoded part, even on case-insensitive volumes.
+    fn encode(value: &str, host: bool) -> String {
+        let mut result = String::new();
+        for b in value.bytes() {
+            if b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || (host && b == b'.') {
+                result.push(char::from(b));
+            } else {
+                write!(result, "%{b:02x}").unwrap();
+            }
+        }
+        result
+    }
+    dir.join(format!(
+        "{kind}-{}_{}.json",
+        encode(account.host().as_str(), true),
+        encode(account.login().as_str(), false)
+    ))
+}
+
+pub async fn load<T: DeserializeOwned, R>(
+    path: PathBuf,
+    expected: Option<&Account>,
+    convert: impl FnOnce(Account, T) -> Result<R, Invalid>,
+) -> Result<Option<R>, StoreError> {
+    let source = path.clone();
+    let bytes = spawn_blocking(move || fs::read(source))
+        .await
+        .map_err(failed)?;
+    if matches!(&bytes, Err(e) if e.kind() == ErrorKind::NotFound) {
+        return Ok(None);
+    }
+    let decode = || -> Result<R, Invalid> {
+        let bytes = bytes?;
+        let header: Header = serde_json::from_slice(&bytes)?;
+        if header.version != VERSION {
+            return Err("unknown format version".into());
+        }
+        let file: AccountFile<T> = serde_json::from_slice(&bytes)?;
+        let account = Account::new(Host::new(&file.host)?, Login::new(&file.login)?);
+        if expected.is_some_and(|a| a != &account) {
+            return Err("account mismatch".into());
+        }
+        convert(account, file.data)
+    };
+    match decode() {
+        Ok(value) => Ok(Some(value)),
+        Err(error) => {
+            tracing::warn!(path = %path.display(), %error, "Ignoring unreadable account file");
+            Ok(None)
+        }
+    }
+}
+
+fn failed(error: impl std::fmt::Display) -> StoreError {
+    StoreError::Failed(error.to_string())
+}
+
+pub async fn save<T: Serialize + Send + 'static>(
+    path: PathBuf,
+    account: &Account,
+    data: T,
+) -> Result<(), StoreError> {
+    let file = AccountFile {
+        version: VERSION,
+        host: account.host().as_str().into(),
+        login: account.login().as_str().into(),
+        data,
+    };
+    spawn_blocking(move || -> io::Result<()> {
+        let dir = path.parent().expect("account files have a directory");
+        fs::create_dir_all(dir)?;
+        let mut temp = NamedTempFile::new_in(dir)?;
+        {
+            let mut writer = BufWriter::new(&mut temp);
+            serde_json::to_writer(&mut writer, &file)?;
+            writer.flush()?;
+        }
+        temp.as_file().sync_all()?;
+        temp.persist(path)?;
+        Ok(())
+    })
+    .await
+    .map_err(failed)?
+    .map_err(failed)
+}
+
+pub async fn delete(path: PathBuf) -> Result<(), StoreError> {
+    match spawn_blocking(move || fs::remove_file(path))
+        .await
+        .map_err(failed)?
+    {
+        Err(e) if e.kind() != ErrorKind::NotFound => Err(failed(e)),
+        _ => Ok(()),
+    }
+}

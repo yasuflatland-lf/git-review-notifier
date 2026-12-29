@@ -3,7 +3,7 @@ type: Architecture Decision
 title: Sync strategy
 description: How the app learns about activity on GitHub, with the fetch interval, the fetch steps, and failure handling.
 tags: [architecture, sync, polling, rate-limit]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T07:39:33Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T12:30:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -78,6 +78,8 @@ The builder measures the real cost of the queries from the usage figure GitHub r
 # Saving the snapshot
 
 After each successful sync the snapshot is written to a file. The first sync after a restart compares against the saved snapshot. "Absence" in [Activity events](../domain/activity-events.md) covers the cases where no snapshot exists or five or more minutes have passed.
+
+Each account has a JSON snapshot file with format version 1. If the app cannot read or validate the file or does not recognize its version, it logs a warning and proceeds without a saved snapshot (designer's call).
 
 [^design-session]: User decisions from the design session
 [^gh-graphql-limits]: GitHub Docs, Rate limits and query limits for the GraphQL API
