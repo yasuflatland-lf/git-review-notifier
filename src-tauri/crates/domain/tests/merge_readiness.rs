@@ -80,6 +80,18 @@ fn evaluates_merge_readiness_in_specification_order() {
             waiting(vec![Computing]),
         ),
         (
+            "both unknown without history waits for computation",
+            MergeInputs::new(
+                ConflictState::Unknown,
+                MergeState::Unknown,
+                approved,
+                Passing,
+            ),
+            false,
+            None,
+            waiting(vec![Computing]),
+        ),
+        (
             "conflicting",
             MergeInputs::new(Conflicting, Clean, approved, Passing),
             false,
@@ -101,6 +113,13 @@ fn evaluates_merge_readiness_in_specification_order() {
             blocked(vec![Conflict]),
         ),
         (
+            "dirty with failed checks",
+            MergeInputs::new(Conflicting, Dirty, approved, Failing(failed_checks())),
+            false,
+            None,
+            blocked(vec![Conflict]),
+        ),
+        (
             "blocked with failed checks retains all five checks in order",
             MergeInputs::new(Mergeable, Blocked, approved, Failing(failed_checks())),
             false,
@@ -110,6 +129,13 @@ fn evaluates_merge_readiness_in_specification_order() {
         (
             "behind base",
             MergeInputs::new(Mergeable, Behind, approved, Passing),
+            false,
+            None,
+            blocked(vec![BehindBase]),
+        ),
+        (
+            "behind base with failed checks",
+            MergeInputs::new(Mergeable, Behind, approved, Failing(failed_checks())),
             false,
             None,
             blocked(vec![BehindBase]),
@@ -136,6 +162,18 @@ fn evaluates_merge_readiness_in_specification_order() {
             waiting(vec![MoreApprovalsNeeded]),
         ),
         (
+            "changes requested is not more approvals needed",
+            MergeInputs::new(
+                Mergeable,
+                Blocked,
+                Some(ReviewDecision::ChangesRequested),
+                Passing,
+            ),
+            false,
+            None,
+            waiting(vec![Unknown]),
+        ),
+        (
             "checks running",
             MergeInputs::new(Mergeable, Clean, approved, Pending),
             false,
@@ -145,6 +183,13 @@ fn evaluates_merge_readiness_in_specification_order() {
         (
             "draft",
             MergeInputs::new(Mergeable, Clean, approved, Passing),
+            true,
+            None,
+            waiting(vec![Draft]),
+        ),
+        (
+            "draft overrides unstable",
+            MergeInputs::new(Mergeable, Unstable, approved, Passing),
             true,
             None,
             waiting(vec![Draft]),
@@ -213,7 +258,12 @@ fn blockers_open_the_first_failed_check_or_the_pull_request() {
             ConflictState::Conflicting,
             MergeState::Blocked,
             None,
-            CheckRollup::Failing(failed_checks()),
+            CheckRollup::Failing(
+                FailedChecks::new(vec![
+                    FailedCheck::new("other".into(), target("actions/runs/100")).unwrap(),
+                ])
+                .unwrap(),
+            ),
         ),
     );
 
