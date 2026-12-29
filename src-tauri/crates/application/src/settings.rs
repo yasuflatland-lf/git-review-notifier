@@ -1,0 +1,208 @@
+use crate::{
+    build_display,
+    errors::{ShortcutError, SystemError},
+    ports::Ports,
+    session::Session,
+    view_state::SettingsState,
+};
+use grn_domain::{
+    identity::Login,
+    settings::{Settings, Shortcut},
+};
+
+pub async fn settings_state(ports: &Ports, session: &Session) -> Option<SettingsState> {
+    Some(SettingsState {
+        account: session.account.clone()?,
+        settings: session.settings.clone()?,
+        locale: build_display::current_locale(ports, session).await,
+        scope: session.scope,
+        shipped_locales: session.shipped_locales.clone(),
+    })
+}
+
+pub(crate) async fn change_settings(
+    ports: &Ports,
+    session: &mut Session,
+    change: impl FnOnce(&mut Settings),
+) {
+    build_display::update_settings(ports, session, change).await;
+    if let Some(state) = settings_state(ports, session).await {
+        ports.screen_events.settings_changed(&state).await;
+    }
+}
+
+pub async fn set_bot_trusted(ports: &Ports, session: &mut Session, login: Login, trusted: bool) {
+    change_settings(ports, session, |settings| {
+        settings.set_bot_treatment(&login, trusted);
+    })
+    .await;
+}
+
+pub async fn set_launch_at_login(
+    ports: &Ports,
+    session: &mut Session,
+    enabled: bool,
+) -> Result<(), SystemError> {
+    ports.login_item.set_enabled(enabled).await?;
+    change_settings(ports, session, |settings| {
+        settings.set_launch_at_login(enabled)
+    })
+    .await;
+    Ok(())
+}
+
+pub async fn set_shortcut(
+    ports: &Ports,
+    session: &mut Session,
+    shortcut: Option<Shortcut>,
+) -> Result<(), ShortcutError> {
+    ports.panel_shortcut.register(shortcut.as_ref()).await?;
+    change_settings(ports, session, |settings| match shortcut {
+        Some(shortcut) => settings.set_shortcut(shortcut),
+        None => settings.clear_shortcut(),
+    })
+    .await;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::{Doubles, ScreenEventsCall, SettingsStoreCall, signed_in};
+    use grn_domain::{
+        language::ShippedLocales,
+        settings::{AccessScope, Modifier},
+    };
+
+    #[tokio::test]
+    async fn state_requires_an_account_and_settings_and_resolves_system_language() {
+        let doubles = Doubles::default();
+        let ports = doubles.ports();
+        doubles.system_languages.set(vec!["ja-JP".into()]);
+        let mut session = signed_in();
+        session.shipped_locales = ShippedLocales::new(vec!["en".into(), "ja".into()]).unwrap();
+        session.scope = AccessScope::PublicOnly;
+        let state = settings_state(&ports, &session).await.unwrap();
+        assert_eq!(state.locale.tag(), "ja");
+        assert_eq!(state.scope, session.scope);
+        assert_eq!(state.shipped_locales, session.shipped_locales);
+        session.account = None;
+        assert_eq!(settings_state(&ports, &session).await, None);
+        session.account = Some(state.account);
+        session.settings = None;
+        assert_eq!(settings_state(&ports, &session).await, None);
+    }
+
+    #[tokio::test]
+    async fn only_known_bots_can_be_trusted() {
+        let doubles = Doubles::default();
+        let ports = doubles.ports();
+        let mut session = signed_in();
+        let login = Login::new("kai").unwrap();
+        let before = session.clone();
+        set_bot_trusted(&ports, &mut session, login.clone(), true).await;
+        assert_eq!(session, before);
+        session.settings.as_mut().unwrap().record_bot(login.clone());
+        set_bot_trusted(&ports, &mut session, login.clone(), true).await;
+        assert!(session.settings.unwrap().known_bots().bots()[&login]);
+    }
+
+    #[tokio::test]
+    async fn launch_at_login_is_saved_only_after_success() {
+        let doubles = Doubles::default();
+        let ports = doubles.ports();
+        let mut session = signed_in();
+        let error = SystemError::Failed("unavailable".into());
+        doubles.login_item.set_enabled.push(Err(error.clone()));
+        assert_eq!(
+            set_launch_at_login(&ports, &mut session, false).await,
+            Err(error)
+        );
+        assert!(session.settings.as_ref().unwrap().launch_at_login());
+        assert!(doubles.screen_events.calls.get().is_empty());
+        set_launch_at_login(&ports, &mut session, false)
+            .await
+            .unwrap();
+        assert_eq!(doubles.login_item.calls.get(), [false, false]);
+        let settings = session.settings.unwrap();
+        assert!(!settings.launch_at_login());
+        assert_eq!(
+            doubles.settings_store.calls.get(),
+            [SettingsStoreCall::Save(Box::new(settings))]
+        );
+    }
+
+    #[tokio::test]
+    async fn shortcut_clash_preserves_the_registered_shortcut_until_cleared() {
+        let doubles = Doubles::default();
+        let ports = doubles.ports();
+        let mut session = signed_in();
+        let shortcut = |key: &str| Some(Shortcut::new(vec![Modifier::Alt], key.into()).unwrap());
+        set_shortcut(&ports, &mut session, shortcut("P"))
+            .await
+            .unwrap();
+        assert_eq!(
+            session.settings.as_ref().unwrap().shortcut(),
+            shortcut("P").as_ref()
+        );
+        let before = session.clone();
+        doubles
+            .panel_shortcut
+            .register
+            .push(Err(ShortcutError::Clash));
+        assert_eq!(
+            set_shortcut(&ports, &mut session, shortcut("Q")).await,
+            Err(ShortcutError::Clash)
+        );
+        assert_eq!(session, before);
+        set_shortcut(&ports, &mut session, None).await.unwrap();
+        assert!(session.settings.unwrap().shortcut().is_none());
+        assert_eq!(
+            doubles.panel_shortcut.calls.get(),
+            [shortcut("P"), shortcut("Q"), None]
+        );
+        assert_eq!(doubles.settings_store.calls.get().len(), 2);
+        assert_eq!(doubles.screen_events.calls.get().len(), 4);
+    }
+
+    #[tokio::test]
+    async fn failed_save_still_publishes_the_running_settings() {
+        let doubles = Doubles::default();
+        doubles
+            .settings_store
+            .save
+            .push(Err(crate::errors::StoreError::Failed("full".into())));
+        let mut session = signed_in();
+        set_launch_at_login(&doubles.ports(), &mut session, false)
+            .await
+            .unwrap();
+        assert!(matches!(
+            doubles.screen_events.calls.get().as_slice(),
+            [ScreenEventsCall::PanelChanged(_), ScreenEventsCall::SettingsChanged(state)]
+                if !state.settings.launch_at_login()
+        ));
+        assert_eq!(doubles.tray.calls.get().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn logged_out_changes_still_call_the_system_and_publish_the_display() {
+        let doubles = Doubles::default();
+        let ports = doubles.ports();
+        let mut session = Session::default();
+        set_launch_at_login(&ports, &mut session, false)
+            .await
+            .unwrap();
+        set_shortcut(&ports, &mut session, None).await.unwrap();
+        assert_eq!(doubles.login_item.calls.get(), [false]);
+        assert_eq!(doubles.panel_shortcut.calls.get(), [None]);
+        assert!(doubles.settings_store.calls.get().is_empty());
+        assert!(matches!(
+            doubles.screen_events.calls.get().as_slice(),
+            [
+                ScreenEventsCall::PanelChanged(_),
+                ScreenEventsCall::PanelChanged(_)
+            ]
+        ));
+        assert_eq!(doubles.tray.calls.get().len(), 2);
+    }
+}

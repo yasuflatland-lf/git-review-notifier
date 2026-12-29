@@ -2,13 +2,19 @@
 //! It uses no async runtime.
 
 pub mod build_display;
+pub mod change_language;
 pub mod credentials;
 pub mod errors;
 pub mod fetched;
+pub mod list_repositories;
+pub mod mute_repository;
 pub mod open_target;
 pub mod panel_seen;
 pub mod ports;
+pub mod preview_pattern;
 pub mod session;
+pub mod settings;
+pub mod update_patterns;
 pub mod view_state;
 
 #[cfg(any(test, feature = "test-support"))]

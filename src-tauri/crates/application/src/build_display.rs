@@ -119,7 +119,11 @@ pub async fn publish(ports: &Ports, session: &Session) {
     ports.tray.show(&build_tray(session, &items), &locale).await;
 }
 
-async fn update_settings(ports: &Ports, session: &mut Session, change: impl FnOnce(&mut Settings)) {
+pub(crate) async fn update_settings(
+    ports: &Ports,
+    session: &mut Session,
+    change: impl FnOnce(&mut Settings),
+) {
     if let Some(settings) = &mut session.settings {
         change(settings);
         if let Err(error) = ports.settings_store.save(settings).await {
@@ -157,66 +161,25 @@ mod tests {
         errors::StoreError,
         panel_seen::record_panel_seen,
         session::SyncFailure,
-        testing::{Doubles, ScreenEventsCall, SettingsStoreCall, SnapshotStoreCall},
+        testing::{
+            Doubles, ScreenEventsCall, SettingsStoreCall, SnapshotStoreCall, signed_in,
+            with_requests,
+        },
     };
     use grn_domain::{
-        attention::{AttentionCategory, ReviewRequestTarget},
+        attention::AttentionCategory,
         display::{Entry, SectionKey},
-        identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName},
+        identity::{Host, RepositoryName},
         language::ShippedLocales,
-        merge_readiness::MergeReadiness,
-        open_target::OpenTarget,
-        pull_request::{
-            CheckRollup, ConflictState, MergeInputs, MergeState, PullRequestSnapshot, Snapshot,
-        },
         time::Timestamp,
-        tracking::TrackedPullRequests,
     };
+
+    fn with_request(author: &str, event: bool) -> Session {
+        with_requests(author, event, &[(repository(), "Fix retry")])
+    }
 
     fn repository() -> RepositoryName {
         RepositoryName::new("acme".into(), "api".into()).unwrap()
-    }
-
-    fn signed_in() -> Session {
-        let account = Account::new(Host::new("github.com").unwrap(), Login::new("me").unwrap());
-        Session {
-            settings: Some(Settings::default_for(account.clone())),
-            account: Some(account),
-            ..Session::default()
-        }
-    }
-
-    fn with_request(author: &str, event: bool) -> Session {
-        let mut session = signed_in();
-        let account = session.account.clone().unwrap();
-        let reference = PullRequestRef::new(account.host().clone(), repository(), 1).unwrap();
-        let now = Timestamp::new(10);
-        let request = PullRequestSnapshot::new(
-            reference.clone(),
-            "Fix retry".into(),
-            OpenTarget::new("https://github.com/acme/api/pull/1", account.host()).unwrap(),
-            Actor::new(Login::new(author).unwrap(), ActorKind::Human, String::new()),
-            false,
-            now,
-            MergeInputs::new(
-                ConflictState::Mergeable,
-                MergeState::Clean,
-                None,
-                CheckRollup::Passing,
-            ),
-        )
-        .with_reviews(vec![ReviewRequestTarget::Me], vec![]);
-        let mut tracked = TrackedPullRequests::new(account.clone());
-        let ready = MergeReadiness::Ready {
-            non_required_check_failed: false,
-        };
-        tracked.record_sync(
-            Snapshot::new(now, Viewer::new(account), vec![request]).unwrap(),
-            [(reference.clone(), ready)].into(),
-            event.then_some((reference, now)).into_iter().collect(),
-        );
-        session.tracked = Some(tracked);
-        session
     }
 
     fn panel(session: &Session) -> PanelState {

@@ -91,4 +91,9 @@ impl Doubles {
 }
 
 #[cfg(test)]
+mod sessions;
+#[cfg(test)]
+pub(crate) use sessions::{signed_in, with_requests};
+
+#[cfg(test)]
 mod tests;

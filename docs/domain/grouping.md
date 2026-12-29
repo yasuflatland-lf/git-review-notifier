@@ -45,7 +45,7 @@ As the second row shows, a group key can end up with half of a bracket pair. The
 
 # Templates that are rejected
 
-The app refuses to save the templates below. The settings screen gives the reason in one line.
+The app refuses to save a list that holds an enabled pattern with one of the templates below. A switched-off pattern is saved as it is (designer's call). The settings screen gives the reason in one line.
 
 | Template | Reason |
 |---|---|
