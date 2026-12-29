@@ -3,7 +3,7 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T11:20:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:01:36Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -14,14 +14,14 @@ The app uses a DDD layered architecture. The design holds to three things the us
 
 # Layers and the direction of dependencies
 
-There are four layers. Dependencies point inward only, and the domain layer knows about no other layer.
+There are four layers. Dependencies point inward only, except at the composition root, and the domain layer knows about no other layer.
 
 | Layer | Role | Language | May depend on |
 |---|---|---|---|
-| Presentation | Screens, the tray icon and menu, windows, screen entry points and the screen events adapter | TypeScript, Rust | Application |
+| Presentation | Screens, the tray icon and menu, windows, screen entry points and the screen events adapter | TypeScript, Rust | Application. The screen events adapter also uses Domain types. The composition root depends on every crate. |
 | Application | One procedure per trigger from the viewer or the clock. It declares ports for everything outside. | Rust | Domain |
 | Domain | The rules and the [Value objects](../domain/value-objects.md). No input or output. | Rust | Nothing |
-| Infrastructure | Implementations of the ports except screen events: GitHub, the credential store, OS notifications, the tray, files | Rust | Application, Domain |
+| Infrastructure | Implementations of the ports except screen events: GitHub, the credential store, OS notifications, the tray, files. Also reads message catalogs. | Rust | Application, Domain |
 
 Separate Rust crates enforce the boundaries at compile time. The domain crate depends on no Tauri, network, async runtime, or file library.
 
@@ -76,7 +76,7 @@ A module has one job. These rules keep it that way.
 - The domain layer has one module per rule: [Attention rules](../domain/attention.md), [Merge readiness](../domain/merge-readiness.md), [Activity events](../domain/activity-events.md), [Grouping](../domain/grouping.md), and notification batching. Each specification document maps to one module.
 - A rule is implemented in one place. The panel display and the settings preview call the same grouping function. TypeScript holds no copy of a rule.
 - The application layer has one procedure per row of the table below. A procedure never serves two triggers.
-- The infrastructure layer has one module per port. The exception is screen events, whose adapter is in the presentation layer.
+- The infrastructure layer has one module per port, with two exceptions. The screen events adapter lives in the presentation layer. The Rust catalog reader, `grn_infrastructure::messages`, implements no port.
 - No module is named "common" or "utils". A module is named for its job.
 
 # Application procedures
@@ -84,9 +84,11 @@ A module has one job. These rules keep it that way.
 | Procedure | Trigger | What it does |
 |---|---|---|
 | Sync | The interval, a wake, "Refresh" | Fetches, derives events, sends notifications, updates the count and the display, saves the snapshot |
-| Build the display | The panel opens, a sync finishes, settings change, the search query changes | Classifies, keeps the pull requests that match the query, groups and orders, and hands the display tree to the screen |
+| Build the display | The panel opens, a sync finishes, settings change, the search query changes | Classifies pull requests and passes them and the query to Group and order, which filters them. Hands the display tree to the screen. |
+| Switch the view | The view switch or Tab | Saves the view and redraws |
+| Collapse or expand | A section or group heading, or Left and Right while the search field is closed | Saves the collapse state and redraws |
 | Record that the panel was seen | The panel closes | Updates the reference time for new activity |
-| Open a target | A click on a row or a notification | Opens the URL in the browser |
+| Open a target | A click on a row, or on a notification whose target is an `OpenTarget` | Opens the URL in the browser |
 | List repositories for muting | The Muted page opens or its query changes | Returns the repositories listed in [Settings](../ui/settings.md), filtered by the query, with open pull request counts and matched ranges |
 | Mute or unmute a repository | Settings | Updates the muted repositories |
 | Change the language | Settings | Saves the preference and redraws every surface in the new language |
@@ -95,6 +97,8 @@ A module has one job. These rules keep it that way.
 | Start login, wait for completion | The login screen | Gets a code, waits for approval, stores the tokens |
 | Log out | Settings | Deletes the tokens and the snapshot |
 | Read and change settings | Settings | Reads and writes general settings and bot handling |
+
+When a notification's target is the panel, the composition root has the Rust presentation code show the panel.
 
 # Ports
 
@@ -127,6 +131,8 @@ Relative times ("5m ago") change as time passes. The screen writes them itself a
 # Where text is produced
 
 The domain and application layers pass values and a `Locale`. The TypeScript screens and the notifier and tray adapters turn those values into text using the message catalogs in [Languages](../ui/languages.md). Rust presentation code takes the tray menu labels from the same catalogs.
+
+The composition root loads the Rust catalog reader (`grn_infrastructure::messages`) and passes it to the notifier, the tray and the menu builder. It hands `ShippedLocales` to the application layer.
 
 # Extension points
 
