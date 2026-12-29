@@ -1,0 +1,132 @@
+use crate::{
+    ipc::screen_events::TauriScreenEvents, shell::ShellActions, shell_actions, state::AppState,
+    sync_loop, tray,
+};
+use grn_application::{
+    build_display,
+    errors::StoreError,
+    ports::{Ports, Tray},
+    session::Session,
+    view_state::TrayState,
+};
+use grn_domain::{
+    language::{Locale, ShippedLocales},
+    settings::Settings,
+};
+use grn_infrastructure::{
+    auth::GitHubAuth, browser::SystemBrowser, clock::SystemClock,
+    credential_store::KeyringCredentialStore, github::GitHubSource, login_item::OsLoginItem,
+    messages::Messages, notifier::OsNotifier, panel_shortcut::GlobalPanelShortcut,
+    settings_store::FileSettingsStore, snapshot_store::FileSnapshotStore,
+    system_languages::OsLanguages, tray::TauriTray,
+};
+use std::{sync::Arc, time::Duration};
+use tauri::{AppHandle, Manager, async_runtime};
+use tokio::sync::{Mutex, mpsc};
+
+struct LocalizedTray {
+    app: AppHandle,
+    messages: Arc<Messages>,
+    tray: Arc<dyn Tray>,
+    locale: Mutex<Locale>,
+}
+
+#[async_trait::async_trait]
+impl Tray for LocalizedTray {
+    async fn show(&self, state: &TrayState, locale: &Locale) {
+        self.tray.show(state, locale).await;
+        let mut last = self.locale.lock().await;
+        if *last != *locale {
+            match tray::locale_changed(&self.app, &self.messages, locale).await {
+                Ok(()) => *last = locale.clone(),
+                Err(error) => tracing::warn!(%error, "Could not update tray language"),
+            }
+        }
+    }
+}
+
+fn loaded<T>(item: &str, result: Result<Option<T>, StoreError>) -> Option<T> {
+    result.unwrap_or_else(|error| {
+        tracing::warn!(%error, item, "Could not restore saved data");
+        None
+    })
+}
+
+pub async fn restore(ports: &Ports, shipped_locales: ShippedLocales) -> (Session, bool) {
+    let mut session = Session {
+        shipped_locales,
+        ..Session::default()
+    };
+    let Some(account) = loaded("account", ports.settings_store.load_current_account().await) else {
+        return (session, false);
+    };
+    let settings = loaded("settings", ports.settings_store.load(&account).await);
+    let saved = settings.is_some();
+    session.settings = Some(settings.unwrap_or_else(|| Settings::default_for(account.clone())));
+    session.tracked = loaded("snapshot", ports.snapshot_store.load(&account).await);
+    if let Some(credentials) = loaded("credentials", ports.credential_store.load(&account).await) {
+        session.scope = credentials.scope;
+    }
+    session.account = Some(account);
+    (session, saved)
+}
+
+pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    #[cfg(target_os = "macos")]
+    app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+    let app = app.handle();
+    let messages = Arc::new(Messages::load());
+    let (clicks, clicked) = mpsc::channel(32);
+    let (presses, pressed) = mpsc::channel(32);
+    let http = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .retry(reqwest::retry::never())
+        .connect_timeout(Duration::from_secs(10))
+        .timeout(Duration::from_secs(30))
+        .build()?;
+    let client_id = option_env!("GRN_OAUTH_CLIENT_ID")
+        .filter(|s| !s.is_empty())
+        .map(String::from);
+    let mut ports = Ports {
+        pull_request_source: Arc::new(GitHubSource::new(http.clone())),
+        authentication: Arc::new(GitHubAuth::new(http, client_id)),
+        credential_store: Arc::new(KeyringCredentialStore::new()),
+        snapshot_store: Arc::new(FileSnapshotStore::new(app.path().app_data_dir()?)),
+        settings_store: Arc::new(FileSettingsStore::new(app.path().app_config_dir()?)),
+        notifier: Arc::new(OsNotifier::new(app.clone(), messages.clone(), clicks)),
+        tray: Arc::new(TauriTray::new(app.clone(), messages.clone())),
+        screen_events: Arc::new(TauriScreenEvents::new(app.clone())),
+        browser: Arc::new(SystemBrowser::new(app.clone())),
+        system_languages: Arc::new(OsLanguages),
+        login_item: Arc::new(OsLoginItem::new(app.clone())),
+        panel_shortcut: Arc::new(GlobalPanelShortcut::new(app.clone(), presses)),
+        clock: Arc::new(SystemClock),
+    };
+    let (session, saved) = async_runtime::block_on(restore(&ports, messages.shipped()));
+    let locale = async_runtime::block_on(build_display::current_locale(&ports, &session));
+    ports.tray = Arc::new(LocalizedTray {
+        app: app.clone(),
+        messages: messages.clone(),
+        tray: ports.tray,
+        locale: Mutex::new(locale.clone()),
+    });
+    let (state, runs) = AppState::new(ports, session, &locale);
+    app.manage(state.clone());
+    app.manage(Arc::new(shell_actions::Actions {
+        app: app.clone(),
+        state: state.clone(),
+    }) as Arc<dyn ShellActions>);
+    tray::install(app, &messages, &locale)?;
+    shell_actions::listen(app.clone(), state.clone(), clicked, pressed);
+    async_runtime::spawn(async move {
+        {
+            let session = state.session.lock().await;
+            if saved && let Some(settings) = &session.settings {
+                state.apply_settings(settings).await;
+            }
+            build_display::publish(&state.ports, &session).await;
+        }
+        sync_loop::run(state, runs, sync_loop::has_route).await;
+    });
+    Ok(())
+}

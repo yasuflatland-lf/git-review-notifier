@@ -5,17 +5,9 @@ use grn_application::{
 };
 use tauri::{AppHandle, Emitter, Runtime};
 
-#[allow(
-    dead_code,
-    reason = "The composition root installs this adapter in #36"
-)]
 pub(crate) struct TauriScreenEvents<R: Runtime = tauri::Wry>(AppHandle<R>);
 
 impl<R: Runtime> TauriScreenEvents<R> {
-    #[allow(
-        dead_code,
-        reason = "The composition root installs this adapter in #36"
-    )]
     pub(crate) fn new(app: AppHandle<R>) -> Self {
         Self(app)
     }

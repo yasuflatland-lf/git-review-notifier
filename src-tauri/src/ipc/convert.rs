@@ -1,7 +1,9 @@
 use super::dto::*;
 use grn_application::{
     errors::ShortcutError,
-    session::{LoginFailure, LoginState, SyncFailure, SyncPhase, SyncStatus},
+    list_repositories::RepositoryEntry,
+    session::{LoginFailure, LoginState, Session, SyncFailure, SyncPhase, SyncStatus},
+    update_patterns::PatternError,
     view_state::{PanelAccess, PanelState, SettingsState},
 };
 use grn_domain::{
@@ -9,9 +11,13 @@ use grn_domain::{
     display::{
         ActorLine, DisplayTree, Emphasis, Entry, MarkedText, Row, Section, SectionKey, StatusLine,
     },
-    grouping::{Group, PatternKind, PatternRule, Sequence},
+    error::ValueError,
+    grouping::{
+        Group, GroupKey, PatternKind, PatternPreview, PatternRule, PatternTemplate, Sequence, Slot,
+        TemplateError,
+    },
     identity::{Account, Actor, ActorKind, PullRequestRef, RepositoryName},
-    language::LanguagePreference,
+    language::{LanguagePreference, Locale, ShippedLocales},
     merge_readiness::{Blocker, FailedCheck, MergeReadiness, WaitReason},
     settings::{AccessScope, CollapseKey, Modifier, Shortcut, View},
 };
@@ -242,10 +248,7 @@ impl From<&MarkedText> for MarkedTextDto {
             ranges: value
                 .ranges()
                 .iter()
-                .map(|range| Utf16RangeDto {
-                    start: value.text()[..range.start].encode_utf16().count(),
-                    end: value.text()[..range.end].encode_utf16().count(),
-                })
+                .map(|range| utf16(value.text(), range))
                 .collect(),
         }
     }
@@ -320,8 +323,7 @@ impl From<&Group> for GroupDto {
         let repository = value.rows()[0].pull_request().repository();
         Self {
             key: key.into(),
-            // #10 will supply the display label for a raw group key.
-            label: key.into(),
+            label: value.key().display().into(),
             count: value.rows().len(),
             repository: value
                 .rows()
@@ -500,6 +502,255 @@ impl From<&LanguagePreference> for LanguagePreferenceDto {
                 locale: locale.tag().into(),
             },
         }
+    }
+}
+
+impl From<AccessScopeDto> for AccessScope {
+    fn from(value: AccessScopeDto) -> Self {
+        match value {
+            AccessScopeDto::PrivateIncluded => Self::PrivateIncluded,
+            AccessScopeDto::PublicOnly => Self::PublicOnly,
+        }
+    }
+}
+
+impl From<ViewDto> for View {
+    fn from(value: ViewDto) -> Self {
+        match value {
+            ViewDto::ForYou => Self::ForYou,
+            ViewDto::ByRepository => Self::ByRepository,
+        }
+    }
+}
+
+impl From<AttentionCategoryDto> for AttentionCategory {
+    fn from(value: AttentionCategoryDto) -> Self {
+        match value {
+            AttentionCategoryDto::Respond => Self::Respond,
+            AttentionCategoryDto::Review => Self::Review,
+            AttentionCategoryDto::Approved => Self::Approved,
+            AttentionCategoryDto::TeamRequest => Self::TeamRequest,
+        }
+    }
+}
+
+impl From<ModifierDto> for Modifier {
+    fn from(value: ModifierDto) -> Self {
+        match value {
+            ModifierDto::Control => Self::Control,
+            ModifierDto::Alt => Self::Alt,
+            ModifierDto::Shift => Self::Shift,
+            ModifierDto::Meta => Self::Meta,
+        }
+    }
+}
+
+impl From<PatternKindDto> for PatternKind {
+    fn from(value: PatternKindDto) -> Self {
+        match value {
+            PatternKindDto::FillInTemplate => Self::FillInTemplate,
+        }
+    }
+}
+
+impl From<Slot> for SlotDto {
+    fn from(value: Slot) -> Self {
+        match value {
+            Slot::Id => Self::Id,
+            Slot::N => Self::N,
+            Slot::Total => Self::Total,
+        }
+    }
+}
+
+impl TryFrom<RepositoryNameDto> for RepositoryName {
+    type Error = ValueError;
+    fn try_from(value: RepositoryNameDto) -> Result<Self, Self::Error> {
+        Self::new(value.owner, value.name)
+    }
+}
+
+impl TryFrom<SectionKeyDto> for SectionKey {
+    type Error = ValueError;
+    fn try_from(value: SectionKeyDto) -> Result<Self, Self::Error> {
+        Ok(match value {
+            SectionKeyDto::Category { category } => Self::Category(category.into()),
+            SectionKeyDto::Repository { repository } => Self::Repository(repository.try_into()?),
+        })
+    }
+}
+
+impl TryFrom<CollapseKeyDto> for CollapseKey {
+    type Error = ValueError;
+    fn try_from(value: CollapseKeyDto) -> Result<Self, Self::Error> {
+        Ok(match value {
+            CollapseKeyDto::Section { section } => Self::Section(section.try_into()?),
+            CollapseKeyDto::Group { section, group } => {
+                Self::Group(section.try_into()?, GroupKey::new(group)?)
+            }
+        })
+    }
+}
+
+impl From<ValueError> for CommandErrorDto {
+    fn from(_: ValueError) -> Self {
+        Self::InvalidInput
+    }
+}
+
+impl LanguagePreferenceDto {
+    pub fn resolve(self, shipped: &ShippedLocales) -> Result<LanguagePreference, ValueError> {
+        Ok(match self {
+            Self::MatchSystem => LanguagePreference::MatchSystem,
+            Self::Explicit { locale } => {
+                LanguagePreference::Explicit(Locale::new(&locale, shipped)?)
+            }
+        })
+    }
+}
+
+impl TryFrom<ShortcutDto> for Shortcut {
+    type Error = ShortcutErrorDto;
+    fn try_from(value: ShortcutDto) -> Result<Self, Self::Error> {
+        Self::new(
+            value.modifiers.into_iter().map(Into::into).collect(),
+            value.key,
+        )
+        .map_err(|_| ShortcutErrorDto::Unsupported)
+    }
+}
+
+impl From<PatternRuleDto> for PatternRule {
+    fn from(value: PatternRuleDto) -> Self {
+        Self::new(value.kind.into(), value.source, value.enabled)
+    }
+}
+
+impl From<TemplateError> for TemplateErrorDto {
+    fn from(value: TemplateError) -> Self {
+        match value {
+            TemplateError::MissingId => Self::MissingId,
+            TemplateError::DuplicateSlot(slot) => Self::DuplicateSlot { slot: slot.into() },
+            TemplateError::TotalWithoutN => Self::TotalWithoutN,
+            TemplateError::NothingBeforeId => Self::NothingBeforeId,
+            TemplateError::UnknownSlot(slot) => Self::UnknownSlot { slot },
+        }
+    }
+}
+
+impl From<PatternError> for PatternErrorDto {
+    fn from(value: PatternError) -> Self {
+        Self::Rejected {
+            index: value.index,
+            error: value.error.into(),
+        }
+    }
+}
+
+impl From<LoginFailure> for LoginErrorDto {
+    fn from(value: LoginFailure) -> Self {
+        Self::Failed {
+            failure: (&value).into(),
+        }
+    }
+}
+
+fn utf16(text: &str, range: &std::ops::Range<usize>) -> Utf16RangeDto {
+    Utf16RangeDto {
+        start: text[..range.start].encode_utf16().count(),
+        end: text[..range.end].encode_utf16().count(),
+    }
+}
+
+impl From<RepositoryEntry> for RepositoryEntryDto {
+    fn from(value: RepositoryEntry) -> Self {
+        let repository = RepositoryNameDto::from(&value.repository);
+        let text = format!("{}/{}", repository.owner, repository.name);
+        let ranges = value
+            .matched
+            .iter()
+            .map(|range| utf16(&text, range))
+            .collect();
+        Self {
+            repository,
+            name: MarkedTextDto { text, ranges },
+            open_pull_requests: value.open_pull_requests,
+            muted: value.muted,
+        }
+    }
+}
+
+// Preview includes every matching snapshot entry, even when the panel filters it out.
+fn preview_row(
+    session: &Session,
+    member: grn_domain::grouping::PreviewMember,
+) -> Result<RowDto, CommandErrorDto> {
+    let tracked = session
+        .tracked
+        .as_ref()
+        .ok_or(CommandErrorDto::InvalidInput)?;
+    let reference = member.pull_request;
+    let request = tracked
+        .snapshot()
+        .and_then(|s| s.pull_requests().get(&reference))
+        .ok_or(CommandErrorDto::InvalidInput)?;
+    let repo = reference.repository();
+    let text = format!("{}/{} #{}", repo.owner(), repo.name(), reference.number());
+    let muted = session
+        .settings
+        .as_ref()
+        .is_some_and(|s| s.muted_repositories().contains(&reference));
+    let row = Row::new(
+        reference.clone(),
+        MarkedText::new(request.title().into(), vec![member.matched])?,
+        MarkedText::new(text, vec![])?,
+        Emphasis::Normal,
+        tracked.has_new_activity(&reference),
+        muted,
+        request.target().clone(),
+    )
+    .with_sequence(member.sequence);
+    Ok((&row).into())
+}
+
+impl PatternPreviewDto {
+    pub fn new(
+        source: &str,
+        preview: PatternPreview,
+        session: &Session,
+    ) -> Result<Self, CommandErrorDto> {
+        let slots = PatternTemplate::slots(source)
+            .into_iter()
+            .map(|(slot, range)| PatternSlotDto {
+                slot: slot.into(),
+                range: utf16(source, &range),
+            })
+            .collect();
+        let outcome = match preview {
+            PatternPreview::Rejected(error) => PatternOutcomeDto::Rejected {
+                error: error.into(),
+            },
+            PatternPreview::Result { groups, unmatched } => {
+                let mut previews = Vec::new();
+                for group in groups {
+                    let members = group
+                        .members
+                        .into_iter()
+                        .map(|m| preview_row(session, m))
+                        .collect::<Result<_, _>>()?;
+                    previews.push(PreviewGroupDto {
+                        key: group.key.name().into(),
+                        label: group.key.display().into(),
+                        members,
+                    });
+                }
+                PatternOutcomeDto::Result {
+                    groups: previews,
+                    unmatched,
+                }
+            }
+        };
+        Ok(Self { slots, outcome })
     }
 }
 

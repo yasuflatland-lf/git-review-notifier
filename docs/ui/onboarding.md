@@ -3,7 +3,7 @@ type: UI Spec
 title: First run and login
 description: The login steps, the permission choice, and the messages shown when fetching fails.
 tags: [ui, onboarding, auth, errors]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T14:00:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T13:36:34Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -23,6 +23,8 @@ When the viewer opens the [Panel](panel.md) while logged out, the login screen r
 | 2. Show the code | An eight-character code, "Copy and open browser", and the time left | Clicks the button. GitHub opens in the browser. |
 | 3. Wait | "Enter the code in your browser" and a progress mark | Pastes the code in the browser and approves |
 | 4. Done | "Logged in as mika". The first sync starts. | Nothing |
+
+Closing the panel leaves the Done screen. If a viewer who is already logged in tries to log in again and fails, closing the panel also dismisses that failure. The next time the panel opens, it shows the list (designer's call).
 
 GitHub sets how long the code is valid (15 minutes by default).[^gh-oauth-authorizing] When it expires, the screen returns to step 2 with a new code. If a poll cannot reach GitHub, the app keeps the code on screen and polls again until the code expires (designer's call).
 

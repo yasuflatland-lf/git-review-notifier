@@ -258,3 +258,69 @@ fn template_errors_carry_the_slot_when_applicable() {
         );
     }
 }
+
+#[test]
+fn round_trip_command_inputs() {
+    for view in [View::ForYou, View::ByRepository] {
+        assert_eq!(View::from(ViewDto::from(&view)), view);
+    }
+    for scope in [AccessScope::PrivateIncluded, AccessScope::PublicOnly] {
+        assert_eq!(AccessScope::from(AccessScopeDto::from(&scope)), scope);
+    }
+    for key in [
+        CollapseKey::Section(SectionKey::Repository(repository())),
+        CollapseKey::Group(
+            SectionKey::Category(AttentionCategory::Respond),
+            GroupKey::new("[OPS-17".into()).unwrap(),
+        ),
+    ] {
+        assert_eq!(
+            CollapseKey::try_from(CollapseKeyDto::from(&key)).unwrap(),
+            key
+        );
+    }
+    let shortcut = Shortcut::new(
+        vec![
+            Modifier::Control,
+            Modifier::Shift,
+            Modifier::Alt,
+            Modifier::Meta,
+        ],
+        "K".into(),
+    )
+    .unwrap();
+    assert_eq!(
+        Shortcut::try_from(ShortcutDto::from(&shortcut)).ok(),
+        Some(shortcut)
+    );
+    let rule = PatternRule::new(PatternKind::FillInTemplate, "invalid".into(), false);
+    assert_eq!(PatternRule::from(PatternRuleDto::from(&rule)), rule);
+}
+
+#[test]
+fn repository_and_preview_use_utf16_offsets() {
+    let entry = RepositoryEntry {
+        repository: RepositoryName::new("🚀".into(), "api".into()).unwrap(),
+        open_pull_requests: 2,
+        muted: true,
+        matched: std::iter::once(5..8).collect(),
+    };
+    assert_eq!(
+        json!(RepositoryEntryDto::from(entry))["name"],
+        json!({"text":"🚀/api","ranges":[{"start":3,"end":6}]})
+    );
+    let source = "🚀{id}{id}";
+    let session = Session::default();
+    let preview = grn_application::preview_pattern::preview(&session, source);
+    let result = PatternPreviewDto::new(source, preview, &session)
+        .ok()
+        .unwrap();
+    assert_eq!(
+        json!(result)["slots"][0],
+        json!({"slot":"id","range":{"start":2,"end":6}})
+    );
+    assert_eq!(
+        json!(result)["outcome"],
+        json!({"kind":"rejected","error":{"kind":"duplicateSlot","slot":"id"}})
+    );
+}

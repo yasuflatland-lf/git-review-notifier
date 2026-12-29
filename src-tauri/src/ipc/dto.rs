@@ -114,7 +114,6 @@ pub enum SettingsPageDto {
     Account,
 }
 
-#[allow(dead_code, reason = "Constructed by command bodies in #36")]
 #[derive(Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase", rename_all_fields = "camelCase")]
 #[ts(export)]
@@ -508,7 +507,6 @@ pub enum LanguagePreferenceDto {
     Explicit { locale: String },
 }
 
-#[allow(dead_code, reason = "Constructed by command bodies in #36")]
 #[derive(Clone, Serialize, TS)]
 #[serde(
     rename_all = "camelCase",
@@ -524,7 +522,6 @@ pub enum TemplateErrorDto {
     UnknownSlot { slot: String },
 }
 
-#[allow(dead_code, reason = "Constructed by command bodies in #36")]
 #[derive(Clone, Serialize, TS)]
 #[serde(
     rename_all = "camelCase",
@@ -550,11 +547,12 @@ pub enum PatternOutcomeDto {
 )]
 #[ts(export)]
 pub enum CommandErrorDto {
-    NotWired,
+    LoggedOut,
+    InvalidInput,
+    SystemFailed,
     WindowFailed,
 }
 
-#[allow(dead_code, reason = "Constructed by command bodies in #36")]
 #[derive(Clone, Serialize, TS)]
 #[serde(
     rename_all = "camelCase",
@@ -563,11 +561,9 @@ pub enum CommandErrorDto {
 )]
 #[ts(export)]
 pub enum LoginErrorDto {
-    NotWired,
     Failed { failure: LoginFailureDto },
 }
 
-#[allow(dead_code, reason = "Constructed by command bodies in #36")]
 #[derive(Clone, Serialize, TS)]
 #[serde(
     rename_all = "camelCase",
@@ -576,12 +572,10 @@ pub enum LoginErrorDto {
 )]
 #[ts(export)]
 pub enum ShortcutErrorDto {
-    NotWired,
     Clash,
     Unsupported,
 }
 
-#[allow(dead_code, reason = "Constructed by command bodies in #36")]
 #[derive(Clone, Serialize, TS)]
 #[serde(
     rename_all = "camelCase",
@@ -590,7 +584,6 @@ pub enum ShortcutErrorDto {
 )]
 #[ts(export)]
 pub enum PatternErrorDto {
-    NotWired,
     Rejected {
         index: usize,
         error: TemplateErrorDto,
