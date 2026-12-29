@@ -106,6 +106,30 @@ fn previous_with_readiness(
     session.sync.last_success = Some(Timestamp::new(10_000));
 }
 
+#[tokio::test]
+async fn a_different_viewer_cannot_replace_the_snapshot_or_trigger_notifications() {
+    let (d, mut session) = setup();
+    previous(&mut session, vec![review(1, "kai")]);
+    let before = session.clone();
+    let other = Account::new(account().host().clone(), Login::new("other").unwrap());
+    d.pull_request_source.fetch.push(Ok(Fetched {
+        snapshot: Snapshot::new(
+            Timestamp::new(59_000),
+            Viewer::new(other),
+            vec![review(2, "lee")],
+        )
+        .unwrap(),
+        truncated: true,
+    }));
+    assert_eq!(
+        sync(&d.ports(), &mut session).await,
+        SyncOutcome::Failed(SyncFailure::GitHubFailing)
+    );
+    assert_eq!(session, before);
+    assert!(d.notifier.calls.get().is_empty());
+    assert!(d.snapshot_store.calls.get().is_empty());
+}
+
 fn phases(d: &Doubles) -> Vec<SyncPhase> {
     d.screen_events
         .calls

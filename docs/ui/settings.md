@@ -10,7 +10,7 @@ sources:
     title: User decisions from the design session
 ---
 
-Settings is a normal window opened from the footer of the [Panel](panel.md) or from the [Tray icon](tray-icon.md) menu. A list of pages is on the left and the selected page on the right. Changes are saved as they are made, and the window has no save button.
+Settings is a normal window opened from the footer of the [Panel](panel.md) or from the [Tray icon](tray-icon.md) menu. A list of pages is on the left and the selected page on the right. Changes are saved as they are made, and the window has no save button. A settings window opened during a sync shows the settings right away (designer's call).
 
 The app saves settings in a separate JSON file for each account and records the current account in `current-account.json`. Both use format version 1. If the app cannot read or validate a file or does not recognize its version, it logs a warning and treats that file as missing (designer's call).
 
@@ -118,7 +118,7 @@ The sync interval is not a setting. [Sync strategy](../architecture/sync-strateg
 
 # Account
 
-The page has two rows. The first shows the avatar, login name, and host of the logged-in account, with "Log out" beside them. The second shows the granted permission (private repositories included, or public only), with "Log in again with a different permission" beside it. Pressing that button starts a new login that asks for the permission the account does not currently have (designer's call).
+The page has two rows. The first shows the avatar, login name, and host of the logged-in account, with "Log out" beside them. The second shows the granted permission (private repositories included, or public only), with "Log in again with a different permission" beside it. Pressing that button starts a new login that asks for the permission the account does not currently have (designer's call). Starting this login opens the panel, which shows the code (designer's call).
 
 The first version handles one account. There is no action to add another.[^design-session]
 

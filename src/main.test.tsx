@@ -19,7 +19,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-test("startup mounts the panel in index.html", async () => {
+async function mount() {
   vi.stubEnv("VITE_IPC", "mock");
   vi.stubGlobal(
     "ResizeObserver",
@@ -32,19 +32,21 @@ test("startup mounts the panel in index.html", async () => {
   const page = new DOMParser().parseFromString(html, "text/html");
   document.body.replaceChildren(...page.body.childNodes);
   await act(() => import("@/main"));
+}
+
+test("startup mounts the panel in index.html", async () => {
+  await mount();
   expect(screen.getByTestId("panel")).toBeTruthy();
 });
 
 test.each([
+  ["?window=settings&page=account", "Account"],
   ["?window=settings", "Grouping"],
   ["?window=settings&page=general", "General"],
   ["?window=settings&page=unknown", "Grouping"],
 ])("startup opens %s on %s", async (query, name) => {
-  vi.stubEnv("VITE_IPC", "mock");
   history.replaceState(null, "", query);
-  const page = new DOMParser().parseFromString(html, "text/html");
-  document.body.replaceChildren(...page.body.childNodes);
-  await act(() => import("@/main"));
+  await mount();
   await screen.findByRole("heading", { name });
 });
 

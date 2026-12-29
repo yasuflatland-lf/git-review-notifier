@@ -60,7 +60,15 @@ test("groups show labels, tinted title ranges and an unmatched count", () => {
   expect(screen.queryByText("OPS-1")).toBeNull();
   fireEvent.click(header);
   screen.getByText("1 pull request did not match");
+  if (preview.outcome.kind !== "result") throw new Error("Expected preview groups");
+  const group = preview.outcome.groups[0];
+  group.repository = null;
+  rerender(<PatternPreview onOpen={onOpen} preview={preview} dimmed={false} />);
+  screen.getByRole("button", { name: "2 pull requests group under OPS" });
+  group.count = 1;
+  group.repository = group.members[0].pullRequest.repository;
   rerender(<PatternPreview onOpen={onOpen} preview={preview} dimmed />);
+  screen.getByRole("button", { name: "1 pull request groups under OPS org/repo" });
   expect(container.firstElementChild?.getAttribute("data-dimmed")).toBe("true");
   screen.getByText("OPS-1");
 });

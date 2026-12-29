@@ -343,6 +343,29 @@ impl grn_application::ports::PullRequestSource for GatedSource {
 }
 
 #[tokio::test]
+async fn settings_are_available_during_sync_and_cleared_on_logout() {
+    let (_d, mut state, mut runs) = setup();
+    let source = Arc::new(GatedSource::default());
+    Arc::get_mut(&mut state).unwrap().ports.pull_request_source = source.clone();
+    state.login_with_token(token()).await.unwrap();
+    state.run_sync(runs.try_recv().unwrap()).await;
+    let expected = state.settings_state().await.unwrap();
+    state.trigger(Trigger::Refresh);
+    let worker = state.clone();
+    let task = tokio::spawn(async move { worker.run_sync(runs.recv().await.unwrap()).await });
+    source.started.notified().await;
+    let settings = tokio::time::timeout(Duration::from_secs(1), state.settings_state())
+        .await
+        .unwrap();
+    assert_eq!(settings, Some(expected));
+    source.release.notify_one();
+    task.await.unwrap();
+    assert!(state.sync_settings.lock().unwrap().is_none());
+    state.log_out().await;
+    assert_eq!(state.settings_state().await, None);
+}
+
+#[tokio::test]
 async fn closing_during_fetch_keeps_later_activity() {
     let (d, mut state, mut runs) = setup();
     let source = Arc::new(GatedSource::default());

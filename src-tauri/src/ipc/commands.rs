@@ -85,11 +85,18 @@ async fn open_settings<R: tauri::Runtime>(
 }
 
 #[tauri::command]
-async fn start_login(
+async fn start_login<R: tauri::Runtime>(
+    app: tauri::AppHandle<R>,
+    window: tauri::Window<R>,
     state: State<'_, Arc<AppState>>,
     scope: AccessScopeDto,
 ) -> Result<(), CommandErrorDto> {
     state.start_login(scope.into()).await;
+    if window.label() != "panel"
+        && let Err(error) = crate::windows::show_panel(&app)
+    {
+        tracing::warn!(%error, "Could not show the login panel");
+    }
     Ok(())
 }
 
@@ -120,8 +127,8 @@ async fn login_with_token(
 async fn settings_state(
     state: State<'_, Arc<AppState>>,
 ) -> Result<SettingsStateDto, CommandErrorDto> {
-    let session = state.session.lock().await;
-    settings::settings_state(&state.ports, &session)
+    state
+        .settings_state()
         .await
         .as_ref()
         .map(Into::into)
@@ -263,6 +270,64 @@ async fn save_patterns(
 mod tests {
     use serde_json::json;
     use tauri::{ipc::CallbackFn, test, webview::InvokeRequest};
+
+    #[test]
+    fn start_login_opens_the_panel_only_from_settings() {
+        use crate::shell::ShellActions;
+        use grn_application::{errors::AuthError, session::Session, testing::Doubles};
+        use grn_domain::language::Locale;
+        use std::sync::{
+            Arc,
+            atomic::{AtomicBool, Ordering},
+        };
+
+        #[derive(Default)]
+        struct Recorder(AtomicBool);
+        impl ShellActions for Recorder {
+            fn panel_opened(&self) {
+                self.0.store(true, Ordering::SeqCst);
+            }
+            fn panel_closed(&self) {
+                unreachable!()
+            }
+            fn refresh(&self) {
+                unreachable!()
+            }
+            fn quit(&self) {
+                unreachable!()
+            }
+        }
+
+        let doubles = Doubles::default();
+        for _ in 0..2 {
+            doubles
+                .authentication
+                .start_device_login
+                .push(Err(AuthError::NotConfigured));
+        }
+        let session = Session::default();
+        let locale = Locale::new("en", &session.shipped_locales).unwrap();
+        let (state, _runs) = super::AppState::new(doubles.ports(), session, &locale);
+        let opened = Arc::new(Recorder::default());
+        let app = super::register(test::mock_builder())
+            .plugin(tauri_plugin_positioner::init())
+            .manage(state)
+            .manage(crate::windows::PanelOpen::default())
+            .manage(opened.clone() as Arc<dyn ShellActions>)
+            .build(test::mock_context(test::noop_assets()))
+            .unwrap();
+        let panel = tauri::WebviewWindowBuilder::new(&app, "panel", Default::default())
+            .visible(false)
+            .build()
+            .unwrap();
+        let settings = tauri::WebviewWindowBuilder::new(&app, "settings", Default::default())
+            .build()
+            .unwrap();
+        invoke(&panel, "start_login", json!({"scope":"publicOnly"})).unwrap();
+        assert!(!opened.0.load(Ordering::SeqCst));
+        invoke(&settings, "start_login", json!({"scope":"publicOnly"})).unwrap();
+        assert!(opened.0.load(Ordering::SeqCst));
+    }
 
     #[test]
     fn accepts_client_calls() {

@@ -273,6 +273,14 @@ fn rejects_duplicate_collapse_key() {
     );
 }
 
+#[test]
+fn failing_rollup_requires_a_check() {
+    assert_eq!(
+        FailedChecks::new(vec![]).map(CheckRollup::Failing),
+        Err(ValueError::EmptyFailedChecks)
+    );
+}
+
 fn group_row() -> Row {
     let text = MarkedText::new("Title".into(), vec![]).unwrap();
     Row::new(

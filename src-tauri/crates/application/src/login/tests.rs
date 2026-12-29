@@ -123,6 +123,7 @@ async fn device_login_checks_the_grant_and_saves_the_account_and_defaults() {
 async fn slow_down_accumulates_and_pending_or_outages_keep_the_interval() {
     let d = Doubles::default();
     let mut session = start(&d).await;
+    assert_eq!(session.scope, AccessScope::PrivateIncluded);
     for (response, seconds) in [
         (Ok(LoginPoll::SlowDown), 10),
         (Ok(LoginPoll::SlowDown), 15),

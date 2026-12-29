@@ -31,7 +31,7 @@ This document lists what the specification states without confirmation and what 
 |---|---|
 | What the settings window shows when nobody is logged in | After "Log out", the window still shows the previous account and its controls. If the app cannot read the settings at all, the window stays empty. |
 | How the viewer clears the shortcut | Once the viewer sets a shortcut, there is no way to clear it. |
-| How the viewer reaches the login code after choosing "Log in again with a different permission" | The panel shows the code. The settings window does not open the panel. |
+| How the viewer reaches the login code after choosing "Log in again with a different permission" | The panel opens and shows the code. |
 | For each OS, whether the shortcut follows the key's position or the character printed on it | The app records the key by position. On Windows and Linux with a non-US layout, the registered key may differ from the one pressed (unconfirmed). |
 | Whether "Refresh", waking from sleep, and the network returning start a sync while the app waits for a rate limit to reset | [Sync strategy](../architecture/sync-strategy.md) says these triggers start a sync at once. It also says the app waits until the reported reset time. The code starts a sync for all three. Only opening the panel waits. |
 | How to handle differences in plural selection between readers | For Lithuanian at 22, Rust's `intl_pluralrules` 7.0.2 selects `other` and TypeScript's `Intl.PluralRules` selects `few`. English and Japanese are unaffected. When [adding a language](../ui/languages.md#adding-a-language), compare the plural categories both readers select for a sample of counts (designer's call). |
