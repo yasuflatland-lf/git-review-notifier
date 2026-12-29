@@ -1,20 +1,25 @@
 use grn_domain::{
     activity::{
-        AbsenceSummary, ActivityEvent, Derivation, Evaluated, EventKind::*, Previous, derive,
+        AbsenceSummary, ActivityEvent, Derivation, Evaluated,
+        EventKind::{self, *},
+        Previous, derive,
     },
     attention::{
         Attention,
         AttentionCategory::{self, Approved as ApprovedCategory, Respond, Review, TeamRequest},
     },
     identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
-    merge_readiness::{Blocker, Blockers, FailedCheck, MergeReadiness, WaitReason, WaitReasons},
+    merge_readiness::{
+        Blocker, Blockers, FailedCheck, FailedChecks, MergeReadiness, WaitReason, WaitReasons,
+    },
     open_target::OpenTarget,
     pull_request::{
         CheckRollup, Comment, CommentId, ConflictState, MergeInputs, MergeState,
-        PullRequestSnapshot, ReviewId, ReviewOpinion, ReviewVerdict,
+        PullRequestSnapshot, ReviewId, ReviewOpinion, ReviewVerdict, Snapshot,
     },
     settings::{KnownBots, MutedRepositories},
     time::Timestamp,
+    tracking::TrackedPullRequests,
 };
 use std::collections::BTreeMap;
 
@@ -72,9 +77,9 @@ fn comment(name: &str, id: &str, time: i64) -> Comment {
     )
 }
 
-fn review(name: &str, verdict: ReviewVerdict) -> ReviewOpinion {
+fn review(name: &str, id: &str, verdict: ReviewVerdict) -> ReviewOpinion {
     ReviewOpinion::new(
-        ReviewId::new(name.into()),
+        ReviewId::new(id.into()),
         actor(name),
         verdict,
         Timestamp::new(20),
@@ -115,14 +120,30 @@ fn sync(previous: Option<(&[Evaluated<'_>], i64)>, current: &[Evaluated<'_>]) ->
     )
 }
 
-fn request(pr: &PullRequestSnapshot) -> ActivityEvent {
+fn event(
+    pr: &PullRequestSnapshot,
+    kind: EventKind,
+    actor: Option<Actor>,
+    target: OpenTarget,
+    time: i64,
+) -> ActivityEvent {
     ActivityEvent::new(
-        ReviewRequested,
+        kind,
         pr.reference().clone(),
         pr.title().into(),
+        actor,
+        target,
+        Timestamp::new(time),
+    )
+}
+
+fn request(pr: &PullRequestSnapshot) -> ActivityEvent {
+    event(
+        pr,
+        ReviewRequested,
         Some(pr.author().clone()),
         pr.target().clone(),
-        Timestamp::new(NOW),
+        NOW,
     )
 }
 
@@ -151,7 +172,7 @@ fn comments_and_reviews_on_the_viewers_pull_request() {
     let pull = pr("app", "me");
     let old = pull.clone().with_seen_ids(
         [CommentId::new("seen".into())].into(),
-        [ReviewId::new("old".into())].into(),
+        [ReviewId::new("review-old".into())].into(),
     );
     let current = pull
         .clone()
@@ -166,14 +187,15 @@ fn comments_and_reviews_on_the_viewers_pull_request() {
         .with_reviews(
             vec![],
             vec![
-                review("ken", ReviewVerdict::ChangesRequested),
-                review("mika", ReviewVerdict::ChangesRequested),
-                review("sora", ReviewVerdict::Approved),
-                review("old", ReviewVerdict::Approved),
+                review("ken", "review-ken", ReviewVerdict::ChangesRequested),
+                review("mika", "review-mika", ReviewVerdict::ChangesRequested),
+                review("sora", "review-sora", ReviewVerdict::Approved),
+                review("old", "review-old", ReviewVerdict::Approved),
             ],
         );
     let readiness = blocked(vec![Blocker::Conflict]);
     let expected = [
+        (Replied(3), "ken", target("first"), 10),
         (Replied(1), "sora", target("other"), 15),
         (ChangesRequested(3), "ken", target("ken"), 20),
         (ChangesRequested(0), "mika", target("mika"), 20),
@@ -183,7 +205,6 @@ fn comments_and_reviews_on_the_viewers_pull_request() {
             pull.target().clone(),
             20,
         ),
-        (Replied(3), "ken", target("first"), 35),
     ];
     let result = sync(
         Some((&[item(&old, None)], NOW)),
@@ -203,8 +224,50 @@ fn comments_and_reviews_on_the_viewers_pull_request() {
     }
     assert_eq!(
         result.event_times,
-        BTreeMap::from([(pull.reference().clone(), Timestamp::new(35))])
+        BTreeMap::from([(pull.reference().clone(), Timestamp::new(NOW))])
     );
+}
+
+#[test]
+fn another_review_from_the_same_reviewer_is_new() {
+    let pull = pr("app", "me");
+    let first = review("ken", "R1", ReviewVerdict::Approved);
+    let old = pull
+        .clone()
+        .with_seen_ids(Default::default(), [first.id().clone()].into())
+        .with_reviews(vec![], vec![first]);
+    let current = pull.with_reviews(vec![], vec![review("ken", "R2", ReviewVerdict::Approved)]);
+    let result = sync(Some((&[item(&old, None)], NOW)), &[item(&current, None)]);
+    assert_eq!(
+        result.events,
+        [event(
+            &current,
+            Approved(ready()),
+            Some(actor("ken")),
+            current.target().clone(),
+            20
+        )]
+    );
+}
+
+#[test]
+fn comment_fetched_after_panel_close_shows_new_activity() {
+    let pull = pr("app", "me").with_comments(vec![], vec![comment("ken", "reply", NOW - 2)]);
+    let account = Account::new(host(), login("me"));
+    let mut tracked = TrackedPullRequests::new(account.clone());
+    tracked.record_panel_closed(Timestamp::new(NOW - 1));
+
+    let result = sync(Some((&[], NOW - 3)), &[item(&pull, Some(Respond))]);
+    let snapshot = Snapshot::new(
+        Timestamp::new(NOW),
+        Viewer::new(account),
+        vec![pull.clone()],
+    )
+    .unwrap();
+    tracked
+        .record_sync(snapshot, BTreeMap::new(), result.event_times)
+        .unwrap();
+    assert!(tracked.has_new_activity(pull.reference()));
 }
 
 #[test]
@@ -218,25 +281,20 @@ fn actor_filtering_on_new_pull_requests() {
     ] {
         let pull = pr("app", author)
             .with_comments(vec![], vec![comment(name, "reply", 10)])
-            .with_reviews(vec![], vec![review(name, ReviewVerdict::Approved)]);
+            .with_reviews(
+                vec![],
+                vec![review(name, "review-id", ReviewVerdict::Approved)],
+            );
         let result = sync(Some((&[], NOW)), &[item(&pull, None)]);
         let expected = if emits {
             vec![
-                ActivityEvent::new(
-                    Replied(1),
-                    pull.reference().clone(),
-                    pull.title().into(),
-                    Some(actor(name)),
-                    target("reply"),
-                    Timestamp::new(10),
-                ),
-                ActivityEvent::new(
+                event(&pull, Replied(1), Some(actor(name)), target("reply"), 10),
+                event(
+                    &pull,
                     Approved(ready()),
-                    pull.reference().clone(),
-                    pull.title().into(),
                     Some(actor(name)),
                     pull.target().clone(),
-                    Timestamp::new(20),
+                    20,
                 ),
             ]
         } else {
@@ -248,18 +306,11 @@ fn actor_filtering_on_new_pull_requests() {
 
 #[test]
 fn readiness_changes_while_approved() {
-    use Blocker::*;
+    use Blocker::{BehindBase, Conflict};
     let pull = pr("app", "me");
     let checks = |name: &str| {
-        FailedChecks(
-            grn_domain::merge_readiness::FailedChecks::new(
-                vec![name, "second"]
-                    .into_iter()
-                    .map(|n| FailedCheck::new(n.into(), target(n)).unwrap())
-                    .collect(),
-            )
-            .unwrap(),
-        )
+        let items = [name, "second"].map(|n| FailedCheck::new(n.into(), target(n)).unwrap());
+        Blocker::FailedChecks(FailedChecks::new(items.into()).unwrap())
     };
     let waiting =
         MergeReadiness::Waiting(WaitReasons::new(vec![WaitReason::ChecksRunning]).unwrap());
@@ -310,14 +361,7 @@ fn readiness_changes_while_approved() {
         assert_eq!(
             result.events,
             expected
-                .map(|(kind, link)| ActivityEvent::new(
-                    kind,
-                    pull.reference().clone(),
-                    pull.title().into(),
-                    None,
-                    link,
-                    Timestamp::new(NOW)
-                ))
+                .map(|(kind, link)| event(&pull, kind, None, link, NOW))
                 .as_slice()
         );
     }
@@ -340,7 +384,10 @@ fn absence_and_event_times() {
     let app = pr("app", "sora");
     let mine = pr("mine", "me")
         .with_comments(vec![], vec![comment("ken", "reply", 10)])
-        .with_reviews(vec![], vec![review("ken", ReviewVerdict::Approved)]);
+        .with_reviews(
+            vec![],
+            vec![review("ken", "review-ken", ReviewVerdict::Approved)],
+        );
     let current = [
         item(&quiet, Some(Review)),
         item(&app, Some(Review)),
@@ -349,7 +396,7 @@ fn absence_and_event_times() {
     let times = BTreeMap::from([
         (quiet.reference().clone(), Timestamp::new(NOW)),
         (app.reference().clone(), Timestamp::new(NOW)),
-        (mine.reference().clone(), Timestamp::new(20)),
+        (mine.reference().clone(), Timestamp::new(NOW)),
     ]);
     for (previous, count) in [(None, 2), (Some(100_000), 3), (Some(i64::MIN), 3)] {
         let result = sync(previous.map(|t| (&[][..], t)), &current);
@@ -383,21 +430,13 @@ fn absence_and_event_times() {
         assert_eq!(
             result.events,
             [
-                ActivityEvent::new(
-                    Replied(1),
-                    mine.reference().clone(),
-                    mine.title().into(),
-                    Some(actor("ken")),
-                    target("reply"),
-                    Timestamp::new(10)
-                ),
-                ActivityEvent::new(
+                event(&mine, Replied(1), Some(actor("ken")), target("reply"), 10),
+                event(
+                    &mine,
                     Approved(ready()),
-                    mine.reference().clone(),
-                    mine.title().into(),
                     Some(actor("ken")),
                     mine.target().clone(),
-                    Timestamp::new(20)
+                    20
                 ),
                 request(&quiet),
                 request(&app),
