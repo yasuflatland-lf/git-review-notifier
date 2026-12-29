@@ -1,5 +1,5 @@
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeSet, HashMap, HashSet},
     ops::Range,
 };
 
@@ -118,6 +118,10 @@ impl Group {
     pub fn new(key: GroupKey, rows: Vec<Row>, collapsed: bool) -> Result<Self, ValueError> {
         if rows.len() < 2 {
             return Err(ValueError::GroupTooSmall);
+        }
+        let references: BTreeSet<_> = rows.iter().map(Row::pull_request).collect();
+        if references.len() != rows.len() {
+            return Err(ValueError::DuplicatePullRequest);
         }
         Ok(Self {
             key,
