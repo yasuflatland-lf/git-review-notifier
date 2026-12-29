@@ -356,21 +356,35 @@ pub fn build(input: &DisplayInput<'_>) -> DisplayTree {
         sections.entry(key).or_insert_with(Vec::new).push(item);
     }
 
-    // Category order and the final repository tie-break both follow SectionKey order.
+    // SectionKey orders categories. The stable sort preserves byte order for
+    // repository names that tie after lowercasing.
     let mut shown: Vec<_> = sections
         .into_iter()
         .filter_map(|(key, items)| build_section(input, key, items))
         .collect();
     if input.view == View::ByRepository {
-        shown.sort_by_key(|(counted, newest, _)| Reverse((*counted, *newest)));
+        shown.sort_by_cached_key(|(counted, newest, section)| {
+            let SectionKey::Repository(repo) = section.key() else {
+                unreachable!("repository view has only repository sections")
+            };
+            (
+                Reverse((*counted, *newest)),
+                (repo.owner().to_lowercase(), repo.name().to_lowercase()),
+            )
+        });
     }
     let sections: Vec<_> = shown.into_iter().map(|(_, _, section)| section).collect();
     let matches = (!input.query.is_empty()).then(|| sections.iter().map(Section::count).sum());
     DisplayTree::new(sections, matches)
 }
 
+struct GroupHeading {
+    key: GroupKey,
+    shared_repository: Option<RepositoryName>,
+}
+
 struct Batch<'a> {
-    key: Option<GroupKey>,
+    heading: Option<GroupHeading>,
     members: Vec<(&'a DisplayItem<'a>, Option<TitleMatch>)>,
 }
 
@@ -380,18 +394,18 @@ struct VisibleRow<'a> {
     row: Row,
 }
 
-fn form_batches<'a>(patterns: &[PatternRule], items: Vec<&'a DisplayItem<'a>>) -> Vec<Batch<'a>> {
+fn form_batches<'a>(input: &DisplayInput<'_>, items: Vec<&'a DisplayItem<'a>>) -> Vec<Batch<'a>> {
     let mut groups = BTreeMap::new();
     let mut singles = Vec::new();
     for item in items {
-        if let Some(found) = apply_patterns(patterns, item.pull_request.title()) {
+        if let Some(found) = apply_patterns(input.patterns, item.pull_request.title()) {
             groups
                 .entry(found.key.clone())
                 .or_insert_with(Vec::new)
                 .push((item, Some(found)));
         } else {
             singles.push(Batch {
-                key: None,
+                heading: None,
                 members: vec![(item, None)],
             });
         }
@@ -401,7 +415,17 @@ fn form_batches<'a>(patterns: &[PatternRule], items: Vec<&'a DisplayItem<'a>>) -
     groups
         .into_iter()
         .map(|(key, members)| Batch {
-            key: (members.len() >= 2).then_some(key),
+            heading: (members.len() >= 2).then(|| {
+                let repo = members[0].0.pull_request.reference().repository();
+                let shared = input.view == View::ForYou
+                    && members
+                        .iter()
+                        .all(|(item, _)| item.pull_request.reference().repository() == repo);
+                GroupHeading {
+                    key,
+                    shared_repository: shared.then(|| repo.clone()),
+                }
+            }),
             members,
         })
         .chain(singles)
@@ -415,8 +439,8 @@ fn build_section(
 ) -> Option<(u32, Timestamp, Section)> {
     let searching = !input.query.is_empty();
     let mut batches = Vec::new();
-    for batch in form_batches(input.patterns, items) {
-        let grouped = batch.key.is_some();
+    for batch in form_batches(input, items) {
+        let grouped = batch.heading.is_some();
         let rows: Vec<_> = batch
             .members
             .into_iter()
@@ -429,7 +453,7 @@ fn build_section(
             })
             .collect();
         if !rows.is_empty() {
-            batches.push((batch.key, rows));
+            batches.push((batch.heading, rows));
         }
     }
 
@@ -440,11 +464,11 @@ fn build_section(
         .count() as u32;
     let total = visible_rows().count() as u32;
     let muted = input.view == View::ByRepository
-        && visible_rows().any(|visible| is_muted(input, visible.row.pull_request()));
+        && visible_rows().any(|visible| input.muted.contains(visible.row.pull_request()));
 
     let mut entries: Vec<_> = batches
         .into_iter()
-        .map(|(group_key, rows)| build_entry(input, &key, group_key, rows))
+        .map(|(heading, rows)| build_entry(input, &key, heading, rows))
         .collect();
     entries.sort_by(|a, b| a.0.cmp(&b.0));
     let count = if searching || input.view == View::ForYou {
@@ -468,7 +492,7 @@ type EntryOrder = (bool, Reverse<Timestamp>, PullRequestRef);
 fn build_entry(
     input: &DisplayInput<'_>,
     section: &SectionKey,
-    group_key: Option<GroupKey>,
+    heading: Option<GroupHeading>,
     mut rows: Vec<VisibleRow<'_>>,
 ) -> (EntryOrder, Entry) {
     let team_only = rows
@@ -481,7 +505,7 @@ fn build_entry(
         .expect("a visible batch has rows");
     let order = (team_only, time, reference.clone());
 
-    let Some(group_key) = group_key else {
+    let Some(heading) = heading else {
         return (order, Entry::Row(Box::new(rows.remove(0).row)));
     };
 
@@ -494,10 +518,15 @@ fn build_entry(
     });
     let members = rows.into_iter().map(|visible| visible.row).collect();
     let group = if input.query.is_empty() {
-        let key = CollapseKey::Group(section.clone(), group_key.clone());
-        Group::new(group_key, members, is_collapsed(input, &key))
+        let key = CollapseKey::Group(section.clone(), heading.key.clone());
+        Group::new(
+            heading.key,
+            heading.shared_repository,
+            members,
+            is_collapsed(input, &key),
+        )
     } else {
-        Group::filtered(group_key, members)
+        Group::filtered(heading.key, heading.shared_repository, members)
     };
     (
         order,
@@ -507,13 +536,6 @@ fn build_entry(
 
 fn is_collapsed(input: &DisplayInput<'_>, key: &CollapseKey) -> bool {
     input.query.is_empty() && input.collapse.keys().contains(key)
-}
-
-fn is_muted(input: &DisplayInput<'_>, reference: &PullRequestRef) -> bool {
-    input
-        .muted
-        .repositories()
-        .contains(&(reference.host().clone(), reference.repository().clone()))
 }
 
 fn build_row(
@@ -590,7 +612,7 @@ fn build_row(
             reference_text,
             emphasis,
             item.has_new_activity,
-            for_you && is_muted(input, reference),
+            for_you && input.muted.contains(reference),
             pr.target().clone(),
         )
         .with_viewer_authored(attention::viewer_is_author(pr, input.viewer))
