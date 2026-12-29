@@ -7,9 +7,9 @@
   "scripts": {
     "dev": "vite",
     "dev:mock": "vite --mode mock",
-    "build": "tsc --noEmit && vite build",
+    "build": "pnpm typecheck && vite build",
     "check": "biome check . && node scripts/check-classes.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "tauri": "tauri"
@@ -39,6 +39,7 @@
     "tailwindcss": "4.3.5",
     "typescript": "7.1.2",
     "vite": "8.4.6",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "yaml": "2.9.1"
   }
 }

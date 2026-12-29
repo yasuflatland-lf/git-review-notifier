@@ -3,7 +3,7 @@ type: Engineering Standard
 title: CI
 description: The checks, the builds for three operating systems, and the release run in GitHub Actions.
 tags: [engineering, ci, github-actions, build, release]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T13:00:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:13:07Z" }
 sources:
   - id: issue-3
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/3
@@ -24,7 +24,7 @@ Builds run in GitHub Actions.[^design-session] [Toolchain](toolchain.md) lists t
 |---|---|---|
 | Check | A pull request, or a push to the default branch | Formatting and linting, type checking, tests, coverage measurement, upload to Codecov, and specification validation |
 | Build | A pull request, or a push to the default branch | Builds the app for three operating systems and stores the artifacts |
-| Release | A push of a tag that starts with `v`, or a manual dry run (designer's call) | Builds for three operating systems and uploads bundles to a draft release on tag pushes or saves them as workflow artifacts on manual runs |
+| Release | A push of a tag that starts with `v`, or a manual dry run (designer's call) | Saves bundles for all four targets as workflow artifacts and attaches them to a draft release on tag pushes |
 
 # Check
 
@@ -52,11 +52,17 @@ On the Linux runner, the libraries Tauri needs are installed before the build. [
 
 Linux on Arm is not a target in the first version.
 
-Both workflows pass the repository variable `OAUTH_CLIENT_ID` to the build as the environment variable `GRN_OAUTH_CLIENT_ID`. The build succeeds even when the variable is empty. The client ID is public and stays out of the source code. [GitHub integration](../architecture/github-integration.md) explains how the app uses it.
+The build and release workflows pass the repository variable `OAUTH_CLIENT_ID` to the build as the environment variable `GRN_OAUTH_CLIENT_ID`. The build succeeds even when the variable is empty. The client ID is public and stays out of the source code. [GitHub integration](../architecture/github-integration.md) explains how the app uses it.
 
 # Release
 
-On a tag push, the workflow creates a draft release named after the tag or reuses the existing draft for that tag. The user reviews the release before publishing it. The first version does no code signing or notarization. [Open questions](../product/open-questions.md) tracks that.
+On a tag push, the workflow creates a draft release named after the tag or reuses the existing draft for that tag. A new push to the same tag cancels the previous push run if it is still in progress (designer's call).
+
+The four builds have read-only access to the repository (designer's call). A separate job uploads bundles to the release only after all four builds succeed, so a failed build leaves the draft untouched (designer's call). Each macOS app ships as a `tar.gz` archive with the version and architecture in its name (designer's call).
+
+The upload stops if the release is no longer a draft (designer's call). If a reused draft contains files this run did not build, the job stops and lists them (designer's call). Delete those files from the draft and re-run the failed job.
+
+The user reviews the release before publishing it. The first version does no code signing or notarization. [Open questions](../product/open-questions.md) tracks that.
 
 A manual run is always a dry run that builds all four targets and saves the bundles as workflow artifacts for inspection without creating or changing a release (designer's call).
 

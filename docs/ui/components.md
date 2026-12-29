@@ -47,7 +47,7 @@ The screens are assembled from a small set of shared components. The same look a
 | `SettingsPage` | The frame of a settings page: a title row, an optional description, and a body that scrolls | Title, description | Every settings page |
 | `MutedMark` | The mark for a muted repository | Nothing | Inside `PullRequestRow` and `SectionHeader` |
 
-The type names in the "Receives" column are fields of the display tree. They are transfer types generated from the Rust definitions and named after the value objects they carry; the value objects themselves stay in the domain and application layers.
+The type names in the "Receives" column are fields of the display tree. They are transfer types generated from the Rust definitions and named after the value objects they carry. The value objects themselves never reach the screen.
 
 "For you" and "By repository" both pass a display tree to `SectionList`. The only difference between the views is how the domain layer cuts sections when it builds the tree. The screen code has no branch per view.
 
