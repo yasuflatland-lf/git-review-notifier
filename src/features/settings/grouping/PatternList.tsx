@@ -12,7 +12,7 @@ type Props = { patterns: ReturnType<typeof usePatterns>; onAdd: () => void };
 
 export function PatternList({ patterns, onAdd }: Props) {
   const t = useT();
-  const { rows, selected, select, toggle, move, remove, deleted, undo } = patterns;
+  const { rows, selected, select, toggle, move, remove, deleted, dismiss, undo } = patterns;
   const [drag, setDrag] = useState<{ id: number; pointer: number }>();
   const add = useRef<HTMLButtonElement>(null);
   const current = useRef<HTMLButtonElement>(null);
@@ -32,10 +32,8 @@ export function PatternList({ patterns, onAdd }: Props) {
     function follow(event: PointerEvent) {
       if (event.pointerId !== pointer) return;
       const target = document.elementFromPoint?.(event.clientX, event.clientY) ?? event.target;
-      const index =
-        target instanceof Element &&
-        target.closest<HTMLElement>("[data-pattern-index]")?.dataset.patternIndex;
-      if (typeof index === "string") reorder(id, Number(index));
+      const row = target instanceof Element && target.closest<HTMLElement>("[data-pattern-index]");
+      if (row) reorder(id, Number(row.dataset.patternIndex));
     }
     function end(event: PointerEvent) {
       if (event.pointerId === pointer) setDrag(undefined);
@@ -129,12 +127,12 @@ export function PatternList({ patterns, onAdd }: Props) {
       {deleted && (
         <div className="fixed bottom-13 z-10">
           <UndoToast
-            key={deleted.key}
+            key={deleted.row.id}
             text={t("settings.grouping.deleted")}
             duration={5000}
             onExpire={(focused) => {
               focus.current = focused;
-              patterns.dismiss();
+              dismiss();
             }}
             onUndo={() => {
               focus.current = true;

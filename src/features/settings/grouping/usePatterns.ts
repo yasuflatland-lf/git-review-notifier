@@ -13,7 +13,7 @@ export function usePatterns(initial: PatternRuleDto[]) {
   const nextId = useRef(rows.length);
   const [selectedId, select] = useState<number | undefined>(rows[0]?.id);
   const selected = rows.find((row) => row.id === selectedId);
-  const [deleted, setDeleted] = useState<{ row: Pattern; index: number; key: number }>();
+  const [deleted, setDeleted] = useState<{ row: Pattern; index: number }>();
   const [preview, setPreview] = useState<{ id: number; value: PatternPreviewDto }>();
   const [result, setResult] = useState<PatternPreviewDto>();
   // Pending previews need the latest order and switches even after the page closes.
@@ -86,7 +86,7 @@ export function usePatterns(initial: PatternRuleDto[]) {
 
   function move(id: number, index: number) {
     const from = latest.current.findIndex((row) => row.id === id);
-    if (from < 0 || from === index || index < 0 || index >= latest.current.length) return;
+    if (from < 0 || from === index) return;
     const next = [...latest.current];
     next.splice(index, 0, ...next.splice(from, 1));
     update(next);
@@ -96,7 +96,7 @@ export function usePatterns(initial: PatternRuleDto[]) {
   function remove(index: number) {
     const row = latest.current[index];
     requests.current.delete(row.id);
-    setDeleted({ row, index, key: nextId.current++ });
+    setDeleted({ row, index });
     const next = latest.current.filter((item) => item !== row);
     update(next);
     if (row.id === selectedId) select((next[index] ?? next[index - 1])?.id);

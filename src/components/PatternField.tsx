@@ -12,11 +12,7 @@ type Props = {
   onChange: (source: string) => void;
 };
 
-export function tintRanges(
-  text: string,
-  ranges: Utf16RangeDto[],
-  background: "bg-pattern-slot-bg" | "bg-search-highlight-bg",
-) {
+function tintRanges(text: string, ranges: Utf16RangeDto[]) {
   const parts: ReactNode[] = [];
   let cursor = 0;
   for (const range of ranges) {
@@ -25,7 +21,7 @@ export function tintRanges(
     if (end <= start) continue;
     parts.push(
       text.slice(cursor, start),
-      <span key={start} className={`rounded-3 ${background}`}>
+      <span key={start} className="rounded-3 bg-pattern-slot-bg">
         {text.slice(start, end)}
       </span>,
     );
@@ -54,7 +50,6 @@ export function PatternField({ ref, source, slots, errorKey, onChange }: Props) 
           {tintRanges(
             source,
             slots.map((slot) => slot.range),
-            "bg-pattern-slot-bg",
           )}
         </div>
         <Input
