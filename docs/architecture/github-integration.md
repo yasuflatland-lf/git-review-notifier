@@ -110,8 +110,8 @@ The two-tier choice follows Gitify, an app of the same kind.[^gitify-source] Git
 OAuth apps registered on GitHub from January 5, 2027 receive expiring tokens only. The access token lasts eight hours, and the refresh token expires after six months without use.[^gh-oauth-authorizing] The authentication code therefore does three things.
 
 - It stores both the access token and the refresh token.
-- It gets a new access token with the refresh token before the access token expires, or when a call fails authentication.
-- When renewal fails, it asks the viewer to log in again.
+- It uses the refresh token to renew an access token when it expires within five minutes or a call fails authentication (designer's call).
+- If GitHub rejects the refresh token, the app asks the viewer to log in again. A renewal that fails because the network or GitHub is unavailable is reported as that failure and does not ask for a new login (designer's call).
 
 ## Logging in with a token
 
@@ -123,7 +123,7 @@ A login method is a kind. The first version has two: the built-in OAuth app and 
 
 # Storing tokens
 
-Tokens are kept in the OS credential store. They are never written to the settings file, the snapshot, or logs. They are stored per account. The app reaches the store through the `keyring` crate.
+Tokens are kept in the OS credential store. They are never written to the settings file, the snapshot, or logs. They are stored per account. Logging in as a different account deletes the previous account's tokens and snapshot and keeps its settings (designer's call). The app reaches the store through the `keyring` crate.
 
 The app uses the service name `git-review-notifier` and keeps one entry per host and login (designer's call).
 
