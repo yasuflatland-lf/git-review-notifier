@@ -66,7 +66,7 @@ The domain layer wraps strings, numbers, and booleans in types that carry meanin
 | `PatternRule` | `PatternKind`, the source text, enabled or not | The unit stored in settings |
 | `GroupKey` | A group name | Not empty |
 | `Sequence` | Position, and length when present | Position is 1 or more. With a length, position does not exceed it. |
-| `Group` | A `GroupKey` and its ordered pull requests | Holds two or more pull requests, each appearing once (designer's call) |
+| `Group` | A `GroupKey` and its ordered pull requests | Holds two or more pull requests, each appearing once (designer's call). Search can leave one visible. |
 
 A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` can be created. That pull request goes to the end of its group as one with no sequence.
 
@@ -147,8 +147,8 @@ Group and order returns a `DisplayTree` for the [Panel](../ui/panel.md).
 | `Section` | `SectionKey`, count, muted flag, whether it is collapsed and ordered entries |
 | `SectionKey` | An `AttentionCategory` or a `RepositoryName` |
 | `Entry` | A `Row` or a `Group` |
-| `Group` | `GroupKey`, count, the repository name when all rows share one, whether it is collapsed and its rows |
-| `Row` | `PullRequestRef`, reference text as `MarkedText` (`#number` preceded by the repository name only in the "For you" view), title as `MarkedText`, `Sequence` when present, `Emphasis`, new-activity flag, muted flag, own-pull-request flag, `OpenTarget`, actor lines and a status line when approved |
+| `Group` | `GroupKey`, count, an optional shared `RepositoryName`, whether it is collapsed and its rows. The repository name is set only in the "For you" view when all members share one. |
+| `Row` | `PullRequestRef`, reference text as `MarkedText` (`#number` preceded by the repository name only in the "For you" view), title as `MarkedText`, `Sequence` when present, `Emphasis`, new-activity flag, muted flag, whether the viewer is the author, `OpenTarget`, actor lines and a status line when approved |
 | `ActorLine` | One `Actor` or every approver on an approval line, each with its name as `MarkedText`, `Action`, the review request target when there is one, the number of unanswered comments and an excerpt for a reply, `Timestamp`, `OpenTarget` |
 | `StatusLine` | `MergeReadiness` and the `OpenTarget` for the status |
 | `MarkedText` | Text and the ranges the query matched in it, used for titles, references and actor names |
@@ -169,7 +169,7 @@ These functions take value objects and return value objects. A function that nee
 | Resolve language | `LanguagePreference`, OS language tags in order, `ShippedLocales` | A `Locale` | [Languages](../ui/languages.md) |
 | Match repository | `RepositoryName`, `SearchQuery` | Matched ranges, or nothing | [Settings](../ui/settings.md) |
 | Match | A pull request's searchable fields (title, repository name, number, actor names) and a `SearchQuery` | Matched ranges in each field, or nothing | [Panel](../ui/panel.md) |
-| Group and order | Classified pull requests, each with its `PullRequestSnapshot` and `MergeReadiness`, `Viewer`, `KnownBots`, the list of `PatternRule`, `MutedRepositories`, `View`, `CollapseState`, `SearchQuery`, the time of the last sync that derived an event for each pull request, the time the panel was last closed | A `DisplayTree` of sections, groups, and rows, with the new-activity flag set on each row and the matched ranges marked. Group and order applies Match and keeps only the pull requests that match the query. | [Grouping](grouping.md) |
+| Group and order | Classified pull requests, each with its `PullRequestSnapshot`, `Attention`, `MergeReadiness` and [new-activity flag](activity-events.md#new-activity) from the tracked pull requests aggregate, plus `Viewer`, `KnownBots`, the ordered list of `PatternRule`, `MutedRepositories`, `CollapseState`, `View` and `SearchQuery` | A `DisplayTree` of ordered sections, groups and rows. Group and order forms groups before it applies Match and keeps only the pull requests that match the query. Each row carries its new-activity flag and marks the matched ranges. The tree includes a match count when the query has words. | [Grouping](grouping.md) |
 | Count | Classified pull requests | `BadgeCount` | [Attention rules](attention.md) |
 
 [^design-session]: User decisions from the design session

@@ -112,12 +112,11 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
         false,
         OpenTarget::new("https://github.com/acme/api/pull/2", &host()).unwrap(),
     );
-    let group = Group::new(
-        GroupKey::new("[PLA-1".into()).unwrap(),
-        vec![row, second],
-        true,
-    )
-    .unwrap();
+    let key = GroupKey::new("[PLA-1".into()).unwrap();
+    let rows = vec![row, second];
+    let group = Group::new(key.clone(), None, rows.clone(), true).unwrap();
+    assert!(GroupDto::from(&group).repository.is_none());
+    let group = Group::new(key, Some(repository()), rows, true).unwrap();
     let entry = json!(EntryDto::from(&Entry::Group(group)));
     assert_eq!(entry["kind"], "group");
     assert_eq!(entry["group"]["key"], "[PLA-1");

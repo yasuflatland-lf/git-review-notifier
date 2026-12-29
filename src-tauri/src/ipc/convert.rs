@@ -341,16 +341,11 @@ impl From<&(Actor, MarkedText)> for ActorDto {
 
 impl From<&Group> for GroupDto {
     fn from(value: &Group) -> Self {
-        let repository = value.rows()[0].pull_request().repository();
         Self {
             key: value.key().name().into(),
             label: value.key().display().into(),
             count: value.rows().len(),
-            repository: value
-                .rows()
-                .iter()
-                .all(|row| row.pull_request().repository() == repository)
-                .then(|| repository.into()),
+            repository: value.shared_repository().map(Into::into),
             collapsed: value.collapsed(),
             rows: value.rows().iter().map(Into::into).collect(),
         }
