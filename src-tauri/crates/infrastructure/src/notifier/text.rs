@@ -10,6 +10,13 @@ use grn_domain::{
     notification::{ActivityDetail, Notification, NotificationContent, ReviewRequestScope},
 };
 
+#[cfg(any(all(unix, not(target_os = "macos")), test))]
+pub(super) fn escape_markup(body: &str) -> String {
+    body.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
 pub fn render(
     notification: &Notification,
     locale: &Locale,
