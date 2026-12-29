@@ -3,7 +3,7 @@ type: Open Questions
 title: Open questions
 description: Facts to confirm at the start of implementation and decisions not yet made.
 tags: [product, risk]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:30:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T00:00:00Z" }
 ---
 
 This document lists what the specification states without confirmation and what nobody has decided yet. When an item is settled, write the result into the document it belongs to and delete the row here.
@@ -33,6 +33,10 @@ This document lists what the specification states without confirmation and what 
 
 | Item | Current placeholder |
 |---|---|
+| What the settings window shows when nobody is logged in | After "Log out", the window still shows the previous account and its controls. If the app cannot read the settings at all, the window stays empty. |
+| How the viewer clears the shortcut | Once the viewer sets a shortcut, there is no way to clear it. |
+| How the viewer reaches the login code after choosing "Log in again with a different permission" | The panel shows the code. The settings window does not open the panel. |
+| For each OS, whether the shortcut follows the key's position or the character printed on it | The app records the key by position. On Windows and Linux with a non-US layout, the registered key may differ from the one pressed (unconfirmed). |
 | What a click opens when a notification covers several events on one pull request with no unanswered comment | [Notifications](../ui/notifications.md) names the oldest unanswered comment. It gives no fallback for cases such as two approvals. |
 | What the notification says when one sync brings an approval or a reply together with "became mergeable" or "became blocked" on one pull request | [Notifications](../ui/notifications.md) calls for one notification per pull request. No `NotificationContent` case holds both events. |
 | How to handle differences in plural selection between readers | For Lithuanian at 22, Rust's `intl_pluralrules` 7.0.2 selects `other` and TypeScript's `Intl.PluralRules` selects `few`. English and Japanese are unaffected. When [adding a language](../ui/languages.md#adding-a-language), compare the plural categories both readers select for a sample of counts (designer's call). |

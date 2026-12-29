@@ -1,5 +1,5 @@
 import { Globe } from "lucide-react";
-import { type KeyboardEvent, useState } from "react";
+import { type KeyboardEvent, useId, useRef, useState } from "react";
 import { Button } from "@/components/Button";
 import { SelectRow } from "@/components/SelectRow";
 import { SettingsPage } from "@/components/SettingsPage";
@@ -19,6 +19,13 @@ export function GeneralPage({ state }: PageProps) {
       <Card>
         <SelectRow
           name={t("settings.general.language")}
+          secondLine={
+            state.language.kind === "matchSystem"
+              ? t("settings.general.system_language", {
+                  language: languages.find(({ tag }) => tag === state.locale)?.name ?? state.locale,
+                })
+              : undefined
+          }
           icon={<Globe />}
           options={[
             { value: "matchSystem", label: t("settings.general.match_system") },
@@ -44,19 +51,38 @@ export function GeneralPage({ state }: PageProps) {
   );
 }
 
+const punctuation: Record<string, string> = {
+  Backquote: "`",
+  Backslash: "\\",
+  BracketLeft: "[",
+  BracketRight: "]",
+  Comma: ",",
+  Equal: "=",
+  Minus: "-",
+  Period: ".",
+  Quote: "'",
+  Semicolon: ";",
+  Slash: "/",
+};
+
 function formatShortcut({ modifiers, key }: ShortcutDto) {
   const mac = /Macintosh|Mac OS X/.test(navigator.userAgent);
   const labels = mac
     ? { control: "⌃", alt: "⌥", shift: "⇧", meta: "⌘" }
     : { control: "Ctrl", alt: "Alt", shift: "Shift", meta: "Win" };
-  return [...modifiers.map((modifier) => labels[modifier]), key].join(mac ? "" : "+");
+  return [...modifiers.map((modifier) => labels[modifier]), punctuation[key] ?? key].join(
+    mac ? "" : "+",
+  );
 }
 
 function ShortcutRow({ shortcut }: { shortcut: ShortcutDto | null }) {
   const t = useT();
   const client = useIpc();
   const [recording, setRecording] = useState(false);
-  const [clash, setClash] = useState(false);
+  const [failure, setFailure] = useState<"clash" | "unsupported">();
+  const attempt = useRef(0);
+  const labelId = useId();
+  const buttonId = useId();
 
   async function record(event: KeyboardEvent<HTMLButtonElement>) {
     if (!recording) return;
@@ -65,22 +91,29 @@ function ShortcutRow({ shortcut }: { shortcut: ShortcutDto | null }) {
     if (event.altKey) modifiers.push("alt");
     if (event.shiftKey) modifiers.push("shift");
     if (event.metaKey) modifiers.push("meta");
-    if (!modifiers.length) {
-      if (event.key === "Tab") return;
-      event.preventDefault();
-      if (event.key === "Escape") setRecording(false);
+    if (event.key === "Tab" && !event.ctrlKey && !event.altKey && !event.metaKey) return;
+    event.preventDefault();
+    if (event.key === "Escape") {
+      setRecording(false);
       return;
     }
-    event.preventDefault();
+    if (!modifiers.length) return;
     const modifierOnly = /^(Control|Alt|Shift|Meta)(Left|Right)?$/.test(event.code);
     if (!event.code || event.repeat || modifierOnly) return;
 
     setRecording(false);
+    const currentAttempt = ++attempt.current;
+    setFailure(undefined);
     try {
       await client.setShortcut({ modifiers, key: event.code.replace(/^(Key|Digit)/, "") });
     } catch (error) {
-      if (typeof error === "object" && error && "kind" in error && error.kind === "clash") {
-        setClash(true);
+      if (
+        typeof error === "object" &&
+        error &&
+        "kind" in error &&
+        (error.kind === "clash" || error.kind === "unsupported")
+      ) {
+        if (currentAttempt === attempt.current) setFailure(error.kind);
       } else {
         console.error(error);
       }
@@ -92,11 +125,15 @@ function ShortcutRow({ shortcut }: { shortcut: ShortcutDto | null }) {
   return (
     <div>
       <div className="flex min-h-34 items-center justify-between gap-8 px-13">
-        <span className="font-medium">{t("settings.general.shortcut")}</span>
+        <span id={labelId} className="font-medium">
+          {t("settings.general.shortcut")}
+        </span>
         <Button
+          id={buttonId}
+          aria-labelledby={`${labelId} ${buttonId}`}
           onClick={(event) => {
             event.currentTarget.focus();
-            setClash(false);
+            setFailure(undefined);
             setRecording(true);
           }}
           onKeyDown={record}
@@ -105,9 +142,9 @@ function ShortcutRow({ shortcut }: { shortcut: ShortcutDto | null }) {
           {recording ? t("settings.general.record") : current}
         </Button>
       </div>
-      {clash && (
-        <p role="alert" className="px-13 pb-5 text-right text-11 text-status-line-blocked-text">
-          {t("settings.general.clash")}
+      {failure && (
+        <p role="alert" className="px-13 pb-3 text-right text-11 text-status-line-blocked-text">
+          {t(`settings.general.${failure}`)}
         </p>
       )}
     </div>

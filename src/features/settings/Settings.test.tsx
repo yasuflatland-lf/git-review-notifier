@@ -9,6 +9,8 @@ import { Settings } from "./Settings";
 
 const t = createTranslator("en");
 
+const shortcutName = `${t("settings.general.shortcut")} ${t("settings.general.not_set")}`;
+
 function mount(initialPage?: SettingsPageDto, client = new MockClient()) {
   const user = userEvent.setup();
   const { unmount } = render(
@@ -50,6 +52,19 @@ test("a settings push takes precedence over a late read and unmount unsubscribes
   expect(unsubscribe).toHaveBeenCalledOnce();
 });
 
+test("a failed settings read is reported and leaves the window empty", async ({
+  onTestFinished,
+}) => {
+  const client = new MockClient();
+  const error = { kind: "loggedOut" };
+  vi.spyOn(client, "settingsState").mockRejectedValue(error);
+  const report = vi.spyOn(console, "error").mockImplementation(() => {});
+  onTestFinished(() => report.mockRestore());
+  mount("general", client);
+  await vi.waitFor(() => expect(report).toHaveBeenCalledWith(error));
+  expect(document.body.textContent).toBe("");
+});
+
 test("changing language translates the whole window and keeps the native names in order", async ({
   onTestFinished,
 }) => {
@@ -59,6 +74,8 @@ test("changing language translates the whole window and keeps the native names i
   });
   const { user, client } = mount("general");
   const trigger = await screen.findByRole("combobox", { name: t("settings.general.language") });
+  const description = t("settings.general.system_language", { language: "English" });
+  screen.getByRole("combobox", { description });
   const ja = createTranslator("ja");
   async function open(translate: typeof t) {
     trigger.focus();
@@ -78,6 +95,7 @@ test("changing language translates the whole window and keeps the native names i
   }
   await user.keyboard("{Enter}");
   expect((await client.settingsState()).language).toEqual({ kind: "explicit", locale: "ja" });
+  expect(trigger.hasAttribute("aria-describedby")).toBe(false);
   const sidebar = screen.getByRole("navigation", { name: ja("settings.title") });
   for (const page of ["grouping", "muted", "bots", "general", "account"] as const) {
     within(sidebar).getByRole("button", { name: ja(`settings.page.${page}`) });
@@ -86,13 +104,16 @@ test("changing language translates the whole window and keeps the native names i
   screen.getByRole("combobox", { name: ja("settings.general.language") });
   screen.getByRole("switch", { name: ja("settings.general.launch_at_login") });
   screen.getByText(ja("settings.general.shortcut"));
-  screen.getByRole("button", { name: ja("settings.general.not_set") });
+  screen.getByRole("button", {
+    name: `${ja("settings.general.shortcut")} ${ja("settings.general.not_set")}`,
+  });
   const translated = await open(ja);
   await user.keyboard("{Home}");
   await vi.waitFor(() => expect(document.activeElement).toBe(translated[0]));
   await user.keyboard("{Enter}");
   expect((await client.settingsState()).language).toEqual({ kind: "matchSystem" });
   screen.getByRole("heading", { name: t("settings.page.general") });
+  screen.getByRole("combobox", { description });
 });
 
 test("launch at login changes immediately", async () => {
@@ -104,7 +125,7 @@ test("launch at login changes immediately", async () => {
 
 test("recording uses the physical key and keeps the previous shortcut on a clash", async () => {
   const { user, client } = mount("general");
-  const button = await screen.findByRole("button", { name: t("settings.general.not_set") });
+  const button = await screen.findByRole("button", { name: shortcutName });
   button.focus();
   await user.keyboard("{Enter}");
   expect(button.textContent).toBe(t("settings.general.record"));
@@ -125,7 +146,9 @@ test("recording uses the physical key and keeps the previous shortcut on a clash
   expect(button.textContent).toBe("Ctrl+Alt+Shift+Win+1");
   await user.keyboard(" ");
   await user.keyboard("{Control>}k{/Control}");
-  expect((await screen.findByRole("alert")).textContent).toBe(t("settings.general.clash"));
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toBe(t("settings.general.clash"));
+  expect(alert.classList.contains("pb-3")).toBe(true);
   expect(button.textContent).toBe("Ctrl+Alt+Shift+Win+1");
   await user.click(button);
   expect(screen.queryByRole("alert")).toBeNull();
@@ -143,22 +166,68 @@ test("macOS displays symbols and unexpected shortcut failures are reported", asy
     report.mockRestore();
   });
   const { user, client } = mount("general");
-  const button = await screen.findByRole("button", { name: t("settings.general.not_set") });
+  const button = await screen.findByRole("button", { name: shortcutName });
   await user.click(button);
   await user.keyboard("{Meta>}k{/Meta}");
   expect(button.textContent).toBe("⌘K");
   vi.spyOn(client, "setShortcut").mockRejectedValueOnce({ kind: "unsupported" });
   await user.click(button);
   await user.keyboard("{Control>}[F5]{/Control}");
-  expect(report).toHaveBeenCalledWith({ kind: "unsupported" });
+  expect(screen.getByRole("alert").textContent).toBe(t("settings.general.unsupported"));
+  expect(button.textContent).toBe("⌘K");
+  expect(report).not.toHaveBeenCalled();
+  vi.mocked(client.setShortcut).mockRejectedValueOnce({ kind: "notWired" });
+  await user.click(button);
+  await user.keyboard("{Control>}[F5]{/Control}");
+  expect(report).toHaveBeenCalledWith({ kind: "notWired" });
   expect(screen.queryByRole("alert")).toBeNull();
   expect(button.textContent).toBe("⌘K");
+});
+
+test("a late clash cannot replace a successful recording with an alert", async () => {
+  const { user, client } = mount("general");
+  let rejectFirst: (reason: unknown) => void;
+  const first = new Promise<void>((_, reject) => {
+    rejectFirst = reject;
+  });
+  vi.spyOn(client, "setShortcut").mockReturnValueOnce(first);
+  const button = await screen.findByRole("button", { name: shortcutName });
+  await user.click(button);
+  await user.keyboard("{Control>}k{/Control}");
+  await user.click(button);
+  await user.keyboard("{Control>}j{/Control}");
+  expect(button.textContent).toBe("Ctrl+J");
+  await act(async () => rejectFirst({ kind: "clash" }));
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("punctuation is displayed as a character and saved by position", async () => {
+  const { user, client } = mount("general");
+  const button = await screen.findByRole("button", { name: shortcutName });
+  await user.click(button);
+  fireEvent.keyDown(button, { code: "Slash", key: "?", shiftKey: true });
+  expect((await client.settingsState()).shortcut).toEqual({ modifiers: ["shift"], key: "Slash" });
+  expect(button.textContent).toBe("Shift+/");
+});
+
+test("Shift+Tab moves focus back and Shift+Escape cancels recording", async () => {
+  const { user, client } = mount("general");
+  const save = vi.spyOn(client, "setShortcut");
+  const button = await screen.findByRole("button", { name: shortcutName });
+  await user.click(button);
+  await user.tab({ shift: true });
+  expect(document.activeElement).toBe(screen.getByRole("switch"));
+  expect(button.textContent).toBe(t("settings.general.not_set"));
+  await user.click(button);
+  await user.keyboard("{Shift>}{Escape}{/Shift}");
+  expect(button.textContent).toBe(t("settings.general.not_set"));
+  expect(save).not.toHaveBeenCalled();
 });
 
 test("recording ignores modifiers and plain keys and cancels on Escape or blur", async () => {
   const { user, client } = mount("general");
   const save = vi.spyOn(client, "setShortcut");
-  const button = await screen.findByRole("button", { name: t("settings.general.not_set") });
+  const button = await screen.findByRole("button", { name: shortcutName });
   await user.click(button);
   await user.keyboard("{Control}{Shift}k{Enter} ");
   expect(button.textContent).toBe(t("settings.general.record"));
@@ -171,7 +240,30 @@ test("recording ignores modifiers and plain keys and cancels on Escape or blur",
   expect(save).not.toHaveBeenCalled();
 });
 
-test("account follows avatar updates, falls back on failure and offers both actions", async () => {
+test("a public-only account can request private repositories", async () => {
+  const client = new MockClient();
+  vi.spyOn(client, "settingsState").mockResolvedValue({
+    ...(await client.settingsState()),
+    scope: "publicOnly",
+  });
+  const login = vi.spyOn(client, "startLogin");
+  const { user } = mount("account", client);
+  await screen.findByText(t("settings.account.public"));
+  await user.click(screen.getByRole("button", { name: t("settings.account.log_in_again") }));
+  expect(login).toHaveBeenCalledWith("privateIncluded");
+});
+
+test("account follows avatar updates and offers both actions", async ({ onTestFinished }) => {
+  vi.stubGlobal(
+    "Image",
+    class extends EventTarget {
+      complete = true;
+      naturalWidth = 34;
+    },
+  );
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
   const { user, client } = mount("account");
   const login = vi.spyOn(client, "startLogin");
   const logout = vi.spyOn(client, "logOut");
@@ -182,8 +274,6 @@ test("account follows avatar updates, falls back on failure and offers both acti
   screen.getByText(t("settings.account.private"));
   const avatar = await screen.findByAltText("");
   expect(avatar.getAttribute("src")).toBe(panel.avatarUrl);
-  fireEvent.error(avatar);
-  screen.getByText("M");
   act(() => client.pushPanelState({ ...panel, avatarUrl: "/new.png" }));
   expect(screen.getByAltText("").getAttribute("src")).toBe("/new.png");
   await user.click(screen.getByRole("button", { name: t("settings.account.log_in_again") }));
@@ -195,9 +285,10 @@ test("account follows avatar updates, falls back on failure and offers both acti
 test("a bot switch updates only the named bot", async () => {
   const { user, client } = mount("bots");
   const { knownBots } = await client.settingsState();
-  await user.click(await screen.findByRole("switch", { name: knownBots[0].login }));
-  screen.getByRole("switch", { name: knownBots[0].login, checked: true });
-  screen.getByRole("switch", { name: knownBots[1].login, checked: false });
+  const names = knownBots.map(({ login }) => `${t("settings.bots.switch")} ${login}`);
+  await user.click(await screen.findByRole("switch", { name: names[0] }));
+  screen.getByRole("switch", { name: names[0], checked: true });
+  screen.getByRole("switch", { name: names[1], checked: false });
   expect((await client.settingsState()).knownBots[0].trusted).toBe(true);
 });
 

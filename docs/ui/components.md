@@ -3,7 +3,7 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:55:51Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T00:00:00Z" }
 sources:
   - id: issue-7
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/7
@@ -41,7 +41,8 @@ The screens are assembled from a small set of shared components. The same look a
 | `PatternField` | An input field that shows slots as chips | Pattern text, validation result | Settings |
 | `PatternPreview` | The preview result | The result | Settings |
 | `ToggleRow` | A name, an optional second line, and a switch | Name, second line, value, optional switch label | Settings |
-| `SelectRow` | A name and a list to choose from | Name, options, value | The language setting |
+| `Avatar` | An account image or the uppercase first letter of the login if the image is missing or fails to load | Image URL, login | The account page |
+| `SelectRow` | A name, an optional second line, and a list to choose from | Name, second line, options, value | The language setting |
 | `SettingsPage` | The frame of a settings page: a title row, an optional description, and a body that scrolls | Title, description | Every settings page |
 | `MutedMark` | The mark for a muted repository | Nothing | Inside `PullRequestRow` and `SectionHeader` |
 
@@ -84,7 +85,7 @@ The user chose shadcn/ui and the latest Tailwind CSS for the screens.[^design-se
 | `SegmentedControl` | Tabs |
 | `SectionHeader`, `GroupHeader` | Collapsible |
 | `ActionBadge`, `SequenceTag` | Badge |
-| The avatar in `ActorActionLine` | Avatar |
+| `Avatar` and the avatar in `ActorActionLine` | Avatar |
 | `Banner` | Alert |
 | `ToggleRow` | Switch |
 | `SelectRow` | Select |
