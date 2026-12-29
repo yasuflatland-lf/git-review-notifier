@@ -3,7 +3,7 @@ type: UI Spec
 title: First run and login
 description: The login steps, the permission choice, and the messages shown when fetching fails.
 tags: [ui, onboarding, auth, errors]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T07:39:33Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T13:15:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -24,13 +24,19 @@ When the viewer opens the [Panel](panel.md) while logged out, the login screen r
 | 3. Wait | "Enter the code in your browser" and a progress mark | Pastes the code in the browser and approves |
 | 4. Done | "Logged in as mika". The first sync starts. | Nothing |
 
+Steps 2 and 3 share one screen, where "Cancel" returns the viewer to step 1 (designer's call). The time left appears in minutes and seconds, such as 14:59 (designer's call). If copying fails, the browser still opens so the viewer can type the code shown in the panel (designer's call).
+
 GitHub sets how long the code is valid (15 minutes by default).[^gh-oauth-authorizing] When it expires, the screen returns to step 2 with a new code.
 
 Step 1 defaults to "Include private repositories". Because of how GitHub scopes work, that choice requests write access along with read access. The screen states this and adds that the app never writes.
 
+If device login fails, a banner above step 1 explains why (designer's call).
+
 # Logging in with a token
 
-Below step 1 is "Log in with a token". It shows a token field and a link to GitHub's creation page for classic personal access tokens with the needed scope already filled in. This method is for viewers whose organization has not approved the OAuth app, so the main method does not show them the organization's pull requests.
+The "Log in with a token" button below step 1 opens a token field and a link to GitHub's page for creating a classic personal access token (designer's call). The link fills in the scope that matches the current choice in step 1 (designer's call). If GitHub rejects the token, one line below the field explains why (designer's call).
+
+This method is for viewers whose organization has not approved the OAuth app, so the main method does not show them the organization's pull requests.
 
 # Messages when fetching fails
 
