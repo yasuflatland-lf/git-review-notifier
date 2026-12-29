@@ -13,7 +13,10 @@ function ScrollArea({
       className={cn("relative", className)}
       {...props}
     >
-      <ScrollAreaPrimitive.Viewport data-slot="scroll-area-viewport" className="size-full *:block!">
+      <ScrollAreaPrimitive.Viewport
+        data-slot="scroll-area-viewport"
+        className="size-full min-h-0 *:block!"
+      >
         {children}
       </ScrollAreaPrimitive.Viewport>
       <ScrollBar />

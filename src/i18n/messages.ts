@@ -50,3 +50,18 @@ export function formatRelativeTime(then: number, now: number, t: Translator): st
   if (hours < 24) return t("time.hour", { count: hours });
   return t("time.day", { count: Math.floor(hours / 24) });
 }
+
+export function formatClockTime(time: number, locale: string) {
+  return new Intl.DateTimeFormat(locale, {
+    hourCycle: "h23",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(time);
+}
+
+export function formatUpdate(time: number, now: number, t: Translator, failureLocale?: string) {
+  if (failureLocale) return t("panel.last_updated", { time: formatClockTime(time, failureLocale) });
+  return now - time < 60000
+    ? t("panel.updated_now")
+    : t("panel.updated", { time: formatRelativeTime(time, now, t) });
+}

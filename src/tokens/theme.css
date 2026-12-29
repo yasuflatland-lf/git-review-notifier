@@ -36,6 +36,8 @@
   --font-weight-bold: 700;
   --transition-duration-fast: 89ms;
   --transition-duration-medium: 144ms;
+  --width-panel: 377px;
+  --max-height-panel: 610px;
   --animate-search: search-grow var(--transition-duration-medium) ease-out;
   --animate-spin: spin 1s linear infinite;
   --default-transition-duration: var(--transition-duration-fast);
@@ -290,6 +292,17 @@
   --color-status-line-blocked-bg: var(--status-blocked-fill);
   --shadow-tabs-active: var(--control-shadow);
   --shadow-switch-thumb: var(--thumb-shadow);
+}
+
+@utility panel-surface {
+  background: var(--background);
+  @supports (backdrop-filter: blur(1px)) {
+    background: var(--surface);
+    backdrop-filter: blur(var(--spacing-34)) saturate(1.6);
+  }
+  & [data-slot="scroll-area-viewport"] {
+    scroll-padding-top: calc(var(--text-11--line-height) + var(--spacing-5) + 3 * var(--spacing-3));
+  }
 }
 
 @keyframes search-grow {
