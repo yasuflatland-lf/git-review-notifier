@@ -3,14 +3,14 @@ type: Domain Rule
 title: Activity events
 description: Rules that derive the events behind notifications from the difference between two snapshots.
 tags: [domain, events, diff]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T07:39:33Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T11:20:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
 ---
 
-Event derivation takes the previous snapshot and the current one and returns the events that happened between them. It is implemented as a function with no input or output. [Notifications](../ui/notifications.md) defines how events become notification text.
+Event derivation takes each pull request of the previous and the current sync, with its `Attention` and `MergeReadiness`, and returns the events that happened between them. It is implemented as a function with no input or output. [Notifications](../ui/notifications.md) defines how events become notification text.
 
 GitHub does not tell the app what happened. The app fetches state twice and compares. [Sync strategy](../architecture/sync-strategy.md) explains why.
 

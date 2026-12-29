@@ -3,7 +3,7 @@ type: Engineering Standard
 title: Toolchain
 description: The languages, frameworks, lint and test tools, and how coverage is measured.
 tags: [engineering, tauri, rust, typescript, tailwind, shadcn, biome, vitest, codecov]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T07:39:33Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T11:20:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -48,7 +48,17 @@ The designer proposed these and the user approved them.[^design-session]
 | Rust tests | cargo test | Standard for Rust |
 | Rust coverage | cargo-llvm-cov | Writes a format Codecov reads |
 | TypeScript coverage | Vitest's coverage support | Needs no extra tool |
-| Package manager | The builder chooses | It does not affect the specification. |
+
+# Build tools and libraries
+
+| Purpose | Choice |
+|---|---|
+| Package manager | pnpm |
+| Type generation from Rust to TypeScript | `ts-rs` |
+| OS credential store | The `keyring` crate |
+| Message catalog reader | Two small readers written in this repository, one in TypeScript and one in Rust. TypeScript uses `Intl.PluralRules` and Rust uses the `intl_pluralrules` crate to select the plural category. |
+| HTTP client | `reqwest` |
+| Logging | `tracing` |
 
 # What passes
 

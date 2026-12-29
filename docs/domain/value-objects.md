@@ -3,7 +3,7 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T07:39:33Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T11:20:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -17,7 +17,7 @@ The domain layer wraps strings, numbers, and booleans in types that carry meanin
 - A value object never changes after it is created. To change it, create a new one.
 - Two value objects are equal when their contents are equal.
 - Invariants are checked at creation. A value that breaks them cannot exist, so code that receives one does not check again.
-- At a layer boundary (to the screen, to a file, from GitHub) values are converted to and from transfer types made for that boundary. Value objects do not leave the domain as they are.
+- At a layer boundary (to the screen, to a file, from GitHub) values are converted to and from transfer types made for that boundary. Value objects do not leave the domain and application layers as they are.
 
 # People and places
 
@@ -26,10 +26,12 @@ The domain layer wraps strings, numbers, and booleans in types that carry meanin
 | `Host` | A GitHub host | Not empty. The first version can only create github.com. |
 | `Login` | A login name | Not empty |
 | `Account` | A `Host` and a `Login` | None |
+| `AccessScope` | Private repositories included, or public only | None |
 | `Viewer` | The `Account` a sync runs for | None |
 | `RepositoryName` | Owner name and repository name | Neither is empty |
 | `PullRequestRef` | `Host`, `RepositoryName`, and pull request number | The number is 1 or more |
 | `Actor` | `Login`, kind (human or bot), avatar URL | None |
+| `KnownBots` | Each bot login seen during a sync and whether the viewer treats it like a human | No login appears twice |
 
 `PullRequestRef` includes the `Host` so that references stay unique once the app handles more than one host.[^design-session]
 
@@ -78,10 +80,22 @@ A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` c
 
 | Type | Contents | Invariant |
 |---|---|---|
-| `ActivityEvent` | Kind, `PullRequestRef`, actor when there is one, `OpenTarget`, time, count | Count is 1 or more |
+| `EventKind` | Review requested, replied (number of new comments), changes requested (number of new comments), approved (`MergeReadiness` at that moment), became mergeable, or became blocked (the `Blocker`) | A comment count is 0 or more |
+| `ActivityEvent` | `EventKind`, `PullRequestRef`, pull request title, actor when there is one, `OpenTarget`, `Timestamp` | None |
 | `OpenTarget` | A URL for the browser | An https URL on the same host as the `Host` |
-| `Notification` | First line, second line, `OpenTarget` when there is one | The first line is not empty |
+| `Notification` | A `NotificationContent`, a `NotificationIcon` and a `NotificationTarget` | None |
+| `NotificationContent` | One of the five cases below | None |
+| `NotificationIcon` | Approved, mergeable, reply, or pull request | None |
+| `NotificationTarget` | An `OpenTarget` or the panel | None |
 | `AbsenceSummary` | Number of events | 1 or more |
+
+| Notification content | Values |
+|---|---|
+| Pull request activity | `PullRequestRef`, title, one `Action` per `Actor` with the heaviest first, and a detail (repository, comment count, or `MergeReadiness`) |
+| Became mergeable | `PullRequestRef` and title |
+| Became blocked | `PullRequestRef`, title and `Blocker` |
+| Review requests | `Actor`, number of pull requests and scope (a group in a repository, one repository, or a number of repositories) |
+| Absence summary | Number of events |
 
 `OpenTarget` checks the host so that the app never opens an arbitrary URL found in fetched data. A failed check whose result page is on another host, such as an external CI service, gets the pull request's checks tab on GitHub as its `OpenTarget`.
 
@@ -97,10 +111,20 @@ A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` c
 
 | Type | Values | Invariant |
 |---|---|---|
+| `ShippedLocales` | The language tags the app ships | Not empty and contains `en` |
 | `Locale` | A language tag, such as `en` or `ja` | Names a language the app ships |
 | `LanguagePreference` | Match system, or one `Locale` | Defined in [Languages](../ui/languages.md) |
 
-The domain layer stores the preference and returns no text in any language.
+The domain and application layers pass values and a `Locale`. [Layers](../architecture/layers.md) describes where those values become localized text.
+
+# Settings
+
+| Type | Contents | Invariant |
+|---|---|---|
+| `View` | For you, or by repository | None |
+| `Shortcut` | A key combination | At least one modifier and one key |
+| `CollapseKey` | A `SectionKey` alone or a `SectionKey` with a `GroupKey` for a group inside that section | None |
+| `CollapseState` | The sections and groups the viewer collapsed, each named by a `CollapseKey` | No key appears twice |
 
 # Aggregates
 
@@ -109,7 +133,25 @@ Two things have an identity and change over time.
 | Aggregate | Identity | Holds | Changed by |
 |---|---|---|---|
 | Tracked pull requests | `Account` | The latest `Snapshot`, the time the panel was last closed, and for each pull request its last evaluated `MergeReadiness` and the time of its latest activity event | A sync, closing the panel |
-| Settings | `Account` | The ordered list of `PatternRule`, the `MutedRepositories`, the bots treated like humans, the `LanguagePreference`, the chosen view | The settings screen |
+| Settings | `Account` | The ordered list of `PatternRule`, the `MutedRepositories`, `KnownBots`, `LanguagePreference`, `View`, `CollapseState`, launch at login and a `Shortcut` when set | The settings screen, the panel and sync |
+
+# Display tree
+
+Group and order returns a `DisplayTree` for the [Panel](../ui/panel.md).
+
+| Type | Contents |
+|---|---|
+| `DisplayTree` | Ordered sections and the match count when a query is set |
+| `Section` | `SectionKey`, count, muted flag, whether it is collapsed and ordered entries |
+| `SectionKey` | An `AttentionCategory` or a `RepositoryName` |
+| `Entry` | A `Row` or a `Group` |
+| `Row` | `PullRequestRef`, title, `Sequence` when present, `Emphasis`, new-activity flag, muted flag, `OpenTarget`, actor lines and a status line when approved |
+| `ActorLine` | One `Actor`, or every approver on an approval line, `Action`, the review request target when there is one, the number of unanswered comments and an excerpt for a reply, `Timestamp`, `OpenTarget` |
+| `StatusLine` | `MergeReadiness` and the `OpenTarget` for the status |
+| `MarkedText` | Text and the ranges the query matched in it, used for titles, references and actor names |
+| `Emphasis` | Normal, quiet, or dimmed |
+
+A `Group` in the tree holds its `GroupKey`, its rows, and whether it is collapsed. Its heading names a repository when all rows share one.
 
 # Functions that carry the rules
 
@@ -117,12 +159,14 @@ These functions take value objects and return value objects. A function that nee
 
 | Function | Takes | Returns | Defined in |
 |---|---|---|---|
-| Classify | `PullRequestSnapshot`, `Viewer`, settings, the pull request's `MergeReadiness` | `Attention`, or nothing | [Attention rules](attention.md) |
+| Classify | `PullRequestSnapshot`, `Viewer`, `KnownBots`, `MutedRepositories`, the pull request's `MergeReadiness` | `Attention`, or nothing | [Attention rules](attention.md) |
 | Evaluate merge readiness | `PullRequestSnapshot`, the previous `MergeReadiness` | `MergeReadiness` | [Merge readiness](merge-readiness.md) |
-| Derive events | The previous and current `Snapshot`, settings, current time | A list of `ActivityEvent`, or an `AbsenceSummary` | [Activity events](activity-events.md) |
-| Batch notifications | A list of `ActivityEvent`, the `MutedRepositories` | A list of `Notification` | [Notifications](../ui/notifications.md) |
+| Derive events | For the previous and current sync, each `PullRequestSnapshot` with its `Attention` when classified and its `MergeReadiness`. Also the previous fetch time, `Viewer`, `KnownBots`, `MutedRepositories` and current time | A list of `ActivityEvent`, or an `AbsenceSummary` | [Activity events](activity-events.md) |
+| Batch notifications | A list of `ActivityEvent`, the `AbsenceSummary` when present, `MutedRepositories` and each pull request's `GroupKey` when it has one | A list of `Notification` | [Notifications](../ui/notifications.md) |
+| Resolve language | `LanguagePreference`, OS language tags in order, `ShippedLocales` | A `Locale` | [Languages](../ui/languages.md) |
+| Match repository | `RepositoryName`, `SearchQuery` | Matched ranges, or nothing | [Settings](../ui/settings.md) |
 | Match | A classified pull request, a `SearchQuery` | Whether it matches, and the matched ranges in its title, reference, and actor names | [Panel](../ui/panel.md) |
-| Group and order | Classified pull requests that match the `SearchQuery`, the list of `PatternRule`, the chosen view, each pull request's latest event time, the time the panel was last closed | A display tree of sections, groups, and rows, with the new-activity flag set on each row and the matched ranges marked | [Grouping](grouping.md) |
+| Group and order | Classified pull requests that match the `SearchQuery`, the list of `PatternRule`, `View`, `CollapseState`, each pull request's latest event time, the time the panel was last closed | A `DisplayTree` of sections, groups, and rows, with the new-activity flag set on each row and the matched ranges marked | [Grouping](grouping.md) |
 | Count | Classified pull requests | `BadgeCount` | [Attention rules](attention.md) |
 
 [^design-session]: User decisions from the design session
