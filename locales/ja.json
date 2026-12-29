@@ -86,6 +86,8 @@
   "settings.grouping.description": "上から順に試し、最初に合ったパターンでまとめます。",
   "settings.grouping.empty": "グループ化された PR はありません。",
   "settings.grouping.add": "パターンを追加",
+  "settings.grouping.blank": "空のパターン",
+  "settings.grouping.drag": "ドラッグして並べ替え",
   "settings.grouping.selected": "選択中のパターン",
   "settings.grouping.hint": "{id} までがグループ名、{n} が並び順になります。",
   "settings.grouping.preview": "いま開いている PR での結果",

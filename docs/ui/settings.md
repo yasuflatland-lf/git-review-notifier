@@ -59,13 +59,19 @@ The viewer registers several patterns because title formats change.[^design-sess
 | Clicking delete on a row | Removes the pattern. "Undo" appears for five seconds. |
 | Add pattern | Adds an empty row at the end of the list and moves to the input field |
 
+The page selects and previews the first pattern when it opens. Clicking a pattern selects it and shows its preview. The viewer can collapse a group or open a pull request from the result area (designer's call).
+
 For a rejected template, the reason appears in one line under the input field, and the result area keeps its last valid content, dimmed. The reason text comes from the "Templates that are rejected" table in [Grouping](../domain/grouping.md).
+
+While a draft is rejected, the viewer can still reorder, switch, and delete patterns. Each save uses the last accepted text for each row and skips rows that have never had an accepted pattern (designer's call).
+
+Deleting the selected row selects the next row, or the previous one if the deleted row was last. Focus moves to the selected pattern or to "Add pattern" if the list is empty. Undo restores the most recently deleted row at its previous position and selects it (designer's call).
 
 The input field shows `{id}`, `{n}`, and `{total}` as tinted chips. The result area tints the part of each title that the pattern matched. The viewer can then check how the rule was read before relying on it.
 
 The sentence "Patterns are tried from the top. The first match groups the pull request." sits under the page title and stays there while the page scrolls, because the order of this list changes the result and a list does not say so by itself.
 
-With no patterns, nothing is grouped. The app ships with no patterns registered.
+With no patterns, nothing is grouped. The app ships with no patterns registered. The empty list reads "No pull requests are grouped." Only the list and "Add pattern" appear until the viewer adds a row (designer's call).
 
 # Muted
 

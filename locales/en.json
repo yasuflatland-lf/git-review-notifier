@@ -89,6 +89,8 @@
   "settings.grouping.description": "Patterns are tried from the top. The first match groups the pull request.",
   "settings.grouping.empty": "No pull requests are grouped.",
   "settings.grouping.add": "Add pattern",
+  "settings.grouping.blank": "Empty pattern",
+  "settings.grouping.drag": "Drag to reorder",
   "settings.grouping.selected": "Selected pattern",
   "settings.grouping.hint": "Text up to {id} is the group name. {n} sets the order.",
   "settings.grouping.preview": "Result on your open pull requests",

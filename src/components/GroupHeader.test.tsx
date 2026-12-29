@@ -2,6 +2,17 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { GroupHeader } from "./GroupHeader";
 
+test("omits the badge when the heading includes the count", () => {
+  const heading = "3 pull requests group under PLA-482";
+  render(
+    <GroupHeader groupKey={heading} collapsed repository={null} selected={false} onToggle={vi.fn()}>
+      Hidden
+    </GroupHeader>,
+  );
+  const button = screen.getByRole("button", { name: heading });
+  expect(button.querySelector(".bg-heading-count-bg")).toBeNull();
+});
+
 test("draws the shared repository only when supplied", () => {
   const props = { groupKey: "PLA-482", count: 7, selected: true, onToggle: vi.fn() };
   const { rerender } = render(
