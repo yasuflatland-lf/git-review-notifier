@@ -3,7 +3,7 @@ type: Open Questions
 title: Open questions
 description: Facts to confirm at the start of implementation and decisions not yet made.
 tags: [product, risk]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T18:31:13Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T20:19:02Z" }
 ---
 
 This document lists what the specification states without confirmation and what nobody has decided yet. When an item is settled, write the result into the document it belongs to and delete the row here.
@@ -28,6 +28,7 @@ This document lists what the specification states without confirmation and what 
 
 | Item | Current placeholder |
 |---|---|
+| Whether "Refresh", waking from sleep, and the network returning start a sync while the app waits for a rate limit to reset | [Sync strategy](../architecture/sync-strategy.md) says these triggers start a sync at once. It also says the app waits until the reported reset time. The code starts a sync for all three. Only opening the panel waits. |
 | How to handle differences in plural selection between readers | For Lithuanian at 22, Rust's `intl_pluralrules` 7.0.2 selects `other` and TypeScript's `Intl.PluralRules` selects `few`. English and Japanese are unaffected. When [adding a language](../ui/languages.md#adding-a-language), compare the plural categories both readers select for a sample of counts (designer's call). |
 | Product name | The repository name `git-review-notifier` stands in. The name becomes the bundle identifier, so decide before the first release. |
 | License of the repository | Not chosen. The repository is public, so choose one before the first release or the first outside contribution. |

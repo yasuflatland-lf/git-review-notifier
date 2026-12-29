@@ -3,7 +3,7 @@ type: Architecture Decision
 title: Sync strategy
 description: How the app learns about activity on GitHub, with the fetch interval, the fetch steps, and failure handling.
 tags: [architecture, sync, polling, rate-limit]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:44:58Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T20:19:02Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -58,6 +58,8 @@ The split keeps the app inside the rate limit. GitHub charges a query by the num
 | "Refresh" | Sync at once |
 | Another trigger during a sync | Ignored. One sync runs at a time. |
 
+If no sync has finished yet, opening the panel starts one (designer's call). While the app waits for the rate limit to reset, opening the panel does not start a sync (designer's call).
+
 The interval values (60 seconds, 15 seconds) are not exposed as settings.
 
 # Rate limit estimate
@@ -84,6 +86,10 @@ If GitHub fails every detail request, the sync fails unless exactly one request 
 | Rate limit reached | The app waits until the reported reset time unless GitHub specifies a delay in `Retry-After`. For HTTP 429 without `Retry-After`, it waits one minute unless the quota is exhausted and GitHub supplies a reset time (designer's call). |
 | Authentication failure | The app tries one token renewal. If that fails, sync stops and the viewer is asked to log in again. |
 | Individual detail requests fail but the sync succeeds | The app keeps previous entries, omits new pull requests whose details failed, and updates the others. |
+
+If the reset time GitHub reports is at or before the current time, the next sync is 60 seconds later (designer's call). A network or GitHub failure during a rate limit wait does not end the wait (designer's call). The next timed sync runs when the rate limit resets or the doubled wait ends, whichever comes later (designer's call).
+
+After a login failure, the app schedules no timer but still accepts triggers (designer's call).
 
 [First run and login](../ui/onboarding.md) defines the messages. A failed sync does not replace the snapshot. Comparing against a partial result would report pull requests as gone when they are still open.
 
