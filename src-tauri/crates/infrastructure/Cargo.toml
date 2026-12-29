@@ -14,7 +14,7 @@ reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sys-locale.workspace = true
-tauri.workspace = true
+tauri = { workspace = true, features = ["tray-icon", "image-png"] }
 tauri-plugin-autostart.workspace = true
 tauri-plugin-global-shortcut.workspace = true
 tauri-plugin-opener.workspace = true
