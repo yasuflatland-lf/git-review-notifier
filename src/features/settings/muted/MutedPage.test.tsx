@@ -1,0 +1,199 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, test, vi } from "vitest";
+import { createTranslator } from "@/i18n";
+import type { RepositoryListDto } from "@/ipc/generated/RepositoryListDto";
+import { IpcProvider } from "@/ipc/IpcProvider";
+import { MockClient } from "@/ipc/mockClient";
+import { Settings } from "../Settings";
+
+const t = createTranslator("en");
+const search = () => screen.getByRole("button", { name: t("settings.muted.search.button") });
+const input = () =>
+  screen.getByRole<HTMLInputElement>("textbox", { name: t("settings.muted.search.placeholder") });
+const matches = (count: number) => t("settings.muted.search.matches", { count });
+
+async function mount(client = new MockClient()) {
+  const user = userEvent.setup();
+  render(
+    <IpcProvider client={client}>
+      <Settings initialPage="muted" />
+    </IpcProvider>,
+  );
+  await screen.findByRole("heading", { name: t("settings.page.muted") });
+  return user;
+}
+
+test("opening search in the title row preserves the title and repository rows", async () => {
+  const user = await mount();
+  const title = screen.getByRole("heading");
+  const rows = await screen.findAllByRole("switch");
+  expect(rows).toHaveLength(4);
+  screen.getByRole("switch", {
+    name: "acme/api",
+    checked: false,
+    description: t("settings.muted.open", { count: 4 }),
+  });
+  screen.getByRole("switch", {
+    name: "acme/legacy-billing",
+    checked: true,
+    description: t("settings.muted.no_open"),
+  });
+  await user.click(search());
+  expect(document.activeElement).toBe(input());
+  expect(input().closest("header")).toBe(title.closest("header"));
+  expect(screen.getByRole("heading")).toBe(title);
+  const after = screen.getAllByRole("switch");
+  expect(after).toHaveLength(rows.length);
+  for (const [index, row] of rows.entries()) expect(after[index]).toBe(row);
+});
+
+test.each(["ctrlKey", "metaKey"])(
+  "%s with F opens search and refocuses it without clearing",
+  async (modifier) => {
+    const user = await mount();
+    const find = () => fireEvent.keyDown(window, { key: "f", [modifier]: true });
+    expect(find()).toBe(false);
+    expect(document.activeElement).toBe(input());
+    await user.keyboard("api");
+    screen.getByRole("switch").focus();
+    expect(find()).toBe(false);
+    expect(document.activeElement).toBe(input());
+    expect(input().value).toBe("api");
+  },
+);
+
+test("typing supplies the first character once and shows the returned count and highlight", async () => {
+  const user = await mount();
+  await user.keyboard("a");
+  expect(input().value).toBe("a");
+  await user.keyboard("pi");
+  expect(input().value).toBe("api");
+  await screen.findByText(matches(1));
+  expect(screen.getByText("api").classList.contains("bg-search-highlight-bg")).toBe(true);
+});
+
+test("typing shortcuts ignore editing, composition, modifiers, space and handled keys", async () => {
+  await mount();
+  for (const event of [
+    { key: " " },
+    { key: "a", ctrlKey: true },
+    { key: "a", metaKey: true },
+    { key: "a", altKey: true },
+    { key: "a", isComposing: true },
+    { key: "a", keyCode: 229 },
+  ]) {
+    expect(fireEvent.keyDown(window, event)).toBe(true);
+  }
+  const event = new KeyboardEvent("keydown", { key: "a", cancelable: true });
+  event.preventDefault();
+  fireEvent(window, event);
+  for (const tag of ["input", "textarea", "select", "div"]) {
+    const target = document.createElement(tag);
+    if (tag === "div") target.setAttribute("contenteditable", "true");
+    document.body.append(target);
+    expect(fireEvent.keyDown(target, { key: "a" })).toBe(true);
+    target.remove();
+  }
+  expect(screen.queryByRole("textbox")).toBeNull();
+});
+
+test.each(["Escape", "close button", "Escape on switch", "Close search"])(
+  "%s clears the query and restores the list",
+  async (method) => {
+    const user = await mount();
+    await user.click(search());
+    if (method === "Close search") {
+      await user.keyboard("missing");
+      await screen.findByText(t("settings.muted.no_match", { query: "missing" }));
+      screen.getByText(matches(0));
+      await user.click(screen.getByText(t("settings.muted.search.close")));
+    } else {
+      await user.keyboard("api");
+      if (method === "close button")
+        await user.click(screen.getByRole("button", { name: t("settings.muted.search.close") }));
+      else {
+        if (method === "Escape on switch") screen.getByRole("switch").focus();
+        await user.keyboard("{Escape}");
+      }
+    }
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(await screen.findAllByRole("switch")).toHaveLength(4);
+    await user.click(search());
+    expect(input().value).toBe("");
+  },
+);
+
+test("muting a match reads the same query again and keeps the focused switch in place", async () => {
+  const client = new MockClient();
+  const read = vi.spyOn(client, "repositories");
+  const user = await mount(client);
+  await user.keyboard("api");
+  const row = screen.getByRole("switch", { checked: false });
+  read.mockClear();
+  await user.click(row);
+  expect(read).toHaveBeenCalledExactlyOnceWith("api");
+  expect(screen.getByRole("switch", { checked: true })).toBe(row);
+  expect(document.activeElement).toBe(row);
+  expect(input().value).toBe("api");
+});
+
+test("leaving Muted removes the shortcut and discards the query", async () => {
+  const user = await mount();
+  await user.keyboard("api");
+  await user.click(screen.getByRole("button", { name: t("settings.page.bots") }));
+  expect(fireEvent.keyDown(window, { key: "f", ctrlKey: true })).toBe(true);
+  await user.click(screen.getByRole("button", { name: t("settings.page.muted") }));
+  expect(await screen.findAllByRole("switch")).toHaveLength(4);
+  await user.click(search());
+  expect(input().value).toBe("");
+});
+
+function delayNextRead(client: MockClient) {
+  let resolve!: (list: RepositoryListDto) => void;
+  vi.spyOn(client, "repositories").mockReturnValueOnce(
+    new Promise((done) => {
+      resolve = done;
+    }),
+  );
+  return resolve;
+}
+
+test("a new query does not inherit the previous no-match message", async () => {
+  const client = new MockClient();
+  const user = await mount(client);
+  await user.keyboard("ap");
+  screen.getByText(t("settings.muted.no_match", { query: "ap" }));
+  const resolve = delayNextRead(client);
+  await user.keyboard("i");
+  expect(screen.queryByText(t("settings.muted.no_match", { query: "api" }))).toBeNull();
+  expect(screen.queryByText(matches(0))).toBeNull();
+  const answer = await client.repositories("api");
+  await act(() => resolve(answer));
+  screen.getByText(matches(1));
+});
+
+test("an empty repository list appears only after the initial answer", async () => {
+  const client = new MockClient();
+  const resolve = delayNextRead(client);
+  await mount(client);
+  expect(screen.queryByText(t("settings.muted.empty"))).toBeNull();
+  await act(() => resolve({ entries: [] }));
+  screen.getByText(t("settings.muted.empty"));
+  expect(screen.queryByRole("switch")).toBeNull();
+});
+
+test("pending queries keep rows without stale counts and late answers are ignored", async () => {
+  const client = new MockClient();
+  const user = await mount(client);
+  await user.keyboard("api");
+  const row = screen.getByRole("switch");
+  const resolve = delayNextRead(client);
+  await user.keyboard("x");
+  expect(screen.getByRole("switch")).toBe(row);
+  expect(screen.queryByText(matches(1))).toBeNull();
+  await user.keyboard("{Backspace}");
+  await act(() => resolve({ entries: [] }));
+  expect(screen.getByRole("switch")).toBe(row);
+  screen.getByText(matches(1));
+});

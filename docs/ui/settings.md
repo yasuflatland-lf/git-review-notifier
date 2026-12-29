@@ -3,7 +3,7 @@ type: UI Spec
 title: Settings
 description: The settings window for grouping, muted repositories, bots, language, startup, and the shortcut.
 tags: [ui, settings, grouping]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T14:00:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T13:31:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -78,6 +78,8 @@ Search opens from an icon, as it does in the [Panel](panel.md).[^design-session]
 - The matched text is highlighted, and the field shows the number of matches.
 - Esc, the close button, and "Close search" each close the field and clear the query. Leaving the page does the same.
 - A switch changed inside a search result keeps the query and the focus.
+
+Space does not open the field, so it can still toggle a focused switch (designer's call). Typing in another input, or composing text with an input method, does not open it either (designer's call). While the field is open, Ctrl or Command with F returns focus to it and keeps the query (designer's call). Esc closes it even when a switch has focus (designer's call).
 
 | State | Display |
 |---|---|
