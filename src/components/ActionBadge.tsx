@@ -16,6 +16,7 @@ type Props = {
 const icons = {
   approved: Check,
   reviewRequested: Eye,
+  teamRequest: Users,
   replied: MessageSquare,
   changesRequested: Diff,
 };
@@ -27,30 +28,33 @@ const colors = {
   replied:
     "bg-action-badge-replied-bg text-action-badge-replied-text inset-ring-action-badge-replied-ring",
   reviewRequested: "text-action-badge-review-requested-text",
+  teamRequest: "text-row-secondary-text",
 };
+const labels = {
+  approved: "action.approved",
+  changesRequested: "action.changes_requested",
+  replied: "action.replied",
+  reviewRequested: "action.review_requested",
+  teamRequest: "action.team_request",
+} as const;
 
 export function ActionBadge({ action, count, look, selected, reviewRequestTarget }: Props) {
   const t = useT();
-  const team = reviewRequestTarget === "team";
-  const Icon = team ? Users : icons[action];
-  const label = {
-    approved: "action.approved",
-    changesRequested: "action.changes_requested",
-    replied: "action.replied",
-    reviewRequested: team ? "action.team_request" : "action.review_requested",
-  } as const;
-  let color = team ? "text-row-secondary-text" : colors[action];
-  if (selected) {
-    color = look === "plain" ? "text-action-badge-selected-text" : selectedBadge;
-    if (action === "changesRequested") {
-      color =
-        "bg-action-badge-selected-changes-requested-bg text-action-badge-selected-changes-requested-text inset-ring-action-badge-selected-changes-requested-ring";
-    }
+  const kind = reviewRequestTarget === "team" ? "teamRequest" : action;
+  const Icon = icons[kind];
+  let color: string = colors[kind];
+  if (selected && action === "changesRequested") {
+    color =
+      "bg-action-badge-selected-changes-requested-bg text-action-badge-selected-changes-requested-text inset-ring-action-badge-selected-changes-requested-ring";
+  } else if (selected && look === "plain") {
+    color = "text-action-badge-selected-text";
+  } else if (selected) {
+    color = selectedBadge;
   }
   return (
     <Badge variant={look} className={cn("shrink-0 whitespace-nowrap", color)}>
       <Icon aria-hidden />
-      {t(label[action], { count })}
+      {t(labels[kind], { count })}
     </Badge>
   );
 }

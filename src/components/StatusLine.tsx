@@ -59,6 +59,13 @@ export function StatusLine({ status: { readiness, url }, selected, onOpen, onSel
   );
   const { kind } = readiness;
   const Icon = icons[kind];
+  let color: string = colors[kind];
+  if (selected === "row") {
+    color =
+      "bg-status-line-selected-bg text-status-line-selected-text inset-ring-1 inset-ring-row-selection-ring";
+  } else if (selected) {
+    color = selection;
+  }
   let parts: ReactNode[];
   switch (readiness.kind) {
     case "ready":
@@ -87,11 +94,7 @@ export function StatusLine({ status: { readiness, url }, selected, onOpen, onSel
         pressed,
         kind === "ready" ? "text-13" : "text-11",
         kind !== "waiting" && "font-semibold",
-        selected === "row"
-          ? "bg-status-line-selected-bg text-status-line-selected-text inset-ring-1 inset-ring-row-selection-ring"
-          : selected
-            ? selection
-            : colors[kind],
+        color,
       )}
     >
       <Icon className="size-13 shrink-0" aria-hidden />
