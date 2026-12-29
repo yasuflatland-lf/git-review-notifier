@@ -50,18 +50,19 @@ impl LanguagePreference {
         if let Self::Explicit(locale) = self {
             return locale.clone();
         }
-        fn language(tag: &str) -> &str {
-            tag.split_once('-').map_or(tag, |(part, _)| part)
-        }
         for system in system_tags {
             if let Some(tag) = shipped
                 .tags
                 .iter()
-                .find(|tag| language(system).eq_ignore_ascii_case(language(tag)))
+                .find(|tag| primary_language(system).eq_ignore_ascii_case(primary_language(tag)))
             {
                 return Locale { tag: tag.clone() };
             }
         }
         Locale { tag: "en".into() }
     }
+}
+
+fn primary_language(tag: &str) -> &str {
+    tag.split_once('-').map_or(tag, |(part, _)| part)
 }

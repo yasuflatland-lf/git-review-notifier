@@ -12,6 +12,7 @@
   --spacing-34: 34px;
   --spacing-55: 55px;
   --spacing-89: 89px;
+  --blur-21: var(--spacing-21);
   --text-11: 0.6875rem;
   --text-11--line-height: 1.125rem;
   --text-13: 0.8125rem;
@@ -34,6 +35,7 @@
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
   --font-weight-bold: 700;
+  --ease-out: ease-out;
   --transition-duration-fast: 89ms;
   --transition-duration-medium: 144ms;
   --animate-search: search-grow var(--transition-duration-medium) ease-out;
@@ -102,6 +104,8 @@
   --background: var(--raw-gray-50);
   --muted: var(--raw-black-a06);
   --hover: var(--raw-black-a05);
+  --pressed: var(--raw-black-a16);
+  --link: var(--raw-blue-600);
   --control-active: var(--raw-white);
   --separator: var(--raw-black-a09);
   --border: var(--raw-black-a16);
@@ -141,6 +145,9 @@
   --status-blocked-fill: color-mix(in srgb, var(--status-blocked) 12%, transparent);
   --slot: color-mix(in srgb, var(--action-review-requested) 16%, transparent);
   --search-highlight: color-mix(in srgb, var(--highlight) 34%, transparent);
+  --slot-fill: color-mix(in srgb, var(--action-review-requested) 16%, transparent);
+  --match-fill: color-mix(in srgb, var(--highlight) 24%, transparent);
+  --selected-pattern-fill: color-mix(in srgb, var(--primary) 22%, transparent);
   --failure-fill: color-mix(in srgb, var(--status-blocked) 16%, transparent);
 }
 
@@ -151,6 +158,8 @@
     --background: var(--raw-gray-900);
     --muted: var(--raw-white-a08);
     --hover: var(--raw-white-a06);
+    --pressed: var(--raw-white-a30);
+    --link: var(--raw-blue-400);
     --control-active: var(--raw-white-a17);
     --separator: var(--raw-white-a09);
     --border: var(--raw-white-a15);
@@ -178,7 +187,7 @@
     --selected-changes: var(--raw-yellow-950);
     --selected-changes-fill: var(--raw-yellow-300);
     --selected-changes-ring: var(--raw-white-a60);
-    --control-shadow: none;
+    --control-shadow: 0 0 #0000;
     --thumb-shadow: 0 var(--spacing-1) var(--spacing-2) var(--raw-black-a35);
     --action-approved-fill: color-mix(in srgb, var(--action-approved) 15%, transparent);
     --action-approved-ring: color-mix(in srgb, var(--action-approved) 34%, transparent);
@@ -198,6 +207,9 @@
     --status-blocked-fill: color-mix(in srgb, var(--status-blocked) 12%, transparent);
     --slot: color-mix(in srgb, var(--action-review-requested) 16%, transparent);
     --search-highlight: color-mix(in srgb, var(--highlight) 34%, transparent);
+    --slot-fill: color-mix(in srgb, var(--action-review-requested) 16%, transparent);
+    --match-fill: color-mix(in srgb, var(--highlight) 24%, transparent);
+    --selected-pattern-fill: color-mix(in srgb, var(--primary) 22%, transparent);
     --failure-fill: color-mix(in srgb, var(--status-blocked) 16%, transparent);
   }
 }
@@ -209,7 +221,6 @@
   --color-panel-solid-bg: var(--background);
   --color-panel-border: var(--border);
   --color-panel-separator: var(--separator);
-  --color-heading-count-bg: var(--muted);
   --color-section-header-bg: var(--section);
   --color-row-soft-bg: var(--hover);
   --color-row-selected-bg: var(--selected);
@@ -224,18 +235,46 @@
   --color-search-highlight-bg: var(--search-highlight);
   --color-search-selected-highlight-bg: var(--selection-ring);
   --color-action-badge-review-requested-text: var(--action-review-requested);
+  --color-action-badge-approved-bg: var(--action-approved-fill);
+  --color-action-badge-approved-text: var(--action-approved);
+  --color-action-badge-approved-ring: var(--action-approved-ring);
+  --color-action-badge-replied-bg: var(--action-replied-fill);
+  --color-action-badge-replied-text: var(--action-replied);
+  --color-action-badge-replied-ring: var(--action-replied-ring);
+  --color-action-badge-changes-requested-bg: var(--action-changes-requested-fill);
+  --color-action-badge-changes-requested-text: var(--action-changes-requested);
+  --color-action-badge-changes-requested-ring: var(--action-changes-requested-ring);
   --color-action-badge-selected-bg: var(--selected-fill);
   --color-action-badge-selected-text: var(--on-selected);
   --color-action-badge-selected-ring: var(--selection-ring);
   --color-action-badge-selected-changes-requested-bg: var(--selected-changes-fill);
   --color-action-badge-selected-changes-requested-text: var(--selected-changes);
   --color-action-badge-selected-changes-requested-ring: var(--selected-changes-ring);
+  --color-status-line-ready-bg: var(--status-ready-fill);
+  --color-status-line-ready-text: var(--status-ready);
+  --color-status-line-blocked-bg: var(--status-blocked-fill);
+  --color-status-line-blocked-text: var(--status-blocked);
+  --color-status-line-waiting-text: var(--status-waiting);
+  --color-status-line-detail-text: var(--text-secondary);
   --color-status-line-selected-bg: var(--selected-fill);
   --color-status-line-selected-text: var(--on-selected);
-  --color-status-line-detail-text: var(--text-secondary);
-  --color-status-line-waiting-text: var(--status-waiting);
+  --color-status-line-selected-ring: var(--selection-ring);
   --color-sequence-tag-bg: var(--muted);
   --color-sequence-tag-text: var(--text-secondary);
+  --color-sequence-tag-selected-bg: var(--selected-fill);
+  --color-sequence-tag-selected-text: var(--on-selected);
+  --color-sequence-tag-selected-ring: var(--selection-ring);
+  --color-count-pill-bg: var(--muted);
+  --color-count-pill-text: var(--text-secondary);
+  --color-count-pill-selected-bg: var(--selected-fill);
+  --color-count-pill-selected-text: var(--on-selected);
+  --color-count-pill-selected-ring: var(--selection-ring);
+  --color-pattern-field-slot-text: var(--action-review-requested);
+  --color-pattern-field-slot-bg: var(--slot-fill);
+  --color-pattern-preview-match-text: var(--highlight);
+  --color-pattern-preview-match-bg: var(--match-fill);
+  --color-pattern-row-selected-bg: var(--selected-pattern-fill);
+  --color-pattern-row-selected-bar: var(--primary);
   --color-control-focus: var(--ring);
   --color-input-bg: var(--muted);
   --color-input-text: var(--foreground);
@@ -246,6 +285,7 @@
   --color-tabs-active-bg: var(--control-active);
   --color-tabs-active-text: var(--foreground);
   --color-avatar-bg: var(--muted);
+  --color-avatar-selected-bg: color-mix(in srgb, var(--on-selected) 12%, var(--selected));
   --color-avatar-text: var(--foreground);
   --color-avatar-ring: var(--background);
   --color-alert-bg: var(--muted);
@@ -274,20 +314,9 @@
   --color-button-ghost-text: var(--text-secondary);
   --color-button-primary-bg: var(--primary);
   --color-button-primary-text: var(--on-selected);
+  --color-button-link-text: var(--link);
+  --color-button-pressed-bg: var(--pressed);
   --color-button-pressed-ring: var(--selection-ring);
-  --color-action-badge-approved-text: var(--action-approved);
-  --color-action-badge-approved-bg: var(--action-approved-fill);
-  --color-action-badge-approved-ring: var(--action-approved-ring);
-  --color-action-badge-replied-text: var(--action-replied);
-  --color-action-badge-replied-bg: var(--action-replied-fill);
-  --color-action-badge-replied-ring: var(--action-replied-ring);
-  --color-action-badge-changes-requested-text: var(--action-changes-requested);
-  --color-action-badge-changes-requested-bg: var(--action-changes-requested-fill);
-  --color-action-badge-changes-requested-ring: var(--action-changes-requested-ring);
-  --color-status-line-ready-text: var(--status-ready);
-  --color-status-line-ready-bg: var(--status-ready-fill);
-  --color-status-line-blocked-text: var(--status-blocked);
-  --color-status-line-blocked-bg: var(--status-blocked-fill);
   --shadow-tabs-active: var(--control-shadow);
   --shadow-switch-thumb: var(--thumb-shadow);
 }
@@ -343,7 +372,7 @@
 
 @layer base {
   body {
-    @apply bg-page-bg text-13 text-row-primary-text;
+    @apply text-13 text-row-primary-text;
   }
   :focus-visible {
     @apply outline-2 outline-offset-1 outline-control-focus;

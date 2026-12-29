@@ -129,6 +129,7 @@
   "settings.general.not_set": "未設定",
   "settings.general.record": "ショートカットに使うキーを押してください",
   "settings.general.clash": "このショートカットは別のアプリが使用しています。",
+  "settings.general.unsupported": "このシステムではショートカットを使えません。",
   "settings.account.log_out": "ログアウト",
   "settings.account.permission": "権限",
   "settings.account.private": "非公開リポジトリも含む",

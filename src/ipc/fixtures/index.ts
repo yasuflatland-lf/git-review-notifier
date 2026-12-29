@@ -107,7 +107,9 @@ export function createFixtures(now = Date.now()) {
         ],
         outcome: {
           kind: "result",
-          groups: [{ key: "PLA-482", label: "PLA-482", members: pla }],
+          groups: [
+            { key: "PLA-482", label: "PLA-482", count: 3, repository: platform, members: pla },
+          ],
           unmatched: 7,
         },
       },
@@ -118,7 +120,7 @@ export function createFixtures(now = Date.now()) {
         slots: [id, { slot: "n", range: { start: 14, end: 17 } }],
         outcome: {
           kind: "result",
-          groups: [{ key: "OPS-17", label: "OPS-17", members: ops }],
+          groups: [{ key: "OPS-17", label: "OPS-17", count: 2, repository: web, members: ops }],
           unmatched: 8,
         },
       },

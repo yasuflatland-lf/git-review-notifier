@@ -1,5 +1,6 @@
 import { GitPullRequest } from "lucide-react";
 import { useId } from "react";
+import { useT } from "@/i18n";
 import type { RowDto } from "@/ipc/generated/RowDto";
 import { cn } from "@/lib/class-names";
 import { ActorActionLine } from "./ActorActionLine";
@@ -30,9 +31,11 @@ export function PullRequestRow({
   onOpen,
   onSelect,
 }: Props) {
+  const t = useT();
   const titleId = useId();
   const id = rowId(row);
   const selected = selectedPart === id;
+  const lineSelected = selectedPart?.startsWith(`${id}:`);
   function lineProps(key: string) {
     return {
       selected: selected ? ("row" as const) : selectedPart === key,
@@ -45,8 +48,8 @@ export function PullRequestRow({
       data-selected={selected || undefined}
       className={cn(
         "relative flex gap-5 rounded-8 px-8 py-5 text-13",
-        selected ? selection : selectedPart?.startsWith(`${id}:`) && "bg-row-soft-bg",
-        emphasis === "dimmed" && "*:opacity-62",
+        selected ? selection : lineSelected && "bg-row-soft-bg",
+        emphasis === "dimmed" && !selected && !lineSelected && "*:opacity-62",
       )}
     >
       {indent && (
@@ -92,6 +95,12 @@ export function PullRequestRow({
               <MarkedText text={row.reference} />
             </span>
             {row.muted && <MutedMark />}
+            {row.viewerAuthored && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{t("row.yours")}</span>
+              </>
+            )}
           </div>
         </div>
         {row.actorLines.length > 0 && (

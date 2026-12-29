@@ -31,5 +31,8 @@ test("draws the shared repository only when supplied", () => {
   expect(screen.getByRole("button", { name: "PLA-482 7 acme/api" }).className).toContain(
     "bg-row-selected-bg",
   );
+  const count = screen.getByText("7");
+  expect(count.classList.contains("font-normal")).toBe(true);
+  expect(count.classList.contains("bg-count-pill-selected-bg")).toBe(true);
   expect(screen.getByText("Visible")).toBeTruthy();
 });
