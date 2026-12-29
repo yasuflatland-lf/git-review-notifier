@@ -2,9 +2,7 @@
 //! Adapters may use any libraries they need.
 
 pub mod messages;
-
-// Keep the application dependency until the first port has an adapter.
-use grn_application as _;
+pub mod notifier;
 
 #[test]
 fn package_name_matches_layer() {

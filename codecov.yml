@@ -7,4 +7,5 @@ flags:
       - src/
 
 # Explain each exclusion in a comment next to its path.
-ignore: []
+ignore:
+  - src-tauri/crates/infrastructure/src/notifier/os.rs # Native notification delivery and clicks require a desktop session.
