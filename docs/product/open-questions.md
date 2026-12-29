@@ -3,7 +3,7 @@ type: Open Questions
 title: Open questions
 description: Facts to confirm at the start of implementation and decisions not yet made.
 tags: [product, risk]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:01:36Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:38:36Z" }
 ---
 
 This document lists what the specification states without confirmation and what nobody has decided yet. When an item is settled, write the result into the document it belongs to and delete the row here.
@@ -35,6 +35,7 @@ This document lists what the specification states without confirmation and what 
 |---|---|
 | What a click opens when a notification covers several events on one pull request with no unanswered comment | [Notifications](../ui/notifications.md) names the oldest unanswered comment. It gives no fallback for cases such as two approvals. |
 | What the notification says when one sync brings an approval or a reply together with "became mergeable" or "became blocked" on one pull request | [Notifications](../ui/notifications.md) calls for one notification per pull request. No `NotificationContent` case holds both events. |
+| Whether "Refresh", waking from sleep, and the network returning start a sync while the app waits for a rate limit to reset | [Sync strategy](../architecture/sync-strategy.md) says these triggers start a sync at once. It also says sync stops until the reset time. The code starts a sync for all three. Only opening the panel waits. |
 | Product name | The repository name `git-review-notifier` stands in. The name becomes the bundle identifier, so decide before the first release. |
 | License of the repository | Not chosen. The repository is public, so choose one before the first release or the first outside contribution. |
 | Source and license of the notification icons | The user supplied `reply.svg` and `check-circle.svg` in `docs/ui/assets/`. Confirm where they come from and their license before the first release. |
