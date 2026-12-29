@@ -1,0 +1,148 @@
+{
+  "data": {
+    "rateLimit": {
+      "cost": 1,
+      "remaining": 4900,
+      "resetAt": "2026-12-29T15:00:00Z"
+    },
+    "nodes": [
+      {
+        "__typename": "PullRequest",
+        "state": "OPEN",
+        "id": "PR1",
+        "number": 1,
+        "url": "https://github.com/org/repo/pull/1",
+        "title": "Change 1",
+        "isDraft": false,
+        "updatedAt": "2026-12-29T12:00:00Z",
+        "repository": {
+          "name": "repo",
+          "owner": {
+            "login": "org"
+          }
+        },
+        "author": {
+          "__typename": "User",
+          "login": "me",
+          "avatarUrl": "https://avatars.githubusercontent.com/u/1"
+        },
+        "reviewRequests": {
+          "nodes": []
+        },
+        "latestOpinionatedReviews": {
+          "nodes": [
+            {
+              "id": "R1",
+              "state": "APPROVED",
+              "submittedAt": "2026-12-29T12:00:00Z",
+              "url": "https://github.com/org/repo/pull/1#review",
+              "author": {
+                "__typename": "User",
+                "login": "kim",
+                "avatarUrl": "https://avatars.githubusercontent.com/u/1"
+              }
+            }
+          ]
+        },
+        "reviewDecision": "APPROVED",
+        "mergeable": "MERGEABLE",
+        "mergeStateStatus": "CLEAN",
+        "totalCommentsCount": 2,
+        "reviewThreads": {
+          "nodes": [
+            {
+              "isResolved": false
+            },
+            {
+              "isResolved": true
+            }
+          ]
+        },
+        "commits": {
+          "nodes": [
+            {
+              "commit": {
+                "committedDate": "2026-12-29T12:00:00Z",
+                "statusCheckRollup": {
+                  "state": "SUCCESS"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "__typename": "PullRequest",
+        "state": "OPEN",
+        "id": "PR2",
+        "number": 2,
+        "url": "https://github.com/org/repo/pull/2",
+        "title": "Change 2",
+        "isDraft": false,
+        "updatedAt": "2026-12-29T12:00:00Z",
+        "repository": {
+          "name": "repo",
+          "owner": {
+            "login": "org"
+          }
+        },
+        "author": {
+          "__typename": "Bot",
+          "login": "build",
+          "avatarUrl": "https://avatars.githubusercontent.com/u/1"
+        },
+        "reviewRequests": {
+          "nodes": [
+            {
+              "requestedReviewer": {
+                "__typename": "User",
+                "login": "me"
+              }
+            },
+            {
+              "requestedReviewer": {
+                "__typename": "Team"
+              }
+            },
+            {
+              "requestedReviewer": {
+                "__typename": "User",
+                "login": "kim"
+              }
+            },
+            {
+              "requestedReviewer": null
+            },
+            {
+              "requestedReviewer": {
+                "__typename": "EnterpriseTeam"
+              }
+            }
+          ]
+        },
+        "latestOpinionatedReviews": {
+          "nodes": []
+        },
+        "reviewDecision": "REVIEW_REQUIRED",
+        "mergeable": "CONFLICTING",
+        "mergeStateStatus": "BLOCKED",
+        "totalCommentsCount": null,
+        "reviewThreads": {
+          "nodes": []
+        },
+        "commits": {
+          "nodes": [
+            {
+              "commit": {
+                "committedDate": "2026-12-29T12:00:00Z",
+                "statusCheckRollup": {
+                  "state": "FAILURE"
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

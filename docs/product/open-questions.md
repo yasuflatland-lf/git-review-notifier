@@ -22,8 +22,6 @@ This document lists what the specification states without confirmation and what 
 
 | Item | Current state |
 |---|---|
-| Exact meaning of the search qualifiers `review-requested:@me`, `author:@me`, and `archived:false` | Unconfirmed. The official search page could not be fetched. The design tells personal requests from team requests by the type of the requested reviewer, so it does not depend on a qualifier for that. |
-| The full list of values for the check rollup state (success, failure, pending, and so on) | Unconfirmed. [Merge readiness](../domain/merge-readiness.md) uses descriptive names for now. |
 | OAuth endpoints on GitHub Enterprise | Unconfirmed. Out of scope for the first version; confirm when support is added. |
 | Whether a team's name can be read with the `repo` scope alone | Unconfirmed. The first version does not read team data. The first version does not read team data, so nothing depends on the answer. |
 | How Tauri reports the OS's preferred languages | Unconfirmed. [Languages](../ui/languages.md) needs the ordered list to resolve "Match system". |

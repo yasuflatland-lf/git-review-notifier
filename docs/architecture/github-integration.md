@@ -3,8 +3,14 @@ type: Integration
 title: GitHub integration
 description: The fields fetched, authentication, token storage, and what to swap when another host is added.
 tags: [architecture, github, graphql, auth, oauth]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T11:20:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:43:03Z" }
 sources:
+  - id: gh-commits
+    resource: https://docs.github.com/en/graphql/reference/commits
+    title: GitHub GraphQL API reference, Commits
+  - id: gh-search
+    resource: https://docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests
+    title: Searching issues and pull requests
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -35,10 +41,10 @@ The app uses GitHub's GraphQL API. On github.com the endpoint is `https://api.gi
 
 | Set | Search query |
 |---|---|
-| Open pull requests the viewer wrote | `is:pr is:open author:@me archived:false` |
-| Open pull requests with a review requested from the viewer | `is:pr is:open review-requested:@me archived:false` |
+| Open pull requests the viewer wrote | `is:pr is:open author:@me archived:false sort:updated-desc` |
+| Open pull requests with a review requested from the viewer | `is:pr is:open review-requested:@me archived:false sort:updated-desc` |
 
-The exact meaning of these qualifiers is unconfirmed; see [Open questions](../product/open-questions.md). The app tells personal requests from team requests by the type of the requested reviewer and does not use a qualifier for that.
+Both searches use `sort:updated-desc` to return the most recently updated pull requests first (designer's call). Both exclude archived repositories. `author:@me` selects the viewer's own pull requests. `review-requested:@me` includes requests to the viewer and to teams the viewer belongs to. GitHub removes the request from the results after review. The app needs both kinds of request, so it skips the direct-only qualifier `user-review-requested:@me`.[^gh-search]
 
 ## Fields read from a pull request
 
@@ -46,20 +52,27 @@ The official reference lists every field below.[^gh-graphql-pulls]
 
 | Field | Used for |
 |---|---|
+| `state` | The app leaves out pull requests closed or merged between search and summary lookup, even if another field has an error (designer's call). |
 | `url`, `title`, `isDraft`, `updatedAt` | Row display, open targets, change detection |
-| `reviewRequests` and its `requestedReviewer` | Personal request or team request. The app reads the reviewer's type and, for a user, the login. |
+| `reviewRequests` and its `requestedReviewer` | Personal request or team request. Both `Team` and `EnterpriseTeam` count as teams (designer's call). The app reads the reviewer's type and, for a user, the login. |
 | `latestOpinionatedReviews` | Each reviewer's latest opinion (approval or change request) |
 | `reviewDecision` | The overall review decision: `APPROVED`, `CHANGES_REQUESTED`, `REVIEW_REQUIRED` |
 | `mergeable` | Conflict state: `MERGEABLE`, `CONFLICTING`, `UNKNOWN` |
 | `mergeStateStatus` | Detailed merge state: `CLEAN`, `HAS_HOOKS`, `UNSTABLE`, `BLOCKED`, `BEHIND`, `DIRTY`, `DRAFT`, `UNKNOWN` |
-| `statusCheckRollup` | The check rollup and the individual checks |
-| `reviewThreads` with `isResolved` and `comments` | The last comment of each unresolved thread |
+| `statusCheckRollup` | The rollup state and individual checks. [Merge readiness](../domain/merge-readiness.md) maps all five states.[^gh-commits] |
+| `totalCommentsCount` | Change detection through `DiscussionCounts`. A null value counts as zero. |
+| `reviewThreads(last: 100)` with `isResolved` | The count of unresolved threads for `DiscussionCounts` (designer's call) |
+| `comments(last: 10)` with `state` on each review thread | The last comment whose state is not `PENDING`. A thread with only pending drafts contributes no comment (designer's call). |
 | `comments` | Top-level comments on the pull request |
 | `url` on a review comment | A link straight to the comment |
 
 The app does not read a team's name or members. Whether team data is readable with the `repo` scope alone is unconfirmed, and the `read:org` scope may be required. A requested reviewer that is a team, or that comes back empty because the token cannot see it, is treated as "not the viewer", and the row reads "Review requested from your team". The user decided against requesting `read:org` in the first version, so a row does not name the team.[^design-session]
 
-These fields supply the inputs to [Merge readiness](../domain/merge-readiness.md) and the [Attention rules](../domain/attention.md). The time of the viewer's latest push comes from the pull request's latest commit. The builder chooses which timestamp field to read.
+The snapshot records the selected comment's identifier as seen for every fetched thread, including resolved threads. Only unresolved threads supply comments for display. Reopening a thread without a new comment therefore produces no reply event (designer's call).
+
+The app drops comments and reviews by deleted accounts and attributes their pull requests to `ghost` (designer's call).
+
+For the [Attention rules](../domain/attention.md), the app uses the latest commit's `committedDate` as the time of the viewer's latest push on their own pull requests (designer's call).[^gh-commits] It leaves that time unset on other people's pull requests. Comment excerpts keep the first 200 characters of `bodyText` after collapsing whitespace to single spaces (designer's call).
 
 The infrastructure layer converts values from GitHub into [Value objects](../domain/value-objects.md). When a value cannot be converted (an unknown enum value, for example), that pull request keeps its previous state for the sync and the problem is logged.
 
@@ -126,3 +139,5 @@ Supporting GitHub Enterprise means replacing the code that derives these from th
 [^gh-oauth-scopes]: GitHub Docs, Scopes for OAuth apps
 [^ghes-graphql]: GitHub Enterprise Server Docs, Forming calls with GraphQL
 [^gitify-source]: Gitify source code
+[^gh-search]: Searching issues and pull requests
+[^gh-commits]: GitHub GraphQL API reference, Commits
