@@ -3,7 +3,7 @@ type: UI Spec
 title: Notifications
 description: OS notification text, batching, and what a click does.
 tags: [ui, notification, interaction]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T10:50:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T12:20:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -57,12 +57,16 @@ Events from one sync are combined into one notification per pull request. A burs
 | Review requested by one person on several pull requests at once | One notification. The first line is "sora requested your review". The second line is "3 pull requests in PLA-482 · acme/platform" when all of them are in one group, "4 pull requests · acme/platform" when they share a repository, and "4 pull requests in 2 repositories" otherwise.[^design-session] |
 | Absence summary | Sent alone. No individual notifications go out. |
 
+A review request ranks below a reply (designer's call). Actions are listed heaviest first, and equal ones by event time, earliest first, then by input order (designer's call). The second line follows the heaviest action (designer's call). When that action is an approval, the first approval in this order supplies the merge readiness (designer's call). When it is a reply or a change request, the comment count is the total over the people whose heaviest action is that one (designer's call).
+
+A state change on a pull request where someone also acted adds nothing to the first line, but it still counts for the order of notifications and for what a click opens (designer's call). When there are only state changes, a new mergeable state is reported as such, and several new blockers are reduced to the first one in [merge readiness](../domain/merge-readiness.md) order (designer's call).
+
 # What a click opens
 
 | Notification | Opens |
 |---|---|
 | One event | That event's open target[^design-session] |
-| Several events on one pull request | The oldest unanswered comment on that pull request |
+| Several events on one pull request | The target of the earliest event that points at a comment or a review, and the pull request when none does |
 | Review requests on several pull requests | The panel |
 | Absence summary | The panel |
 

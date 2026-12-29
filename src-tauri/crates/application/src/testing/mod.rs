@@ -91,6 +91,8 @@ impl Doubles {
 }
 
 #[cfg(test)]
+pub(crate) mod fixtures;
+#[cfg(test)]
 mod sessions;
 #[cfg(test)]
 pub(crate) use sessions::{signed_in, with_requests};
