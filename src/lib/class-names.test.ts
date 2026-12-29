@@ -15,13 +15,13 @@ test("arbitrary variants are allowed, arbitrary values are rejected", () => {
   ).toEqual([]);
   // Keep invalid examples out of the Tailwind source scan.
   for (const [utility, value] of [
-    ["p", "[7px]"],
-    ["w", "(--x)"],
+    ["p-", "[7px]"],
+    ["w-", "(--x)"],
     ["bg-panel-bg/", "[.2]"],
     ["text-button-text/", "(--alpha)"],
-    ["[mask", "type:alpha]"],
+    ["[mask-", "type:alpha]"],
   ]) {
-    const candidate = utility + (utility.endsWith("/") ? "" : "-") + value;
+    const candidate = utility + value;
     expect(arbitraryValueLines(`\n${variant}${candidate}`), candidate).toEqual([2]);
   }
 });

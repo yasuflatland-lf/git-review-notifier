@@ -46,9 +46,10 @@ test("both appearances define every meaning and resolve every reference", () => 
   expect(css).toContain("@media (prefers-color-scheme: dark)");
   expect(Object.keys(light).sort()).toEqual(Object.keys(dark).sort());
   for (const meanings of [light, dark]) {
+    const tokens = { ...raw, ...meanings, ...theme };
     for (const value of Object.values({ ...theme, ...meanings })) {
       for (const [, key] of value.matchAll(/var\(--([\w-]+)\)/g)) {
-        expect({ ...theme, ...meanings, ...raw }, key).toHaveProperty(key);
+        expect(tokens, key).toHaveProperty(key);
       }
     }
   }
@@ -111,14 +112,7 @@ function color(key: string, tokens: Record<string, string>): Color {
   const value = tokens[key];
   if (!value) throw new Error(`Unknown color ${key}`);
   if (value.startsWith("#")) {
-    const hex =
-      value.length === 4
-        ? value
-            .slice(1)
-            .split("")
-            .map((c) => c + c)
-            .join("")
-        : value.slice(1);
+    const hex = (value.length === 4 ? value.replace(/\w/g, "$&$&") : value).slice(1);
     return { rgb: [0, 2, 4].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)), alpha: 1 };
   }
   if (value.startsWith("rgba(")) {
@@ -222,7 +216,7 @@ test("every component text color meets 4.5:1 or matches a measured mock exceptio
         const b = luminance(over(surface, paint(`${text}-text`)));
         const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
         expect(Number.isFinite(ratio)).toBe(true);
-        if (ratio < 4.5) failures[[mode, text, bg].join(" ")] = ratio.toFixed(2);
+        if (ratio < 4.5) failures[`${mode} ${text} ${bg}`] = ratio.toFixed(2);
       }
     }
   }
