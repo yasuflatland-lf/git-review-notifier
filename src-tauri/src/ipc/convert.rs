@@ -330,7 +330,7 @@ impl From<&Group> for GroupDto {
             key: key.into(),
             label: value.key().display().into(),
             count: value.rows().len(),
-            repository: shared_repository(value.rows().iter().map(Row::pull_request)),
+            repository: value.shared_repository().map(Into::into),
             collapsed: value.collapsed(),
             rows: value.rows().iter().map(Into::into).collect(),
         }

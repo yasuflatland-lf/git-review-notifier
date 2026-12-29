@@ -114,7 +114,9 @@ async fn login_sync_notify_close_change_settings_restore_and_log_out() {
         state.panel().await.access,
         PanelAccess::Login(LoginState::Done)
     );
-    state.panel_closed().await;
+    let closed_at = state.ports.clock.now();
+    d.clock.set(Timestamp::new(61_000));
+    state.panel_closed(closed_at).await;
     let panel = state.panel().await;
     assert_eq!(panel.access, PanelAccess::LoggedIn);
     assert_eq!(panel.tree.sections().len(), 1);

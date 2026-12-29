@@ -6,7 +6,7 @@ use grn_application::{
     sync_schedule::{Decision, NextRun, SyncSchedule, Trigger},
     view_state::{PanelState, SettingsState},
 };
-use grn_domain::{language::Locale, settings::Settings};
+use grn_domain::{language::Locale, settings::Settings, time::Timestamp};
 use std::sync::{Arc, Mutex};
 use tokio::sync::{Mutex as AsyncMutex, mpsc, watch};
 
@@ -170,12 +170,12 @@ impl AppState {
         self.reset_schedule();
     }
 
-    pub async fn panel_closed(&self) {
+    pub async fn panel_closed(&self, closed_at: Timestamp) {
         let mut session = self.session.lock().await;
         if matches!(session.login, LoginState::Done | LoginState::Failed(_)) {
             login::cancel_login(&self.ports, &mut session).await;
         }
-        panel_seen::record_panel_seen(&self.ports, &mut session).await;
+        panel_seen::record_panel_seen(&self.ports, &mut session, closed_at).await;
     }
 }
 

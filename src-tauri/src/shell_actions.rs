@@ -15,8 +15,9 @@ impl ShellActions for Actions {
         self.state.trigger(Trigger::PanelOpened);
     }
     fn panel_closed(&self) {
+        let closed_at = self.state.ports.clock.now();
         let state = self.state.clone();
-        async_runtime::spawn(async move { state.panel_closed().await });
+        async_runtime::spawn(async move { state.panel_closed(closed_at).await });
     }
     fn refresh(&self) {
         self.state.trigger(Trigger::Refresh);

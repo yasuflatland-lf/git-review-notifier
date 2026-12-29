@@ -130,6 +130,7 @@ fn literals_whitespace_and_leftmost_byte_ranges() {
 fn greedy_slots_and_spaces_leave_room_for_the_suffix() {
     for (source, title, name, order) in [
         ("A{id}{n}", "A1234", "A123", sequence(4, None)),
+        ("X{n}{id}", "X123", "X123", sequence(12, None)),
         ("A{id}{n}{total}", "A1234", "A12", sequence(3, Some(4))),
         ("A{id}23", "A12323", "A123", None),
         ("A{id} \t{n}", "A1 \t\t2", "A1", sequence(2, None)),
@@ -155,6 +156,18 @@ fn greedy_slots_and_spaces_leave_room_for_the_suffix() {
         template.match_title(&format!("A{}1?", " ".repeat(256))),
         None
     );
+}
+
+#[test]
+fn position_can_equal_length_up_to_u32_max() {
+    let template = PatternTemplate::parse("A{id} {n}/{total}").unwrap();
+    for (title, value) in [("A1 3/3", 3), ("A1 4294967295/4294967295", u32::MAX)] {
+        assert_eq!(
+            template.match_title(title).unwrap().sequence,
+            sequence(value, Some(value)),
+            "{title}"
+        );
+    }
 }
 
 #[test]
@@ -197,6 +210,7 @@ fn display_strips_only_unpaired_edge_brackets() {
         ("[<-] PLA-1", "[<-] PLA-1"),
         ("(a<b) PLA-2", "(a<b) PLA-2"),
         ("[PLA-482", "PLA-482"),
+        ("[[OPS] A1", "[OPS] A1"),
         ("ABC]}>", "ABC"),
         ("{[<X>]", "[<X>]"),
         ("([{}])", "([{}])"),
@@ -223,7 +237,7 @@ fn reference(number: u32) -> PullRequestRef {
 }
 
 #[test]
-fn preview_preserves_group_and_member_order_including_singletons() {
+fn preview_preserves_key_order_and_sorts_members_by_sequence() {
     let titles = [
         (reference(1), "A9 1".into()),
         (reference(2), "unrelated".into()),
@@ -243,8 +257,8 @@ fn preview_preserves_group_and_member_order_including_singletons() {
                 PreviewGroup {
                     key: key("A9"),
                     members: vec![
-                        member(1, sequence(1, None), 0..4),
-                        member(4, sequence(3, None), 0..4)
+                        member(4, sequence(3, None), 0..4),
+                        member(1, sequence(1, None), 0..4)
                     ]
                 },
                 PreviewGroup {
@@ -255,4 +269,25 @@ fn preview_preserves_group_and_member_order_including_singletons() {
             unmatched: 2,
         }
     );
+}
+
+#[test]
+fn preview_keeps_input_order_for_equal_positions_and_missing_sequences() {
+    let titles = [
+        (reference(6), "A1 0/3".into()),
+        (reference(5), "A1 2/3".into()),
+        (reference(4), "A1 1/3".into()),
+        (reference(3), "A1 4/3".into()),
+        (reference(2), "A1 3/3".into()),
+        (reference(1), "A1 2/5".into()),
+    ];
+    let PatternPreview::Result { groups, .. } = preview("A{id} {n}/{total}", &titles) else {
+        panic!("expected a valid template");
+    };
+    let numbers: Vec<_> = groups[0]
+        .members
+        .iter()
+        .map(|member| member.pull_request.number())
+        .collect();
+    assert_eq!(numbers, [2, 5, 1, 4, 6, 3]);
 }
