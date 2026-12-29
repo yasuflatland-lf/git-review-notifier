@@ -18,11 +18,11 @@ export function Login({ state, account }: { state: LoginStateDto; account: Accou
 
   return (
     <div className="flex flex-col gap-21 overflow-y-auto p-13">
-      {state.kind === "showingCode" ? (
+      {state.kind === "showingCode" && (
         <ShowCode key={`${state.userCode}:${state.expiresAt}`} state={state} />
-      ) : state.kind === "done" ? (
-        <Done account={account} />
-      ) : (
+      )}
+      {state.kind === "done" && <Done account={account} />}
+      {(state.kind === "idle" || state.kind === "failed") && (
         <>
           {state.kind === "failed" && !tokenError && (
             <Banner kind="failure" text={failureMessage(state.failure, t)} />

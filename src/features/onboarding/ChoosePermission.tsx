@@ -3,6 +3,7 @@ import { Button } from "@/components/Button";
 import { useT } from "@/i18n";
 import type { AccessScopeDto } from "@/ipc/generated/AccessScopeDto";
 import { useIpc } from "@/ipc/IpcProvider";
+import { scopeName } from "./scopeName";
 
 type Props = {
   scope: AccessScopeDto;
@@ -34,11 +35,7 @@ export function ChoosePermission({ scope, onChange, onStart }: Props) {
               />
               {t(includePrivate ? "login.permission.private" : "login.permission.public")}{" "}
               <code className="ml-auto text-11 text-row-secondary-text">
-                {t(
-                  includePrivate
-                    ? "login.permission.private_scope"
-                    : "login.permission.public_scope",
-                )}
+                {scopeName(choice, t)}
               </code>
             </label>
             {includePrivate && (
