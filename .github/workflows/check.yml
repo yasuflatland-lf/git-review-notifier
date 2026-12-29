@@ -8,11 +8,12 @@ on:
 permissions:
   contents: read
 
+env:
+  HAS_CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN != '' }}
+
 jobs:
   typescript:
     runs-on: ubuntu-24.04
-    env:
-      HAS_CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -39,8 +40,6 @@ jobs:
     defaults:
       run:
         working-directory: src-tauri
-    env:
-      HAS_CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
