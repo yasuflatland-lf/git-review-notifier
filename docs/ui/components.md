@@ -3,7 +3,7 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:01:36Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:30:00Z" }
 sources:
   - id: issue-7
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/7
@@ -60,7 +60,7 @@ The user chose shadcn/ui and the latest Tailwind CSS for the screens.[^design-se
 
 - The shadcn/ui command line tool copies each part into `src/components/ui/` as source. The repository owns those files.
 - A shared component wraps one or more shadcn/ui parts and fixes its variants. The expected pairs are in the table, and the builder may choose differently.
-- The Tailwind theme holds the tokens. Spacing, type, and radius come from [Visual style](visual-style.md). `pnpm check` rejects arbitrary Tailwind values such as `p-[7px]` under `src/`. State selectors such as `data-[state=open]:` are allowed.[^issue-7]
+- The Tailwind theme holds the tokens. Spacing, type, and radius come from [Visual style](visual-style.md). `pnpm check` rejects arbitrary Tailwind values such as `p-[7px]` and arbitrary breakpoint, media and supports variants under `src/`. State selectors such as `data-[state=open]:` are allowed.[^issue-7]
 - The theme variables shadcn/ui defines (background, foreground, primary, muted, border, ring, radius) belong to the meaning tier below. The action and merge readiness tokens are added next to them.
 - If the list is built on the shadcn/ui Command part, its own filtering is switched off. The match rule lives in the domain layer.
 

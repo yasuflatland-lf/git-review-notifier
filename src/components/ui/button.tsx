@@ -4,14 +4,16 @@ import type * as React from "react";
 import { cn } from "@/lib/class-names";
 
 const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-5 rounded-5 text-11 font-medium disabled:cursor-not-allowed active:inset-ring-1 active:inset-ring-button-pressed-ring",
+  "inline-flex shrink-0 items-center justify-center gap-5 rounded-5 text-11 font-medium disabled:cursor-not-allowed",
   {
     variants: {
       variant: {
         default:
-          "bg-button-bg text-button-text inset-ring-1 inset-ring-button-border hover:bg-button-hover-bg",
-        ghost: "text-button-ghost-text hover:bg-button-bg hover:text-button-text",
-        primary: "bg-button-primary-bg text-button-primary-text",
+          "bg-button-bg text-button-text inset-ring-1 inset-ring-button-border not-disabled:hover:bg-button-hover-bg not-disabled:active:bg-button-pressed-bg",
+        ghost:
+          "text-button-ghost-text not-disabled:hover:bg-button-bg not-disabled:hover:text-button-text not-disabled:active:bg-button-pressed-bg not-disabled:active:text-button-text",
+        primary:
+          "bg-button-primary-bg text-button-primary-text not-disabled:active:inset-ring-1 not-disabled:active:inset-ring-button-pressed-ring",
       },
       size: {
         default: "px-13 py-3 [&>svg]:size-13",
