@@ -66,7 +66,7 @@ A Linux build needs tray libraries. Tauri's sample workflow installs `libwebkit2
 
 Windows uses Tauri's positioner plugin to place the panel above the tray icon.[^tauri-positioner] On macOS, the app converts the icon and display bounds to points to position the panel below the icon. On Linux, the panel opens at the top right of the work area because the tray provides no icon position.[^tauri-tray-api]
 
-The panel window is transparent so the panel can have rounded corners. On macOS, the webview library wry enables transparency through a private webview API, the `drawsBackground` key.[^wry-wkwebview] As a result, the app cannot be distributed through the Mac App Store (designer's call). The panel surface stays solid until background blur is added (designer's call).
+The panel window is transparent so the panel can have rounded corners. On macOS, the webview library wry enables transparency through a private webview API, the `drawsBackground` key.[^wry-wkwebview] As a result, the app cannot be distributed through the Mac App Store (designer's call). The panel fills the window with a solid surface while it waits for the first state. Once the content arrives, the panel follows the [visual style](../ui/visual-style.md) for blur and the solid fallback.
 
 # Notifications
 

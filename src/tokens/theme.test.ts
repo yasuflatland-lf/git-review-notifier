@@ -106,6 +106,7 @@ test("actions and blocked status keep their mock colors", () => {
 });
 
 test("reduced motion disables animations and transitions", () => {
+  expect(css).toContain("@media (prefers-reduced-motion: reduce)");
   const block = css.match(/@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?)^\}/m)?.[1];
   expect(block).toContain("animation: none;");
   expect(block).toContain("transition: none;");
