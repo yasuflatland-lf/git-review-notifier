@@ -5,7 +5,13 @@ import html from "../index.html?raw";
 
 vi.mock("react-dom/client", { spy: true });
 
+const originalUrl = location.href;
+
 afterEach(() => {
+  for (const { value: root } of vi.mocked(createRoot).mock.results) {
+    act(() => root.unmount());
+  }
+  history.replaceState(null, "", originalUrl);
   vi.clearAllMocks();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
@@ -27,8 +33,19 @@ test("startup mounts the panel in index.html", async () => {
   document.body.replaceChildren(...page.body.childNodes);
   await act(() => import("@/main"));
   expect(screen.getByTestId("panel")).toBeTruthy();
-  const root = vi.mocked(createRoot).mock.results[0].value;
-  act(() => root.unmount());
+});
+
+test.each([
+  ["?window=settings", "Grouping"],
+  ["?window=settings&page=general", "General"],
+  ["?window=settings&page=unknown", "Grouping"],
+])("startup opens %s on %s", async (query, name) => {
+  vi.stubEnv("VITE_IPC", "mock");
+  history.replaceState(null, "", query);
+  const page = new DOMParser().parseFromString(html, "text/html");
+  document.body.replaceChildren(...page.body.childNodes);
+  await act(() => import("@/main"));
+  await screen.findByRole("heading", { name });
 });
 
 test("startup fails when index.html has no root", async () => {

@@ -349,6 +349,10 @@
   }
 }
 
+@utility w-settings-sidebar {
+  width: 144px;
+}
+
 @utility min-w-0 {
   min-width: 0;
 }
