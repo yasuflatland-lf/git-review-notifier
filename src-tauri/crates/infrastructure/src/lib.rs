@@ -1,9 +1,10 @@
 //! Infrastructure layer. It may depend on the application and domain layers.
 //! Adapters may use any libraries they need.
 
-// These imports keep Cargo from reporting unused dependencies until the layer has code.
+pub mod messages;
+
+// Keep the application dependency until the first port has an adapter.
 use grn_application as _;
-use grn_domain as _;
 
 #[test]
 fn package_name_matches_layer() {
