@@ -1,6 +1,7 @@
 use crate::credentials::DeviceLogin;
 use grn_domain::{
     identity::Account,
+    language::ShippedLocales,
     search::SearchQuery,
     settings::{AccessScope, Settings},
     time::Timestamp,
@@ -16,6 +17,7 @@ pub struct Session {
     /// Present when there is an account because settings belong to that account.
     pub settings: Option<Settings>,
     pub tracked: Option<TrackedPullRequests>,
+    pub shipped_locales: ShippedLocales,
     pub query: SearchQuery,
     pub sync: SyncStatus,
     pub login: LoginState,
@@ -30,6 +32,7 @@ impl Default for Session {
             scope: AccessScope::PrivateIncluded,
             settings: None,
             tracked: None,
+            shipped_locales: ShippedLocales::new(vec!["en".into()]).expect("English is shipped"),
             query: SearchQuery::parse(""),
             sync: SyncStatus::default(),
             login: LoginState::default(),

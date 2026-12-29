@@ -413,7 +413,7 @@ fn build_section(
             total += 1;
             counted += u32::from(item.attention.counted());
             team_only &= item.attention.category() == AttentionCategory::TeamRequest;
-            muted |= input.view == View::ByRepository && is_muted(input, row.pull_request());
+            muted |= input.view == View::ByRepository && input.muted.contains(row.pull_request());
             rows.push((time, row));
         }
 
@@ -467,13 +467,6 @@ fn build_section(
         entries.into_iter().map(|(_, entry)| entry).collect(),
     );
     Some((counted, newest, section))
-}
-
-fn is_muted(input: &DisplayInput<'_>, reference: &PullRequestRef) -> bool {
-    input
-        .muted
-        .repositories()
-        .contains(&(reference.host().clone(), reference.repository().clone()))
 }
 
 fn build_row(
@@ -550,7 +543,7 @@ fn build_row(
             reference_text,
             emphasis,
             item.has_new_activity,
-            for_you && is_muted(input, reference),
+            for_you && input.muted.contains(reference),
             pr.target().clone(),
         )
         .with_viewer_authored(attention::viewer_is_author(pr, input.viewer))

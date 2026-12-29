@@ -3,7 +3,7 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T12:30:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T12:43:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -86,7 +86,7 @@ A module has one job. These rules keep it that way.
 | Sync | The interval, a wake, "Refresh" | Fetches, derives events, sends notifications, updates the count and the display, saves the snapshot |
 | Build the display | The panel opens, a sync finishes, settings change, the search query changes | Classifies, keeps the pull requests that match the query, groups and orders, and hands the display tree to the screen |
 | Record that the panel was seen | The panel closes | Updates the reference time for new activity |
-| Open a target | A click on a row or a notification | Opens the URL in the browser |
+| Open a target | A click on a row or a notification | Opens only HTTPS URLs on the account's host (github.com while logged out) in the browser (designer's call) |
 | List repositories for muting | The Muted page opens or its query changes | Returns the repositories listed in [Settings](../ui/settings.md), filtered by the query, with open pull request counts and matched ranges |
 | Mute or unmute a repository | Settings | Updates the muted repositories |
 | Change the language | Settings | Saves the preference and redraws every surface in the new language |
