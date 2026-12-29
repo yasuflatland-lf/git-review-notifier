@@ -47,6 +47,22 @@ async fn start(d: &Doubles) -> Session {
     session
 }
 
+fn signed_in() -> Session {
+    Session {
+        account: Some(account()),
+        settings: Some(Settings::default_for(account())),
+        tracked: Some(TrackedPullRequests::new(account())),
+        truncated: true,
+        query: SearchQuery::parse("review"),
+        sync: SyncStatus {
+            failure: Some(SyncFailure::LoginExpired),
+            last_success: Some(Timestamp::new(10)),
+            ..SyncStatus::default()
+        },
+        ..Session::default()
+    }
+}
+
 #[tokio::test]
 async fn device_login_checks_the_grant_and_saves_the_account_and_defaults() {
     let d = Doubles::default();
@@ -317,22 +333,6 @@ async fn failed_settings_save_leaves_the_previous_session_intact() {
     );
     assert_eq!(session, before);
     assert!(panels(&d).is_empty());
-}
-
-fn signed_in() -> Session {
-    Session {
-        account: Some(account()),
-        settings: Some(Settings::default_for(account())),
-        tracked: Some(TrackedPullRequests::new(account())),
-        truncated: true,
-        query: SearchQuery::parse("review"),
-        sync: SyncStatus {
-            failure: Some(SyncFailure::LoginExpired),
-            last_success: Some(Timestamp::new(10)),
-            ..SyncStatus::default()
-        },
-        ..Session::default()
-    }
 }
 
 #[tokio::test]

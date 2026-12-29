@@ -32,7 +32,7 @@ pub async fn start_login(ports: &Ports, session: &mut Session, scope: AccessScop
 }
 
 async fn request_code(ports: &Ports, session: &mut Session) -> LoginStep {
-    let step = match ports
+    match ports
         .authentication
         .start_device_login(&host(session), session.scope)
         .await
@@ -40,15 +40,11 @@ async fn request_code(ports: &Ports, session: &mut Session) -> LoginStep {
         Ok(code) => {
             let interval = code.interval;
             session.login = LoginState::ShowingCode(code);
+            publish_panel(ports, session, None).await;
             LoginStep::PollAgainAfter(interval)
         }
-        Err(error) => {
-            session.login = LoginState::Failed(error.into());
-            LoginStep::Finished
-        }
-    };
-    publish_panel(ports, session, None).await;
-    step
+        Err(error) => fail_login(ports, session, error.into()).await,
+    }
 }
 
 pub async fn poll_login(ports: &Ports, session: &mut Session) -> LoginStep {
@@ -58,25 +54,28 @@ pub async fn poll_login(ports: &Ports, session: &mut Session) -> LoginStep {
     if ports.clock.now() >= code.expires_at {
         return request_code(ports, session).await;
     }
-    let failure = match ports.authentication.poll_device_login(code).await {
+    match ports.authentication.poll_device_login(code).await {
         Ok(LoginPoll::Pending) | Err(AuthError::Offline | AuthError::Unavailable) => {
-            return LoginStep::PollAgainAfter(code.interval);
+            LoginStep::PollAgainAfter(code.interval)
         }
         Ok(LoginPoll::SlowDown) => {
             code.interval += Duration::from_secs(5);
             let interval = code.interval;
             publish_panel(ports, session, None).await;
-            return LoginStep::PollAgainAfter(interval);
+            LoginStep::PollAgainAfter(interval)
         }
-        Err(AuthError::Expired) => return request_code(ports, session).await,
-        Err(error) => error.into(),
         Ok(LoginPoll::Granted(credentials)) => {
             match complete_login(ports, session, credentials).await {
-                Ok(()) => return LoginStep::Finished,
-                Err(error) => error,
+                Ok(()) => LoginStep::Finished,
+                Err(error) => fail_login(ports, session, error).await,
             }
         }
-    };
+        Err(AuthError::Expired) => request_code(ports, session).await,
+        Err(error) => fail_login(ports, session, error.into()).await,
+    }
+}
+
+async fn fail_login(ports: &Ports, session: &mut Session, failure: LoginFailure) -> LoginStep {
     session.login = LoginState::Failed(failure);
     publish_panel(ports, session, None).await;
     LoginStep::Finished
