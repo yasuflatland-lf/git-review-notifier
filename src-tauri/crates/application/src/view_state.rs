@@ -1,0 +1,45 @@
+use crate::session::{LoginState, SyncStatus};
+use grn_domain::{
+    attention::BadgeCount,
+    display::DisplayTree,
+    identity::Account,
+    language::{Locale, ShippedLocales},
+    search::SearchQuery,
+    settings::{AccessScope, Settings, View},
+};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PanelState {
+    pub locale: Locale,
+    pub access: PanelAccess,
+    /// Present when logged in, including while the panel shows `PanelAccess::Login(LoginState::Done)`.
+    pub account: Option<Account>,
+    pub avatar_url: Option<String>,
+    pub view: View,
+    pub query: SearchQuery,
+    pub tree: DisplayTree,
+    pub sync: SyncStatus,
+    pub truncated: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PanelAccess {
+    LoggedIn,
+    Login(LoginState),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SettingsState {
+    pub locale: Locale,
+    pub settings: Settings,
+    pub account: Account,
+    pub scope: AccessScope,
+    pub shipped_locales: ShippedLocales,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TrayState {
+    pub badge: BadgeCount,
+    pub new_activity: bool,
+    pub cannot_fetch: bool,
+}
