@@ -6,6 +6,7 @@ import { RowSkeleton } from "@/components/RowSkeleton";
 import { SearchField, type SearchFieldHandle } from "@/components/SearchField";
 import { SectionList } from "@/components/SectionList";
 import { SegmentedControl } from "@/components/SegmentedControl";
+import { Login } from "@/features/onboarding/Login";
 import { formatClockTime, formatUpdate, I18nProvider, useT } from "@/i18n";
 import type { CollapseKeyDto } from "@/ipc/generated/CollapseKeyDto";
 import type { PanelStateDto } from "@/ipc/generated/PanelStateDto";
@@ -14,8 +15,6 @@ import { send } from "./send";
 import { usePanelHeight } from "./usePanelHeight";
 import { usePanelKeys } from "./usePanelKeys";
 import { useSelection } from "./useSelection";
-
-type Props = { renderLogin?: (state: PanelStateDto) => ReactNode };
 
 function WaitingPanel() {
   const ipc = useIpc();
@@ -41,7 +40,7 @@ function usePending<T>() {
   };
 }
 
-export function Panel({ renderLogin }: Props) {
+export function Panel() {
   const ipc = useIpc();
   const [state, setState] = useState<PanelStateDto>();
   const panel = usePanelHeight();
@@ -84,7 +83,9 @@ export function Panel({ renderLogin }: Props) {
       {state ? (
         <I18nProvider tag={state.locale}>
           {state.access.kind === "login" ? (
-            <LoginSlot state={state} renderLogin={renderLogin} />
+            <LoginSlot>
+              <Login state={state.access.state} account={state.account} />
+            </LoginSlot>
           ) : (
             <PanelList state={state} now={now} />
           )}
@@ -96,13 +97,13 @@ export function Panel({ renderLogin }: Props) {
   );
 }
 
-function LoginSlot({ state, renderLogin }: Props & { state: PanelStateDto }) {
+function LoginSlot({ children }: { children: ReactNode }) {
   const ipc = useIpc();
   usePanelKeys(() => {
     send(ipc.setSearchQuery(""));
     send(ipc.panelClosed());
   });
-  return renderLogin ? renderLogin(state) : <div />;
+  return children;
 }
 
 const failureMessages = {

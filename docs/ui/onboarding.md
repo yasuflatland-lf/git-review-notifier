@@ -24,13 +24,21 @@ When the viewer opens the [Panel](panel.md) while logged out, the login screen r
 | 3. Wait | "Enter the code in your browser" and a progress mark | Pastes the code in the browser and approves |
 | 4. Done | "Logged in as mika". The first sync starts. | Nothing |
 
+Steps 2 and 3 share one screen, where "Cancel" returns the viewer to step 1 (designer's call). The time left appears in minutes and seconds, such as 14:59 (designer's call). If copying fails, the browser still opens so the viewer can type the code shown in the panel (designer's call).
+
 GitHub sets how long the code is valid (15 minutes by default).[^gh-oauth-authorizing] When it expires, the screen returns to step 2 with a new code. If a poll cannot reach GitHub, the app keeps the code on screen and polls again until the code expires (designer's call).
 
 Step 1 defaults to "Include private repositories". Because of how GitHub scopes work, that choice requests write access along with read access. The screen states this and adds that the app never writes.
 
+Both login buttons are disabled while a login request is pending (designer's call). The token field is read-only during that time (designer's call).
+
+If device login fails, a banner above step 1 explains why (designer's call).
+
 # Logging in with a token
 
-Below step 1 is "Log in with a token". It shows a token field and a link to GitHub's creation page for classic personal access tokens with the needed scope already filled in. This method is for viewers whose organization has not approved the OAuth app, so the main method does not show them the organization's pull requests.
+The "Log in with a token" button below step 1 opens a token field and a link to GitHub's page for creating a classic personal access token (designer's call). Opening the form moves focus to the token field (designer's call). The link fills in the scope that matches the current choice in step 1 (designer's call). If GitHub rejects the token, one line below the field explains why (designer's call).
+
+This method is for viewers whose organization has not approved the OAuth app, so the main method does not show them the organization's pull requests.
 
 # Messages when fetching fails
 

@@ -40,10 +40,10 @@ afterEach(() => {
   delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView;
 });
 
-function mount(client: MockClient, login = false) {
+function mount(client: MockClient) {
   return render(
     <IpcProvider client={client}>
-      <Panel renderLogin={login ? (state) => <input aria-label={state.locale} /> : undefined} />
+      <Panel />
     </IpcProvider>,
   );
 }
@@ -444,16 +444,33 @@ test.each([1, 2])("login failure %i restarts login with the saved scope", async 
     fireEvent.click(button("Log in again"));
   });
   expect(login).toHaveBeenCalledExactlyOnceWith(fixtures.settings.scope);
-  expect(screen.getByTestId("panel").firstElementChild?.hasChildNodes()).toBe(false);
+  screen.getByRole("button", { name: "Copy and open browser" });
+});
+
+test("a panel update preserves token focus and blocks overlapping logins", async () => {
+  const client = await setup(fixtures.loggedOut);
+  const user = userEvent.setup();
+  const check = vi.spyOn(client, "loginWithToken").mockReturnValue(new Promise(() => {}));
+  const start = vi.spyOn(client, "startLogin");
+  button("Log in with a token").focus();
+  await user.keyboard("{Enter}");
+  const field = screen.getByLabelText<HTMLInputElement>("Personal access token (classic)");
+  expect(document.activeElement).toBe(field);
+  await user.keyboard("token{Enter}");
+  act(() => client.pushPanelState({ ...fixtures.loggedOut }));
+  expect(document.activeElement).toBe(field);
+  expect(field.readOnly).toBe(true);
+  await user.keyboard("{Enter}");
+  await user.click(button("Log in with GitHub"));
+  expect(check).toHaveBeenCalledExactlyOnceWith("token");
+  expect(start).not.toHaveBeenCalled();
 });
 
 test("the login slot owns typing and Tab, while Escape closes the panel", async () => {
-  const client = new MockClient(now, fixtures.loggedOut);
+  const client = await setup(fixtures.loggedOut);
   const close = vi.spyOn(client, "panelClosed");
-  await act(async () => {
-    mount(client, true);
-  });
-  const field = screen.getByRole<HTMLInputElement>("textbox", { name: "en" });
+  await userEvent.click(button("Log in with a token"));
+  const field = screen.getByLabelText<HTMLInputElement>("Personal access token (classic)");
   await userEvent.type(field, "token");
   expect(field.value).toBe("token");
   expect(key("Tab")).toBe(true);
