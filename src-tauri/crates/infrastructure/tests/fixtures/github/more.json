@@ -1,0 +1,41 @@
+{
+  "data": {
+    "rateLimit": {
+      "cost": 1,
+      "remaining": 4900,
+      "resetAt": "2026-12-29T15:00:00Z"
+    },
+    "node": {
+      "comments": {
+        "nodes": []
+      },
+      "reviewThreads": {
+        "nodes": []
+      },
+      "commits": {
+        "nodes": [
+          {
+            "commit": {
+              "statusCheckRollup": {
+                "contexts": {
+                  "pageInfo": {
+                    "hasNextPage": false,
+                    "endCursor": null
+                  },
+                  "nodes": [
+                    {
+                      "__typename": "StatusContext",
+                      "context": "lint",
+                      "state": "ERROR",
+                      "targetUrl": "https://github.com/org/repo/pull/2#lint"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

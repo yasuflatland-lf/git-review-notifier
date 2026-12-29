@@ -7,6 +7,6 @@ test("Panel fills the window with a solid rounded placeholder", () => {
   const panel = screen.getByTestId("panel");
   expect(panel.hasChildNodes()).toBe(false);
   expect(Array.from(panel.classList)).toEqual(
-    expect.arrayContaining(["h-screen", "overflow-hidden", "rounded-panel", "bg-panel-bg"]),
+    expect.arrayContaining(["h-screen", "overflow-hidden", "rounded-13", "bg-panel-solid-bg"]),
   );
 });

@@ -3,7 +3,7 @@ type: Domain Rule
 title: Activity events
 description: Rules that derive the events behind notifications from the difference between two snapshots.
 tags: [domain, events, diff]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:01:36Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:30:11Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -25,7 +25,13 @@ GitHub does not tell the app what happened. The app fetches state twice and comp
 | Became mergeable | The pull request was and is in "Approved", and its [Merge readiness](merge-readiness.md) went from blocked or waiting to ready | None | The pull request |
 | Became blocked | The pull request was and is in "Approved", and it has a blocker that was absent before | None | The open target of that blocker |
 
-Several new comments from one person on one pull request make a single "Replied" event that carries the number of comments new in this sync.
+Several new comments from one person on one pull request make a single "Replied" event that carries the number of comments new in this sync. The event uses the time of the oldest of those comments (designer's call).
+
+When a reviewer requests changes and leaves comments in the same sync, the app emits both "Changes requested" and "Replied". Both carry the number of new comments from that reviewer (designer's call).
+
+"Changes requested" and "Approved" use the review time. "Review requested", "Became mergeable" and "Became blocked" use the current sync time (designer's call).
+
+Each pull request gets at most one "Became blocked" event per sync. It carries the first new kind of blocker in [table order](merge-readiness.md#blockers). A different list of failed checks counts as the same kind (designer's call).
 
 An "Approved" event carries the merge readiness at that moment, so the approval notification can add "Ready to merge" or "Checks failed".[^design-session]
 
@@ -44,18 +50,18 @@ Comments and reviews are recognized as new by the identifier GitHub gives them. 
 
 # New activity
 
-When a sync derives an event for a pull request, it records the event's time on that pull request in the tracked pull requests aggregate. A row has new activity when that time is later than the time the panel was last closed. Before the viewer first closes the panel, any pull request with a recorded event has new activity (designer's call). The time is saved with the snapshot, so the mark survives a restart, and it is recorded even when the events are folded into an absence summary.
+When a sync derives an event for a pull request, it records the sync time on that pull request in the tracked pull requests aggregate (designer's call). A row has new activity when that time is later than the time the panel was last closed. Before the viewer first closes the panel, any pull request with a recorded event has new activity (designer's call). The time is saved with the snapshot, so the mark survives a restart, and it is recorded even when the events are folded into an absence summary.
 
 Events in a muted repository are derived like any other, so the row still shows new activity. [Notifications](../ui/notifications.md) drops them before anything is sent.
 
 # Absence
 
-In either of these cases the function returns one absence summary in place of individual events. The event times described under "New activity" are returned alongside it, muted repositories included.
+In either of these cases the function returns one absence summary in place of individual events. The sync times described under "New activity" are returned alongside it, muted repositories included.
 
 - There is no previous snapshot (the first sync).
 - The previous sync was five or more minutes ago (right after launch, wake, or a network recovery).
 
-The absence summary carries the number of events derived outside muted repositories. The first sync cannot derive events, so it uses the number of counted pull requests. When the count is zero, the function omits the summary but still returns any event times.
+The absence summary carries the number of events derived outside muted repositories. The first sync cannot derive events, so it uses the number of counted pull requests. When the count is zero, the function omits the summary but still returns any recorded sync times.
 
 Snapshots are saved to disk so that the comparison still works after a restart. [Layers](../architecture/layers.md) lists the port that stores them.
 

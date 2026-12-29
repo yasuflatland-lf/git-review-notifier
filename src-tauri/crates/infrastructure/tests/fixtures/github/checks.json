@@ -1,0 +1,41 @@
+{
+  "data": {
+    "rateLimit": {
+      "cost": 1,
+      "remaining": 4900,
+      "resetAt": "2026-12-29T15:00:00Z"
+    },
+    "node": {
+      "comments": {
+        "nodes": []
+      },
+      "reviewThreads": {
+        "nodes": []
+      },
+      "commits": {
+        "nodes": [
+          {
+            "commit": {
+              "statusCheckRollup": {
+                "contexts": {
+                  "pageInfo": {
+                    "hasNextPage": true,
+                    "endCursor": "next"
+                  },
+                  "nodes": [
+                    {
+                      "__typename": "CheckRun",
+                      "name": "build",
+                      "conclusion": "FAILURE",
+                      "detailsUrl": "https://ci.example.com/result"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -3,5 +3,11 @@
   "identifier": "default",
   "description": "Core permissions for the panel and settings",
   "windows": ["panel", "settings"],
-  "permissions": ["core:default"]
+  "permissions": [
+    "core:default",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "https://github.com/*" }]
+    }
+  ]
 }
