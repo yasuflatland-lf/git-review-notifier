@@ -3,7 +3,7 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T07:39:33Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:01:36Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -14,18 +14,33 @@ The app uses a DDD layered architecture. The design holds to three things the us
 
 # Layers and the direction of dependencies
 
-There are four layers. Dependencies point inward only, and the domain layer knows about no other layer.
+There are four layers. Dependencies point inward only, except at the composition root, and the domain layer knows about no other layer.
 
 | Layer | Role | Language | May depend on |
 |---|---|---|---|
-| Presentation | Screens, the tray icon, windows, and the entry points the screens call | TypeScript, Rust | Application |
+| Presentation | Screens, the tray icon and menu, windows, screen entry points and the screen events adapter | TypeScript, Rust | Application. The screen events adapter also uses Domain types. The composition root depends on every crate. |
 | Application | One procedure per trigger from the viewer or the clock. It declares ports for everything outside. | Rust | Domain |
 | Domain | The rules and the [Value objects](../domain/value-objects.md). No input or output. | Rust | Nothing |
-| Infrastructure | Implementations of the ports: GitHub, the credential store, OS notifications, files | Rust | Application, Domain |
+| Infrastructure | Implementations of the ports except screen events: GitHub, the credential store, OS notifications, the tray, files. Also reads message catalogs. | Rust | Application, Domain |
 
 Separate Rust crates enforce the boundaries at compile time. The domain crate depends on no Tauri, network, async runtime, or file library.
 
 Sync and notification live in Rust because they must run while the panel is closed. The screens (TypeScript) only display.
+
+# Crates
+
+| Crate | Path | Depends on |
+|---|---|---|
+| `grn-domain` | `src-tauri/crates/domain` | Only `thiserror` and `url` |
+| `grn-application` | `src-tauri/crates/application` | `grn-domain`, `async-trait`, `thiserror`. No async runtime. |
+| `grn-infrastructure` | `src-tauri/crates/infrastructure` | `grn-domain`, `grn-application` and any libraries the adapters need, including Tauri |
+| `git-review-notifier` | `src-tauri` | All three crates. It contains the Rust presentation code and the composition root. |
+
+Ports are async traits in `grn_application::ports`. The clock is the only synchronous port.
+
+Adapters that need Tauri receive an app handle and live in `grn-infrastructure`, with one exception. The screen events adapter converts values to the screen's transfer types, so it lives beside them in `src-tauri/src/ipc/`. Presentation code in `src-tauri/src` builds the tray icon, its menu and the windows and handles their events.
+
+Neither `grn-domain` nor `grn-application` uses `serde`. The Rust transfer types for the screen live in `src-tauri/src/ipc/`. `ts-rs` generates their TypeScript definitions in `src/ipc/generated/`. Transfer types for files and GitHub live in the adapter module that uses them.
 
 # Directories
 
@@ -35,7 +50,8 @@ src-tauri/
     domain/          domain layer
     application/     application layer
     infrastructure/  infrastructure layer
-  src/               presentation layer (Rust side); wires the layers together at startup
+  src/               Rust presentation and composition root
+    ipc/             screen transfer types and screen events adapter
 src/                 presentation layer (TypeScript side)
   components/        shared components
     ui/              shadcn/ui parts, copied in by its command line tool
@@ -43,13 +59,15 @@ src/                 presentation layer (TypeScript side)
     panel/           panel
     settings/        settings
     onboarding/      login
+  i18n/              message catalog reader
   ipc/               typed wrappers for calls to and events from the Rust side
+    generated/       TypeScript transfer types
   tokens/            design tokens (the Tailwind theme)
-locales/             message catalogs, one file per language, read by both sides
+locales/             shared message catalogs and language index
 docs/                specification
 ```
 
-[Shared components](../ui/components.md) defines what goes in `components/`. Types that cross between Rust and TypeScript are generated from the Rust definitions and are never written by hand a second time. The builder picks the generator.
+[Shared components](../ui/components.md) defines what goes in `components/`.
 
 # Functional cohesion
 
@@ -58,7 +76,7 @@ A module has one job. These rules keep it that way.
 - The domain layer has one module per rule: [Attention rules](../domain/attention.md), [Merge readiness](../domain/merge-readiness.md), [Activity events](../domain/activity-events.md), [Grouping](../domain/grouping.md), and notification batching. Each specification document maps to one module.
 - A rule is implemented in one place. The panel display and the settings preview call the same grouping function. TypeScript holds no copy of a rule.
 - The application layer has one procedure per row of the table below. A procedure never serves two triggers.
-- The infrastructure layer has one module per port.
+- The infrastructure layer has one module per port, with two exceptions. The screen events adapter lives in the presentation layer. The Rust catalog reader, `grn_infrastructure::messages`, implements no port.
 - No module is named "common" or "utils". A module is named for its job.
 
 # Application procedures
@@ -66,9 +84,12 @@ A module has one job. These rules keep it that way.
 | Procedure | Trigger | What it does |
 |---|---|---|
 | Sync | The interval, a wake, "Refresh" | Fetches, derives events, sends notifications, updates the count and the display, saves the snapshot |
-| Build the display | The panel opens, a sync finishes, settings change, the search query changes | Classifies, keeps the pull requests that match the query, groups and orders, and hands the display tree to the screen |
+| Build the display | The panel opens, a sync finishes, settings change, the search query changes | Classifies pull requests and passes them and the query to Group and order, which filters them. Hands the display tree to the screen. |
+| Switch the view | The view switch or Tab | Saves the view and redraws |
+| Collapse or expand | A section or group heading, or Left and Right while the search field is closed | Saves the collapse state and redraws |
 | Record that the panel was seen | The panel closes | Updates the reference time for new activity |
-| Open a target | A click on a row or a notification | Opens the URL in the browser |
+| Open a target | A click on a row, or on a notification whose target is an `OpenTarget` | Opens the URL in the browser |
+| List repositories for muting | The Muted page opens or its query changes | Returns the repositories listed in [Settings](../ui/settings.md), filtered by the query, with open pull request counts and matched ranges |
 | Mute or unmute a repository | Settings | Updates the muted repositories |
 | Change the language | Settings | Saves the preference and redraws every surface in the new language |
 | Update patterns | Settings | Validates and saves |
@@ -77,30 +98,41 @@ A module has one job. These rules keep it that way.
 | Log out | Settings | Deletes the tokens and the snapshot |
 | Read and change settings | Settings | Reads and writes general settings and bot handling |
 
+When a notification's target is the panel, the composition root has the Rust presentation code show the panel.
+
 # Ports
 
-The application layer declares these ports for everything outside the app. The infrastructure layer implements them, and the Rust side of the presentation layer wires them in at startup.
+The application layer declares these ports for everything outside the app. Infrastructure implements all but screen events. Rust presentation code implements screen events and wires in all the adapters at startup.
 
 | Port | What it does | First implementation |
 |---|---|---|
-| Pull request source | Takes an account and returns a snapshot | GitHub GraphQL API |
+| Pull request source | Takes an account and an access token and returns a snapshot | GitHub GraphQL API |
 | Authentication | Starts a login, waits for it, renews tokens | OAuth device flow, pasted token |
 | Credential store | Saves, reads, and deletes tokens | The OS credential store |
 | Snapshot store | Saves and loads the snapshot | A file in the app data directory |
 | Settings store | Saves and loads settings | A file in the app config directory |
-| Notifier | Sends a notification and reports the open target when it is clicked | OS notifications |
-| Tray | Shows the count and state | The Tauri tray |
+| Notifier | Takes a `Notification` and a `Locale`, sends the notification and reports its `NotificationTarget` on click | OS notifications |
+| Tray | Takes the tray state and a `Locale` and updates the icon, count and tooltip | The Tauri tray |
 | Screen events | Sends the display tree and state changes to the screen | Tauri events |
 | Browser | Opens a URL | The default browser |
+| System languages | Returns the OS's preferred language tags in order | OS language preferences |
+| Login item | Switches launch at login on or off | OS login items |
+| Panel shortcut | Registers the global panel shortcut and reports a clash | Global shortcut plugin |
 | Clock | Returns the current time | The system clock |
 
 The clock is a port so that tests can fix the time when they exercise rules that depend on it (absence, new activity).
 
 # Passing data to the screen
 
-The screen receives a display tree and draws it. The tree holds sections, groups, rows, actor lines, and status lines, with every value the copy needs and every open target. The screen does not compute category, count, order, merge readiness, or search matches. It sends the search query as the viewer types and receives a filtered tree with the matched ranges marked.
+The screen draws the display tree defined in [Value objects](../domain/value-objects.md). The tree holds sections, groups, rows, actor lines, and status lines, with every value the copy needs and every open target. The screen does not compute category, count, order, merge readiness, or search matches. It sends the search query as the viewer types and receives a filtered tree with the matched ranges marked.
 
-Relative times ("5m ago") are the one thing the screen produces. They change as time passes, and the screen can refresh them without a new tree.
+Relative times ("5m ago") change as time passes. The screen writes them itself and can refresh them without a new tree.
+
+# Where text is produced
+
+The domain and application layers pass values and a `Locale`. The TypeScript screens and the notifier and tray adapters turn those values into text using the message catalogs in [Languages](../ui/languages.md). Rust presentation code takes the tray menu labels from the same catalogs.
+
+The composition root loads the Rust catalog reader (`grn_infrastructure::messages`) and passes it to the notifier, the tray and the menu builder. It hands `ShippedLocales` to the application layer.
 
 # Extension points
 
@@ -109,7 +141,7 @@ The table lists what the first version leaves out and what the design does now t
 | Later addition | Preparation in the first version |
 |---|---|
 | GitHub Enterprise | The host is a value object, `Host`, and every pull request reference includes it. API and authentication endpoints are derived from `Host`. Adding support means relaxing what `Host` accepts and adding a screen to enter a host. |
-| Multiple accounts | Settings and snapshots are stored per account, and every port takes an account as an argument. Adding support means looping over accounts and adding a screen to add one. |
+| Multiple accounts | Settings and snapshots are stored per account, and account-specific ports take an account as an argument. Adding support means looping over accounts and adding a screen to add one. |
 | Regular-expression patterns | A stored pattern has a kind field. Adding support means one more kind and its parser. |
 | More login methods (reusing the `gh` CLI login, the viewer's own OAuth app) | A login method is a kind. Adding one means one more implementation of the authentication port. |
 

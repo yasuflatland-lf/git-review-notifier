@@ -3,7 +3,7 @@ type: UI Spec
 title: Languages
 description: How the app picks its display language, and what adding a language takes.
 tags: [ui, localization, settings]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T10:40:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T11:20:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -32,8 +32,10 @@ Search matches pull request data only, so it behaves the same in every language.
 
 Each language has one catalog, a file of messages keyed by identifier, in `locales/` at the repository root. The TypeScript screens and the Rust side read the same files, because Rust sends notifications and draws the tray while the panel is closed.
 
+Each catalog, `locales/<tag>.json`, is a flat JSON object with dot-separated keys. A value is a string or an object keyed by plural category. Every plural object includes `other`. Named placeholders use the form `{name}`. The value of `count` selects the plural form. `locales/index.json` lists each shipped language by tag and the language's own name. Both TypeScript and Rust read it.
+
 - Code holds no screen text. It refers to a message by its identifier.
-- The domain layer returns no text. It returns values such as a merge readiness or the reason a template was rejected, and the code that draws a screen or sends a notification turns them into messages.
+- The domain and application layers return no text. They return values such as a merge readiness or the reason a template was rejected, and the TypeScript screens and the notifier and tray adapters turn them into messages, as [Layers](../architecture/layers.md) describes.
 - A message takes named placeholders, such as the actor and the count. A sentence is one message and is never joined from fragments, because word order differs between languages.
 - A message with a count has one form for each plural category of its language.
 - The English catalog is the reference. A key missing from another catalog falls back to English, and a test fails the build when two catalogs hold different keys.
@@ -42,7 +44,7 @@ Each language has one catalog, a file of messages keyed by identifier, in `local
 # Adding a language
 
 1. Add `locales/<tag>.json` with every key of the English catalog.
-2. Add one entry to the language list: the tag and the language's own name.
+2. Add the tag and the language's own name to `locales/index.json`.
 
 Nothing else changes, and three layout rules keep it that way.
 

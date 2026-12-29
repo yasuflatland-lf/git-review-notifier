@@ -3,14 +3,14 @@ type: Domain Rule
 title: Attention rules
 description: Rules that place a pull request in a category and decide whether it is counted.
 tags: [domain, attention, badge]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T07:39:33Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T11:20:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
 ---
 
-The attention rules take one pull request snapshot and the viewer, and return the category the pull request belongs to and whether it is counted. They are implemented as a function with no input or output. The [Glossary](../product/glossary.md) defines the terms.
+The attention rules take one pull request snapshot, the viewer, the known bots, the muted repositories, and the merge readiness, and return the category the pull request belongs to and whether it is counted. They are implemented as a function with no input or output. The [Glossary](../product/glossary.md) defines the terms.
 
 State comes from GitHub. The app has no "mark as read" action.[^design-session] When the viewer replies, pushes, or reviews on GitHub, the row disappears at the next sync.
 

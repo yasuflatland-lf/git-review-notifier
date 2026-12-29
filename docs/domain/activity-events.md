@@ -3,14 +3,14 @@ type: Domain Rule
 title: Activity events
 description: Rules that derive the events behind notifications from the difference between two snapshots.
 tags: [domain, events, diff]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T07:39:33Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:01:36Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
 ---
 
-Event derivation takes the previous snapshot and the current one and returns the events that happened between them. It is implemented as a function with no input or output. [Notifications](../ui/notifications.md) defines how events become notification text.
+Event derivation takes each pull request of the previous and the current sync, with its `Attention` and `MergeReadiness`, and returns the events that happened between them. It is implemented as a function with no input or output. [Notifications](../ui/notifications.md) defines how events become notification text.
 
 GitHub does not tell the app what happened. The app fetches state twice and compares. [Sync strategy](../architecture/sync-strategy.md) explains why.
 
@@ -50,12 +50,12 @@ Events in a muted repository are derived like any other, so the row still shows 
 
 # Absence
 
-In either of these cases the function returns one absence summary in place of individual events.
+In either of these cases the function returns one absence summary in place of individual events. The event times described under "New activity" are returned alongside it, muted repositories included.
 
 - There is no previous snapshot (the first sync).
 - The previous sync was five or more minutes ago (right after launch, wake, or a network recovery).
 
-The absence summary carries the number of events derived outside muted repositories. With zero events it returns nothing. The first sync cannot derive events, so it uses the number of counted pull requests.
+The absence summary carries the number of events derived outside muted repositories. The first sync cannot derive events, so it uses the number of counted pull requests. When the count is zero, the function omits the summary but still returns any event times.
 
 Snapshots are saved to disk so that the comparison still works after a restart. [Layers](../architecture/layers.md) lists the port that stores them.
 
