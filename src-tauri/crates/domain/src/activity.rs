@@ -1,9 +1,9 @@
 use std::{collections::BTreeMap, mem::discriminant};
 
 use crate::{
-    attention::{Attention, AttentionCategory},
+    attention::{Attention, AttentionCategory, treated_as_human},
     error::ValueError,
-    identity::{Actor, ActorKind, Login, PullRequestRef, Viewer},
+    identity::{Actor, Login, PullRequestRef, Viewer},
     merge_readiness::{Blocker, MergeReadiness},
     open_target::OpenTarget,
     pull_request::{Comment, PullRequestSnapshot, ReviewVerdict},
@@ -210,12 +210,7 @@ pub fn derive(
     if now.millis().saturating_sub(previous.fetched_at.millis()) >= ABSENCE_THRESHOLD_MILLIS {
         let count = events
             .iter()
-            .filter(|event| {
-                let reference = event.reference();
-                !muted
-                    .repositories()
-                    .contains(&(reference.host().clone(), reference.repository().clone()))
-            })
+            .filter(|event| !muted.contains(event.reference()))
             .count();
         summary = AbsenceSummary::new(count as u32).ok();
         events.clear();
@@ -240,10 +235,7 @@ fn discussion_events(
     events: &mut Vec<ActivityEvent>,
 ) {
     let pr = item.pull_request;
-    let included = |actor: &Actor| {
-        actor.login() != viewer
-            && (actor.kind() == ActorKind::Human || bots.bots().get(actor.login()) == Some(&true))
-    };
+    let included = |actor: &Actor| actor.login() != viewer && treated_as_human(actor, bots);
     let mut replies = BTreeMap::new();
     for comment in pr
         .unresolved_thread_comments()

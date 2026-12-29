@@ -3,7 +3,7 @@ type: UI Spec
 title: Settings
 description: The settings window for grouping, muted repositories, bots, language, startup, and the shortcut.
 tags: [ui, settings, grouping]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T16:04:55Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T00:00:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -59,13 +59,19 @@ The viewer registers several patterns because title formats change.[^design-sess
 | Clicking delete on a row | Removes the pattern. "Undo" appears for five seconds. |
 | Add pattern | Adds an empty row at the end of the list and moves to the input field |
 
+The page selects and previews the first pattern when it opens. Clicking a pattern selects it and shows its preview. The viewer can collapse a group or open a pull request from the result area (designer's call).
+
 For a rejected template, the reason appears in one line under the input field, and the result area keeps its last valid content, dimmed. The reason text comes from the "Templates that are rejected" table in [Grouping](../domain/grouping.md).
+
+While a draft is rejected, the viewer can still reorder, switch, and delete patterns. Each save uses the last accepted text for each row and skips rows that have never had an accepted pattern (designer's call).
+
+Deleting the selected row selects the next row, or the previous one if the deleted row was last. Focus moves to the selected pattern or to "Add pattern" if the list is empty. Undo restores the most recently deleted row at its previous position and selects it (designer's call).
 
 The input field shows `{id}`, `{n}`, and `{total}` as tinted chips. The result area tints the part of each title that the pattern matched. The viewer can then check how the rule was read before relying on it.
 
 The sentence "Patterns are tried from the top. The first match groups the pull request." sits under the page title and stays there while the page scrolls, because the order of this list changes the result and a list does not say so by itself.
 
-With no patterns, nothing is grouped. The app ships with no patterns registered.
+With no patterns, nothing is grouped. The app ships with no patterns registered. The empty list reads "No pull requests are grouped." Only the list and "Add pattern" appear until the viewer adds a row (designer's call).
 
 # Muted
 
@@ -81,6 +87,8 @@ Search opens from an icon, as it does in the [Panel](panel.md).[^design-session]
 - Esc, the close button, and "Close search" each close the field and clear the query. Leaving the page does the same.
 - A switch changed inside a search result keeps the query and the focus.
 
+Space does not open the field, so it can still toggle a focused switch (designer's call). Typing in another input, or composing text with an input method, does not open it either (designer's call). While the field is open, Ctrl or Command with F returns focus to it and keeps the query (designer's call). Esc closes it even when a switch has focus (designer's call).
+
 | State | Display |
 |---|---|
 | No repository to list | "No repositories yet." |
@@ -94,15 +102,23 @@ The page lists the bots found during syncs, each with a switch that treats the b
 
 | Setting | Default | Notes |
 |---|---|---|
-| Language | Match system | A list with "Match system" first, then each language under its own name.[^design-session] [Languages](languages.md) defines the rest. |
+| Language | Match system | A list with "Match system" first, then each language under its own name.[^design-session] Under "Match system", a second line names the language in use. [Languages](languages.md) defines the rest. |
 | Launch at login | On | Registers the app with the OS login items |
-| Shortcut to open the panel | Not set | The viewer presses the keys to register them. If the keys clash with another app and cannot be registered, a line under the field says so. |
+| Shortcut to open the panel | Not set | Pressing the button on this row starts recording (designer's call). |
+
+The app records the next key the viewer presses while holding Control, Alt, Shift, Command on macOS, or the Windows key on Windows (designer's call). It ignores modifiers pressed on their own and keys pressed without a modifier (designer's call). Pressing Esc, with or without modifiers, or moving focus away cancels recording (designer's call). Tab and Shift+Tab move focus as usual (designer's call).
+
+The app records the key by its position, so holding Option does not change which key it records (designer's call). The button names the key as a US keyboard labels it and shows punctuation keys as their characters (designer's call). macOS shows modifier symbols, while Windows and Linux show the key names joined with "+" (designer's call).
+
+On Windows and Linux with a non-US keyboard layout, the registered key may differ from the one pressed. The registration library's code suggests this, but it remains unconfirmed in use. See [Open questions](../product/open-questions.md).
+
+If the keys clash with another app, a line under the field says so. If the system cannot use the shortcut, the line says that the shortcut does not work on this system (designer's call). In both cases the previous shortcut stays in place. For any other failure, the shortcut stays unchanged and no line appears because there is no message for that failure (designer's call).
 
 The sync interval is not a setting. [Sync strategy](../architecture/sync-strategy.md) defines the value.
 
 # Account
 
-The page has two rows. The first shows the avatar, login name, and host of the logged-in account, with "Log out" beside them. The second shows the granted permission (private repositories included, or public only), with "Log in again with a different permission" beside it.
+The page has two rows. The first shows the avatar, login name, and host of the logged-in account, with "Log out" beside them. The second shows the granted permission (private repositories included, or public only), with "Log in again with a different permission" beside it. Pressing that button starts a new login that asks for the permission the account does not currently have (designer's call).
 
 The first version handles one account. There is no action to add another.[^design-session]
 

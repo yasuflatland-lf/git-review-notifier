@@ -478,10 +478,18 @@ async fn loads_version_one_files() {
         fs::write(account_file::path(dir, "settings", &a), raw).unwrap();
         assert_eq!(settings.load(&a).await.unwrap(), Some(expected));
     }
-    fs::write(
-        account_file::path(dir, "snapshot", &a),
-        include_str!("../fixtures/snapshot-v1.json"),
-    )
-    .unwrap();
+    let path = account_file::path(dir, "snapshot", &a);
+    fs::write(&path, include_str!("../fixtures/snapshot-v1.json")).unwrap();
+    assert_eq!(
+        snapshots.load(&a).await.unwrap(),
+        Some(tracked_with_counts(&a, Some(DiscussionCounts::new(7, 2))))
+    );
+
+    let mut legacy = read(&path);
+    legacy["data"]["snapshot"]["pull_requests"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("discussion_counts");
+    write(&path, &legacy);
     assert_eq!(snapshots.load(&a).await.unwrap(), Some(tracked(&a)));
 }

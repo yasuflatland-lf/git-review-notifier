@@ -3,7 +3,7 @@ type: UI Spec
 title: Notifications
 description: OS notification text, batching, and what a click does.
 tags: [ui, notification, interaction]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T12:20:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T18:32:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)

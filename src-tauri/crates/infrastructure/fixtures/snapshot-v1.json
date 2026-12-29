@@ -41,6 +41,7 @@
               "target": "https://github.com/changes"
             }
           ],
+          "discussion_counts": { "comments": 7, "unresolved_threads": 2 },
           "unresolved_thread_comments": [
             {
               "id": "thread",

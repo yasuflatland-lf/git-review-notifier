@@ -325,9 +325,8 @@ fn shared_repository<'a>(
 
 impl From<&Group> for GroupDto {
     fn from(value: &Group) -> Self {
-        let key = value.key().name();
         Self {
-            key: key.into(),
+            key: value.key().name().into(),
             label: value.key().display().into(),
             count: value.rows().len(),
             repository: value.shared_repository().map(Into::into),
