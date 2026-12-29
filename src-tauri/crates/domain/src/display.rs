@@ -1,7 +1,7 @@
 use crate::{
     attention::{self, Action, Attention, AttentionCategory, ReviewRequestTarget},
     error::ValueError,
-    grouping::{Group, PatternRule, Sequence, TitleMatch, apply_patterns},
+    grouping::{Group, GroupKey, PatternRule, Sequence, TitleMatch, apply_patterns},
     identity::{Actor, PullRequestRef, RepositoryName, Viewer},
     merge_readiness::{Blocker, MergeReadiness},
     open_target::OpenTarget,
@@ -356,25 +356,45 @@ pub fn build(input: &DisplayInput<'_>) -> DisplayTree {
         sections.entry(key).or_insert_with(Vec::new).push(item);
     }
 
-    // Category order and the final repository tie-break both follow SectionKey order.
+    // SectionKey orders categories. The stable sort preserves byte order for
+    // repository names that tie after lowercasing.
     let mut shown: Vec<_> = sections
         .into_iter()
         .filter_map(|(key, items)| build_section(input, key, items))
         .collect();
     if input.view == View::ByRepository {
-        shown.sort_by_key(|(counted, newest, _)| Reverse((*counted, *newest)));
+        shown.sort_by_cached_key(|(counted, newest, section)| {
+            let SectionKey::Repository(repo) = section.key() else {
+                unreachable!("repository view has only repository sections")
+            };
+            (
+                Reverse((*counted, *newest)),
+                (repo.owner().to_lowercase(), repo.name().to_lowercase()),
+            )
+        });
     }
     let sections: Vec<_> = shown.into_iter().map(|(_, _, section)| section).collect();
     let matches = (!input.query.is_empty()).then(|| sections.iter().map(Section::count).sum());
     DisplayTree::new(sections, matches)
 }
 
-fn build_section(
-    input: &DisplayInput<'_>,
-    key: SectionKey,
-    items: Vec<&DisplayItem<'_>>,
-) -> Option<(u32, Timestamp, Section)> {
-    let searching = !input.query.is_empty();
+struct GroupHeading {
+    key: GroupKey,
+    shared_repository: Option<RepositoryName>,
+}
+
+struct Batch<'a> {
+    heading: Option<GroupHeading>,
+    members: Vec<(&'a DisplayItem<'a>, Option<TitleMatch>)>,
+}
+
+struct VisibleRow<'a> {
+    item: &'a DisplayItem<'a>,
+    time: Timestamp,
+    row: Row,
+}
+
+fn form_batches<'a>(input: &DisplayInput<'_>, items: Vec<&'a DisplayItem<'a>>) -> Vec<Batch<'a>> {
     let mut groups = BTreeMap::new();
     let mut singles = Vec::new();
     for item in items {
@@ -384,81 +404,79 @@ fn build_section(
                 .or_insert_with(Vec::new)
                 .push((item, Some(found)));
         } else {
-            singles.push((item, None));
-        }
-    }
-
-    let mut entries = Vec::new();
-    let mut counted = 0;
-    let mut total = 0;
-    let mut muted = false;
-    let mut newest = None;
-    let batches = groups
-        .into_iter()
-        .map(|(key, items)| (Some(key), items))
-        .chain(singles.into_iter().map(|item| (None, vec![item])));
-    for (group_key, members) in batches {
-        // Membership is fixed before search. Only visible members affect order.
-        let group_key = group_key.filter(|_| members.len() >= 2);
-        let mut rows = Vec::new();
-        let mut team_only = true;
-        for (item, found) in members {
-            let Some(row) = build_row(input, item, found, group_key.is_some()) else {
-                continue;
-            };
-            let time = row
-                .activity_time()
-                .unwrap_or(item.pull_request.updated_at());
-            newest = newest.max(Some(time));
-            total += 1;
-            counted += u32::from(item.attention.counted());
-            team_only &= item.attention.category() == AttentionCategory::TeamRequest;
-            muted |= input.view == View::ByRepository && input.muted.contains(row.pull_request());
-            rows.push((time, row));
-        }
-
-        let Some((time, reference)) = rows
-            .iter()
-            .map(|(time, row)| (Reverse(*time), row.pull_request()))
-            .min()
-        else {
-            continue;
-        };
-        let order = (team_only, time, reference.clone());
-        let entry = if let Some(group_key) = group_key {
-            rows.sort_by(|(a_time, a), (b_time, b)| {
-                (b.sequence().map(|s| s.position()), b_time)
-                    .cmp(&(a.sequence().map(|s| s.position()), a_time))
-                    .then_with(|| a.pull_request().cmp(b.pull_request()))
+            singles.push(Batch {
+                heading: None,
+                members: vec![(item, None)],
             });
-            let members: Vec<_> = rows.into_iter().map(|(_, row)| row).collect();
-            let group = if searching {
-                Group::filtered(group_key, members)
-            } else {
-                let collapsed = input
-                    .collapse
-                    .keys()
-                    .contains(&CollapseKey::Group(key.clone(), group_key.clone()));
-                Group::new(group_key, members, collapsed)
-            };
-            Entry::Group(group.expect("a visible group has members"))
-        } else {
-            Entry::Row(Box::new(rows.remove(0).1))
-        };
-        entries.push((order, entry));
+        }
     }
-    let newest = newest?;
+
+    // Membership is fixed before search. Only visible members affect order.
+    groups
+        .into_iter()
+        .map(|(key, members)| Batch {
+            heading: (members.len() >= 2).then(|| {
+                let repo = members[0].0.pull_request.reference().repository();
+                let shared = input.view == View::ForYou
+                    && members
+                        .iter()
+                        .all(|(item, _)| item.pull_request.reference().repository() == repo);
+                GroupHeading {
+                    key,
+                    shared_repository: shared.then(|| repo.clone()),
+                }
+            }),
+            members,
+        })
+        .chain(singles)
+        .collect()
+}
+
+fn build_section(
+    input: &DisplayInput<'_>,
+    key: SectionKey,
+    items: Vec<&DisplayItem<'_>>,
+) -> Option<(u32, Timestamp, Section)> {
+    let searching = !input.query.is_empty();
+    let mut batches = Vec::new();
+    for batch in form_batches(input, items) {
+        let grouped = batch.heading.is_some();
+        let rows: Vec<_> = batch
+            .members
+            .into_iter()
+            .filter_map(|(item, found)| {
+                let row = build_row(input, item, found, grouped)?;
+                let time = row
+                    .activity_time()
+                    .unwrap_or(item.pull_request.updated_at());
+                Some(VisibleRow { item, time, row })
+            })
+            .collect();
+        if !rows.is_empty() {
+            batches.push((batch.heading, rows));
+        }
+    }
+
+    let visible_rows = || batches.iter().flat_map(|(_, rows)| rows);
+    let newest = visible_rows().map(|row| row.time).max()?;
+    let counted = visible_rows()
+        .filter(|row| row.item.attention.counted())
+        .count() as u32;
+    let total = visible_rows().count() as u32;
+    let muted = input.view == View::ByRepository
+        && visible_rows().any(|visible| input.muted.contains(visible.row.pull_request()));
+
+    let mut entries: Vec<_> = batches
+        .into_iter()
+        .map(|(heading, rows)| build_entry(input, &key, heading, rows))
+        .collect();
     entries.sort_by(|a, b| a.0.cmp(&b.0));
     let count = if searching || input.view == View::ForYou {
         total
     } else {
         counted
     };
-    let collapsed = !searching
-        && input
-            .collapse
-            .keys()
-            .contains(&CollapseKey::Section(key.clone()));
+    let collapsed = is_collapsed(input, &CollapseKey::Section(key.clone()));
     let section = Section::new(
         key,
         count,
@@ -467,6 +485,57 @@ fn build_section(
         entries.into_iter().map(|(_, entry)| entry).collect(),
     );
     Some((counted, newest, section))
+}
+
+type EntryOrder = (bool, Reverse<Timestamp>, PullRequestRef);
+
+fn build_entry(
+    input: &DisplayInput<'_>,
+    section: &SectionKey,
+    heading: Option<GroupHeading>,
+    mut rows: Vec<VisibleRow<'_>>,
+) -> (EntryOrder, Entry) {
+    let team_only = rows
+        .iter()
+        .all(|visible| visible.item.attention.category() == AttentionCategory::TeamRequest);
+    let (time, reference) = rows
+        .iter()
+        .map(|visible| (Reverse(visible.time), visible.row.pull_request()))
+        .min()
+        .expect("a visible batch has rows");
+    let order = (team_only, time, reference.clone());
+
+    let Some(heading) = heading else {
+        return (order, Entry::Row(Box::new(rows.remove(0).row)));
+    };
+
+    rows.sort_by_key(|visible| {
+        (
+            Reverse(visible.row.sequence().map(|sequence| sequence.position())),
+            Reverse(visible.time),
+            visible.item.pull_request.reference(),
+        )
+    });
+    let members = rows.into_iter().map(|visible| visible.row).collect();
+    let group = if input.query.is_empty() {
+        let key = CollapseKey::Group(section.clone(), heading.key.clone());
+        Group::new(
+            heading.key,
+            heading.shared_repository,
+            members,
+            is_collapsed(input, &key),
+        )
+    } else {
+        Group::filtered(heading.key, heading.shared_repository, members)
+    };
+    (
+        order,
+        Entry::Group(group.expect("a visible group has members")),
+    )
+}
+
+fn is_collapsed(input: &DisplayInput<'_>, key: &CollapseKey) -> bool {
+    input.query.is_empty() && input.collapse.keys().contains(key)
 }
 
 fn build_row(
@@ -600,6 +669,36 @@ fn named(actor: &Actor) -> (Actor, MarkedText) {
     )
 }
 
+fn unanswered_line(activity: attention::Unanswered<'_>) -> Option<ActorLine> {
+    let latest = activity.comments.last();
+    let (action, count, excerpt, time, target) = if let Some(review) = activity.change_request {
+        let time = latest.map_or(review.time(), |c| review.time().max(c.time()));
+        (Action::ChangesRequested, 0, None, time, review.target())
+    } else {
+        let comment = latest?;
+        let excerpt = (!comment.excerpt().is_empty()).then(|| comment.excerpt().to_owned());
+        (
+            Action::Replied,
+            activity.comments.len() as u32,
+            excerpt,
+            comment.time(),
+            comment.target(),
+        )
+    };
+    Some(
+        ActorLine::new(
+            vec![named(activity.by)],
+            action,
+            None,
+            count,
+            excerpt,
+            time,
+            target.clone(),
+        )
+        .expect("one actor"),
+    )
+}
+
 fn actor_lines(
     input: &DisplayInput<'_>,
     pr: &PullRequestSnapshot,
@@ -608,39 +707,10 @@ fn actor_lines(
     use AttentionCategory::*;
     match category {
         Respond => {
-            let mut lines = Vec::new();
-            for activity in attention::unanswered_activity(pr, input.viewer, input.bots) {
-                let latest = activity.comments.last();
-                let (action, count, excerpt, time, target) =
-                    if let Some(review) = activity.change_request {
-                        let time = latest.map_or(review.time(), |c| review.time().max(c.time()));
-                        (Action::ChangesRequested, 0, None, time, review.target())
-                    } else if let Some(comment) = latest {
-                        let excerpt =
-                            (!comment.excerpt().is_empty()).then(|| comment.excerpt().to_owned());
-                        (
-                            Action::Replied,
-                            activity.comments.len() as u32,
-                            excerpt,
-                            comment.time(),
-                            comment.target(),
-                        )
-                    } else {
-                        continue;
-                    };
-                lines.push(
-                    ActorLine::new(
-                        vec![named(activity.by)],
-                        action,
-                        None,
-                        count,
-                        excerpt,
-                        time,
-                        target.clone(),
-                    )
-                    .expect("one actor"),
-                );
-            }
+            let mut lines: Vec<_> = attention::unanswered_activity(pr, input.viewer, input.bots)
+                .into_iter()
+                .filter_map(unanswered_line)
+                .collect();
             lines.sort_by_key(|line| Reverse(line.time()));
             lines
         }
@@ -690,14 +760,15 @@ fn actor_lines(
 }
 
 fn status_line(item: &DisplayItem<'_>) -> StatusLine {
-    let mut target = item.pull_request.target();
-    if let MergeReadiness::Blocked(blockers) = item.readiness {
-        for blocker in blockers.items() {
-            if let Blocker::FailedChecks(checks) = blocker {
-                target = checks.items()[0].target();
-                break;
-            }
+    let failed_check = match item.readiness {
+        MergeReadiness::Blocked(blockers) => {
+            blockers.items().iter().find_map(|blocker| match blocker {
+                Blocker::FailedChecks(checks) => checks.items().first(),
+                _ => None,
+            })
         }
-    }
+        _ => None,
+    };
+    let target = failed_check.map_or(item.pull_request.target(), |check| check.target());
     StatusLine::new(item.readiness.clone(), target.clone())
 }

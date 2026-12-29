@@ -19,13 +19,13 @@ pub fn preview(session: &Session, source: &str) -> PatternPreview {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::with_requests;
+    use crate::testing::with_review_requests;
     use grn_domain::{grouping::TemplateError, identity::RepositoryName, search::SearchQuery};
 
     #[test]
     fn preview_uses_snapshot_order_even_for_hidden_requests() {
         let repo = RepositoryName::new("acme".into(), "api".into()).unwrap();
-        let mut session = with_requests(
+        let mut session = with_review_requests(
             "me",
             false,
             &[

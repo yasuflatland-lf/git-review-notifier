@@ -4,7 +4,11 @@ use std::{
     ops::Range,
 };
 
-use crate::{display::Row, error::ValueError, identity::PullRequestRef};
+use crate::{
+    display::Row,
+    error::ValueError,
+    identity::{PullRequestRef, RepositoryName},
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PatternKind {
@@ -122,12 +126,18 @@ pub fn sequence_order(left: Option<Sequence>, right: Option<Sequence>) -> Orderi
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Group {
     key: GroupKey,
+    shared_repository: Option<RepositoryName>,
     rows: Vec<Row>,
     collapsed: bool,
 }
 
 impl Group {
-    pub fn new(key: GroupKey, rows: Vec<Row>, collapsed: bool) -> Result<Self, ValueError> {
+    pub fn new(
+        key: GroupKey,
+        shared_repository: Option<RepositoryName>,
+        rows: Vec<Row>,
+        collapsed: bool,
+    ) -> Result<Self, ValueError> {
         if rows.len() < 2 {
             return Err(ValueError::GroupTooSmall);
         }
@@ -137,17 +147,23 @@ impl Group {
         }
         Ok(Self {
             key,
+            shared_repository,
             rows,
             collapsed,
         })
     }
 
-    pub(crate) fn filtered(key: GroupKey, rows: Vec<Row>) -> Result<Self, ValueError> {
+    pub(crate) fn filtered(
+        key: GroupKey,
+        shared_repository: Option<RepositoryName>,
+        rows: Vec<Row>,
+    ) -> Result<Self, ValueError> {
         if rows.is_empty() {
             return Err(ValueError::GroupTooSmall);
         }
         Ok(Self {
             key,
+            shared_repository,
             rows,
             collapsed: false,
         })
@@ -155,6 +171,10 @@ impl Group {
 
     pub fn key(&self) -> &GroupKey {
         &self.key
+    }
+
+    pub fn shared_repository(&self) -> Option<&RepositoryName> {
+        self.shared_repository.as_ref()
     }
 
     pub fn rows(&self) -> &[Row] {

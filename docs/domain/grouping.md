@@ -3,7 +3,7 @@ type: Domain Rule
 title: Grouping
 description: Rules that group pull requests by a title pattern and order them by sequence number.
 tags: [domain, grouping, pattern]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:28:40Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:40:16Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -71,7 +71,7 @@ Two or more pull requests with the same group key in one section form a group. A
 
 Inside a group, rows are ordered by sequence number, largest first.[^design-session] Pull requests with no sequence go to the end of the group, most recent activity first.
 
-A group's position in its section comes from the most recent activity among its members. Groups and ungrouped rows are sorted together, most recent first.
+A group's position in its section comes from the most recent activity among its members. During search, only matching rows determine the group's position. Groups and ungrouped rows are sorted together, most recent first. [Panel](../ui/panel.md) defines where team requests go in the "By repository" view.
 
 # Later extension
 
