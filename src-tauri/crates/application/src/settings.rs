@@ -107,7 +107,19 @@ mod tests {
         assert_eq!(session, before);
         session.settings.as_mut().unwrap().record_bot(login.clone());
         set_bot_trusted(&ports, &mut session, login.clone(), true).await;
-        assert!(session.settings.unwrap().known_bots().bots()[&login]);
+        assert!(session.settings.as_ref().unwrap().known_bots().bots()[&login]);
+
+        set_bot_trusted(&ports, &mut session, login.clone(), false).await;
+        let settings = session.settings.unwrap();
+        assert!(!settings.known_bots().bots()[&login]);
+        assert_eq!(
+            doubles.settings_store.calls.get().last(),
+            Some(&SettingsStoreCall::Save(Box::new(settings.clone())))
+        );
+        assert!(matches!(
+            doubles.screen_events.calls.get().last(),
+            Some(ScreenEventsCall::SettingsChanged(state)) if state.settings == settings
+        ));
     }
 
     #[tokio::test]
