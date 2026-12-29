@@ -1,7 +1,7 @@
 import { BellOff, BookMarked } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EmptyState } from "@/components/EmptyState";
-import { tintRanges } from "@/components/PatternField";
+import { MarkedText } from "@/components/MarkedText";
 import { SearchField, type SearchFieldHandle } from "@/components/SearchField";
 import { SettingsPage } from "@/components/SettingsPage";
 import { ToggleRow } from "@/components/ToggleRow";
@@ -89,7 +89,7 @@ export function MutedPage() {
               icon={muted ? <BellOff /> : <BookMarked />}
               name={
                 <span className={muted ? "text-row-secondary-text" : undefined}>
-                  {tintRanges(name.text, name.ranges, "bg-search-highlight-bg")}
+                  <MarkedText text={name} />
                 </span>
               }
               secondLine={

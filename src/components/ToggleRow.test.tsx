@@ -16,6 +16,8 @@ test("the switch has a rich label and optional description", async () => {
   const onChange = vi.fn();
   const { rerender } = render(
     <ToggleRow
+      beforeName={<span>Handle</span>}
+      afterSwitch={<span>Extra</span>}
       icon={<svg aria-hidden />}
       name={<strong>Repo</strong>}
       secondLine={<span>Open</span>}
@@ -24,6 +26,8 @@ test("the switch has a rich label and optional description", async () => {
     />,
   );
   const control = screen.getByRole("switch", { name: "Repo", description: "Open", checked: false });
+  expect(control.parentElement?.firstElementChild).toBe(screen.getByText("Handle"));
+  expect(control.nextElementSibling).toBe(screen.getByText("Extra"));
   expect(screen.getByText("Repo").parentElement?.classList.contains("truncate")).toBe(true);
   expect(screen.getByText("Open").parentElement?.classList.contains("wrap-anywhere")).toBe(true);
   expect(control.parentElement?.classList.contains("py-5")).toBe(true);

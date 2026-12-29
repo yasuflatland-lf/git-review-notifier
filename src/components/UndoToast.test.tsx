@@ -11,7 +11,13 @@ test("a new callback keeps the original deadline and a new key starts again", ()
   const onUndo = vi.fn();
   const onExpire = vi.fn();
   const toast = (key: number) => (
-    <UndoToast onExpire={onExpire} key={key} text="Deleted" duration={5000} onUndo={onUndo} />
+    <UndoToast
+      onExpire={onExpire}
+      key={key}
+      text="Deleted"
+      duration={5000}
+      onUndo={() => onUndo()}
+    />
   );
   const { rerender } = render(toast(1));
   act(() => {

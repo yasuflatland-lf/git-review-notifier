@@ -1,4 +1,11 @@
-use crate::error::ValueError;
+use crate::{
+    error::ValueError,
+    identity::{Actor, ActorKind, Login, Viewer},
+    merge_readiness::MergeReadiness,
+    pull_request::{Comment, PullRequestSnapshot, ReviewOpinion, ReviewVerdict},
+    settings::{KnownBots, MutedRepositories},
+};
+use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
@@ -73,4 +80,148 @@ impl BadgeCount {
     pub fn count(&self) -> u32 {
         self.count
     }
+}
+
+pub fn classify(
+    pull_request: &PullRequestSnapshot,
+    viewer: &Viewer,
+    bots: &KnownBots,
+    muted: &MutedRepositories,
+    readiness: &MergeReadiness,
+) -> Option<Attention> {
+    let (category, counted) = if !unanswered_activity(pull_request, viewer, bots).is_empty() {
+        (AttentionCategory::Respond, true)
+    } else if viewer_is_author(pull_request, viewer) {
+        if standing_approvals(pull_request, bots).is_empty() {
+            return None;
+        }
+        (
+            AttentionCategory::Approved,
+            !matches!(readiness, MergeReadiness::Waiting(_)),
+        )
+    } else if pull_request
+        .review_requests()
+        .contains(&ReviewRequestTarget::Me)
+    {
+        (AttentionCategory::Review, true)
+    } else {
+        (AttentionCategory::TeamRequest, false)
+    };
+
+    let is_muted = muted.contains(pull_request.reference());
+    Attention::new(category, counted && !is_muted, is_muted).ok()
+}
+
+pub(crate) fn viewer_is_author(pull_request: &PullRequestSnapshot, viewer: &Viewer) -> bool {
+    pull_request.author().login() == viewer.account().login()
+}
+
+pub(crate) fn treated_as_human(actor: &Actor, bots: &KnownBots) -> bool {
+    actor.kind() == ActorKind::Human || bots.bots().get(actor.login()) == Some(&true)
+}
+
+fn latest_opinions<'a>(
+    pull_request: &'a PullRequestSnapshot,
+    bots: &KnownBots,
+) -> impl Iterator<Item = &'a ReviewOpinion> {
+    let mut latest = BTreeMap::<&Login, &ReviewOpinion>::new();
+    for opinion in pull_request.opinions() {
+        let reviewer = opinion.reviewer();
+        if treated_as_human(reviewer, bots) {
+            let current = latest.entry(reviewer.login()).or_insert(opinion);
+            if opinion.time() > current.time() {
+                *current = opinion;
+            }
+        }
+    }
+    latest.into_values()
+}
+
+pub fn standing_approvals<'a>(
+    pull_request: &'a PullRequestSnapshot,
+    bots: &KnownBots,
+) -> Vec<&'a ReviewOpinion> {
+    latest_opinions(pull_request, bots)
+        .filter(|opinion| opinion.verdict() == ReviewVerdict::Approved)
+        .collect()
+}
+
+pub struct Unanswered<'a> {
+    pub by: &'a Actor,
+    pub change_request: Option<&'a ReviewOpinion>,
+    pub comments: Vec<&'a Comment>,
+}
+
+impl<'a> Unanswered<'a> {
+    fn new(by: &'a Actor) -> Self {
+        Self {
+            by,
+            change_request: None,
+            comments: Vec::new(),
+        }
+    }
+}
+
+/// Returns an empty list if the viewer did not write the pull request.
+/// Entries are in login order. Each entry's comments are oldest first.
+pub fn unanswered_activity<'a>(
+    pull_request: &'a PullRequestSnapshot,
+    viewer: &Viewer,
+    bots: &KnownBots,
+) -> Vec<Unanswered<'a>> {
+    if !viewer_is_author(pull_request, viewer) {
+        return Vec::new();
+    }
+
+    let push = pull_request.latest_viewer_push();
+    let mut entries = BTreeMap::new();
+    for opinion in latest_opinions(pull_request, bots) {
+        if opinion.verdict() == ReviewVerdict::ChangesRequested && Some(opinion.time()) > push {
+            let by = opinion.reviewer();
+            entries.insert(
+                by.login(),
+                Unanswered {
+                    change_request: Some(opinion),
+                    ..Unanswered::new(by)
+                },
+            );
+        }
+    }
+
+    let me = viewer.account().login();
+    let top_level = pull_request.top_level_comments();
+    let reply = top_level
+        .iter()
+        .filter(|comment| comment.author().login() == me)
+        .map(Comment::time)
+        .max();
+    let recent = top_level
+        .iter()
+        .filter(|comment| Some(comment.time()) > reply);
+    for comment in pull_request
+        .unresolved_thread_comments()
+        .iter()
+        .chain(recent)
+    {
+        let by = comment.author();
+        if by.login() != me && treated_as_human(by, bots) && Some(comment.time()) > push {
+            entries
+                .entry(by.login())
+                .or_insert_with(|| Unanswered::new(by))
+                .comments
+                .push(comment);
+        }
+    }
+    for entry in entries.values_mut() {
+        entry.comments.sort_by_key(|comment| comment.time());
+    }
+    entries.into_values().collect()
+}
+
+pub fn count<'a>(attentions: impl IntoIterator<Item = &'a Attention>) -> BadgeCount {
+    let total = attentions
+        .into_iter()
+        .filter(|attention| attention.counted())
+        .fold(0u32, |total, _| total.saturating_add(1));
+    BadgeCount::new(total)
 }

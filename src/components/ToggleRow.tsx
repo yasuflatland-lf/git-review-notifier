@@ -8,10 +8,21 @@ type Props = {
   secondLine?: ReactNode;
   value: boolean;
   onChange: (value: boolean) => void;
+  beforeName?: ReactNode;
+  afterSwitch?: ReactNode;
   icon?: ReactNode;
 };
 
-export function ToggleRow({ name, switchLabel, secondLine, value, onChange, icon }: Props) {
+export function ToggleRow({
+  name,
+  switchLabel,
+  secondLine,
+  value,
+  onChange,
+  icon,
+  beforeName,
+  afterSwitch,
+}: Props) {
   const action = useId();
   const label = useId();
   const description = useId();
@@ -20,6 +31,7 @@ export function ToggleRow({ name, switchLabel, secondLine, value, onChange, icon
       data-detail={secondLine != null}
       className="flex min-h-34 items-center gap-8 px-13 py-5 text-13 data-[detail=true]:min-h-55"
     >
+      {beforeName}
       {icon && <RowIcon>{icon}</RowIcon>}
       <div className="min-w-1 flex-1">
         <div id={label} className="truncate font-medium">
@@ -41,6 +53,7 @@ export function ToggleRow({ name, switchLabel, secondLine, value, onChange, icon
         checked={value}
         onCheckedChange={onChange}
       />
+      {afterSwitch}
     </div>
   );
 }

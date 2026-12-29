@@ -4,6 +4,7 @@ import { I18nProvider, useT } from "@/i18n";
 import type { SettingsPageDto } from "@/ipc/generated/SettingsPageDto";
 import type { SettingsStateDto } from "@/ipc/generated/SettingsStateDto";
 import { useIpc } from "@/ipc/IpcProvider";
+import { PatternsProvider } from "./grouping/PatternsProvider";
 import { observe } from "./observe";
 import { pages } from "./pages";
 
@@ -25,10 +26,15 @@ export function Settings({ initialPage = "grouping" }: { initialPage?: SettingsP
   if (!state) return null;
   return (
     <I18nProvider tag={state.locale}>
-      <div className="flex h-screen bg-panel-solid-bg">
-        <Sidebar selected={page.id} onSelect={setPage} />
-        <page.component state={state} />
-      </div>
+      <PatternsProvider
+        key={`${state.account.host}/${state.account.login}`}
+        initial={state.patterns}
+      >
+        <div className="flex h-screen bg-panel-solid-bg">
+          <Sidebar selected={page.id} onSelect={setPage} />
+          <page.component state={state} />
+        </div>
+      </PatternsProvider>
     </I18nProvider>
   );
 }
