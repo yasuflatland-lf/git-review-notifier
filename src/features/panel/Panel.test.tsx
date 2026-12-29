@@ -248,9 +248,10 @@ test("Enter acts on the selection even with focus on tabs, headings or footer bu
 
 test("opening and closing search, no matches, view shortcuts and protected collapse state", async () => {
   const client = await setup();
-  const collapse = vi.spyOn(client, "setCollapsed");
   const close = vi.spyOn(client, "panelClosed");
   const user = userEvent.setup();
+  await user.click(button(/PLA-482/));
+  expect(button(/PLA-482/).getAttribute("aria-expanded")).toBe("false");
   await user.click(button("Search"));
   expect(screen.queryByRole("tab")).toBeNull();
   type("retry");
@@ -262,7 +263,8 @@ test("opening and closing search, no matches, view shortcuts and protected colla
   expect(input().selectionStart).toBe(1);
   await user.keyboard("{ArrowRight}{ArrowUp}");
   expect(input().selectionStart).toBe(2);
-  expect(collapse).not.toHaveBeenCalled();
+  expect(button(/Review 2/).getAttribute("aria-expanded")).toBe("true");
+  expect(button(/PLA-482/).getAttribute("aria-expanded")).toBe("true");
   expect(key("Tab")).toBe(false);
   expect((await client.panelState()).view).toBe("byRepository");
   expect(key("Tab", { shiftKey: true })).toBe(false);
@@ -271,6 +273,8 @@ test("opening and closing search, no matches, view shortcuts and protected colla
   expect(document.activeElement).toBe(input());
   await user.click(button("Close search"));
   expect((await client.panelState()).query).toBe("");
+  expect(button(/Review 5/).getAttribute("aria-expanded")).toBe("true");
+  expect(button(/PLA-482/).getAttribute("aria-expanded")).toBe("false");
   expect(document.activeElement).toBe(input());
   key("x", {}, document.body);
   screen.getByText("No pull request matches “x”");

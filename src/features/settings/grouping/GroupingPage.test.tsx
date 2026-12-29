@@ -245,12 +245,12 @@ test("reports IPC failures", async () => {
   const { preview, save } = await mount();
   const error = vi.spyOn(console, "error").mockImplementation(() => {});
   try {
-    preview.mockRejectedValueOnce({ kind: "notWired" });
+    preview.mockRejectedValueOnce({ kind: "systemFailed" });
     await change("NEW-{id}");
-    save.mockRejectedValueOnce({ kind: "notWired" });
+    save.mockRejectedValueOnce({ kind: "systemFailed" });
     await change("OTHER-{id}");
     expect(error).toHaveBeenCalledTimes(2);
-    expect(error).toHaveBeenCalledWith({ kind: "notWired" });
+    expect(error).toHaveBeenCalledWith({ kind: "systemFailed" });
   } finally {
     error.mockRestore();
   }

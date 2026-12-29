@@ -181,6 +181,19 @@ mod tests {
         RepositoryName::new("acme".into(), "api".into()).unwrap()
     }
 
+    fn panel(session: &Session) -> PanelState {
+        panel_state(
+            session,
+            &Locale::new("en", &session.shipped_locales).unwrap(),
+        )
+    }
+
+    fn first_row_shows_dot(session: &Session) -> bool {
+        let state = panel(session);
+        let first = &state.tree.sections()[0].entries()[0];
+        matches!(first, Entry::Row(row) if row.new_activity())
+    }
+
     #[tokio::test]
     async fn cancel_login_publishes_the_tracked_review_request() {
         let d = Doubles::default();
@@ -200,19 +213,6 @@ mod tests {
         );
         assert!(matches!(section.entries(), [Entry::Row(_)]));
         assert_eq!(d.tray.calls.get()[0].0.badge.count(), 1);
-    }
-
-    fn panel(session: &Session) -> PanelState {
-        panel_state(
-            session,
-            &Locale::new("en", &session.shipped_locales).unwrap(),
-        )
-    }
-
-    fn first_row_shows_dot(session: &Session) -> bool {
-        let state = panel(session);
-        let first = &state.tree.sections()[0].entries()[0];
-        matches!(first, Entry::Row(row) if row.new_activity())
     }
 
     #[test]

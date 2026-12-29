@@ -176,10 +176,10 @@ test("macOS displays symbols and unexpected shortcut failures are reported", asy
   expect(screen.getByRole("alert").textContent).toBe(t("settings.general.unsupported"));
   expect(button.textContent).toBe("⌘K");
   expect(report).not.toHaveBeenCalled();
-  vi.mocked(client.setShortcut).mockRejectedValueOnce({ kind: "notWired" });
+  vi.mocked(client.setShortcut).mockRejectedValueOnce({ kind: "systemFailed" });
   await user.click(button);
   await user.keyboard("{Control>}[F5]{/Control}");
-  expect(report).toHaveBeenCalledWith({ kind: "notWired" });
+  expect(report).toHaveBeenCalledWith({ kind: "systemFailed" });
   expect(screen.queryByRole("alert")).toBeNull();
   expect(button.textContent).toBe("⌘K");
 });

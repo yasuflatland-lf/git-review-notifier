@@ -17,15 +17,15 @@ sources:
   - id: notify-rust
     resource: https://docs.rs/notify-rust/latest/notify_rust/
     title: notify-rust crate
+  - id: wry-wkwebview
+    resource: https://github.com/tauri-apps/wry/blob/wry-v0.58.2/src/wkwebview/mod.rs
+    title: wry 0.58.2, WKWebView source
   - id: notify-rust-source
     resource: https://docs.rs/crate/notify-rust/4.19.1/source/src/
     title: notify-rust 4.19.1 source code
   - id: notification-test
     resource: https://github.com/yasuflatland-lf/git-review-notifier/pull/60
     title: Notification test on macOS 27.2.1 while implementing issue 21
-  - id: wry-wkwebview
-    resource: https://github.com/tauri-apps/wry/blob/wry-v0.58.2/src/wkwebview/mod.rs
-    title: wry 0.58.2, WKWebView source
   - id: tauri-positioner
     resource: https://v2.tauri.app/plugin/positioner/
     title: Tauri v2, Positioner plugin
@@ -121,9 +121,9 @@ The permission for opening URLs is limited to https URLs on the account's host.
 [^tauri-tray-api]: tauri crate, TrayIcon
 [^tauri-notification]: Tauri v2, Notifications plugin
 [^notify-rust]: notify-rust crate
+[^wry-wkwebview]: wry 0.58.2, WKWebView source
 [^notify-rust-source]: notify-rust 4.19.1 source code
 [^notification-test]: Notification test on macOS 27.2.1 while implementing issue 21
-[^wry-wkwebview]: wry 0.58.2, WKWebView source
 [^tauri-positioner]: Tauri v2, Positioner plugin
 [^tauri-global-shortcut]: Tauri v2, Global Shortcut plugin
 [^tauri-autostart]: Tauri v2, Autostart plugin
