@@ -3,6 +3,5 @@ import { Panel } from "@/features/panel/Panel";
 import "./tokens/theme.css";
 
 const root = document.getElementById("root");
-if (root) {
-  createRoot(root).render(<Panel />);
-}
+if (!root) throw new Error("index.html has no #root element");
+createRoot(root).render(<Panel />);
