@@ -9,8 +9,9 @@ query Detail($id: ID!, $cursor: String) {
       reviewThreads(last: 100) {
         nodes {
           isResolved
-          comments(last: 1) {
+          comments(last: 10) {
             nodes {
+              state
               id
               createdAt
               bodyText

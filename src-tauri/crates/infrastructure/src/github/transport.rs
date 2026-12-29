@@ -30,7 +30,11 @@ fn mentions_limit(message: &str) -> bool {
         || lower.contains("ratelimit")
 }
 
-fn limited(headers: &HeaderMap, secondary: bool) -> SourceError {
+fn mentions_secondary(message: &str) -> bool {
+    message.to_ascii_lowercase().contains("secondary")
+}
+
+fn limited(headers: &HeaderMap, ignore_reset: bool) -> SourceError {
     let seconds = |name: &str| {
         headers
             .get(name)?
@@ -43,10 +47,27 @@ fn limited(headers: &HeaderMap, secondary: bool) -> SourceError {
     let current = now().millis();
     let reset = seconds("retry-after")
         .map(|delay| current.saturating_add(delay))
-        .or_else(|| seconds("x-ratelimit-reset").filter(|_| !secondary))
+        .or_else(|| seconds("x-ratelimit-reset").filter(|_| !ignore_reset))
         .unwrap_or(current + 60_000);
     SourceError::RateLimited {
         reset: Timestamp::new(reset),
+    }
+}
+
+pub(super) fn warn_json(operation: &str, error: &serde_json::Error) {
+    tracing::warn!(
+        operation,
+        line = error.line(),
+        column = error.column(),
+        category = ?error.classify(),
+        "Invalid GitHub JSON"
+    );
+}
+
+fn limit_message(error: &GraphError) -> Option<&str> {
+    match error.kind.as_deref() {
+        Some("FORBIDDEN" | "NOT_FOUND") => None,
+        _ => error.message.as_deref(),
     }
 }
 
@@ -68,8 +89,19 @@ impl GitHubSource {
             .json(&json!({"query":query,"operationName":operation,"variables":variables}))
             .send()
             .await
-            .map_err(|_| SourceError::Offline)?;
+            .map_err(|error| {
+                let offline = error.is_connect() && !error.is_timeout();
+                tracing::warn!(operation, error = %error.without_url(), "GitHub request failed");
+                if offline {
+                    SourceError::Offline
+                } else {
+                    SourceError::Unavailable
+                }
+            })?;
         let status = response.status();
+        if !status.is_success() {
+            tracing::warn!(operation, status = status.as_u16(), "GitHub request failed");
+        }
         if status == StatusCode::UNAUTHORIZED {
             return Err(SourceError::Unauthorized);
         }
@@ -77,44 +109,58 @@ impl GitHubSource {
         let exhausted = headers
             .get("x-ratelimit-remaining")
             .is_some_and(|v| v == "0");
-        let body = response.bytes().await.map_err(|_| SourceError::Offline)?;
-        if matches!(
-            status,
-            StatusCode::FORBIDDEN | StatusCode::TOO_MANY_REQUESTS
-        ) && (exhausted
-            || headers.contains_key("retry-after")
-            || mentions_limit(&String::from_utf8_lossy(&body)))
-        {
-            let secondary = !exhausted
-                && String::from_utf8_lossy(&body)
-                    .to_ascii_lowercase()
-                    .contains("secondary");
-            return Err(limited(&headers, secondary));
+        if status == StatusCode::TOO_MANY_REQUESTS {
+            return Err(limited(&headers, !exhausted));
+        }
+        let body = response.bytes().await.map_err(|error| {
+            tracing::warn!(
+                operation,
+                status = status.as_u16(),
+                error = %error.without_url(),
+                "GitHub response interrupted"
+            );
+            SourceError::Unavailable
+        })?;
+        if status == StatusCode::FORBIDDEN {
+            let message = String::from_utf8_lossy(&body);
+            if exhausted || headers.contains_key("retry-after") || mentions_limit(&message) {
+                let secondary = !exhausted && mentions_secondary(&message);
+                return Err(limited(&headers, secondary));
+            }
         }
         if !status.is_success() {
             return Err(SourceError::Unavailable);
         }
-        let Envelope { data, errors } =
-            serde_json::from_slice(&body).map_err(|_| SourceError::Unavailable)?;
+        let invalid = |error| {
+            warn_json(operation, &error);
+            SourceError::Unavailable
+        };
+        let Envelope { data, errors } = serde_json::from_slice(&body).map_err(invalid)?;
         let cost = data.as_ref().and_then(|d| d["rateLimit"]["cost"].as_u64());
         if let Some(cost) = cost {
-            tracing::debug!(cost, "GitHub GraphQL query");
+            tracing::debug!(operation, cost, "GitHub GraphQL query");
         }
-        if errors.iter().any(|e| {
-            exhausted
-                || matches!(e.kind.as_deref(), Some("RATE_LIMITED" | "RATE_LIMIT"))
-                || e.message.as_deref().is_some_and(mentions_limit)
-        }) {
+        for error in &errors {
+            tracing::warn!(
+                operation,
+                error_type = error.kind.as_deref().unwrap_or("unknown"),
+                "GitHub GraphQL error"
+            );
+        }
+        if (exhausted && data.is_none() && !errors.is_empty())
+            || errors.iter().any(|e| {
+                matches!(e.kind.as_deref(), Some("RATE_LIMITED" | "RATE_LIMIT"))
+                    || limit_message(e).is_some_and(mentions_limit)
+            })
+        {
             let secondary = !exhausted
-                && errors.iter().any(|e| {
-                    e.message
-                        .as_ref()
-                        .is_some_and(|m| m.to_ascii_lowercase().contains("secondary"))
-                });
+                && errors
+                    .iter()
+                    .filter_map(limit_message)
+                    .any(mentions_secondary);
             return Err(limited(&headers, secondary));
         }
-        let data = serde_json::from_value(data.ok_or(SourceError::Unavailable)?)
-            .map_err(|_| SourceError::Unavailable)?;
-        Ok((data, errors))
+        let data = data.ok_or_else(|| super::unavailable(operation, "missing data"))?;
+        Ok((serde_json::from_value(data).map_err(invalid)?, errors))
     }
 }
