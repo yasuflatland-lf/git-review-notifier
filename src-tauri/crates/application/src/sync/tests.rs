@@ -23,16 +23,19 @@ use grn_domain::{
     time::Timestamp,
 };
 
+fn signed_in() -> Session {
+    Session {
+        account: Some(account()),
+        settings: Some(Settings::default_for(account())),
+        ..Session::default()
+    }
+}
+
 fn setup() -> (Doubles, Session) {
     let d = Doubles::default();
     d.clock.set(Timestamp::new(60_000));
     d.credential_store.load.push(Ok(Some(credentials())));
-    let session = Session {
-        account: Some(account()),
-        settings: Some(Settings::default_for(account())),
-        ..Session::default()
-    };
-    (d, session)
+    (d, signed_in())
 }
 
 fn actor(name: &str, kind: ActorKind) -> Actor {
@@ -322,10 +325,8 @@ async fn retries_with_renewed_token_and_the_same_snapshot() {
 
 async fn assert_failure(d: &Doubles, expected: SyncFailure) {
     let mut session = Session {
-        account: Some(account()),
-        settings: Some(Settings::default_for(account())),
         truncated: true,
-        ..Default::default()
+        ..signed_in()
     };
     previous(&mut session, vec![review(1, "lee")]);
     session.sync.failure = Some(SyncFailure::GitHubFailing);
