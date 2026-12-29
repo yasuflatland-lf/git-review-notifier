@@ -1,6 +1,7 @@
 use crate::credentials::DeviceLogin;
 use grn_domain::{
     identity::Account,
+    language::ShippedLocales,
     search::SearchQuery,
     settings::{AccessScope, Settings},
     time::Timestamp,
@@ -9,6 +10,7 @@ use grn_domain::{
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Session {
+    pub shipped_locales: ShippedLocales,
     pub account: Option<Account>,
     /// The current account's avatar URL, if known from a token check.
     pub avatar_url: Option<String>,
@@ -25,6 +27,8 @@ pub struct Session {
 impl Default for Session {
     fn default() -> Self {
         Self {
+            shipped_locales: ShippedLocales::new(vec!["en".into()])
+                .expect("English is always shipped"),
             account: None,
             avatar_url: None,
             scope: AccessScope::PrivateIncluded,

@@ -1,6 +1,7 @@
+use super::fixtures::*;
 use super::*;
 use crate::{
-    credentials::{Credentials, DeviceLogin, LoginMethod, LoginPoll, SecretToken},
+    credentials::LoginPoll,
     errors::{AuthError, ShortcutError, StoreError},
     fetched::Fetched,
     session::Session,
@@ -10,40 +11,15 @@ use grn_domain::{
     activity::AbsenceSummary,
     attention::BadgeCount,
     display::DisplayTree,
-    identity::{Account, Host, Login, Viewer},
+    identity::{Host, Viewer},
     language::{Locale, ShippedLocales},
     notification::{Notification, NotificationContent, NotificationIcon, NotificationTarget},
-    open_target::OpenTarget,
     pull_request::Snapshot,
-    settings::{AccessScope, Settings, View},
+    settings::{Settings, View},
     time::Timestamp,
     tracking::TrackedPullRequests,
 };
 use std::time::Duration;
-
-fn credentials() -> Credentials {
-    Credentials {
-        access_token: SecretToken::new("access-secret".into()),
-        refresh_token: Some(SecretToken::new("refresh-secret".into())),
-        expires_at: None,
-        scope: AccessScope::PrivateIncluded,
-        method: LoginMethod::DeviceFlow,
-    }
-}
-
-fn device_login() -> DeviceLogin {
-    DeviceLogin {
-        user_code: "ABCD-EFGH".into(),
-        verification: OpenTarget::new(
-            "https://github.com/login/device",
-            &Host::new("github.com").unwrap(),
-        )
-        .unwrap(),
-        expires_at: Timestamp::new(900_000),
-        interval: Duration::from_secs(5),
-        device_code: SecretToken::new("device-secret".into()),
-    }
-}
 
 #[test]
 fn debug_redacts_access_refresh_and_device_tokens() {
@@ -54,13 +30,6 @@ fn debug_redacts_access_refresh_and_device_tokens() {
     for secret in ["access-secret", "refresh-secret", "device-secret"] {
         assert!(!debug.contains(secret));
     }
-}
-
-fn account() -> Account {
-    Account::new(
-        Host::new("github.com").unwrap(),
-        Login::new("mika").unwrap(),
-    )
 }
 
 #[tokio::test]
