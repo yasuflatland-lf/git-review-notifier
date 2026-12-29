@@ -3,7 +3,7 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:01:36Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:20:47Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -66,7 +66,7 @@ The domain layer wraps strings, numbers, and booleans in types that carry meanin
 | `PatternRule` | `PatternKind`, the source text, enabled or not | The unit stored in settings |
 | `GroupKey` | A group name | Not empty |
 | `Sequence` | Position, and length when present | Position is 1 or more. With a length, position does not exceed it. |
-| `Group` | A `GroupKey` and its ordered pull requests | Holds two or more pull requests |
+| `Group` | A `GroupKey` and its ordered pull requests | Holds two or more pull requests, each appearing once (designer's call) |
 
 A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` can be created. That pull request goes to the end of its group as one with no sequence.
 
@@ -134,6 +134,8 @@ Two things have an identity and change over time.
 |---|---|---|---|
 | Tracked pull requests | `Account` | The latest `Snapshot`, the time the panel was last closed, and for each pull request its last evaluated `MergeReadiness` and the time of its latest activity event | A sync, closing the panel |
 | Settings | `Account` | The ordered list of `PatternRule`, the `MutedRepositories`, `KnownBots`, `LanguagePreference`, `View`, `CollapseState`, launch at login and a `Shortcut` when set | The settings screen, the panel and sync |
+
+The tracked pull requests aggregate records a sync only when the snapshot's `Viewer` matches the aggregate's `Account`. Otherwise, the aggregate stays unchanged (designer's call).
 
 # Display tree
 
