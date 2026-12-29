@@ -65,14 +65,15 @@ function ShortcutRow({ shortcut }: { shortcut: ShortcutDto | null }) {
     if (event.altKey) modifiers.push("alt");
     if (event.shiftKey) modifiers.push("shift");
     if (event.metaKey) modifiers.push("meta");
-    if (!modifiers.length && event.key === "Tab") return;
-    event.preventDefault();
     if (!modifiers.length) {
+      if (event.key === "Tab") return;
+      event.preventDefault();
       if (event.key === "Escape") setRecording(false);
       return;
     }
-    if (!event.code || event.repeat || /^(Control|Alt|Shift|Meta)(Left|Right)?$/.test(event.code))
-      return;
+    event.preventDefault();
+    const modifierOnly = /^(Control|Alt|Shift|Meta)(Left|Right)?$/.test(event.code);
+    if (!event.code || event.repeat || modifierOnly) return;
 
     setRecording(false);
     try {
@@ -85,6 +86,8 @@ function ShortcutRow({ shortcut }: { shortcut: ShortcutDto | null }) {
       }
     }
   }
+
+  const current = shortcut ? formatShortcut(shortcut) : t("settings.general.not_set");
 
   return (
     <div>
@@ -99,11 +102,7 @@ function ShortcutRow({ shortcut }: { shortcut: ShortcutDto | null }) {
           onKeyDown={record}
           onBlur={() => setRecording(false)}
         >
-          {recording
-            ? t("settings.general.record")
-            : shortcut
-              ? formatShortcut(shortcut)
-              : t("settings.general.not_set")}
+          {recording ? t("settings.general.record") : current}
         </Button>
       </div>
       {clash && (
