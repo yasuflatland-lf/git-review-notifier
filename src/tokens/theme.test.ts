@@ -66,6 +66,12 @@ test("pressed buttons use the appearance-specific fill", () => {
   expect(dark.pressed).toBe("var(--raw-white-a30)");
 });
 
+test("the selected avatar mixes white into an opaque selection fill", () => {
+  expect(theme["color-avatar-selected-bg"]).toBe(
+    "color-mix(in srgb, var(--on-selected) 12%, var(--selected))",
+  );
+});
+
 test("dark tabs use a valid transparent shadow in the shadow list", () => {
   expect(dark["control-shadow"]).toBe("0 0 #0000");
 });
@@ -105,11 +111,14 @@ test("reduced motion disables animations and transitions", () => {
 });
 
 test("Tailwind generates every part utility and omits default scales and private colors", () => {
-  const [block, normal, ease] = compiler.candidatesToCss([
+  const [block, normal, ease, blur] = compiler.candidatesToCss([
     "[&>div]:block!",
     "font-normal",
     "ease-out",
+    "backdrop-blur-21",
   ]);
+  expect(theme["blur-21"]).toBe("var(--spacing-21)");
+  expect(blur).toContain("blur(var(--blur-21))");
   expect(block).toContain("display: block !important");
   expect(normal).toContain("font-weight: var(--font-weight-normal)");
   expect(ease).toContain("transition-timing-function: var(--ease-out)");
@@ -192,7 +201,11 @@ const surfaces: Record<string, string[][]> = {
   "row-primary": [...row, section, pattern],
   "row-secondary": [...row, section],
   "row-faint": row,
-  "row-selected": [selected, [...selected, "search-selected-highlight-bg"]],
+  "row-selected": [
+    selected,
+    [...selected, "search-selected-highlight-bg"],
+    [...selected, "avatar-selected-bg"],
+  ],
   "row-selected-secondary": [
     selected,
     [...selected, "search-selected-highlight-bg"],

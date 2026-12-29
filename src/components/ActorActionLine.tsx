@@ -31,7 +31,7 @@ export function ActorActionLine({ line, selected, titleId, now, onOpen, onSelect
       onClick={() => onOpen(line.url)}
       onPointerMove={onSelect}
       className={cn(
-        "relative flex min-w-0 items-center gap-8 rounded-5 px-5 py-2 text-left text-13",
+        "relative flex min-w-0 flex-wrap items-center gap-x-8 rounded-5 px-5 py-2 text-left text-13",
         pressed,
         selected === true && selection,
       )}
@@ -47,17 +47,17 @@ export function ActorActionLine({ line, selected, titleId, now, onOpen, onSelect
           <Avatar key={actor.login}>
             <AvatarImage src={actor.avatarUrl} alt="" />
             <AvatarFallback
-              className={selected ? "bg-row-selected-bg text-row-selected-text" : undefined}
+              className={selected ? "bg-avatar-selected-bg text-row-selected-text" : undefined}
             >
               {actor.login.slice(0, 2).toUpperCase()}
             </AvatarFallback>
           </Avatar>
         ))}
       </span>
-      <span id={`${id}-actor`} className="truncate font-medium">
+      <span id={`${id}-actor`} className="wrap-anywhere font-medium">
         {joinMessages(t("row.approvers"), names)}
       </span>
-      <span id={`${id}-action`} className="flex shrink-0">
+      <span id={`${id}-action`} className="flex min-w-0">
         <ActionBadge
           action={action}
           count={line.unansweredComments}

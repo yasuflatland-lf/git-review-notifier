@@ -3,7 +3,7 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:30:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:56:34Z" }
 sources:
   - id: issue-7
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/7
@@ -49,7 +49,7 @@ The type names in the "Receives" column are fields of the display tree. They are
 
 - Components make no decisions. Category, count, order, and merge readiness arrive in the display data and are drawn as given.
 - `ActionBadge` and `StatusLine` never rely on color alone. A text label is always present.
-- `StatusLine` uses `status.join` to append the note about a failed non-required check to "Ready to merge" and to separate multiple reasons for waiting (designer's call).
+- `StatusLine` uses `status.join` to append the note about a failed non-required check to "Ready to merge" and to separate multiple blockers or reasons for waiting (designer's call).
 - The tokens below map actions and merge readiness to colors in one place. No component contains a color value.
 - A clickable element has two looks: selected and pressed. Hovering selects, as [Visual style](visual-style.md) describes.
 - Screens import shared components only. Biome rejects imports and re-exports from `src/components/ui/` in `src/features/`.[^issue-7]

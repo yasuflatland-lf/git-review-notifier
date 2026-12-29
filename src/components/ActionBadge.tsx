@@ -52,7 +52,7 @@ export function ActionBadge({ action, count, look, selected, reviewRequestTarget
     color = selectedBadge;
   }
   return (
-    <Badge variant={look} className={cn("shrink-0 whitespace-nowrap", color)}>
+    <Badge variant={look} className={cn("min-w-0", color)}>
       <Icon aria-hidden />
       {t(labels[kind], { count })}
     </Badge>
