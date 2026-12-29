@@ -29,6 +29,7 @@ export default defineConfig({
     setupFiles: ["./src/test-setup.ts"],
     coverage: {
       provider: "v8",
+      exclude: ["src/ipc/generated/**"],
       include: ["src/**/*.{ts,tsx}"],
       reporter: ["text", "lcov"],
       reportsDirectory: "coverage",

@@ -10,6 +10,7 @@ pub mod login;
 pub mod ports;
 mod publish_panel;
 pub mod session;
+pub mod sync_schedule;
 pub mod view_state;
 
 #[cfg(any(test, feature = "test-support"))]
