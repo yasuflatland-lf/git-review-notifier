@@ -1,7 +1,18 @@
 //! Domain layer. It depends on no other layer and performs no input or output.
 //! It depends on no Tauri, network, async runtime, or file library.
 
-#[test]
-fn package_name_matches_layer() {
-    assert_eq!(env!("CARGO_PKG_NAME"), "grn-domain");
-}
+pub mod activity;
+pub mod attention;
+pub mod display;
+pub mod error;
+pub mod grouping;
+pub mod identity;
+pub mod language;
+pub mod merge_readiness;
+pub mod notification;
+pub mod open_target;
+pub mod pull_request;
+pub mod search;
+pub mod settings;
+pub mod time;
+pub mod tracking;

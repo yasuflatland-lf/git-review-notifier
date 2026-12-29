@@ -1,0 +1,401 @@
+use crate::{
+    attention::ReviewRequestTarget,
+    error::ValueError,
+    identity::{Actor, PullRequestRef, Viewer},
+    merge_readiness::FailedChecks,
+    open_target::OpenTarget,
+    time::Timestamp,
+};
+use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct ReviewId {
+    value: String,
+}
+
+impl ReviewId {
+    pub fn new(value: String) -> Self {
+        Self { value }
+    }
+
+    pub fn value(&self) -> &str {
+        &self.value
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct CommentId {
+    value: String,
+}
+
+impl CommentId {
+    pub fn new(value: String) -> Self {
+        Self { value }
+    }
+
+    pub fn value(&self) -> &str {
+        &self.value
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReviewVerdict {
+    Approved,
+    ChangesRequested,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReviewOpinion {
+    id: ReviewId,
+    reviewer: Actor,
+    verdict: ReviewVerdict,
+    time: Timestamp,
+    target: OpenTarget,
+}
+
+impl ReviewOpinion {
+    pub fn new(
+        id: ReviewId,
+        reviewer: Actor,
+        verdict: ReviewVerdict,
+        time: Timestamp,
+        target: OpenTarget,
+    ) -> Self {
+        Self {
+            id,
+            reviewer,
+            verdict,
+            time,
+            target,
+        }
+    }
+
+    pub fn id(&self) -> &ReviewId {
+        &self.id
+    }
+
+    pub fn reviewer(&self) -> &Actor {
+        &self.reviewer
+    }
+
+    pub fn verdict(&self) -> ReviewVerdict {
+        self.verdict
+    }
+
+    pub fn time(&self) -> Timestamp {
+        self.time
+    }
+
+    pub fn target(&self) -> &OpenTarget {
+        &self.target
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Comment {
+    id: CommentId,
+    author: Actor,
+    time: Timestamp,
+    excerpt: String,
+    target: OpenTarget,
+}
+
+impl Comment {
+    pub fn new(
+        id: CommentId,
+        author: Actor,
+        time: Timestamp,
+        excerpt: String,
+        target: OpenTarget,
+    ) -> Self {
+        Self {
+            id,
+            author,
+            time,
+            excerpt,
+            target,
+        }
+    }
+
+    pub fn id(&self) -> &CommentId {
+        &self.id
+    }
+
+    pub fn author(&self) -> &Actor {
+        &self.author
+    }
+
+    pub fn time(&self) -> Timestamp {
+        self.time
+    }
+
+    pub fn excerpt(&self) -> &str {
+        &self.excerpt
+    }
+
+    pub fn target(&self) -> &OpenTarget {
+        &self.target
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConflictState {
+    Mergeable,
+    Conflicting,
+    Unknown,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MergeState {
+    Clean,
+    HasHooks,
+    Unstable,
+    Blocked,
+    Behind,
+    Dirty,
+    Draft,
+    Unknown,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReviewDecision {
+    Approved,
+    ChangesRequested,
+    ReviewRequired,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CheckRollup {
+    None,
+    Passing,
+    Pending,
+    Failing(FailedChecks),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MergeInputs {
+    conflict_state: ConflictState,
+    merge_state: MergeState,
+    review_decision: Option<ReviewDecision>,
+    check_rollup: CheckRollup,
+}
+
+impl MergeInputs {
+    pub fn new(
+        conflict_state: ConflictState,
+        merge_state: MergeState,
+        review_decision: Option<ReviewDecision>,
+        check_rollup: CheckRollup,
+    ) -> Self {
+        Self {
+            conflict_state,
+            merge_state,
+            review_decision,
+            check_rollup,
+        }
+    }
+
+    pub fn conflict_state(&self) -> ConflictState {
+        self.conflict_state
+    }
+
+    pub fn merge_state(&self) -> MergeState {
+        self.merge_state
+    }
+
+    pub fn review_decision(&self) -> Option<ReviewDecision> {
+        self.review_decision
+    }
+
+    pub fn check_rollup(&self) -> &CheckRollup {
+        &self.check_rollup
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PullRequestSnapshot {
+    reference: PullRequestRef,
+    title: String,
+    target: OpenTarget,
+    author: Actor,
+    draft: bool,
+    updated_at: Timestamp,
+    merge_inputs: MergeInputs,
+    review_requests: Vec<ReviewRequestTarget>,
+    opinions: Vec<ReviewOpinion>,
+    unresolved_thread_comments: Vec<Comment>,
+    top_level_comments: Vec<Comment>,
+    latest_viewer_push: Option<Timestamp>,
+    seen_comments: BTreeSet<CommentId>,
+    seen_reviews: BTreeSet<ReviewId>,
+}
+
+impl PullRequestSnapshot {
+    pub fn new(
+        reference: PullRequestRef,
+        title: String,
+        target: OpenTarget,
+        author: Actor,
+        draft: bool,
+        updated_at: Timestamp,
+        merge_inputs: MergeInputs,
+    ) -> Self {
+        Self {
+            reference,
+            title,
+            target,
+            author,
+            draft,
+            updated_at,
+            merge_inputs,
+            review_requests: Default::default(),
+            opinions: Default::default(),
+            unresolved_thread_comments: Default::default(),
+            top_level_comments: Default::default(),
+            latest_viewer_push: Default::default(),
+            seen_comments: Default::default(),
+            seen_reviews: Default::default(),
+        }
+    }
+
+    pub fn with_reviews(
+        self,
+        review_requests: Vec<ReviewRequestTarget>,
+        opinions: Vec<ReviewOpinion>,
+    ) -> Self {
+        Self {
+            review_requests,
+            opinions,
+            ..self
+        }
+    }
+
+    pub fn with_comments(
+        self,
+        unresolved_thread_comments: Vec<Comment>,
+        top_level_comments: Vec<Comment>,
+    ) -> Self {
+        Self {
+            unresolved_thread_comments,
+            top_level_comments,
+            ..self
+        }
+    }
+
+    pub fn with_latest_viewer_push(self, latest_viewer_push: Option<Timestamp>) -> Self {
+        Self {
+            latest_viewer_push,
+            ..self
+        }
+    }
+
+    pub fn with_seen_ids(
+        self,
+        seen_comments: BTreeSet<CommentId>,
+        seen_reviews: BTreeSet<ReviewId>,
+    ) -> Self {
+        Self {
+            seen_comments,
+            seen_reviews,
+            ..self
+        }
+    }
+
+    pub fn reference(&self) -> &PullRequestRef {
+        &self.reference
+    }
+
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
+    pub fn target(&self) -> &OpenTarget {
+        &self.target
+    }
+
+    pub fn author(&self) -> &Actor {
+        &self.author
+    }
+
+    pub fn draft(&self) -> bool {
+        self.draft
+    }
+
+    pub fn updated_at(&self) -> Timestamp {
+        self.updated_at
+    }
+
+    pub fn merge_inputs(&self) -> &MergeInputs {
+        &self.merge_inputs
+    }
+
+    pub fn review_requests(&self) -> &[ReviewRequestTarget] {
+        &self.review_requests
+    }
+
+    pub fn opinions(&self) -> &[ReviewOpinion] {
+        &self.opinions
+    }
+
+    pub fn unresolved_thread_comments(&self) -> &[Comment] {
+        &self.unresolved_thread_comments
+    }
+
+    pub fn top_level_comments(&self) -> &[Comment] {
+        &self.top_level_comments
+    }
+
+    pub fn latest_viewer_push(&self) -> Option<Timestamp> {
+        self.latest_viewer_push
+    }
+
+    pub fn seen_comments(&self) -> &BTreeSet<CommentId> {
+        &self.seen_comments
+    }
+
+    pub fn seen_reviews(&self) -> &BTreeSet<ReviewId> {
+        &self.seen_reviews
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Snapshot {
+    fetched_at: Timestamp,
+    viewer: Viewer,
+    pull_requests: BTreeMap<PullRequestRef, PullRequestSnapshot>,
+}
+
+impl Snapshot {
+    pub fn new(
+        fetched_at: Timestamp,
+        viewer: Viewer,
+        requests: Vec<PullRequestSnapshot>,
+    ) -> Result<Self, ValueError> {
+        let mut pull_requests = BTreeMap::new();
+        for request in requests {
+            if pull_requests
+                .insert(request.reference.clone(), request)
+                .is_some()
+            {
+                return Err(ValueError::DuplicatePullRequest);
+            }
+        }
+        Ok(Self {
+            fetched_at,
+            viewer,
+            pull_requests,
+        })
+    }
+
+    pub fn fetched_at(&self) -> Timestamp {
+        self.fetched_at
+    }
+
+    pub fn viewer(&self) -> &Viewer {
+        &self.viewer
+    }
+
+    pub fn pull_requests(&self) -> &BTreeMap<PullRequestRef, PullRequestSnapshot> {
+        &self.pull_requests
+    }
+}
