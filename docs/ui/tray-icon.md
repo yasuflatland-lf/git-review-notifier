@@ -3,7 +3,7 @@ type: UI Spec
 title: Tray icon
 description: Icon states, how the count is shown, and the differences between operating systems.
 tags: [ui, tray, platform]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T07:39:33Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T13:05:13Z" }
 sources:
   - id: tauri-tray
     resource: https://v2.tauri.app/learn/system-tray/
@@ -13,7 +13,7 @@ sources:
     title: tauri crate, TrayIcon
 ---
 
-The tray icon sits in the macOS menu bar, the Windows notification area, and the Linux tray. A glance at it tells the viewer whether they need to act. A click opens the [Panel](panel.md).
+The tray icon sits in the macOS menu bar, the Windows notification area, and the Linux tray. A glance at it tells the viewer whether they need to act. A left click toggles the [Panel](panel.md) on macOS and Windows.
 
 # States
 
@@ -24,7 +24,7 @@ The tray icon sits in the macOS menu bar, the Windows notification area, and the
 | New activity | The same, plus a small dot | An event arrived outside the muted repositories since the panel was last closed |
 | Cannot fetch | The icon and `!` | The app is offline, or the viewer must log in again |
 
-A count above 99 is shown as `99+`. The dot clears when the panel closes.
+A count above 99 is shown as `99+`. The dot clears when the panel closes. When the app cannot fetch, `!` takes precedence over the count and the dot (designer's call).
 
 # Form on each OS
 
@@ -32,14 +32,16 @@ The same content opens from whichever entry point suits the OS. The entry point 
 
 | | macOS | Windows | Linux |
 |---|---|---|---|
-| Left click | Panel directly below the icon | Panel directly above the icon | Panel opens as a small window at a fixed spot, the top right of the screen |
+| Left click | Panel directly below the icon | Panel directly above the icon | Use "Open" in the right-click menu |
 | Right click | Menu | Menu | Menu |
 | Count | Text next to the icon | The icon image is swapped for one with the number drawn in | Text next to the icon |
 | Tooltip | "5 need you" | "5 need you" | None |
 
-Linux differs because Tauri cannot read the icon's position there and does not detect clicks by default.[^tauri-tray] [^tauri-tray-api] [Platform constraints](../architecture/platform-constraints.md) has the details. Windows swaps the icon image because it does not support text next to the icon.[^tauri-tray-api]
+The Linux build omits `linux-ksni` because showing the count beside the icon requires the AppIndicator backend (designer's call). This backend does not report left clicks. "Open" in the menu opens the panel at the top right of the screen because Tauri cannot read the icon's position on Linux.[^tauri-tray] [^tauri-tray-api] [Platform constraints](../architecture/platform-constraints.md) has the details. Windows swaps the icon image because it does not support text next to the icon.[^tauri-tray-api]
 
-Windows needs icon images for 0 to 99, `99+`, and `!`. The builder decides whether to draw them at run time or ship them.
+The tooltip shows the full count. It stays hidden when the count is zero or the app cannot fetch (designer's call).
+
+`tools/tray-icons/render.mjs` renders the Windows images ahead of time and saves them in `src-tauri/icons/tray/`. It draws the pull request icon for zero, numbers for 1 through 99, and `99+` for larger counts. Each has a variant with the dot. The `!` image has no dot (designer's call).
 
 # Right-click menu
 
@@ -49,8 +51,6 @@ Windows needs icon images for 0 to 99, `99+`, and `!`. The builder decides wheth
 | Refresh | Runs one sync |
 | Settings | Opens the [Settings](settings.md) window |
 | Quit | Quits the app |
-
-On a Linux system where the left click cannot be detected, "Open" in this menu is the only way to reach the panel.
 
 # Guidance for GNOME
 

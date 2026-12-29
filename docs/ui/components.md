@@ -3,7 +3,7 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:55:51Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:56:34Z" }
 sources:
   - id: issue-7
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/7
@@ -22,7 +22,7 @@ The screens are assembled from a small set of shared components. The same look a
 
 | Component | Role | Receives | Used in |
 |---|---|---|---|
-| `SectionList` | Draws a tree of sections, groups, and rows | The display tree | Both views of the [Panel](panel.md) |
+| `SectionList` | Draws a tree of sections, groups, and rows | The display tree and the current time (designer's call) | Both views of the [Panel](panel.md) |
 | `SectionHeader` | A section heading with a name, a count, and collapse | Name, count, collapsed or not | Category headings and repository headings |
 | `GroupHeader` | A group heading with the group key, a count, and the repository name when all members share one | `GroupKey`, count, repository name when shared, collapsed or not | The panel, and the result area in settings |
 | `PullRequestRow` | A pull request row with title, reference, sequence, and child lines | Row data | The panel and the result area in settings |
@@ -63,6 +63,7 @@ The shared controls follow these rules in the panel and settings.[^issue-27]
 
 - Components make no decisions. Category, count, order, and merge readiness arrive in the display data and are drawn as given.
 - `ActionBadge` and `StatusLine` never rely on color alone. A text label is always present.
+- `StatusLine` uses `status.join` to append the note about a failed non-required check to "Ready to merge" and to separate multiple blockers or reasons for waiting (designer's call).
 - The tokens below map actions and merge readiness to colors in one place. No component contains a color value.
 - A clickable element has two looks: selected and pressed. Hovering selects, as [Visual style](visual-style.md) describes.
 - Screens import shared components only. Biome rejects imports and re-exports from `src/components/ui/` in `src/features/`.[^issue-7]
@@ -132,7 +133,7 @@ These are acceptance criteria.
 
 - Every action can be done with the keyboard alone. [Panel](panel.md) lists the keys.
 - The selected element is recognizable by something other than hue: a filled background with an inner ring.
-- A screen reader reads actor, action, then title. Example: "mika, changes requested, Fix token refresh race, 5 minutes ago".
+- A screen reader reads actor, action, title, then time on each actor line. Example: "mika, changes requested, Fix token refresh race, 5m ago" (designer's call: the time is the short one the screen shows).
 - Text has a contrast ratio of at least 4.5:1 against its background.
 - With the OS "reduce motion" setting on, nothing animates.
 - Text size follows the OS setting, and rows wrap at larger sizes with no text cut off.

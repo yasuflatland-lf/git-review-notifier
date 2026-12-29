@@ -1,0 +1,194 @@
+use crate::{
+    credentials::{Credentials, LoginMethod, LoginPoll, SecretToken, TokenScope},
+    errors::{AuthError, StoreError},
+    ports::Ports,
+    publish_panel::publish_panel,
+    session::{LoginCode, LoginFailure, LoginState, PendingLogin, Session},
+};
+use grn_domain::{
+    identity::{Account, Host},
+    search::SearchQuery,
+    settings::{AccessScope, Settings},
+};
+use std::time::Duration;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LoginStep {
+    PollAgainAfter(Duration),
+    Finished,
+}
+
+fn host(session: &Session) -> Host {
+    session
+        .account
+        .as_ref()
+        .map(|account| account.host().clone())
+        .unwrap_or_else(|| Host::new("github.com").expect("github.com is supported"))
+}
+
+pub async fn start_login(ports: &Ports, session: &mut Session, scope: AccessScope) {
+    request_code(ports, session, scope).await;
+}
+
+async fn request_code(ports: &Ports, session: &mut Session, scope: AccessScope) -> LoginStep {
+    match ports
+        .authentication
+        .start_device_login(&host(session), scope)
+        .await
+    {
+        Ok(code) => {
+            let interval = code.interval;
+            session.login = LoginState::ShowingCode(LoginCode::from(&code));
+            session.pending_login = Some(PendingLogin { code, scope });
+            publish_panel(ports, session, None).await;
+            LoginStep::PollAgainAfter(interval)
+        }
+        Err(error) => fail_login(ports, session, error.into()).await,
+    }
+}
+
+pub async fn poll_login(ports: &Ports, session: &mut Session) -> LoginStep {
+    let Some(pending) = &mut session.pending_login else {
+        return LoginStep::Finished;
+    };
+    let scope = pending.scope;
+    let code = &mut pending.code;
+    if ports.clock.now() >= code.expires_at {
+        return request_code(ports, session, scope).await;
+    }
+    match ports.authentication.poll_device_login(code).await {
+        Ok(LoginPoll::Pending) | Err(AuthError::Offline | AuthError::Unavailable) => {
+            LoginStep::PollAgainAfter(code.interval)
+        }
+        Ok(LoginPoll::SlowDown) => {
+            code.interval += Duration::from_secs(5);
+            LoginStep::PollAgainAfter(code.interval)
+        }
+        Ok(LoginPoll::Granted(credentials)) => {
+            match complete_login(ports, session, credentials).await {
+                Ok(()) => LoginStep::Finished,
+                Err(error) => fail_login(ports, session, error).await,
+            }
+        }
+        Err(AuthError::Expired) => request_code(ports, session, scope).await,
+        Err(error) => fail_login(ports, session, error.into()).await,
+    }
+}
+
+async fn fail_login(ports: &Ports, session: &mut Session, failure: LoginFailure) -> LoginStep {
+    session.login = LoginState::Failed(failure);
+    session.pending_login = None;
+    publish_panel(ports, session, None).await;
+    LoginStep::Finished
+}
+
+pub async fn cancel_login(ports: &Ports, session: &mut Session) {
+    session.login = LoginState::Idle;
+    session.pending_login = None;
+    publish_panel(ports, session, None).await;
+}
+
+pub async fn login_with_token(
+    ports: &Ports,
+    session: &mut Session,
+    token: SecretToken,
+) -> Result<(), LoginFailure> {
+    let credentials = Credentials {
+        access_token: token,
+        refresh_token: None,
+        expires_at: None,
+        scope: session.scope,
+        method: LoginMethod::PastedToken,
+    };
+    complete_login(ports, session, credentials).await
+}
+
+async fn complete_login(
+    ports: &Ports,
+    session: &mut Session,
+    mut credentials: Credentials,
+) -> Result<(), LoginFailure> {
+    let host = host(session);
+    let owner = ports
+        .authentication
+        .check_token(&host, &credentials.access_token)
+        .await?;
+    credentials.scope = match owner.scope {
+        TokenScope::Granted(scope) => scope,
+        TokenScope::Missing(scope) => return Err(LoginFailure::MissingScope(scope)),
+    };
+    let account = Account::new(host, owner.login);
+    let store = &ports.settings_store;
+    let settings = match store
+        .load(&account)
+        .await
+        .map_err(store_failure("load settings"))?
+    {
+        Some(settings) => settings,
+        None => {
+            let defaults = Settings::default_for(account.clone());
+            store
+                .save(&defaults)
+                .await
+                .map_err(store_failure("save default settings"))?;
+            defaults
+        }
+    };
+    ports
+        .credential_store
+        .save(&account, &credentials)
+        .await
+        .map_err(store_failure("save credentials"))?;
+    let account_changed = session.account.as_ref() != Some(&account);
+    if let Err(error) = store.save_current_account(Some(&account)).await {
+        if account_changed && let Err(error) = ports.credential_store.delete(&account).await {
+            eprintln!("delete new credentials: {error}");
+        }
+        return Err(store_failure("save current account")(error));
+    }
+
+    if account_changed {
+        if let Some(previous) = &session.account {
+            if let Err(error) = ports.credential_store.delete(previous).await {
+                eprintln!("delete previous credentials: {error}");
+            }
+            if let Err(error) = ports.snapshot_store.delete(previous).await {
+                eprintln!("delete previous snapshot: {error}");
+            }
+        }
+        session.tracked = None;
+        session.truncated = false;
+        session.query = SearchQuery::parse("");
+        session.sync = Default::default();
+    }
+    session.account = Some(account);
+    session.avatar_url = Some(owner.avatar_url);
+    session.scope = credentials.scope;
+    session.settings = Some(settings);
+    session.login = LoginState::Done;
+    session.pending_login = None;
+    session.sync.failure = None;
+    publish_panel(ports, session, None).await;
+    Ok(())
+}
+
+fn store_failure(step: &'static str) -> impl FnOnce(StoreError) -> LoginFailure {
+    move |error| {
+        eprintln!("{step}: {error}");
+        LoginFailure::Unavailable
+    }
+}
+
+impl From<AuthError> for LoginFailure {
+    fn from(error: AuthError) -> Self {
+        match error {
+            AuthError::NotConfigured => Self::NotConfigured,
+            AuthError::Offline => Self::Offline,
+            AuthError::Unavailable => Self::Unavailable,
+            AuthError::Denied | AuthError::Revoked | AuthError::Expired => Self::Denied,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

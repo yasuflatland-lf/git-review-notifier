@@ -3,7 +3,7 @@ type: UI Spec
 title: Panel
 description: The list that opens from the tray icon, with its two views, row layout, interactions, and states.
 tags: [ui, panel, interaction]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T07:39:33Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T13:00:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -50,7 +50,7 @@ The viewer switches between "For you" and "By repository".[^design-session] Both
 | | For you | By repository |
 |---|---|---|
 | Section | A category | A repository |
-| Section order | Reply or fix, Review, Approved, Team requests | Most counted pull requests first. Ties go to the most recent activity. |
+| Section order | Reply or fix, Review, Approved, Team requests | Most counted pull requests first. Ties go to the most recent activity, then to the repository name in alphabetical order (designer's call). |
 | Count in the heading | Pull requests in the category | Counted pull requests in the repository |
 | Repository name on the row | Shown | Hidden, because the heading has it |
 | Team requests | Dimmed, in the "Team requests" section | Dimmed, at the end of each repository |
@@ -58,6 +58,10 @@ The viewer switches between "For you" and "By repository".[^design-session] Both
 A section with no pull requests is not shown. Clicking a section heading collapses the section, and the collapsed state is saved.
 
 Rows inside a section are ordered by most recent activity, newest at the top. The rule is the same in every section and in both views.[^design-session] Merge readiness does not change the order. Groups follow [Grouping](../domain/grouping.md). In the "For you" view a group can hold pull requests from several repositories. Its heading shows a repository name only when all members share one, and each row shows its own repository name either way.
+
+A row's activity time is the latest time on its actor lines. If the row has no actor lines, use the pull request's last update (designer's call).
+
+In "By repository", the same order applies within each part of the section. Team requests sit at the end. A group sits there only if all its visible rows are team requests. Mixed groups stay with the other rows (designer's call).
 
 # Search
 
@@ -74,11 +78,14 @@ The field opens and closes like this.
 
 A query matches like this.
 
-- A pull request matches when every word of the query appears in its title, its repository name, its number written as `#1412`, or the name of one of its actors. Case is ignored. A group key is part of the title, so `PLA-482` finds the group.
+- A pull request matches when every word of the query appears in its full title, its repository name, its number written as `#1412`, or a login on one of its actor lines (designer's call). Case is ignored. A group key is part of the title, so `PLA-482` finds the group.
 - Search works in both views. Sections and groups with no match are hidden, and a section heading counts the matches.
 - Collapsed sections and groups are shown expanded while the field holds a query. Their saved state does not change.
 - The matched text is highlighted in the title, the reference, and the actor name.
+- The panel highlights every occurrence of every query word. Highlights that overlap or touch join into one (designer's call).
 - The tray count does not change with the query.
+
+Groups form before search. A group stays visible even when only one row matches. Only matching rows determine the order of rows, groups and sections. Repository sections still sort by the number of counted matches first (designer's call).
 
 Two other forms were weighed. A field in a row of its own pushes the list down under the pointer each time it opens. A field beside the view switch leaves room for about ten characters.
 
@@ -98,6 +105,8 @@ A row is one pull request.[^design-session] It has these elements.
 | New-activity dot | A mark that an event arrived since the panel was last closed | The row has such an event |
 | Muted mark | A small bell with a stroke through it, after the reference | The repository is muted. In the "By repository" view the mark is on the section heading. |
 
+Inside a group, the row title has no leading or trailing whitespace after the matched text is left out. If the match starts the title or follows whitespace, any whitespace just after the match is also left out. If nothing remains, the row shows the full title (designer's call).
+
 # Actor lines
 
 Actor lines are built from the current snapshot. They do not depend on which events the app happened to observe, so the panel looks the same after a restart.
@@ -106,12 +115,14 @@ Actor lines are built from the current snapshot. They do not depend on which eve
 |---|---|---|---|
 | Reply or fix | Each person with unanswered activity. Standing approvals are not shown. | "Changes requested" when their change request is unanswered, otherwise "Replied" with the number of their unanswered comments | Their latest unanswered activity |
 | Review | The pull request author | "Review requested" | The pull request's last update |
-| Approved | Each reviewer whose approval stands | "Approved" | The approval |
+| Approved | All reviewers whose approvals stand, on one line | "Approved" | The latest approval |
 | Team request | The pull request author | "Review requested from your team" | The pull request's last update |
 
 A person with both an unanswered change request and unanswered comments gets one line with "Changes requested". The excerpt is the start of that person's latest unanswered comment, cut to fit one line. Lines other than "Replied" have no excerpt.
 
-In an "Approved" row with several approvers, the avatars overlap and the names share one line.
+In an "Approved" row, the avatars overlap. Names appear in order of approval, newest first. The line shows the time of the latest approval and opens that review (designer's call).
+
+"Changes requested" opens the review even if a comment came later. "Replied" opens the latest unanswered comment. Both kinds of review request open the pull request (designer's call).
 
 The count in a "Replied" notification is different: it is the number of comments new in that sync. [Notifications](notifications.md) defines it.
 
@@ -121,7 +132,7 @@ The count in a "Replied" notification is different: it is the number of comments
 |---|---|
 | The title, or empty space in the row | Opens the pull request in the browser |
 | An actor line | Opens that person's comment or review in the browser[^design-session] |
-| The status line "Checks failed" | Opens the first failed check, or the pull request's checks tab when the check's page is on another host |
+| A status line with failed checks, even when there is also a conflict (designer's call) | Opens the first failed check, or the pull request's checks tab when the check's page is on another host |
 | Any other status line | Opens the pull request |
 | The search button | Opens the search field |
 | The close button in the search field, or "Close search" | Closes the search field and clears the query |
