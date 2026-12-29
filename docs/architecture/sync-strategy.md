@@ -3,7 +3,7 @@ type: Architecture Decision
 title: Sync strategy
 description: How the app learns about activity on GitHub, with the fetch interval, the fetch steps, and failure handling.
 tags: [architecture, sync, polling, rate-limit]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T12:57:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T16:07:08Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -70,7 +70,8 @@ The builder measures the real cost of the queries from the usage figure GitHub r
 |---|---|
 | Network failure, or GitHub failing | The wait before the next sync doubles: 60, 120, 240 seconds, up to 15 minutes. A success resets it to 60 seconds. |
 | Rate limit reached | Sync stops until the reset time GitHub reports. |
-| Authentication failure | The app tries one token renewal. If that fails, sync stops and the viewer is asked to log in again. If GitHub also rejects the renewed token, the login counts as revoked (designer's call). |
+| Authentication failure | The app tries one token renewal. If GitHub rejects the renewal, sync stops and the viewer is asked to log in again. A renewal that fails because the network or GitHub is unavailable counts as that failure ([GitHub integration](github-integration.md)). If GitHub also rejects the renewed token, the login counts as revoked (designer's call). |
+| The fetched snapshot belongs to a different account | The app discards the result and treats the sync as a GitHub failure (designer's call). |
 | Some pull requests fail to fetch | Those keep their previous state. The others update. |
 
 [First run and login](../ui/onboarding.md) defines the messages. A failed sync does not replace the snapshot. Comparing against a partial result would report pull requests as gone when they are still open.

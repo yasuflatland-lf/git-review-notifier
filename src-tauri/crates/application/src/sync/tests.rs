@@ -14,11 +14,12 @@ use grn_domain::{
     grouping::{GroupKey, PatternKind, PatternRule},
     identity::{Actor, Login, PullRequestRef, RepositoryName, Viewer},
     language::ShippedLocales,
+    merge_readiness::{Blocker, WaitReason, WaitReasons},
     notification::{NotificationContent, NotificationTarget, ReviewRequestScope},
     open_target::OpenTarget,
     pull_request::{
-        CheckRollup, Comment, CommentId, ConflictState, MergeInputs, MergeState, ReviewId,
-        ReviewOpinion, ReviewVerdict,
+        CheckRollup, Comment, CommentId, ConflictState, MergeInputs, MergeState, ReviewDecision,
+        ReviewId, ReviewOpinion, ReviewVerdict,
     },
     time::Timestamp,
 };
@@ -43,6 +44,15 @@ fn actor(name: &str, kind: ActorKind) -> Actor {
 }
 
 fn request(number: u32, author: Actor, state: MergeState) -> PullRequestSnapshot {
+    pull_request(
+        number,
+        author,
+        MergeInputs::new(ConflictState::Mergeable, state, None, CheckRollup::Passing),
+    )
+    .with_reviews(vec![ReviewRequestTarget::Me], vec![])
+}
+
+fn pull_request(number: u32, author: Actor, inputs: MergeInputs) -> PullRequestSnapshot {
     let repo = RepositoryName::new("acme".into(), "api".into()).unwrap();
     let host = account().host().clone();
     PullRequestSnapshot::new(
@@ -52,9 +62,8 @@ fn request(number: u32, author: Actor, state: MergeState) -> PullRequestSnapshot
         author,
         false,
         Timestamp::new(40_000),
-        MergeInputs::new(ConflictState::Mergeable, state, None, CheckRollup::Passing),
+        inputs,
     )
-    .with_reviews(vec![ReviewRequestTarget::Me], vec![])
 }
 
 fn review(number: u32, author: &str) -> PullRequestSnapshot {
@@ -69,21 +78,30 @@ fn fetched(requests: Vec<PullRequestSnapshot>) -> Fetched {
 }
 
 fn previous(session: &mut Session, requests: Vec<PullRequestSnapshot>) {
+    previous_with_readiness(
+        session,
+        requests,
+        MergeReadiness::Ready {
+            non_required_check_failed: false,
+        },
+    );
+}
+
+fn previous_with_readiness(
+    session: &mut Session,
+    requests: Vec<PullRequestSnapshot>,
+    readiness: MergeReadiness,
+) {
     let mut tracked = TrackedPullRequests::new(account());
     let snapshot = Snapshot::new(Timestamp::new(10_000), Viewer::new(account()), requests).unwrap();
     let readiness = snapshot
         .pull_requests()
         .keys()
-        .map(|r| {
-            (
-                r.clone(),
-                MergeReadiness::Ready {
-                    non_required_check_failed: false,
-                },
-            )
-        })
+        .map(|r| (r.clone(), readiness.clone()))
         .collect();
-    tracked.record_sync(snapshot, readiness, Default::default());
+    tracked
+        .record_sync(snapshot, readiness, Default::default())
+        .unwrap();
     session.tracked = Some(tracked);
     session.sync.last_success = Some(Timestamp::new(10_000));
 }
@@ -174,6 +192,92 @@ async fn later_sync_keeps_computing_readiness_and_notifies_once_per_new_request(
         );
     }
     assert!(d.tray.calls.get()[1].0.new_activity);
+}
+
+fn approved(state: MergeState) -> PullRequestSnapshot {
+    let pr = pull_request(
+        1,
+        actor(account().login().as_str(), ActorKind::Human),
+        MergeInputs::new(
+            ConflictState::Mergeable,
+            state,
+            Some(ReviewDecision::Approved),
+            CheckRollup::Passing,
+        ),
+    );
+    let id = ReviewId::new("approval".into());
+    let approval = ReviewOpinion::new(
+        id.clone(),
+        actor("kai", ActorKind::Human),
+        ReviewVerdict::Approved,
+        Timestamp::new(5_000),
+        pr.target().clone(),
+    );
+    pr.with_reviews(vec![], vec![approval])
+        .with_seen_ids(Default::default(), [id].into())
+}
+
+#[tokio::test]
+async fn stored_waiting_to_clean_notifies_once_that_the_request_became_mergeable() {
+    let (d, mut session) = setup();
+    let pr = approved(MergeState::Clean);
+    let waiting =
+        MergeReadiness::Waiting(WaitReasons::new(vec![WaitReason::ChecksRunning]).unwrap());
+    previous_with_readiness(&mut session, vec![pr.clone()], waiting);
+    d.pull_request_source
+        .fetch
+        .push(Ok(fetched(vec![pr.clone()])));
+    assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);
+    let calls = d.notifier.calls.get();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(
+        calls[0].0.content(),
+        &NotificationContent::BecameMergeable {
+            reference: pr.reference().clone(),
+            title: pr.title().into()
+        }
+    );
+}
+
+#[tokio::test]
+async fn stored_ready_to_dirty_notifies_once_that_the_request_became_blocked() {
+    let (d, mut session) = setup();
+    let pr = approved(MergeState::Dirty);
+    previous(&mut session, vec![pr.clone()]);
+    d.pull_request_source
+        .fetch
+        .push(Ok(fetched(vec![pr.clone()])));
+    assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);
+    let calls = d.notifier.calls.get();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(
+        calls[0].0.content(),
+        &NotificationContent::BecameBlocked {
+            reference: pr.reference().clone(),
+            title: pr.title().into(),
+            blocker: Blocker::Conflict
+        }
+    );
+}
+
+#[tokio::test]
+async fn exactly_five_minutes_since_fetch_summarizes_and_records_new_activity() {
+    let (d, mut session) = setup();
+    previous(&mut session, vec![]);
+    let now = Timestamp::new(310_000);
+    d.clock.set(now);
+    let pr = review(1, "kai");
+    d.pull_request_source
+        .fetch
+        .push(Ok(fetched(vec![pr.clone()])));
+    assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);
+    let calls = d.notifier.calls.get();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(
+        calls[0].0.content(),
+        &NotificationContent::AbsenceSummary(AbsenceSummary::new(1).unwrap())
+    );
+    assert_eq!(session.tracked.unwrap().event_times()[pr.reference()], now);
 }
 
 #[tokio::test]
@@ -340,6 +444,54 @@ async fn assert_failure(d: &Doubles, expected: SyncFailure) {
     assert!(d.snapshot_store.calls.get().is_empty());
     assert!(d.settings_store.calls.get().is_empty());
     assert!(d.notifier.calls.get().is_empty());
+}
+
+fn other_account() -> Account {
+    Account::new(account().host().clone(), Login::new("other").unwrap())
+}
+
+#[tokio::test]
+async fn a_snapshot_for_another_viewer_fails_without_applying_changes() {
+    let (d, _) = setup();
+    let pr = request(2, actor("bot", ActorKind::Bot), MergeState::Clean);
+    d.pull_request_source.fetch.push(Ok(Fetched {
+        snapshot: Snapshot::new(
+            Timestamp::new(59_000),
+            Viewer::new(other_account()),
+            vec![pr],
+        )
+        .unwrap(),
+        truncated: false,
+    }));
+    assert_failure(&d, SyncFailure::GitHubFailing).await;
+}
+
+#[tokio::test]
+async fn tracking_for_another_viewer_is_replaced_on_first_sync() {
+    let (d, mut session) = setup();
+    previous(&mut session, vec![review(1, "kai")]);
+    session.account = Some(other_account());
+    session.settings = Some(Settings::default_for(other_account()));
+    let snapshot = Snapshot::new(
+        Timestamp::new(59_000),
+        Viewer::new(other_account()),
+        vec![review(1, "kai")],
+    )
+    .unwrap();
+    d.pull_request_source.fetch.push(Ok(Fetched {
+        snapshot: snapshot.clone(),
+        truncated: false,
+    }));
+    assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);
+    assert_eq!(phases(&d), [SyncPhase::FirstSync, SyncPhase::Idle]);
+    assert_eq!(d.pull_request_source.calls.get()[0].2, None);
+    let tracked = session.tracked.unwrap();
+    assert_eq!(tracked.account(), &other_account());
+    assert_eq!(tracked.snapshot(), Some(&snapshot));
+    assert_eq!(
+        d.notifier.calls.get()[0].0.content(),
+        &NotificationContent::AbsenceSummary(AbsenceSummary::new(1).unwrap())
+    );
 }
 
 #[tokio::test]

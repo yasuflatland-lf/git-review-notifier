@@ -21,6 +21,13 @@ pub async fn sync(ports: &Ports, session: &mut Session) -> SyncOutcome {
     let Some(account) = session.account.clone() else {
         return SyncOutcome::Failed(SyncFailure::LoginRevoked);
     };
+    if session
+        .tracked
+        .as_ref()
+        .is_some_and(|tracked| tracked.account() != &account)
+    {
+        session.tracked = None;
+    }
     let previous = session
         .tracked
         .as_ref()
@@ -33,6 +40,9 @@ pub async fn sync(ports: &Ports, session: &mut Session) -> SyncOutcome {
     publish(ports, session).await;
 
     let outcome = match fetch(ports, &account, previous).await {
+        Ok(fetched) if fetched.snapshot.viewer().account() != &account => {
+            SyncOutcome::Failed(SyncFailure::GitHubFailing)
+        }
         Ok(fetched) => {
             apply(ports, session, account, fetched).await;
             SyncOutcome::Succeeded
@@ -117,7 +127,9 @@ async fn apply(ports: &Ports, session: &mut Session, account: Account, fetched: 
         .into_iter()
         .map(|item| (item.pull_request.reference().clone(), item.readiness))
         .collect();
-    tracked.record_sync(snapshot, readiness, activity.event_times);
+    tracked
+        .record_sync(snapshot, readiness, activity.event_times)
+        .expect("snapshot and tracking both match the session account");
     session.truncated = fetched.truncated;
     if let Err(error) = ports.snapshot_store.save(tracked).await {
         eprintln!("save tracked pull requests: {error}");
