@@ -1,4 +1,5 @@
 use crate::{display::Row, error::ValueError};
+use std::collections::BTreeSet;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PatternKind {
@@ -89,6 +90,10 @@ impl Group {
     pub fn new(key: GroupKey, rows: Vec<Row>, collapsed: bool) -> Result<Self, ValueError> {
         if rows.len() < 2 {
             return Err(ValueError::GroupTooSmall);
+        }
+        let references: BTreeSet<_> = rows.iter().map(Row::pull_request).collect();
+        if references.len() != rows.len() {
+            return Err(ValueError::DuplicatePullRequest);
         }
         Ok(Self {
             key,
