@@ -23,6 +23,11 @@ grn-infrastructure = { path = "crates/infrastructure" }
 tauri = "2.13.1"
 tauri-plugin-positioner = "2.4.0"
 tauri-build = "2.8.1"
+sys-locale = "0.3.2"
+tauri-plugin-autostart = "2.7.0"
+tauri-plugin-global-shortcut = "2.4.1"
+tauri-plugin-opener = "2.7.3"
+tracing = "0.1.45"
 
 [package]
 name = "git-review-notifier"
@@ -41,6 +46,7 @@ grn-domain.workspace = true
 grn-application.workspace = true
 grn-infrastructure.workspace = true
 tauri = { workspace = true, features = ["tray-icon"] }
+tauri-plugin-opener.workspace = true
 tauri-plugin-positioner = { workspace = true, features = ["tray-icon"] }
 async-trait.workspace = true
 serde.workspace = true

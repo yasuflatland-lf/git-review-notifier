@@ -12,6 +12,7 @@ use grn_infrastructure::messages::Messages;
 use shell::ShellActions;
 use std::sync::Arc;
 use tauri::Manager;
+use tauri_plugin_opener as _;
 
 struct Stub(tauri::AppHandle);
 
