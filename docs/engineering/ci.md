@@ -3,7 +3,7 @@ type: Engineering Standard
 title: CI
 description: The checks, the builds for three operating systems, and the release run in GitHub Actions.
 tags: [engineering, ci, github-actions, build, release]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T13:00:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:09:23Z" }
 sources:
   - id: issue-3
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/3
@@ -33,10 +33,10 @@ The check workflow runs separate Linux jobs for TypeScript, Rust, and specificat
 | Job | Steps |
 |---|---|
 | TypeScript | Install dependencies, Biome check, type check, Vitest with coverage, upload to Codecov with the flag `frontend` |
-| Rust | Install the Linux libraries, rustfmt check, clippy, cargo test with coverage, upload to Codecov with the flag `rust`. The job fails if the TypeScript types in `src/ipc/generated/` differ from what `cargo test` writes. |
+| Rust | Install the Linux libraries, run rustfmt and Clippy, clear `src/ipc/generated/`, run tests with coverage, then run doctests. Fail if the regenerated TypeScript types differ from the committed files. Upload coverage to Codecov with the flag `rust`. |
 | Specification | Validate the OKF bundle with the [validator](spec-management.md#validation) downloaded at runtime from a pinned OKF commit and check the `AGENTS.md` line limit.[^issue-3] |
 
-The upload steps run only when the repository secret `CODECOV_TOKEN` is available.[^issue-3]
+The upload steps run when the repository secret `CODECOV_TOKEN` is available.[^issue-3] They also run on pull requests from forks, which receive no repository secrets and upload without the token (designer's call).
 
 # Build
 
