@@ -95,7 +95,7 @@ pub(crate) mod fixtures;
 #[cfg(test)]
 mod sessions;
 #[cfg(test)]
-pub(crate) use sessions::{signed_in, with_requests};
+pub(crate) use sessions::{READY, request, signed_in, with_requests, with_review_requests};
 
 #[cfg(test)]
 mod tests;

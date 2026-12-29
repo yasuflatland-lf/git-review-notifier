@@ -6,10 +6,11 @@ use grn_domain::{error::ValueError, identity::Host, open_target::OpenTarget};
 pub struct OpenError(#[from] ValueError);
 
 pub async fn open_target(ports: &Ports, session: &Session, url: &str) -> Result<(), OpenError> {
-    let target = match &session.account {
-        Some(account) => OpenTarget::new(url, account.host())?,
-        None => OpenTarget::new(url, &Host::new("github.com")?)?,
+    let host = match &session.account {
+        Some(account) => account.host().clone(),
+        None => Host::new("github.com")?,
     };
+    let target = OpenTarget::new(url, &host)?;
     ports.browser.open(&target).await;
     Ok(())
 }

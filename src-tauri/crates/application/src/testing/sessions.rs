@@ -21,52 +21,49 @@ pub(crate) fn signed_in() -> Session {
     }
 }
 
-pub(crate) fn with_requests(
+pub(crate) const READY: MergeReadiness = MergeReadiness::Ready {
+    non_required_check_failed: false,
+};
+
+pub(crate) fn request(
+    repository: RepositoryName,
+    number: u32,
     author: &str,
+    title: &str,
+) -> PullRequestSnapshot {
+    let host = Host::new("github.com").unwrap();
+    let url = format!(
+        "https://github.com/{}/{}/pull/{number}",
+        repository.owner(),
+        repository.name()
+    );
+    PullRequestSnapshot::new(
+        PullRequestRef::new(host.clone(), repository, number).unwrap(),
+        title.into(),
+        OpenTarget::new(&url, &host).unwrap(),
+        Actor::new(Login::new(author).unwrap(), ActorKind::Human, String::new()),
+        false,
+        Timestamp::new(10),
+        MergeInputs::new(
+            ConflictState::Mergeable,
+            MergeState::Clean,
+            None,
+            CheckRollup::Passing,
+        ),
+    )
+}
+
+pub(crate) fn with_requests(
+    requests: Vec<PullRequestSnapshot>,
+    readiness: MergeReadiness,
     event: bool,
-    titles: &[(RepositoryName, &str)],
 ) -> Session {
     let mut session = signed_in();
     let account = session.account.clone().unwrap();
     let now = Timestamp::new(10);
-    let mut requests = Vec::new();
-    let mut readiness = std::collections::BTreeMap::new();
-    let mut events = std::collections::BTreeMap::new();
-    for (i, (repository, title)) in titles.iter().enumerate() {
-        let number = u32::try_from(i + 1).unwrap();
-        let reference =
-            PullRequestRef::new(account.host().clone(), repository.clone(), number).unwrap();
-        let url = format!(
-            "https://github.com/{}/{}/pull/{number}",
-            repository.owner(),
-            repository.name()
-        );
-        let request = PullRequestSnapshot::new(
-            reference.clone(),
-            (*title).into(),
-            OpenTarget::new(&url, account.host()).unwrap(),
-            Actor::new(Login::new(author).unwrap(), ActorKind::Human, String::new()),
-            false,
-            now,
-            MergeInputs::new(
-                ConflictState::Mergeable,
-                MergeState::Clean,
-                None,
-                CheckRollup::Passing,
-            ),
-        )
-        .with_reviews(vec![ReviewRequestTarget::Me], vec![]);
-        requests.push(request);
-        readiness.insert(
-            reference.clone(),
-            MergeReadiness::Ready {
-                non_required_check_failed: false,
-            },
-        );
-        if event {
-            events.insert(reference, now);
-        }
-    }
+    let references = requests.iter().map(|pr| pr.reference().clone());
+    let readiness = references.clone().map(|r| (r, readiness.clone())).collect();
+    let events = references.filter(|_| event).map(|r| (r, now)).collect();
     let mut tracked = TrackedPullRequests::new(account.clone());
     tracked
         .record_sync(
@@ -77,4 +74,21 @@ pub(crate) fn with_requests(
         .unwrap();
     session.tracked = Some(tracked);
     session
+}
+
+pub(crate) fn with_review_requests(
+    author: &str,
+    event: bool,
+    titles: &[(RepositoryName, &str)],
+) -> Session {
+    let requests = titles
+        .iter()
+        .enumerate()
+        .map(|(i, (repository, title))| {
+            let number = u32::try_from(i + 1).unwrap();
+            request(repository.clone(), number, author, title)
+                .with_reviews(vec![ReviewRequestTarget::Me], vec![])
+        })
+        .collect();
+    with_requests(requests, READY, event)
 }

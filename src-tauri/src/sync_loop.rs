@@ -11,22 +11,25 @@ use tokio::{sync::mpsc, time};
 pub fn has_route() -> bool {
     [("0.0.0.0:0", "192.0.2.1:9"), ("[::]:0", "[2001:db8::1]:9")]
         .into_iter()
-        .any(|(bind, peer)| {
-            let local = UdpSocket::bind(bind).and_then(|socket| {
-                socket.connect(peer)?;
-                socket.local_addr()
-            });
-            local.is_ok_and(|addr| {
-                let ip = addr.ip();
-                !ip.is_loopback()
-                    && !ip.is_unspecified()
-                    && match ip {
-                        IpAddr::V4(ip) => !ip.is_link_local(),
-                        IpAddr::V6(ip) => !ip.is_unicast_link_local(),
-                    }
-            })
-        })
+        .any(|(bind, peer)| local_ip(bind, peer).is_ok_and(is_routable))
 }
+
+fn local_ip(bind: &str, peer: &str) -> std::io::Result<IpAddr> {
+    let socket = UdpSocket::bind(bind)?;
+    socket.connect(peer)?;
+    Ok(socket.local_addr()?.ip())
+}
+
+fn is_routable(ip: IpAddr) -> bool {
+    !ip.is_loopback()
+        && !ip.is_unspecified()
+        && match ip {
+            IpAddr::V4(ip) => !ip.is_link_local(),
+            IpAddr::V6(ip) => !ip.is_unicast_link_local(),
+        }
+}
+
+const WAKE_GAP_MS: i64 = 10_000;
 
 #[derive(Clone, Copy)]
 struct Tick {
@@ -37,7 +40,7 @@ struct Tick {
 impl Tick {
     fn trigger(self, previous: Option<Self>, next: NextRun) -> Option<Trigger> {
         if let Some(last) = previous {
-            if self.now.millis().saturating_sub(last.now.millis()) > 10_000 {
+            if self.now.millis().abs_diff(last.now.millis()) > WAKE_GAP_MS as u64 {
                 return Some(Trigger::Wake);
             }
             if self.online && !last.online {
@@ -93,8 +96,25 @@ fn tick_decisions() {
         (Some(tick(0, true)), tick(1000, false), idle, None),
         (Some(tick(0, true)), tick(10000, true), idle, None),
         (Some(tick(0, true)), tick(10001, true), idle, Some(Wake)),
+        (Some(tick(10001, false)), tick(0, false), due, Some(Wake)),
         (Some(tick(1000, false)), tick(0, false), due, None),
     ] {
         assert_eq!(current.trigger(previous, next), expected);
+    }
+}
+
+#[test]
+fn routable_addresses() {
+    for (address, expected) in [
+        ("127.0.0.1", false),
+        ("::1", false),
+        ("0.0.0.0", false),
+        ("::", false),
+        ("169.254.1.1", false),
+        ("fe80::1", false),
+        ("192.168.1.2", true),
+        ("2001:db8::1", true),
+    ] {
+        assert_eq!(is_routable(address.parse().unwrap()), expected, "{address}");
     }
 }

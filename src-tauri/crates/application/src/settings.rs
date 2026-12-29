@@ -68,7 +68,10 @@ pub async fn set_shortcut(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{Doubles, ScreenEventsCall, SettingsStoreCall, signed_in};
+    use crate::{
+        errors::StoreError,
+        testing::{Doubles, ScreenEventsCall, SettingsStoreCall, signed_in},
+    };
     use grn_domain::{
         language::ShippedLocales,
         settings::{AccessScope, Modifier},
@@ -104,7 +107,19 @@ mod tests {
         assert_eq!(session, before);
         session.settings.as_mut().unwrap().record_bot(login.clone());
         set_bot_trusted(&ports, &mut session, login.clone(), true).await;
-        assert!(session.settings.unwrap().known_bots().bots()[&login]);
+        assert!(session.settings.as_ref().unwrap().known_bots().bots()[&login]);
+
+        set_bot_trusted(&ports, &mut session, login.clone(), false).await;
+        let settings = session.settings.unwrap();
+        assert!(!settings.known_bots().bots()[&login]);
+        assert_eq!(
+            doubles.settings_store.calls.get().last(),
+            Some(&SettingsStoreCall::Save(Box::new(settings.clone())))
+        );
+        assert!(matches!(
+            doubles.screen_events.calls.get().last(),
+            Some(ScreenEventsCall::SettingsChanged(state)) if state.settings == settings
+        ));
     }
 
     #[tokio::test]
@@ -171,7 +186,7 @@ mod tests {
         doubles
             .settings_store
             .save
-            .push(Err(crate::errors::StoreError::Failed("full".into())));
+            .push(Err(StoreError::Failed("full".into())));
         let mut session = signed_in();
         set_launch_at_login(&doubles.ports(), &mut session, false)
             .await

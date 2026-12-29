@@ -3,7 +3,7 @@ type: Reference
 title: Platform constraints
 description: What Tauri and each OS can and cannot do, as confirmed in official documentation.
 tags: [architecture, tauri, platform, linux, windows, macos]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T13:00:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T16:00:32Z" }
 sources:
   - id: tauri-tray
     resource: https://v2.tauri.app/learn/system-tray/
@@ -21,8 +21,11 @@ sources:
     resource: https://docs.rs/crate/notify-rust/4.19.1/source/src/
     title: notify-rust 4.19.1 source code
   - id: notification-test
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/21
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/pull/60
     title: Notification test on macOS 27.2.1 while implementing issue 21
+  - id: wry-wkwebview
+    resource: https://github.com/tauri-apps/wry/blob/wry-v0.58.2/src/wkwebview/mod.rs
+    title: wry 0.58.2, WKWebView source
   - id: tauri-positioner
     resource: https://v2.tauri.app/plugin/positioner/
     title: Tauri v2, Positioner plugin
@@ -38,6 +41,9 @@ sources:
   - id: sys-locale
     resource: https://docs.rs/sys-locale/0.3.2/sys_locale/
     title: sys-locale crate
+  - id: sys-locale-unix
+    resource: https://docs.rs/sys-locale/0.3.2/src/sys_locale/unix.rs.html
+    title: sys-locale crate, Unix source
   - id: tauri-github-pipeline
     resource: https://v2.tauri.app/distribute/pipelines/github/
     title: Tauri v2, GitHub pipeline
@@ -59,9 +65,11 @@ This table is the basis for the per-OS forms in [Tray icon](../ui/tray-icon.md).
 
 A Linux build needs tray libraries. Tauri's sample workflow installs `libwebkit2gtk-4.1-dev`, `libappindicator3-dev`, `librsvg2-dev`, `patchelf`, and `xdg-utils`.[^tauri-github-pipeline]
 
-# Panel position
+# Panel window
 
-Tauri's positioner plugin can place a window relative to the tray icon. To use this, enable the plugin's `tray-icon` feature and forward tray icon events to the plugin.[^tauri-positioner] Linux provides neither the events nor the position, so the panel uses a screen-relative position there, such as the top right.
+Windows uses Tauri's positioner plugin to place the panel above the tray icon.[^tauri-positioner] On macOS, the app converts the icon and display bounds to points to position the panel below the icon. On Linux, the panel opens at the top right of the work area because the tray provides no icon position.[^tauri-tray-api]
+
+The panel window is transparent so the panel can have rounded corners. On macOS, the webview library wry enables transparency through a private webview API, the `drawsBackground` key.[^wry-wkwebview] As a result, the app cannot be distributed through the Mac App Store (designer's call). The panel fills the window with a solid surface while it waits for the first state. Once the content arrives, the panel follows the [visual style](../ui/visual-style.md) for blur and the solid fallback.
 
 # Notifications
 
@@ -87,7 +95,7 @@ Only macOS 27.2.1 was tested. Notification Center accepted notifications with al
 | Item | notify-rust 4.19.1 source only[^notify-rust-source] |
 |---|---|
 | Click | The library reports toast activation while it waits. It stops waiting when the toast is dismissed or times out. |
-| Image | Each toast contains its own image. |
+| Image | The library places the image below the toast text, not in the app icon position. The placement comes from its toast backend, the `tauri-winrt-notification` 0.8.1 source. |
 | Identity | An installed app passes its app identifier. A development build uses the library's default identity. |
 
 ## Linux (XDG)
@@ -95,7 +103,8 @@ Only macOS 27.2.1 was tested. Notification Center accepted notifications with al
 | Item | notify-rust 4.19.1 source only[^notify-rust-source] |
 |---|---|
 | Click | The library reports a click on the notification body only if the notification has a `default` action. |
-| Image | The library passes each notification's image as the `image-path` hint. The notification server decides whether to show it. |
+| Image | The library passes the notification image in the `image-path` hint. The app also sets the app icon to the executable name as a fallback for servers that ignore `image-path`. |
+| Body | The library sends the body to the server unchanged. When the server reports the `body-markup` capability, the app escapes `&`, `<` and `>` in the body. |
 
 # Other capabilities
 
@@ -104,7 +113,7 @@ Only macOS 27.2.1 was tested. Notification Center accepted notifications with al
 | Global shortcut | The platform table lists macOS, Windows, and Linux. Wayland is not stated.[^tauri-global-shortcut] |
 | Launch at login | The platform table lists macOS, Windows, and Linux. The mechanism is not stated.[^tauri-autostart] |
 | Opening a URL in the default browser | A plugin exists for it, and a permission can limit which URLs it opens.[^tauri-opener] |
-| OS language preferences | The app uses the `sys-locale` crate to read preferred languages in order on macOS, Windows, and Linux. On Linux, the crate checks the `LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, and `LANG` environment variables in that order.[^sys-locale] |
+| OS language preferences | The app uses the `sys-locale` crate to read preferred languages in order on macOS, Windows, and Linux.[^sys-locale] On Linux, the crate checks the `LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, and `LANG` environment variables in that order.[^sys-locale-unix] |
 
 The permission for opening URLs is limited to https URLs on the account's host.
 
@@ -114,9 +123,11 @@ The permission for opening URLs is limited to https URLs on the account's host.
 [^notify-rust]: notify-rust crate
 [^notify-rust-source]: notify-rust 4.19.1 source code
 [^notification-test]: Notification test on macOS 27.2.1 while implementing issue 21
+[^wry-wkwebview]: wry 0.58.2, WKWebView source
 [^tauri-positioner]: Tauri v2, Positioner plugin
 [^tauri-global-shortcut]: Tauri v2, Global Shortcut plugin
 [^tauri-autostart]: Tauri v2, Autostart plugin
 [^tauri-opener]: Tauri v2, Opener plugin
 [^sys-locale]: sys-locale crate
+[^sys-locale-unix]: sys-locale crate, Unix source
 [^tauri-github-pipeline]: Tauri v2, GitHub pipeline

@@ -3,7 +3,7 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:01:36Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:40:16Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -84,7 +84,7 @@ A module has one job. These rules keep it that way.
 | Procedure | Trigger | What it does |
 |---|---|---|
 | Sync | The interval, a wake, "Refresh" | Fetches, derives events, sends notifications, updates the count and the display, saves the snapshot |
-| Build the display | The panel opens, a sync finishes, settings change, the search query changes | Classifies pull requests and checks each latest event time against the last time the panel closed. Passes the classified pull requests, new-activity flags and query to Group and order for filtering, then sends the display tree to the screen. |
+| Build the display | The panel opens, a sync finishes, settings change, the search query changes | Classifies pull requests and checks which ones had activity detected by a sync since the panel last closed. Passes the results and query to Group and order, which forms groups before filtering and sorts the matching rows, groups and sections. Sends the display tree to the screen. |
 | Switch the view | The view switch or Tab | Saves the view and redraws |
 | Collapse or expand | A section or group heading, or Left and Right while the search field is closed | Saves the collapse state and redraws |
 | Record that the panel was seen | The panel closes | Updates the reference time for new activity |

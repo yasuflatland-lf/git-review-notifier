@@ -4,7 +4,7 @@ use grn_application::{
     session::{LoginState, Session, SyncOutcome},
     settings, sync,
     sync_schedule::{Decision, NextRun, SyncSchedule, Trigger},
-    view_state::{PanelState, SettingsState},
+    view_state::{PanelAccess, PanelState, SettingsState},
 };
 use grn_domain::{language::Locale, settings::Settings};
 use std::sync::{Arc, Mutex};
@@ -117,6 +117,9 @@ impl AppState {
             return;
         }
         let outcome = sync::sync(&self.ports, &mut session).await;
+        if let SyncOutcome::Failed(failure) = &outcome {
+            tracing::warn!(?failure, "Sync failed");
+        }
         {
             let mut schedule = self.schedule.lock().unwrap();
             schedule.next = schedule.sync.on_finished(&outcome, self.ports.clock.now());
@@ -134,7 +137,15 @@ impl AppState {
         }
     }
 
-    pub async fn apply_settings(&self, settings: &Settings) {
+    pub async fn startup(&self, saved: bool) {
+        let session = self.session.lock().await;
+        if saved && let Some(settings) = &session.settings {
+            self.apply_settings(settings).await;
+        }
+        build_display::publish(&self.ports, &session).await;
+    }
+
+    async fn apply_settings(&self, settings: &Settings) {
         if let Err(error) = self
             .ports
             .login_item
@@ -158,7 +169,6 @@ impl AppState {
         if let Some(settings) = &session.settings {
             self.apply_settings(settings).await;
         }
-        build_display::publish(&self.ports, session).await;
         self.publish_settings(session).await;
         self.trigger(Trigger::Refresh);
     }
@@ -170,12 +180,29 @@ impl AppState {
         self.reset_schedule();
     }
 
-    pub async fn panel_closed(&self) {
-        let mut session = self.session.lock().await;
-        if matches!(session.login, LoginState::Done | LoginState::Failed(_)) {
-            login::cancel_login(&self.ports, &mut session).await;
+    // Capture what the viewer saw before a running sync can finish.
+    pub fn panel_closed(self: &Arc<Self>) -> impl Future<Output = ()> + use<> {
+        let closed_at = self.ports.clock.now();
+        let mut last = self.screens.last.lock().unwrap();
+        let dismiss = matches!(
+            last.access,
+            PanelAccess::Login(LoginState::Done | LoginState::Failed(_))
+        );
+        let update = (dismiss && last.account.is_some()).then(|| {
+            last.access = PanelAccess::LoggedIn;
+            last.clone()
+        });
+        let state = self.clone();
+        async move {
+            if let Some(panel) = update {
+                state.screens.events.panel_changed(&panel).await;
+            }
+            let mut session = state.session.lock().await;
+            if dismiss && matches!(session.login, LoginState::Done | LoginState::Failed(_)) {
+                login::cancel_login(&state.ports, &mut session).await;
+            }
+            panel_seen::record_panel_seen(&state.ports, &mut session, closed_at).await;
         }
-        panel_seen::record_panel_seen(&self.ports, &mut session).await;
     }
 }
 

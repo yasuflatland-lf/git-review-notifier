@@ -74,6 +74,21 @@ function type(text: string) {
   fireEvent.change(input(), { target: { value: text } });
 }
 
+test("Panel fills the window with a solid rounded placeholder until state arrives", async () => {
+  const client = new MockClient(now);
+  vi.spyOn(client, "panelState").mockReturnValue(new Promise(() => {}));
+  mount(client);
+  const panel = screen.getByTestId("panel");
+  expect(panel.hasChildNodes()).toBe(false);
+  expect(Array.from(panel.classList)).toEqual(
+    expect.arrayContaining(["h-screen", "overflow-hidden", "rounded-13", "bg-panel-solid-bg"]),
+  );
+  await act(async () => client.pushPanelState(fixtures.panel));
+  expect(panel.classList.contains("h-screen")).toBe(false);
+  expect(panel.classList.contains("panel-surface")).toBe(true);
+  button(title);
+});
+
 test("the first push wins over a late snapshot and unmount unsubscribes", async () => {
   const client = new MockClient(now);
   const unsubscribe = vi.fn();

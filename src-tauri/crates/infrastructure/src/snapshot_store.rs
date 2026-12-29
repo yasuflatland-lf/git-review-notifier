@@ -10,7 +10,7 @@ use grn_domain::{
     },
     open_target::OpenTarget,
     pull_request::{
-        CheckRollup, Comment, CommentId, ConflictState, MergeInputs, MergeState,
+        CheckRollup, Comment, CommentId, ConflictState, DiscussionCounts, MergeInputs, MergeState,
         PullRequestSnapshot, ReviewDecision, ReviewId, ReviewOpinion, ReviewVerdict, Snapshot,
     },
     time::Timestamp,
@@ -211,6 +211,7 @@ impl From<&Actor> for StoredActor {
         }
     }
 }
+
 impl StoredActor {
     fn restore(self) -> Result<Actor, ValueError> {
         Ok(Actor::new(
@@ -241,6 +242,7 @@ impl From<&ReviewOpinion> for Opinion {
         }
     }
 }
+
 impl Opinion {
     fn restore(self, host: &Host) -> Result<ReviewOpinion, ValueError> {
         Ok(ReviewOpinion::new(
@@ -290,6 +292,12 @@ fn comments(items: Vec<StoredComment>, host: &Host) -> Result<Vec<Comment>, Valu
 }
 
 #[derive(Serialize, Deserialize)]
+struct StoredDiscussionCounts {
+    comments: u32,
+    unresolved_threads: u32,
+}
+
+#[derive(Serialize, Deserialize)]
 struct Request {
     reference: Reference,
     title: String,
@@ -303,6 +311,8 @@ struct Request {
     check_rollup: Rollup,
     review_requests: Vec<ReviewTarget>,
     opinions: Vec<Opinion>,
+    #[serde(default)]
+    discussion_counts: Option<StoredDiscussionCounts>,
     unresolved_thread_comments: Vec<StoredComment>,
     top_level_comments: Vec<StoredComment>,
     latest_viewer_push: Option<i64>,
@@ -331,6 +341,10 @@ impl From<&PullRequestSnapshot> for Request {
             },
             review_requests: p.review_requests().iter().map(Into::into).collect(),
             opinions: p.opinions().iter().map(Into::into).collect(),
+            discussion_counts: p.discussion_counts().map(|counts| StoredDiscussionCounts {
+                comments: counts.comments(),
+                unresolved_threads: counts.unresolved_threads(),
+            }),
             unresolved_thread_comments: p
                 .unresolved_thread_comments()
                 .iter()
@@ -385,7 +399,7 @@ impl Request {
             .collect::<Result<_, _>>()?;
         let threads = comments(self.unresolved_thread_comments, host)?;
         let top_level = comments(self.top_level_comments, host)?;
-        Ok(PullRequestSnapshot::new(
+        let request = PullRequestSnapshot::new(
             reference,
             self.title,
             target,
@@ -403,7 +417,14 @@ impl Request {
         .with_seen_ids(
             seen_ids(self.seen_comments, CommentId::new)?,
             seen_ids(self.seen_reviews, ReviewId::new)?,
-        ))
+        );
+        Ok(match self.discussion_counts {
+            Some(counts) => request.with_discussion_counts(DiscussionCounts::new(
+                counts.comments,
+                counts.unresolved_threads,
+            )),
+            None => request,
+        })
     }
 }
 

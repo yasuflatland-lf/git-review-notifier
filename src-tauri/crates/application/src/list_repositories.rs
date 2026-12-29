@@ -2,6 +2,7 @@ use crate::session::Session;
 use grn_domain::{
     identity::RepositoryName,
     search::{self, SearchQuery},
+    tracking::TrackedPullRequests,
 };
 use std::{collections::BTreeMap, ops::Range};
 
@@ -23,7 +24,7 @@ pub fn repositories(session: &Session, query: &str) -> Vec<RepositoryEntry> {
     if let Some(snapshot) = session
         .tracked
         .as_ref()
-        .and_then(|tracked| tracked.snapshot())
+        .and_then(TrackedPullRequests::snapshot)
     {
         for reference in snapshot.pull_requests().keys() {
             counts.entry(reference.repository()).or_insert((0, false)).0 += 1;
@@ -56,7 +57,7 @@ pub fn repositories(session: &Session, query: &str) -> Vec<RepositoryEntry> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::with_requests;
+    use crate::testing::with_review_requests;
 
     fn repo(owner: &str, name: &str) -> RepositoryName {
         RepositoryName::new(owner.into(), name.into()).unwrap()
@@ -68,7 +69,7 @@ mod tests {
         let api = repo("acme", "api");
         let web = repo("Acme", "Web");
         let idle = repo("Beta", "docs");
-        let mut session = with_requests(
+        let mut session = with_review_requests(
             "kai",
             false,
             &[
@@ -112,7 +113,7 @@ mod tests {
     fn case_ties_follow_repository_order_even_without_settings() {
         let upper = repo("Acme", "api");
         let lower = repo("acme", "API");
-        let mut session = with_requests(
+        let mut session = with_review_requests(
             "kai",
             false,
             &[(lower.clone(), "First"), (upper.clone(), "Second")],

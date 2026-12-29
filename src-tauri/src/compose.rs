@@ -64,6 +64,11 @@ pub async fn restore(ports: &Ports, shipped_locales: ShippedLocales) -> (Session
     let saved = settings.is_some();
     session.settings = Some(settings.unwrap_or_else(|| Settings::default_for(account.clone())));
     session.tracked = loaded("snapshot", ports.snapshot_store.load(&account).await);
+    session.sync.last_success = session
+        .tracked
+        .as_ref()
+        .and_then(|tracked| tracked.snapshot())
+        .map(|snapshot| snapshot.fetched_at());
     if let Some(credentials) = loaded("credentials", ports.credential_store.load(&account).await) {
         session.scope = credentials.scope;
     }
@@ -119,13 +124,7 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     tray::install(app, &messages, &locale)?;
     shell_actions::listen(app.clone(), state.clone(), clicked, pressed);
     async_runtime::spawn(async move {
-        {
-            let session = state.session.lock().await;
-            if saved && let Some(settings) = &session.settings {
-                state.apply_settings(settings).await;
-            }
-            build_display::publish(&state.ports, &session).await;
-        }
+        state.startup(saved).await;
         sync_loop::run(state, runs, sync_loop::has_route).await;
     });
     Ok(())

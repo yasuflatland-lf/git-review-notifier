@@ -30,11 +30,14 @@ grn-infrastructure = { path = "crates/infrastructure" }
 tauri = "2.13.1"
 tauri-plugin-positioner = "2.4.0"
 tauri-build = "2.8.1"
+global-hotkey = "0.8.0"
 sys-locale = "0.3.2"
 tauri-plugin-autostart = "2.7.0"
 tauri-plugin-global-shortcut = "2.4.1"
 tauri-plugin-opener = "2.7.3"
 tracing = "0.1.45"
+objc2 = "0.6.5"
+objc2-app-kit = { version = "0.3.2", default-features = false }
 
 [package]
 name = "git-review-notifier"
@@ -53,6 +56,7 @@ grn-domain.workspace = true
 grn-application.workspace = true
 grn-infrastructure.workspace = true
 tauri = { workspace = true, features = ["tray-icon"] }
+# The Tauri build reads plugin permissions from direct dependencies only.
 tauri-plugin-autostart.workspace = true
 tauri-plugin-global-shortcut.workspace = true
 tauri-plugin-opener.workspace = true
@@ -64,6 +68,12 @@ tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 tracing.workspace = true
 tracing-subscriber.workspace = true
 ts-rs.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2.workspace = true
+objc2-app-kit = { workspace = true, features = [
+    "NSButton", "NSControl", "NSResponder", "NSStatusBarButton", "NSStatusItem", "NSView", "NSWindow",
+] }
 
 [dev-dependencies]
 grn-application = { workspace = true, features = ["test-support"] }

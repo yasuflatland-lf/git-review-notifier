@@ -15,8 +15,7 @@ impl ShellActions for Actions {
         self.state.trigger(Trigger::PanelOpened);
     }
     fn panel_closed(&self) {
-        let state = self.state.clone();
-        async_runtime::spawn(async move { state.panel_closed().await });
+        async_runtime::spawn(self.state.panel_closed());
     }
     fn refresh(&self) {
         self.state.trigger(Trigger::Refresh);
@@ -29,7 +28,7 @@ impl ShellActions for Actions {
 pub fn listen(
     app: AppHandle,
     state: Arc<AppState>,
-    mut clicks: Receiver<NotificationTarget>,
+    clicks: Receiver<NotificationTarget>,
     mut presses: Receiver<()>,
 ) {
     let shortcut_app = app.clone();
@@ -40,23 +39,32 @@ pub fn listen(
             }
         }
     });
-    async_runtime::spawn(async move {
-        while let Some(target) = clicks.recv().await {
-            match target {
-                NotificationTarget::Panel => {
-                    if let Err(error) = windows::show_panel(&app) {
-                        tracing::warn!(%error, "Could not show panel");
-                    }
-                }
-                NotificationTarget::Open(target) => {
+    async_runtime::spawn(handle_clicks(state, clicks, move || {
+        if let Err(error) = windows::show_panel(&app) {
+            tracing::warn!(%error, "Could not show panel");
+        }
+    }));
+}
+
+pub(crate) async fn handle_clicks(
+    state: Arc<AppState>,
+    mut clicks: Receiver<NotificationTarget>,
+    mut show_panel: impl FnMut(),
+) {
+    while let Some(target) = clicks.recv().await {
+        match target {
+            NotificationTarget::Panel => show_panel(),
+            NotificationTarget::Open(target) => {
+                let state = state.clone();
+                tokio::spawn(async move {
                     let session = state.session.lock().await;
                     if let Err(error) =
                         open_target::open_target(&state.ports, &session, target.as_str()).await
                     {
                         tracing::warn!(%error, "Could not open notification target");
                     }
-                }
+                });
             }
         }
-    });
+    }
 }

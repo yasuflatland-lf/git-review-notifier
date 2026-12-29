@@ -28,7 +28,7 @@ Start with empty cells for each run. Enter the outcome and OS version in each ce
 | Check | macOS | Windows | Linux |
 |---|---|---|---|
 | The tray icon shows the count, the dot, and `!` | | | |
-| A left click opens the panel at the right place, and it hides on blur | | | |
+| The panel opens in the right place and hides on blur | | | |
 | A notification appears for each kind, with its icon | | | |
 | A click on a notification opens its target | | | |
 | Typing with an input method opens the search field | | | |
@@ -48,7 +48,7 @@ Close the panel and have someone request your review directly on a new pull requ
 
 ## 2. Panel position and focus
 
-Left-click the [tray icon](../ui/tray-icon.md#form-on-each-os). Look directly below it on macOS and directly above it on Windows. On Linux, record what the left click does, then right-click and choose "Open". Look at the top right of the screen. Click another window and check that the [panel](../ui/panel.md#what-a-click-does) hides.
+On macOS and Windows, left-click the [tray icon](../ui/tray-icon.md#form-on-each-os). Look directly below it on macOS and directly above it on Windows. On Linux, check that a left click does not toggle the panel. Right-click and choose "Open". Look at the top right of the work area. Click another window and check that the [panel](../ui/panel.md#what-a-click-does) hides.
 
 ## 3. Notification kinds and icons
 
@@ -107,7 +107,7 @@ Record OS limitations in [Platform constraints](../architecture/platform-constra
 | Check | Owning document | Open question row |
 |---|---|---|
 | 1. Tray states | [Tray icon](../ui/tray-icon.md#states) | None |
-| 2. Panel position and focus | [Tray icon](../ui/tray-icon.md#form-on-each-os) | Detecting a left click on the tray icon on Linux |
+| 2. Panel position and focus | [Tray icon](../ui/tray-icon.md#form-on-each-os) | None |
 | 3. Notification kinds and icons | [Notifications](../ui/notifications.md#icon) | A notification icon that differs by kind (green for approved and mergeable, the reply arrow for a reply), per OS |
 | 4. Notification targets | [Notifications](../ui/notifications.md#what-a-click-opens) | Detecting a click on a notification, per OS |
 | 5. Input method | [Panel](../ui/panel.md#search) | Opening the search field by typing with an input method |

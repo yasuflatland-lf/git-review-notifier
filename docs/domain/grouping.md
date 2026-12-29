@@ -3,7 +3,7 @@ type: Domain Rule
 title: Grouping
 description: Rules that group pull requests by a title pattern and order them by sequence number.
 tags: [domain, grouping, pattern]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T12:16:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T16:04:55Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -45,7 +45,7 @@ As the second row shows, a group key can end up with half of a bracket pair. The
 
 # Templates that are rejected
 
-The app refuses to save a list that holds an enabled pattern with one of the templates below. A switched-off pattern is saved as it is (designer's call). The settings screen gives the reason in one line.
+The app refuses to save a list that holds an enabled pattern with one of the templates below. A switched-off pattern with one of these templates does not stop the list from being saved (designer's call). The settings screen gives the reason in one line.
 
 | Template | Reason |
 |---|---|
@@ -71,7 +71,7 @@ Two or more pull requests with the same group key in one section form a group. A
 
 Inside a group, rows are ordered by sequence number, largest first.[^design-session] Pull requests with no sequence go to the end of the group, most recent activity first.
 
-A group's position in its section comes from the most recent activity among its members. Groups and ungrouped rows are sorted together, most recent first.
+A group's position in its section comes from the most recent activity among its members. During search, only matching rows determine the group's position. Groups and ungrouped rows are sorted together, most recent first. [Panel](../ui/panel.md) defines where team requests go in the "By repository" view.
 
 # Later extension
 
@@ -81,6 +81,6 @@ Regular-expression patterns are not built in the first version.[^design-session]
 
 The settings screen shows what the pattern being typed does to the current snapshot. For a rejected template, the preview returns the reason. Otherwise it returns the groups and the number of pull requests that did not match (designer's call).
 
-The preview lists every key that matched, including keys with a single member (designer's call). Keys appear in the order they first occur in the snapshot. Members keep their input order within each key (designer's call).
+The preview lists every key that matched, including keys with a single member (designer's call). Keys appear in the order they first occur in the snapshot. Within each key, the preview orders members by sequence number, largest first. Members without a sequence go last. They keep their input order, as do members with the same position (designer's call, since the preview has no activity time).
 
 [^design-session]: User decisions from the design session

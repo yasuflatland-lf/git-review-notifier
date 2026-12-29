@@ -68,6 +68,7 @@ pub struct Request {
 pub enum Reviewer {
     User { login: String },
     Team,
+    EnterpriseTeam,
     Mannequin,
     Bot,
 }
@@ -128,6 +129,7 @@ pub struct Thread {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Comment {
+    pub state: Option<String>,
     pub id: String,
     pub created_at: String,
     pub body_text: String,

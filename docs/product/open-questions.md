@@ -14,7 +14,6 @@ This document lists what the specification states without confirmation and what 
 |---|---|---|
 | Wake and network return | The clock and route checks in [Sync strategy](../architecture/sync-strategy.md#triggers) have not been tried on macOS, Windows or Linux. | The next scheduled sync or a manual refresh picks up changes. |
 | Detecting a click on a notification, per OS | Tauri's notification plugin does not document click detection on desktop. See [Platform constraints](../architecture/platform-constraints.md). | On that OS a notification only informs. The viewer opens things from the panel. Record this in [Notifications](../ui/notifications.md). |
-| Detecting a left click on the tray icon on Linux | The documentation says it works only with the `linux-ksni` feature. | On Linux the viewer opens the panel from the right-click menu. |
 | Opening the search field by typing with an input method | Composition has to start while the field is still closed. How each OS webview handles that is untested. | The viewer opens the field with the search button or the shortcut before typing. |
 | A notification icon that differs by kind (green for approved and mergeable, the reply arrow for a reply), per OS | It is not confirmed that each OS lets one notification carry its own icon. | On that OS the notification keeps the app icon, and its text alone says the pull request can merge. |
 | Global shortcuts under Wayland | The documentation says nothing about Wayland. | Where the shortcut does not work, the settings screen says so under the shortcut field. |
@@ -24,7 +23,7 @@ This document lists what the specification states without confirmation and what 
 | Item | Current state |
 |---|---|
 | OAuth endpoints on GitHub Enterprise | Unconfirmed. Out of scope for the first version; confirm when support is added. |
-| Whether a team's name can be read with the `repo` scope alone | Unconfirmed. The first version does not read team data. The first version does not read team data, so nothing depends on the answer. |
+| Whether a team's name can be read with the `repo` scope alone | Unconfirmed. The first version does not read team data, so nothing depends on the answer. |
 | Renovate option names | Unconfirmed. [Dependency updates](../engineering/dependency-updates.md) states the intent only. |
 
 # Not yet decided
@@ -38,6 +37,7 @@ This document lists what the specification states without confirmation and what 
 | What a click opens when a notification covers several events on one pull request with no unanswered comment | [Notifications](../ui/notifications.md) names the oldest unanswered comment. It gives no fallback for cases such as two approvals. |
 | What the notification says when one sync brings an approval or a reply together with "became mergeable" or "became blocked" on one pull request | [Notifications](../ui/notifications.md) calls for one notification per pull request. No `NotificationContent` case holds both events. |
 | How to handle differences in plural selection between readers | For Lithuanian at 22, Rust's `intl_pluralrules` 7.0.2 selects `other` and TypeScript's `Intl.PluralRules` selects `few`. English and Japanese are unaffected. When [adding a language](../ui/languages.md#adding-a-language), compare the plural categories both readers select for a sample of counts (designer's call). |
+| Whether "Refresh", waking from sleep, and the network returning should start a sync during a rate limit wait | All three currently start a sync at once. The wait delays the timer and prevents opening the panel from starting a sync. See [Sync strategy](../architecture/sync-strategy.md#triggers). |
 | Product name | The repository name `git-review-notifier` stands in. The name becomes the bundle identifier, so decide before the first release. |
 | License of the repository | Not chosen. The repository is public, so choose one before the first release or the first outside contribution. |
 | Source and license of the notification icons | The user supplied `reply.svg` and `check-circle.svg` in `docs/ui/assets/`. Confirm where they come from and their license before the first release. |

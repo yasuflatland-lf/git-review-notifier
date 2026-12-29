@@ -13,8 +13,8 @@ use grn_domain::{
     },
     error::ValueError,
     grouping::{
-        Group, GroupKey, PatternKind, PatternPreview, PatternRule, PatternTemplate, Sequence, Slot,
-        TemplateError,
+        Group, GroupKey, PatternKind, PatternPreview, PatternRule, PatternTemplate, PreviewMember,
+        Sequence, Slot, TemplateError,
     },
     identity::{Account, Actor, ActorKind, PullRequestRef, RepositoryName},
     language::{LanguagePreference, Locale, ShippedLocales},
@@ -244,14 +244,9 @@ impl From<&Sequence> for SequenceDto {
 
 impl From<&MarkedText> for MarkedTextDto {
     fn from(value: &MarkedText) -> Self {
-        let text = value.text();
         Self {
-            text: text.into(),
-            ranges: value
-                .ranges()
-                .iter()
-                .map(|range| utf16(text, range))
-                .collect(),
+            text: value.text().into(),
+            ranges: utf16_ranges(value.text(), value.ranges()),
         }
     }
 }
@@ -319,19 +314,23 @@ impl From<&(Actor, MarkedText)> for ActorDto {
     }
 }
 
+fn shared_repository<'a>(
+    mut references: impl Iterator<Item = &'a PullRequestRef>,
+) -> Option<RepositoryNameDto> {
+    let repository = references.next()?.repository();
+    references
+        .all(|reference| reference.repository() == repository)
+        .then(|| repository.into())
+}
+
 impl From<&Group> for GroupDto {
     fn from(value: &Group) -> Self {
         let key = value.key().name();
-        let repository = value.rows()[0].pull_request().repository();
         Self {
             key: key.into(),
             label: value.key().display().into(),
             count: value.rows().len(),
-            repository: value
-                .rows()
-                .iter()
-                .all(|row| row.pull_request().repository() == repository)
-                .then(|| repository.into()),
+            repository: value.shared_repository().map(Into::into),
             collapsed: value.collapsed(),
             rows: value.rows().iter().map(Into::into).collect(),
         }
@@ -664,15 +663,15 @@ fn utf16(text: &str, range: &std::ops::Range<usize>) -> Utf16RangeDto {
     }
 }
 
+fn utf16_ranges(text: &str, ranges: &[std::ops::Range<usize>]) -> Vec<Utf16RangeDto> {
+    ranges.iter().map(|range| utf16(text, range)).collect()
+}
+
 impl From<RepositoryEntry> for RepositoryEntryDto {
     fn from(value: RepositoryEntry) -> Self {
         let repository = RepositoryNameDto::from(&value.repository);
         let text = format!("{}/{}", repository.owner, repository.name);
-        let ranges = value
-            .matched
-            .iter()
-            .map(|range| utf16(&text, range))
-            .collect();
+        let ranges = utf16_ranges(&text, &value.matched);
         Self {
             repository,
             name: MarkedTextDto { text, ranges },
@@ -683,10 +682,7 @@ impl From<RepositoryEntry> for RepositoryEntryDto {
 }
 
 // Preview includes every matching snapshot entry, even when the panel filters it out.
-fn preview_row(
-    session: &Session,
-    member: grn_domain::grouping::PreviewMember,
-) -> Result<RowDto, CommandErrorDto> {
+fn preview_row(session: &Session, member: PreviewMember) -> Result<RowDto, CommandErrorDto> {
     let tracked = session
         .tracked
         .as_ref()
@@ -740,16 +736,9 @@ impl PatternPreviewDto {
             PatternPreview::Result { groups, unmatched } => {
                 let mut previews = Vec::new();
                 for group in groups {
-                    let repository = group.members.first().and_then(|first| {
-                        let repo = first.pull_request.repository();
-                        group
-                            .members
-                            .iter()
-                            .all(|member| member.pull_request.repository() == repo)
-                            .then(|| repo.into())
-                    });
-                    let count = group.members.len();
-                    let members = group
+                    let repository =
+                        shared_repository(group.members.iter().map(|member| &member.pull_request));
+                    let members: Vec<_> = group
                         .members
                         .into_iter()
                         .map(|m| preview_row(session, m))
@@ -757,7 +746,7 @@ impl PatternPreviewDto {
                     previews.push(PreviewGroupDto {
                         key: group.key.name().into(),
                         label: group.key.display().into(),
-                        count,
+                        count: members.len(),
                         repository,
                         members,
                     });

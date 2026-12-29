@@ -7,7 +7,6 @@ use std::{
     io::{self, BufWriter, ErrorKind, Write as _},
     path::{Path, PathBuf},
 };
-use tempfile::NamedTempFile;
 use tokio::task::spawn_blocking;
 
 const VERSION: u64 = 1;
@@ -84,6 +83,15 @@ fn failed(error: impl std::fmt::Display) -> StoreError {
     StoreError::Failed(error.to_string())
 }
 
+fn temporary_prefix(path: &Path) -> String {
+    let file_name = path
+        .file_name()
+        .unwrap()
+        .to_str()
+        .expect("account file names are ASCII");
+    format!(".{file_name}.")
+}
+
 pub async fn save<T: Serialize + Send + 'static>(
     path: PathBuf,
     account: &Account,
@@ -98,7 +106,9 @@ pub async fn save<T: Serialize + Send + 'static>(
     spawn_blocking(move || -> io::Result<()> {
         let dir = path.parent().expect("account files have a directory");
         fs::create_dir_all(dir)?;
-        let mut temp = NamedTempFile::new_in(dir)?;
+        let mut temp = tempfile::Builder::new()
+            .prefix(&temporary_prefix(&path))
+            .tempfile_in(dir)?;
         {
             let mut writer = BufWriter::new(&mut temp);
             serde_json::to_writer(&mut writer, &file)?;
@@ -113,12 +123,31 @@ pub async fn save<T: Serialize + Send + 'static>(
     .map_err(failed)
 }
 
-pub async fn delete(path: PathBuf) -> Result<(), StoreError> {
-    match spawn_blocking(move || fs::remove_file(path))
-        .await
-        .map_err(failed)?
-    {
-        Err(e) if e.kind() != ErrorKind::NotFound => Err(failed(e)),
-        _ => Ok(()),
+fn remove_if_present(path: &Path) -> io::Result<()> {
+    match fs::remove_file(path) {
+        Err(e) if e.kind() == ErrorKind::NotFound => Ok(()),
+        result => result,
     }
+}
+
+pub async fn delete(path: PathBuf) -> Result<(), StoreError> {
+    spawn_blocking(move || -> io::Result<()> {
+        remove_if_present(&path)?;
+        let dir = path.parent().expect("account files have a directory");
+        let entries = match fs::read_dir(dir) {
+            Err(e) if e.kind() == ErrorKind::NotFound => return Ok(()),
+            result => result?,
+        };
+        let prefix = temporary_prefix(&path);
+        for entry in entries {
+            let entry = entry?;
+            if entry.file_name().to_string_lossy().starts_with(&prefix) {
+                remove_if_present(&entry.path())?;
+            }
+        }
+        Ok(())
+    })
+    .await
+    .map_err(failed)?
+    .map_err(failed)
 }

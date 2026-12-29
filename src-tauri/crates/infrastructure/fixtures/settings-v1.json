@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "host": "github.com",
+  "login": "a",
+  "data": {
+    "patterns": [
+      { "kind": "FillInTemplate", "text": "ABC-{id} {n}", "enabled": true },
+      { "kind": "FillInTemplate", "text": "DEF-{id} {n}/{total}", "enabled": false }
+    ],
+    "muted_repositories": [["github.com", { "owner": "owner", "name": "project" }]],
+    "known_bots": [["build", true], ["lint", false]],
+    "language": "fr",
+    "view": "ByRepository",
+    "collapse_state": [
+      { "section": { "Category": "Respond" }, "group": null },
+      { "section": { "Category": "Review" }, "group": null },
+      { "section": { "Category": "Approved" }, "group": null },
+      { "section": { "Category": "TeamRequest" }, "group": null },
+      { "section": { "Repository": { "owner": "owner", "name": "project" } }, "group": "ABC-123" }
+    ],
+    "launch_at_login": false,
+    "shortcut": { "modifiers": ["Control", "Alt", "Shift", "Meta"], "key": "R" }
+  }
+}

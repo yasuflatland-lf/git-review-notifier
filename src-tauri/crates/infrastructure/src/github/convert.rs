@@ -120,6 +120,38 @@ fn status(value: &str) -> Result<Status> {
     })
 }
 
+fn conflict_state(value: &str) -> Result<ConflictState> {
+    Ok(match value {
+        "MERGEABLE" => ConflictState::Mergeable,
+        "CONFLICTING" => ConflictState::Conflicting,
+        "UNKNOWN" => ConflictState::Unknown,
+        _ => return Err("unknown mergeable value".into()),
+    })
+}
+
+fn merge_state(value: &str) -> Result<MergeState> {
+    Ok(match value {
+        "CLEAN" => MergeState::Clean,
+        "HAS_HOOKS" => MergeState::HasHooks,
+        "UNSTABLE" => MergeState::Unstable,
+        "BLOCKED" => MergeState::Blocked,
+        "BEHIND" => MergeState::Behind,
+        "DIRTY" => MergeState::Dirty,
+        "DRAFT" => MergeState::Draft,
+        "UNKNOWN" => MergeState::Unknown,
+        _ => return Err("unknown merge state".into()),
+    })
+}
+
+fn review_decision(value: &str) -> Result<ReviewDecision> {
+    Ok(match value {
+        "APPROVED" => ReviewDecision::Approved,
+        "CHANGES_REQUESTED" => ReviewDecision::ChangesRequested,
+        "REVIEW_REQUIRED" => ReviewDecision::ReviewRequired,
+        _ => return Err("unknown review decision".into()),
+    })
+}
+
 fn failed_checks(contexts: Vec<Context>, host: &Host, url: &str) -> Result<FailedChecks> {
     let mut failed = Vec::new();
     for context in contexts {
@@ -175,8 +207,10 @@ pub struct Listed {
 
 impl Listed {
     pub fn new(node: Value, account: &Account) -> Result<Self> {
-        let pr: Summary =
-            serde_json::from_value(node).map_err(|_| "malformed pull request fields")?;
+        let pr: Summary = serde_json::from_value(node).map_err(|error| {
+            super::transport::warn_json("Summaries", &error);
+            "malformed pull request fields"
+        })?;
         if pr.kind != "PullRequest" || pr.id.is_empty() {
             return Err("invalid pull request node".into());
         }
@@ -191,10 +225,8 @@ impl Listed {
             pr.total_comments_count.unwrap_or_default(),
             unresolved as u32,
         );
-        let rollup = pr
-            .commits
-            .nodes
-            .last()
+        let head = pr.commits.nodes.last();
+        let rollup = head
             .and_then(|head| head.commit.status_check_rollup.as_ref())
             .map(|r| status(&r.state))
             .transpose()?;
@@ -207,21 +239,18 @@ impl Listed {
             Some(a) => actor(a)?,
             None => Actor::new(Login::new("ghost")?, ActorKind::Human, String::new()),
         };
-        let push = if viewer_wrote {
-            pr.commits
-                .nodes
-                .last()
-                .map(|h| timestamp(&h.commit.committed_date))
-                .transpose()?
-        } else {
-            None
-        };
+        let push = head
+            .filter(|_| viewer_wrote)
+            .map(|h| timestamp(&h.commit.committed_date))
+            .transpose()?;
         let requests = pr
             .review_requests
             .nodes
             .into_iter()
             .filter_map(|r| match r.requested_reviewer {
-                None | Some(Reviewer::Team) => Some(ReviewRequestTarget::Team),
+                None | Some(Reviewer::Team | Reviewer::EnterpriseTeam) => {
+                    Some(ReviewRequestTarget::Team)
+                }
                 Some(Reviewer::User { login }) if login == account.login().as_str() => {
                     Some(ReviewRequestTarget::Me)
                 }
@@ -229,30 +258,13 @@ impl Listed {
             })
             .collect();
         let reviews = opinions(pr.latest_opinionated_reviews.nodes, host)?;
-        let conflict = match pr.mergeable.as_str() {
-            "MERGEABLE" => ConflictState::Mergeable,
-            "CONFLICTING" => ConflictState::Conflicting,
-            "UNKNOWN" => ConflictState::Unknown,
-            _ => return Err("unknown mergeable value".into()),
-        };
-        let state = match pr.merge_state_status.as_str() {
-            "CLEAN" => MergeState::Clean,
-            "HAS_HOOKS" => MergeState::HasHooks,
-            "UNSTABLE" => MergeState::Unstable,
-            "BLOCKED" => MergeState::Blocked,
-            "BEHIND" => MergeState::Behind,
-            "DIRTY" => MergeState::Dirty,
-            "DRAFT" => MergeState::Draft,
-            "UNKNOWN" => MergeState::Unknown,
-            _ => return Err("unknown merge state".into()),
-        };
-        let decision = match pr.review_decision.as_deref() {
-            Some("APPROVED") => Some(ReviewDecision::Approved),
-            Some("CHANGES_REQUESTED") => Some(ReviewDecision::ChangesRequested),
-            Some("REVIEW_REQUIRED") => Some(ReviewDecision::ReviewRequired),
-            None => None,
-            _ => return Err("unknown review decision".into()),
-        };
+        let conflict = conflict_state(&pr.mergeable)?;
+        let state = merge_state(&pr.merge_state_status)?;
+        let decision = pr
+            .review_decision
+            .as_deref()
+            .map(review_decision)
+            .transpose()?;
         Ok(Self {
             id: pr.id,
             title: pr.title,
@@ -291,13 +303,23 @@ impl Listed {
         detail: Option<response::PullRequest>,
     ) -> Result<PullRequestSnapshot> {
         let host = reference.host();
+        let (mut seen_comments, mut seen_reviews) = previous
+            .map(|old| (old.seen_comments().clone(), old.seen_reviews().clone()))
+            .unwrap_or_default();
         let (threads, top, contexts) = if let Some(detail) = detail {
             let last = detail
                 .review_threads
                 .nodes
                 .into_iter()
-                .filter(|t| !t.is_resolved)
-                .filter_map(|mut t| t.comments.nodes.pop());
+                .filter_map(|thread| {
+                    let last = thread
+                        .comments
+                        .nodes
+                        .into_iter()
+                        .rfind(|comment| comment.state.as_deref() != Some("PENDING"))?;
+                    seen_comments.insert(CommentId::new(last.id.clone()));
+                    (!thread.is_resolved).then_some(last)
+                });
             let contexts = detail
                 .commits
                 .nodes
@@ -333,13 +355,7 @@ impl Listed {
                     .clone(),
             },
         };
-        let mut seen_comments = previous
-            .map(|old| old.seen_comments().clone())
-            .unwrap_or_default();
-        seen_comments.extend(threads.iter().chain(&top).map(|c| c.id().clone()));
-        let mut seen_reviews = previous
-            .map(|old| old.seen_reviews().clone())
-            .unwrap_or_default();
+        seen_comments.extend(top.iter().map(|c| c.id().clone()));
         seen_reviews.extend(self.reviews.iter().map(|r| r.id().clone()));
         Ok(PullRequestSnapshot::new(
             reference,

@@ -43,6 +43,7 @@ query Summaries($ids: [ID!]!) {
 fragment Summary on PullRequest {
   id
   number
+  state
   url
   title
   isDraft

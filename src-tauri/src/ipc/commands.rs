@@ -65,7 +65,10 @@ fn resize_panel<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     height: f64,
 ) -> Result<(), CommandErrorDto> {
-    crate::windows::resize_panel(&app, height).map_err(|_| CommandErrorDto::WindowFailed)
+    crate::windows::resize_panel(&app, height).map_err(|error| {
+        eprintln!("Could not resize panel: {error}");
+        CommandErrorDto::WindowFailed
+    })
 }
 
 #[tauri::command]
@@ -75,7 +78,10 @@ async fn open_settings<R: tauri::Runtime>(
 ) -> Result<(), CommandErrorDto> {
     crate::windows::open_settings(&app, page)
         .await
-        .map_err(|_| CommandErrorDto::WindowFailed)
+        .map_err(|error| {
+            eprintln!("Could not open settings: {error}");
+            CommandErrorDto::WindowFailed
+        })
 }
 
 #[tauri::command]
@@ -217,7 +223,10 @@ async fn set_launch_at_login(
     let mut session = state.session.lock().await;
     settings::set_launch_at_login(&state.ports, &mut session, enabled)
         .await
-        .map_err(|_| CommandErrorDto::SystemFailed)
+        .map_err(|error| {
+            tracing::warn!(%error, "Could not set launch at login");
+            CommandErrorDto::SystemFailed
+        })
 }
 
 #[tauri::command]
@@ -264,9 +273,13 @@ mod tests {
             testing::Doubles,
         };
         use grn_domain::{
-            identity::Login,
+            attention::AttentionCategory,
+            display::SectionKey,
+            grouping::{GroupKey, PatternKind, PatternRule},
+            identity::{Login, RepositoryName},
             language::{Locale, ShippedLocales},
-            settings::AccessScope,
+            search::SearchQuery,
+            settings::{AccessScope, CollapseKey, View},
         };
         let doubles = Doubles::default();
         doubles
@@ -285,27 +298,28 @@ mod tests {
         let locale = Locale::new("en", &session.shipped_locales).unwrap();
         let (state, mut runs) = super::AppState::new(doubles.ports(), session, &locale);
         let app = super::register(test::mock_builder())
-            .manage(state)
+            .manage(state.clone())
             .manage(crate::windows::PanelOpen::default())
             .build(test::mock_context(test::noop_assets()))
             .unwrap();
         let webview = tauri::WebviewWindowBuilder::new(&app, "panel", Default::default())
             .build()
             .unwrap();
+        let bot = Login::new("codecov[bot]").unwrap();
         for (cmd, body) in [
             ("panel_state", json!({})),
-            ("set_view", json!({"view":"byRepository"})),
-            ("set_search_query", json!({"query":"retry"})),
-            (
-                "set_collapsed",
-                json!({"key":{"kind":"group","section":{"kind":"category","category":"review"},"group":"PLA-482"},"collapsed":true}),
-            ),
             ("refresh", json!({})),
             ("open_target", json!({"url":"https://github.com/"})),
             ("panel_closed", json!({})),
             ("start_login", json!({"scope":"publicOnly"})),
             ("cancel_login", json!({})),
             ("login_with_token", json!({"token":"test"})),
+            ("set_view", json!({"view":"byRepository"})),
+            (
+                "set_collapsed",
+                json!({"key":{"kind":"group","section":{"kind":"category","category":"review"},"group":"PLA-482"},"collapsed":true}),
+            ),
+            ("set_search_query", json!({"query":"retry"})),
             ("settings_state", json!({})),
             ("repositories", json!({"query":"api"})),
             (
@@ -332,8 +346,49 @@ mod tests {
             ("preview_pattern", json!({"source":"PLA-{id}"})),
             ("set_shortcut", json!({})),
         ] {
+            if cmd == "set_bot_trusted" {
+                state
+                    .session
+                    .blocking_lock()
+                    .settings
+                    .as_mut()
+                    .unwrap()
+                    .record_bot(bot.clone());
+            }
             let response = invoke(&webview, cmd, body);
             assert_eq!(response.err(), None, "{cmd}");
+        }
+        {
+            let session = state.session.blocking_lock();
+            let settings = session.settings.as_ref().unwrap();
+            let repository = RepositoryName::new("acme".into(), "api".into()).unwrap();
+            assert!(
+                settings
+                    .muted_repositories()
+                    .repositories()
+                    .contains(&(settings.account().host().clone(), repository))
+            );
+            assert_eq!(settings.known_bots().bots().get(&bot), Some(&true));
+            assert!(
+                settings
+                    .collapse_state()
+                    .keys()
+                    .contains(&CollapseKey::Group(
+                        SectionKey::Category(AttentionCategory::Review),
+                        GroupKey::new("PLA-482".into()).unwrap()
+                    ))
+            );
+            assert_eq!(settings.view(), View::ByRepository);
+            assert_eq!(session.query, SearchQuery::parse("retry"));
+            assert_eq!(
+                settings.patterns(),
+                &[PatternRule::new(
+                    PatternKind::FillInTemplate,
+                    "PLA-{id}".into(),
+                    true
+                )]
+            );
+            assert!(!settings.launch_at_login());
         }
         assert!(runs.try_recv().is_ok());
         assert_eq!(doubles.browser.calls.get().len(), 1);

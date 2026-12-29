@@ -74,7 +74,11 @@ export function Panel() {
     <div
       ref={panel}
       data-testid="panel"
-      className="panel-surface flex w-panel max-h-panel flex-col overflow-hidden rounded-13 inset-ring-1 inset-ring-panel-border"
+      className={
+        state
+          ? "panel-surface flex w-panel max-h-panel flex-col overflow-hidden rounded-13 inset-ring-1 inset-ring-panel-border"
+          : "h-screen overflow-hidden rounded-13 bg-panel-solid-bg"
+      }
     >
       {state ? (
         <I18nProvider tag={state.locale}>
