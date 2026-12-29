@@ -6,10 +6,20 @@ type Props = {
   secondLine?: ReactNode;
   value: boolean;
   onChange: (value: boolean) => void;
+  beforeName?: ReactNode;
+  afterSwitch?: ReactNode;
   icon?: ReactNode;
 };
 
-export function ToggleRow({ name, secondLine, value, onChange, icon }: Props) {
+export function ToggleRow({
+  name,
+  secondLine,
+  value,
+  onChange,
+  icon,
+  beforeName,
+  afterSwitch,
+}: Props) {
   const label = useId();
   const description = useId();
   return (
@@ -17,6 +27,7 @@ export function ToggleRow({ name, secondLine, value, onChange, icon }: Props) {
       data-detail={secondLine != null}
       className="flex min-h-34 items-center gap-8 px-13 py-5 text-13 data-[detail=true]:min-h-55"
     >
+      {beforeName}
       {icon && (
         <span aria-hidden className="shrink-0 text-row-secondary-text [&>svg]:size-13">
           {icon}
@@ -38,6 +49,7 @@ export function ToggleRow({ name, secondLine, value, onChange, icon }: Props) {
         checked={value}
         onCheckedChange={onChange}
       />
+      {afterSwitch}
     </div>
   );
 }

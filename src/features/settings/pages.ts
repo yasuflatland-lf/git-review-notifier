@@ -6,8 +6,8 @@ import type { SettingsStateDto } from "@/ipc/generated/SettingsStateDto";
 import { AccountPage } from "./AccountPage";
 import { BotsPage } from "./BotsPage";
 import { GeneralPage } from "./GeneralPage";
+import { GroupingPage } from "./grouping/GroupingPage";
 import { MutedPage } from "./muted/MutedPage";
-import { GroupingPlaceholder } from "./PlaceholderPage";
 
 export type PageProps = { state: SettingsStateDto };
 
@@ -21,7 +21,7 @@ export const pages: {
     id: "grouping",
     title: "settings.page.grouping",
     icon: Layers,
-    component: GroupingPlaceholder,
+    component: GroupingPage,
   },
   {
     id: "muted",
