@@ -4,10 +4,9 @@ import { IpcProvider } from "@/ipc/IpcProvider";
 import "./tokens/theme.css";
 
 const root = document.getElementById("root");
-if (root) {
-  createRoot(root).render(
-    <IpcProvider>
-      <Panel />
-    </IpcProvider>,
-  );
-}
+if (!root) throw new Error("index.html has no #root element");
+createRoot(root).render(
+  <IpcProvider>
+    <Panel />
+  </IpcProvider>,
+);
