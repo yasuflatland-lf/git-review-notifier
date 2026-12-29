@@ -6,11 +6,10 @@ pub struct Host(String);
 impl Host {
     pub fn new(value: &str) -> Result<Self, ValueError> {
         match value {
-            "" => return Err(ValueError::EmptyHost),
-            "github.com" => {}
-            _ => return Err(ValueError::UnsupportedHost),
+            "" => Err(ValueError::EmptyHost),
+            "github.com" => Ok(Self(value.into())),
+            _ => Err(ValueError::UnsupportedHost),
         }
-        Ok(Self(value.into()))
     }
 
     pub fn as_str(&self) -> &str {
