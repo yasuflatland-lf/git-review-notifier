@@ -78,7 +78,7 @@ impl MutedRepositories {
         Ok(Self { repositories })
     }
 
-    pub(crate) fn contains(&self, reference: &PullRequestRef) -> bool {
+    pub fn contains(&self, reference: &PullRequestRef) -> bool {
         self.repositories
             .contains(&(reference.host().clone(), reference.repository().clone()))
     }

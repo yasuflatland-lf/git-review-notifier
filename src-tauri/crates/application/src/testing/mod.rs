@@ -1,0 +1,94 @@
+//! In-memory ports for application and composition tests.
+use crate::ports::Ports;
+use std::{
+    collections::VecDeque,
+    sync::{Arc, Mutex},
+};
+
+/// Read the arguments in call order with `calls.get()`.
+pub struct Calls<T>(Mutex<Vec<T>>);
+
+impl<T> Default for Calls<T> {
+    fn default() -> Self {
+        Self(Mutex::default())
+    }
+}
+
+impl<T> Calls<T> {
+    fn record(&self, call: T) {
+        self.0.lock().unwrap().push(call);
+    }
+
+    pub fn get(&self) -> Vec<T>
+    where
+        T: Clone,
+    {
+        self.0.lock().unwrap().clone()
+    }
+}
+
+/// Push results onto the field named after the method. Calls consume them in order.
+pub struct Script<T>(Mutex<VecDeque<T>>);
+
+impl<T> Default for Script<T> {
+    fn default() -> Self {
+        Self(Mutex::default())
+    }
+}
+
+impl<T> Script<T> {
+    pub fn push(&self, result: T) {
+        self.0.lock().unwrap().push_back(result);
+    }
+
+    fn next(&self) -> Option<T> {
+        self.0.lock().unwrap().pop_front()
+    }
+}
+
+mod github;
+mod stores;
+mod system;
+pub use github::*;
+pub use stores::*;
+pub use system::*;
+
+#[derive(Default)]
+pub struct Doubles {
+    pub pull_request_source: Arc<FakePullRequestSource>,
+    pub authentication: Arc<FakeAuthentication>,
+    pub credential_store: Arc<FakeCredentialStore>,
+    pub snapshot_store: Arc<FakeSnapshotStore>,
+    pub settings_store: Arc<FakeSettingsStore>,
+    pub notifier: Arc<FakeNotifier>,
+    pub tray: Arc<FakeTray>,
+    pub screen_events: Arc<FakeScreenEvents>,
+    pub browser: Arc<FakeBrowser>,
+    pub system_languages: Arc<FakeSystemLanguages>,
+    pub login_item: Arc<FakeLoginItem>,
+    pub panel_shortcut: Arc<FakePanelShortcut>,
+    pub clock: Arc<FixedClock>,
+}
+
+impl Doubles {
+    pub fn ports(&self) -> Ports {
+        Ports {
+            pull_request_source: self.pull_request_source.clone(),
+            authentication: self.authentication.clone(),
+            credential_store: self.credential_store.clone(),
+            snapshot_store: self.snapshot_store.clone(),
+            settings_store: self.settings_store.clone(),
+            notifier: self.notifier.clone(),
+            tray: self.tray.clone(),
+            screen_events: self.screen_events.clone(),
+            browser: self.browser.clone(),
+            system_languages: self.system_languages.clone(),
+            login_item: self.login_item.clone(),
+            panel_shortcut: self.panel_shortcut.clone(),
+            clock: self.clock.clone(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;
