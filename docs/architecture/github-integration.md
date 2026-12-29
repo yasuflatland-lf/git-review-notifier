@@ -3,7 +3,7 @@ type: Integration
 title: GitHub integration
 description: The fields fetched, authentication, token storage, and what to swap when another host is added.
 tags: [architecture, github, graphql, auth, oauth]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T11:20:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T13:00:00Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -88,6 +88,8 @@ The user registers the OAuth app on GitHub and passes its client ID to the build
 
 `repo` grants both read and write access to private repositories.[^gh-oauth-scopes] OAuth apps have no read-only scope for them. The user chose an OAuth app knowing this.[^design-session] The app makes no call that writes.
 
+If GitHub grants neither scope, the app treats the device login as denied (designer's call).
+
 The two-tier choice follows Gitify, an app of the same kind.[^gitify-source] Gitify also requests the notifications scope. This app does not read the notification inbox and does not request it.
 
 ## Token expiry
@@ -100,7 +102,7 @@ OAuth apps registered on GitHub from January 5, 2027 receive expiring tokens onl
 
 ## Logging in with a token
 
-As a second method the viewer can paste a classic personal access token they created themselves, with the `repo` or `public_repo` scope. Fine-grained tokens are not supported in the first version: each one covers a single owner, so one token cannot show pull requests across organizations. It serves viewers whose organization has not approved the OAuth app. The app checks a pasted token by fetching the viewer's profile once and reading the scopes GitHub reports for the token. It stores the token when one of the two scopes is present and otherwise says which scope is missing. Pasted tokens are not renewed automatically.
+As a second method the viewer can paste a classic personal access token they created themselves, with the `repo` or `public_repo` scope. Fine-grained tokens are not supported in the first version: each one covers a single owner, so one token cannot show pull requests across organizations. It serves viewers whose organization has not approved the OAuth app. The app checks a pasted token by fetching the viewer's profile once and reading the scopes GitHub reports for the token. It stores the token when one of the two scopes is present. If neither scope is present, the app reports that `public_repo` is missing (designer's call). Pasted tokens are not renewed automatically.
 
 ## Kinds of login method
 
