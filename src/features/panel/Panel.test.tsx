@@ -418,11 +418,8 @@ test.each([1, 2])("login failure %i restarts login with the saved scope", async 
 });
 
 test("the login slot owns typing and Tab, while Escape closes the panel", async () => {
-  const client = new MockClient(now, fixtures.loggedOut);
+  const client = await setup(fixtures.loggedOut);
   const close = vi.spyOn(client, "panelClosed");
-  await act(async () => {
-    mount(client);
-  });
   await userEvent.click(button("Log in with a token"));
   const field = screen.getByLabelText<HTMLInputElement>("Personal access token (classic)");
   await userEvent.type(field, "token");

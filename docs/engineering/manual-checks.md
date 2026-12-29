@@ -40,7 +40,7 @@ Start with empty cells for each run. Enter the outcome and OS version in each ce
 
 # Checks
 
-The linked specifications give the expected behavior. The examples use a required check to control merge readiness (designer's call).
+The linked specifications give the expected behavior.
 
 ## 1. Tray states
 
