@@ -4,6 +4,7 @@
     "includes": [
       "**",
       "!!docs",
+      "!!src/ipc/generated",
       "!!.claude",
       "!!dist",
       "!!coverage",

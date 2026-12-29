@@ -1,0 +1,260 @@
+use super::*;
+use grn_application::credentials::{DeviceLogin, SecretToken};
+use grn_domain::{
+    grouping::GroupKey,
+    identity::{Host, Login},
+    language::{Locale, ShippedLocales},
+    merge_readiness::{Blockers, FailedChecks, WaitReasons},
+    open_target::OpenTarget,
+    time::Timestamp,
+};
+use serde_json::{json, to_value};
+use std::time::Duration;
+
+fn host() -> Host {
+    Host::new("github.com").unwrap()
+}
+fn target() -> OpenTarget {
+    OpenTarget::new("https://github.com/acme/api/pull/1", &host()).unwrap()
+}
+fn repository() -> RepositoryName {
+    RepositoryName::new("acme".into(), "api".into()).unwrap()
+}
+fn marked(text: &str) -> MarkedText {
+    MarkedText::new(text.into(), vec![]).unwrap()
+}
+
+#[test]
+fn row_preserves_optional_parts_and_converts_byte_offsets() {
+    let actor = Actor::new(
+        Login::new("ken").unwrap(),
+        ActorKind::Human,
+        "avatar".into(),
+    );
+    let line = ActorLine::new(
+        vec![(actor, marked("ken"))],
+        Action::Replied,
+        Some(ReviewRequestTarget::Team),
+        2,
+        Some("excerpt".into()),
+        Timestamp::new(1234567890123),
+        target(),
+    )
+    .unwrap();
+    let status = StatusLine::new(
+        MergeReadiness::Ready {
+            non_required_check_failed: true,
+        },
+        target(),
+    );
+    let row = Row::new(
+        PullRequestRef::new(host(), repository(), 1).unwrap(),
+        MarkedText::new("é🚀test".into(), vec![2..6, 6..10]).unwrap(),
+        marked("#1"),
+        Emphasis::Quiet,
+        true,
+        true,
+        target(),
+    )
+    .with_sequence(Some(Sequence::new(2, Some(3)).unwrap()))
+    .with_actor_lines(vec![line])
+    .with_status_line(Some(status));
+    let url = target().as_str().to_owned();
+    let entry = Entry::Row(Box::new(row.clone()));
+    assert_eq!(
+        json!(EntryDto::from(&entry)),
+        json!({
+            "kind": "row",
+            "row": {
+                "pullRequest": {
+                    "host": "github.com",
+                    "repository": {"owner": "acme", "name": "api"},
+                    "number": 1
+                },
+                "title": {"text": "é🚀test", "ranges": [{"start": 1, "end": 3}, {"start": 3, "end": 7}]},
+                "reference": {"text": "#1", "ranges": []},
+                "emphasis": "quiet",
+                "newActivity": true,
+                "muted": true,
+                "url": url,
+                "sequence": {"position": 2, "length": 3},
+                "actorLines": [{
+                    "actors": [{
+                        "login": "ken",
+                        "kind": "human",
+                        "avatarUrl": "avatar",
+                        "name": {"text": "ken", "ranges": []}
+                    }],
+                    "action": "replied",
+                    "reviewRequestTarget": "team",
+                    "unansweredComments": 2,
+                    "excerpt": "excerpt",
+                    "time": 1234567890123_i64,
+                    "url": url
+                }],
+                "statusLine": {
+                    "url": url,
+                    "readiness": {"kind": "ready", "nonRequiredCheckFailed": true}
+                }
+            }
+        })
+    );
+    let group = Group::new(
+        GroupKey::new("PLA-1".into()).unwrap(),
+        vec![row.clone(), row],
+        true,
+    )
+    .unwrap();
+    let entry = json!(EntryDto::from(&Entry::Group(group)));
+    assert_eq!(entry["kind"], "group");
+    assert_eq!(entry["group"]["label"], "PLA-1");
+    assert_eq!(entry["group"]["repository"]["name"], "api");
+}
+
+#[test]
+fn readiness_keeps_all_blockers_and_wait_reasons() {
+    let checks =
+        FailedChecks::new(vec![FailedCheck::new("lint".into(), target()).unwrap()]).unwrap();
+    let blocked = MergeReadiness::Blocked(
+        Blockers::new(vec![
+            Blocker::Conflict,
+            Blocker::FailedChecks(checks),
+            Blocker::BehindBase,
+        ])
+        .unwrap(),
+    );
+    assert_eq!(
+        json!(MergeReadinessDto::from(&blocked)),
+        json!({"kind":"blocked","blockers":[{"kind":"conflict"},{"kind":"failedChecks","checks":[{"name":"lint","url":target().as_str()}]},{"kind":"behindBase"}]})
+    );
+    let waiting = MergeReadiness::Waiting(
+        WaitReasons::new(vec![
+            WaitReason::MoreApprovalsNeeded,
+            WaitReason::ChecksRunning,
+            WaitReason::Draft,
+            WaitReason::Computing,
+            WaitReason::Unknown,
+        ])
+        .unwrap(),
+    );
+    assert_eq!(
+        json!(MergeReadinessDto::from(&waiting)),
+        json!({"kind":"waiting","reasons":[{"kind":"moreApprovalsNeeded"},{"kind":"checksRunning"},{"kind":"draft"},{"kind":"computing"},{"kind":"unknown"}]})
+    );
+}
+
+#[test]
+fn showing_code_never_exposes_device_code() {
+    let access = PanelAccess::Login(LoginState::ShowingCode(DeviceLogin {
+        user_code: "ABCD-EFGH".into(),
+        verification: target(),
+        expires_at: Timestamp::new(900000),
+        interval: Duration::from_secs(5),
+        device_code: SecretToken::new("private-device-code".into()),
+    }));
+    let payload = json!(PanelAccessDto::from(&access));
+    assert!(!payload.to_string().contains("private-device-code"));
+    assert_eq!(
+        payload,
+        json!({"kind":"login","state":{"kind":"showingCode","userCode":"ABCD-EFGH","verificationUrl":target().as_str(),"expiresAt":900000}})
+    );
+}
+
+#[test]
+fn login_and_sync_failures_have_distinct_tags() {
+    assert_eq!(
+        json!(LoginStateDto::from(&LoginState::Idle)),
+        json!({"kind":"idle"})
+    );
+    assert_eq!(
+        json!(LoginStateDto::from(&LoginState::Done)),
+        json!({"kind":"done"})
+    );
+    for (failure, expected) in [
+        (LoginFailure::Denied, json!({"kind":"denied"})),
+        (
+            LoginFailure::MissingScope(AccessScope::PrivateIncluded),
+            json!({"kind":"missingScope","scope":"privateIncluded"}),
+        ),
+        (LoginFailure::NotConfigured, json!({"kind":"notConfigured"})),
+        (LoginFailure::Offline, json!({"kind":"offline"})),
+        (LoginFailure::Unavailable, json!({"kind":"unavailable"})),
+    ] {
+        assert_eq!(
+            json!(LoginStateDto::from(&LoginState::Failed(failure))),
+            json!({"kind":"failed","failure":expected})
+        );
+    }
+    for (failure, expected) in [
+        (SyncFailure::Offline, json!({"kind":"offline"})),
+        (SyncFailure::LoginExpired, json!({"kind":"loginExpired"})),
+        (SyncFailure::LoginRevoked, json!({"kind":"loginRevoked"})),
+        (
+            SyncFailure::RateLimited(Timestamp::new(42)),
+            json!({"kind":"rateLimited","reset":42}),
+        ),
+        (SyncFailure::GitHubFailing, json!({"kind":"gitHubFailing"})),
+    ] {
+        assert_eq!(json!(SyncFailureDto::from(&failure)), expected);
+    }
+}
+
+#[test]
+fn settings_keys_preserve_their_scope() {
+    let section = CollapseKey::Section(SectionKey::Category(AttentionCategory::Review));
+    let group = CollapseKey::Group(
+        SectionKey::Repository(repository()),
+        GroupKey::new("PLA-1".into()).unwrap(),
+    );
+    assert_eq!(
+        json!(CollapseKeyDto::from(&section)),
+        json!({"kind":"section","section":{"kind":"category","category":"review"}})
+    );
+    assert_eq!(
+        json!(CollapseKeyDto::from(&group)),
+        json!({"kind":"group","group":"PLA-1","section":{"kind":"repository","repository":{"owner":"acme","name":"api"}}})
+    );
+    let locale = Locale::new("en", &ShippedLocales::new(vec!["en".into()]).unwrap()).unwrap();
+    assert_eq!(
+        json!(LanguagePreferenceDto::from(&LanguagePreference::Explicit(
+            locale
+        ))),
+        json!({"kind":"explicit","locale":"en"})
+    );
+    assert_eq!(
+        json!(LanguagePreferenceDto::from(
+            &LanguagePreference::MatchSystem
+        )),
+        json!({"kind":"matchSystem"})
+    );
+}
+
+#[test]
+fn template_errors_carry_the_slot_when_applicable() {
+    for (error, expected) in [
+        (TemplateErrorDto::MissingId, json!({"kind":"missingId"})),
+        (
+            TemplateErrorDto::DuplicateSlot {
+                slot: SlotDto::Total,
+            },
+            json!({"kind":"duplicateSlot","slot":"total"}),
+        ),
+        (
+            TemplateErrorDto::TotalWithoutN,
+            json!({"kind":"totalWithoutN"}),
+        ),
+        (
+            TemplateErrorDto::NothingBeforeId,
+            json!({"kind":"nothingBeforeId"}),
+        ),
+        (
+            TemplateErrorDto::UnknownSlot { slot: "x".into() },
+            json!({"kind":"unknownSlot","slot":"x"}),
+        ),
+    ] {
+        assert_eq!(
+            to_value(PatternOutcomeDto::Rejected { error }).unwrap(),
+            json!({"kind":"rejected","error":expected})
+        );
+    }
+}

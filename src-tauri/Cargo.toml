@@ -9,13 +9,19 @@ publish = false
 
 [workspace.dependencies]
 async-trait = "0.1.92"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+ts-rs = "12.0.1"
 tokio = "1.55.0"
+intl_pluralrules = "7.0.2"
+unic-langid = "0.9.6"
 thiserror = "2.0.24"
 url = "2.5.9"
 grn-domain = { path = "crates/domain" }
 grn-application = { path = "crates/application" }
 grn-infrastructure = { path = "crates/infrastructure" }
 tauri = "2.13.1"
+tauri-plugin-positioner = "2.4.0"
 tauri-build = "2.8.1"
 
 [package]
@@ -34,4 +40,12 @@ tauri-build.workspace = true
 grn-domain.workspace = true
 grn-application.workspace = true
 grn-infrastructure.workspace = true
-tauri.workspace = true
+tauri = { workspace = true, features = ["tray-icon"] }
+tauri-plugin-positioner = { workspace = true, features = ["tray-icon"] }
+async-trait.workspace = true
+serde.workspace = true
+ts-rs.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+tauri = { workspace = true, features = ["test"] }
