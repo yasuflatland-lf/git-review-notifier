@@ -103,11 +103,12 @@ async fn device_login_checks_the_grant_and_saves_the_account_and_defaults() {
     assert_eq!(session.settings, Some(settings));
     assert_eq!(session.scope, scope);
     assert_eq!(session.login, LoginState::Done);
+    assert_eq!(session.pending_login, None);
     let states = panels(&d);
     assert_eq!(states.len(), 2);
     assert_eq!(
         states[0].access,
-        PanelAccess::Login(LoginState::ShowingCode(device_login()))
+        PanelAccess::Login(LoginState::ShowingCode(LoginCode::from(&device_login())))
     );
     assert_eq!(states[0].account, None);
     assert_eq!(states[0].locale.tag(), "en");
@@ -134,14 +135,11 @@ async fn slow_down_accumulates_and_pending_or_outages_keep_the_interval() {
             PollAgainAfter(Duration::from_secs(seconds))
         );
         assert_eq!(
-            session.login,
-            LoginState::ShowingCode(DeviceLogin {
-                interval: Duration::from_secs(seconds),
-                ..device_login()
-            })
+            session.pending_login.as_ref().unwrap().code.interval,
+            Duration::from_secs(seconds)
         );
     }
-    assert_eq!(panels(&d).len(), 3);
+    assert_eq!(panels(&d).len(), 1);
 }
 
 #[tokio::test]
@@ -149,6 +147,7 @@ async fn expiry_restarts_with_the_original_scope_and_new_interval() {
     for local in [true, false] {
         let d = Doubles::default();
         let mut session = start(&d).await;
+        assert_eq!(session.scope, AccessScope::PrivateIncluded);
         if local {
             d.clock.set(device_login().expires_at);
         } else {
@@ -167,6 +166,14 @@ async fn expiry_restarts_with_the_original_scope_and_new_interval() {
             poll_login(&d.ports(), &mut session).await,
             PollAgainAfter(next.interval)
         );
+        assert_eq!(session.scope, AccessScope::PrivateIncluded);
+        assert_eq!(
+            session.pending_login,
+            Some(PendingLogin {
+                code: next.clone(),
+                scope: AccessScope::PublicOnly,
+            })
+        );
         let calls = d.authentication.calls.get();
         assert_eq!(calls.len(), if local { 2 } else { 3 });
         assert_eq!(
@@ -178,8 +185,36 @@ async fn expiry_restarts_with_the_original_scope_and_new_interval() {
         );
         assert_eq!(
             panels(&d)[1].access,
-            PanelAccess::Login(LoginState::ShowingCode(next))
+            PanelAccess::Login(LoginState::ShowingCode(LoginCode::from(&next)))
         );
+    }
+}
+
+#[tokio::test]
+async fn cancelled_or_denied_login_keeps_the_granted_scope() {
+    for cancel in [true, false] {
+        let d = Doubles::default();
+        let mut session = signed_in();
+        d.authentication.start_device_login.push(Ok(device_login()));
+        start_login(&d.ports(), &mut session, AccessScope::PublicOnly).await;
+        assert_eq!(session.scope, AccessScope::PrivateIncluded);
+        assert_eq!(
+            session.pending_login.as_ref().unwrap().scope,
+            AccessScope::PublicOnly
+        );
+
+        if cancel {
+            cancel_login(&d.ports(), &mut session).await;
+            assert_eq!(session.login, LoginState::Idle);
+        } else {
+            d.authentication
+                .poll_device_login
+                .push(Err(AuthError::Denied));
+            assert_eq!(poll_login(&d.ports(), &mut session).await, Finished);
+            assert_eq!(session.login, LoginState::Failed(LoginFailure::Denied));
+        }
+        assert_eq!(session.scope, AccessScope::PrivateIncluded);
+        assert_eq!(session.pending_login, None);
     }
 }
 
@@ -289,6 +324,29 @@ async fn pasted_token_is_checked_once_and_saved_with_either_granted_scope() {
         assert_eq!(session.scope, scope);
         assert_eq!(panels(&d)[0].access, PanelAccess::Login(LoginState::Done));
     }
+}
+
+#[tokio::test]
+async fn only_a_successful_pasted_token_clears_a_pending_login() {
+    let d = Doubles::default();
+    let mut session = start(&d).await;
+    let before = session.clone();
+    d.authentication.check_token.push(Err(AuthError::Revoked));
+    assert_eq!(
+        login_with_token(&d.ports(), &mut session, credentials().access_token).await,
+        Err(LoginFailure::Denied)
+    );
+    assert_eq!(session, before);
+
+    d.authentication
+        .check_token
+        .push(Ok(owner(TokenScope::Granted(AccessScope::PublicOnly))));
+    login_with_token(&d.ports(), &mut session, credentials().access_token)
+        .await
+        .unwrap();
+    assert_eq!(session.login, LoginState::Done);
+    assert_eq!(session.pending_login, None);
+    assert_eq!(poll_login(&d.ports(), &mut session).await, Finished);
 }
 
 #[tokio::test]
