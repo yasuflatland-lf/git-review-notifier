@@ -30,6 +30,7 @@
     -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI",
     "Hiragino Sans", "Noto Sans JP", sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-weight-normal: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
   --font-weight-bold: 700;
@@ -204,6 +205,7 @@
   --color-panel-solid-bg: var(--background);
   --color-panel-border: var(--border);
   --color-panel-separator: var(--separator);
+  --color-heading-count-bg: var(--muted);
   --color-section-header-bg: var(--section);
   --color-row-soft-bg: var(--hover);
   --color-row-selected-bg: var(--selected);
@@ -283,6 +285,24 @@
   --color-status-line-blocked-bg: var(--status-blocked-fill);
   --shadow-tabs-active: var(--control-shadow);
   --shadow-switch-thumb: var(--thumb-shadow);
+}
+
+@utility min-w-0 {
+  min-width: 0;
+}
+
+@utility min-h-0 {
+  min-height: 0;
+}
+
+@utility top-0 {
+  top: 0;
+}
+
+@utility row-target {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-8);
 }
 
 @utility size-badge-icon {
