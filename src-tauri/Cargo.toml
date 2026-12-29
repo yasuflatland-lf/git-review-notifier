@@ -24,6 +24,8 @@ grn-infrastructure = { path = "crates/infrastructure" }
 tauri = "2.13.1"
 tauri-plugin-positioner = "2.4.0"
 tauri-build = "2.8.1"
+objc2 = "0.6.5"
+objc2-app-kit = { version = "0.3.2", default-features = false }
 
 [package]
 name = "git-review-notifier"
@@ -47,6 +49,12 @@ async-trait.workspace = true
 serde.workspace = true
 ts-rs.workspace = true
 tracing.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2.workspace = true
+objc2-app-kit = { workspace = true, features = [
+    "NSButton", "NSControl", "NSResponder", "NSStatusBarButton", "NSStatusItem", "NSView", "NSWindow",
+] }
 
 [dev-dependencies]
 serde_json.workspace = true

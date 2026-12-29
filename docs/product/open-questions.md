@@ -3,7 +3,7 @@ type: Open Questions
 title: Open questions
 description: Facts to confirm at the start of implementation and decisions not yet made.
 tags: [product, risk]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:28:41Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:57:53Z" }
 ---
 
 This document lists what the specification states without confirmation and what nobody has decided yet. When an item is settled, write the result into the document it belongs to and delete the row here.
@@ -13,7 +13,6 @@ This document lists what the specification states without confirmation and what 
 | Item | Why it needs confirming | If it cannot be done |
 |---|---|---|
 | Detecting a click on a notification, per OS | Tauri's notification plugin does not document click detection on desktop. See [Platform constraints](../architecture/platform-constraints.md). | On that OS a notification only informs. The viewer opens things from the panel. Record this in [Notifications](../ui/notifications.md). |
-| Detecting a left click on the tray icon on Linux | The documentation says it works only with the `linux-ksni` feature. | On Linux the viewer opens the panel from the right-click menu. |
 | Opening the search field by typing with an input method | Composition has to start while the field is still closed. How each OS webview handles that is untested. | The viewer opens the field with the search button or the shortcut before typing. |
 | A notification icon that differs by kind (green for approved and mergeable, the reply arrow for a reply), per OS | It is not confirmed that each OS lets one notification carry its own icon. | On that OS the notification keeps the app icon, and its text alone says the pull request can merge. |
 | Global shortcuts under Wayland | The documentation says nothing about Wayland. | Where the shortcut does not work, the settings screen says so under the shortcut field. |

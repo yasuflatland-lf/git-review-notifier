@@ -116,7 +116,9 @@ pub fn install(app: &AppHandle, messages: &Messages, locale: &Locale) -> tauri::
         .on_menu_event(on_menu)
         .on_tray_icon_event(|icon, event| {
             let app = icon.app_handle();
-            tauri_plugin_positioner::on_tray_event(app, &event);
+            if cfg!(windows) {
+                tauri_plugin_positioner::on_tray_event(app, &event);
+            }
             if let TrayIconEvent::Click {
                 button: MouseButton::Left,
                 button_state,

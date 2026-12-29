@@ -1042,6 +1042,8 @@ dependencies = [
  "grn-application",
  "grn-domain",
  "grn-infrastructure",
+ "objc2",
+ "objc2-app-kit",
  "serde",
  "serde_json",
  "tauri",

@@ -49,3 +49,25 @@ fn embedded_icons_decode_at_tray_sizes() {
     let error = image(&TrayImage::CannotFetch).unwrap();
     assert_eq!((error.width(), error.height()), (32, 32));
 }
+
+#[test]
+fn tray_images_match_their_pngs() {
+    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../icons/tray");
+    let glyph = if cfg!(target_os = "macos") {
+        "template"
+    } else {
+        "0"
+    };
+    for dot in [false, true] {
+        let suffix = if dot { "-dot" } else { "" };
+        for (icon, name) in [
+            (TrayImage::Count { count: 5, dot }, "5"),
+            (TrayImage::Overflow { dot }, "99+"),
+            (TrayImage::Glyph { dot }, glyph),
+        ] {
+            let file = format!("{name}{suffix}.png");
+            let expected = Image::from_path(directory.join(&file)).unwrap();
+            assert_eq!(image(&icon).unwrap().rgba(), expected.rgba(), "{file}");
+        }
+    }
+}
