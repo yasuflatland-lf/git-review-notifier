@@ -3,7 +3,7 @@ type: UI Spec
 title: First run and login
 description: The login steps, the permission choice, and the messages shown when fetching fails.
 tags: [ui, onboarding, auth, errors]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:28:41Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:38:36Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)

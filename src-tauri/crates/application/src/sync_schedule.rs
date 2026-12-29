@@ -29,8 +29,12 @@ pub enum NextRun {
 
 impl NextRun {
     fn after(now: Timestamp, delay_ms: i64) -> Self {
-        Self::At(Timestamp::new(now.millis().saturating_add(delay_ms)))
+        Self::At(retry_at(now, delay_ms))
     }
+}
+
+fn retry_at(now: Timestamp, delay_ms: i64) -> Timestamp {
+    Timestamp::new(now.millis().saturating_add(delay_ms))
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -61,7 +65,8 @@ impl SyncSchedule {
 
         if trigger == Trigger::PanelOpened {
             let recent = self.last_finished.is_some_and(|finished| {
-                now.millis().saturating_sub(finished.millis()) < PANEL_INTERVAL_MS
+                let elapsed = now.millis().saturating_sub(finished.millis());
+                (0..PANEL_INTERVAL_MS).contains(&elapsed)
             });
             if recent || self.rate_limit_reset.is_some_and(|reset| now < reset) {
                 return Decision::Skip;
@@ -75,7 +80,7 @@ impl SyncSchedule {
     pub fn on_finished(&mut self, outcome: &SyncOutcome, now: Timestamp) -> NextRun {
         self.phase = Phase::Idle;
         self.last_finished = Some(now);
-        self.rate_limit_reset = None;
+        let waiting = self.rate_limit_reset.take().filter(|reset| now < *reset);
 
         let SyncOutcome::Failed(failure) = outcome else {
             self.transient_failures_since_success = 0;
@@ -90,14 +95,21 @@ impl SyncSchedule {
                 let delay = SYNC_INTERVAL_MS
                     .saturating_mul(2_i64.saturating_pow(earlier_failures))
                     .min(MAX_BACKOFF_MS);
+                let retry = retry_at(now, delay);
+                self.rate_limit_reset = waiting;
                 (
-                    NextRun::after(now, delay),
+                    NextRun::At(waiting.map_or(retry, |reset| reset.max(retry))),
                     self.transient_failures_since_success >= BANNER_THRESHOLD,
                 )
             }
             SyncFailure::RateLimited(reset) => {
                 self.rate_limit_reset = Some(*reset);
-                (NextRun::At(*reset), true)
+                let next = if now < *reset {
+                    NextRun::At(*reset)
+                } else {
+                    NextRun::after(now, SYNC_INTERVAL_MS)
+                };
+                (next, true)
             }
             SyncFailure::LoginExpired | SyncFailure::LoginRevoked => (NextRun::WhenLoggedIn, true),
         };
@@ -174,6 +186,25 @@ mod tests {
     }
 
     #[test]
+    fn opening_the_panel_starts_a_sync_after_the_clock_moves_backward() {
+        let mut schedule = finished(Succeeded);
+        assert_eq!(schedule.on_trigger(PanelOpened, at(19_999)), Start);
+    }
+
+    #[test]
+    fn a_reset_at_or_before_now_uses_the_normal_interval() {
+        let now = 20_000;
+        for reset in [now, now - 1] {
+            let mut schedule = SyncSchedule::new();
+            assert_eq!(schedule.on_trigger(Timer, at(0)), Start);
+            assert_eq!(
+                schedule.on_finished(&Failed(RateLimited(at(reset))), at(now)),
+                At(at(now + 60_000))
+            );
+        }
+    }
+
+    #[test]
     fn only_panel_opening_waits_for_the_rate_limit_reset() {
         let mut schedule = finished(Failed(RateLimited(at(90_000))));
         for trigger in [Timer, Refresh, Wake, NetworkBack] {
@@ -184,18 +215,32 @@ mod tests {
     }
 
     #[test]
-    fn a_new_outcome_lifts_the_previous_rate_limit_even_if_the_banner_stays() {
+    fn transient_failures_keep_the_rate_limit_but_success_and_login_failures_clear_it() {
         let limit = RateLimited(at(90_000));
-        for (outcome, visible) in [
-            (Succeeded, None),
-            (Failed(Offline), Some(limit.clone())),
-            (Failed(LoginRevoked), Some(LoginRevoked)),
+        for (outcome, visible, decision) in [
+            (Succeeded, None, Start),
+            (Failed(Offline), Some(limit.clone()), Skip),
+            (Failed(GitHubFailing), Some(limit.clone()), Skip),
+            (Failed(LoginRevoked), Some(LoginRevoked), Start),
         ] {
             let mut schedule = finished(Failed(limit.clone()));
             assert_eq!(schedule.on_trigger(Refresh, at(21_000)), Start);
             schedule.on_finished(&outcome, at(22_000));
             assert_eq!(schedule.visible_failure(), visible.as_ref());
-            assert_eq!(schedule.on_trigger(PanelOpened, at(37_000)), Start);
+            assert_eq!(schedule.on_trigger(PanelOpened, at(37_000)), decision);
+        }
+    }
+
+    #[test]
+    fn backoff_wins_when_the_reset_is_earlier_and_expired_limits_are_dropped() {
+        for (reset, waiting) in [(50_000, Some(at(50_000))), (21_000, None)] {
+            let mut schedule = finished(Failed(RateLimited(at(reset))));
+            assert_eq!(schedule.on_trigger(Refresh, at(21_000)), Start);
+            assert_eq!(
+                schedule.on_finished(&Failed(Offline), at(22_000)),
+                At(at(82_000))
+            );
+            assert_eq!(schedule.rate_limit_reset, waiting);
         }
     }
 
@@ -258,16 +303,16 @@ mod tests {
         let limit = RateLimited(at(900_000));
         for (outcome, next, banner) in [
             (Failed(limit.clone()), At(at(900_000)), Some(limit.clone())),
-            (Failed(Offline), At(at(61_000)), Some(limit.clone())),
-            (Failed(GitHubFailing), At(at(121_000)), Some(limit.clone())),
+            (Failed(Offline), At(at(900_000)), Some(limit.clone())),
+            (Failed(GitHubFailing), At(at(900_000)), Some(limit.clone())),
             (Failed(LoginRevoked), WhenLoggedIn, Some(LoginRevoked)),
             (Failed(Offline), At(at(241_000)), Some(Offline)),
             (Succeeded, At(at(61_000)), None),
             (Failed(LoginExpired), WhenLoggedIn, Some(LoginExpired)),
             (Failed(Offline), At(at(61_000)), Some(LoginExpired)),
             (Failed(limit.clone()), At(at(900_000)), Some(limit.clone())),
-            (Failed(Offline), At(at(121_000)), Some(limit)),
-            (Failed(GitHubFailing), At(at(241_000)), Some(GitHubFailing)),
+            (Failed(Offline), At(at(900_000)), Some(limit)),
+            (Failed(GitHubFailing), At(at(900_000)), Some(GitHubFailing)),
         ] {
             assert_eq!(schedule.on_trigger(Refresh, at(1_000)), Start);
             assert_eq!(

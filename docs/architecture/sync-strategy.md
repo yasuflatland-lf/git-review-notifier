@@ -58,7 +58,7 @@ The split keeps the app inside the rate limit. GitHub charges a query by the num
 | "Refresh" | Sync at once |
 | Another trigger during a sync | Ignored. One sync runs at a time. |
 
-If no sync has finished yet, opening the panel starts one (designer's call). While the app waits for the rate limit to reset, opening the panel does not start a sync (designer's call).
+Opening the panel starts a sync if no sync has finished yet or the clock has moved back to before the last sync finished (designer's call). While the app waits for the rate limit to reset, opening the panel does not start a sync (designer's call).
 
 The app checks the wall clock once a second. A gap of more than ten seconds counts as a wake from sleep (designer's call).
 
@@ -87,9 +87,11 @@ If GitHub fails every detail request, the sync fails unless exactly one request 
 | Failure | Result |
 |---|---|
 | Network failure, or GitHub failing | The wait before the next sync doubles: 60, 120, 240 seconds, up to 15 minutes. A success resets it to 60 seconds. |
-| Rate limit reached | The app waits until the reported reset time unless GitHub specifies a delay in `Retry-After`. For HTTP 429 without `Retry-After`, it waits one minute unless the quota is exhausted and GitHub supplies a reset time (designer's call). |
+| Rate limit reached | The app delays the next timed sync until the reported reset time unless GitHub specifies a delay in `Retry-After`. For HTTP 429 without `Retry-After`, it waits one minute unless the quota is exhausted and GitHub supplies a reset time (designer's call). |
 | Authentication failure | The app tries one token renewal. If GitHub rejects the refresh token or the renewed access token, sync stops and the app asks the viewer to log in again. Rejection of the renewed access token counts as revocation. Network and GitHub outages during renewal follow the network failure rule above (designer's call). |
 | Individual detail requests fail but the sync succeeds | The app keeps previous entries, omits new pull requests whose details failed, and updates the others. |
+
+If the reset time GitHub reports is at or before the current time, the next timed sync is 60 seconds later (designer's call). A network or GitHub failure during a rate limit wait does not end the wait (designer's call). The next timed sync runs when the rate limit resets or the doubled wait ends, whichever comes later (designer's call).
 
 After a login failure, the app schedules no timer but still accepts triggers (designer's call).
 
