@@ -109,7 +109,7 @@ async fn renews_and_saves_both_tokens_at_five_minutes_or_less() {
 }
 
 #[tokio::test]
-async fn rejection_forces_renewal_and_a_failed_save_keeps_the_new_token_usable() {
+async fn rejection_forces_renewal_and_retries_a_failed_save() {
     let d = Doubles::default();
     d.credential_store.load.push(Ok(Some(expiring(900_000))));
     d.authentication.renew.push(Ok(renewed()));
@@ -121,8 +121,46 @@ async fn rejection_forces_renewal_and_a_failed_save_keeps_the_new_token_usable()
         Ok(renewed().access_token)
     );
     assert_eq!(
-        d.credential_store.calls.get().last(),
-        Some(&CredentialStoreCall::Save(account(), renewed()))
+        d.credential_store.calls.get(),
+        [
+            CredentialStoreCall::Load(account()),
+            CredentialStoreCall::Save(account(), renewed()),
+            CredentialStoreCall::Save(account(), renewed())
+        ]
+    );
+    assert_eq!(
+        usable_token(&d.ports(), &account()).await,
+        Ok(renewed().access_token)
+    );
+    assert_eq!(
+        d.ports().credential_store.load(&account()).await.unwrap(),
+        Some(renewed())
+    );
+    assert_eq!(d.authentication.calls.get().len(), 1);
+}
+
+#[tokio::test]
+async fn three_failed_saves_still_return_the_renewed_access_token() {
+    let d = Doubles::default();
+    d.credential_store.load.push(Ok(Some(expiring(1))));
+    d.authentication.renew.push(Ok(renewed()));
+    for _ in 0..3 {
+        d.credential_store
+            .save
+            .push(Err(StoreError::Failed("locked".into())));
+    }
+    assert_eq!(
+        usable_token(&d.ports(), &account()).await,
+        Ok(renewed().access_token)
+    );
+    assert_eq!(
+        d.credential_store.calls.get(),
+        [
+            CredentialStoreCall::Load(account()),
+            CredentialStoreCall::Save(account(), renewed()),
+            CredentialStoreCall::Save(account(), renewed()),
+            CredentialStoreCall::Save(account(), renewed())
+        ]
     );
 }
 

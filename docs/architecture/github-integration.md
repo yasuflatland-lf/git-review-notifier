@@ -123,7 +123,7 @@ A login method is a kind. The first version has two: the built-in OAuth app and 
 
 # Storing tokens
 
-Tokens are kept in the OS credential store. They are never written to the settings file, the snapshot, or logs. They are stored per account. The app reaches the store through the `keyring` crate.
+Tokens are kept in the OS credential store. They are never written to the settings file, the snapshot, or logs. They are stored per account. Logging in as a different account deletes the previous account's tokens and snapshot and keeps its settings (designer's call). The app reaches the store through the `keyring` crate.
 
 The app uses the service name `git-review-notifier` and keeps one entry per host and login (designer's call).
 

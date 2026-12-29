@@ -6,6 +6,7 @@ use crate::{
 };
 use grn_domain::identity::Account;
 
+const SAVE_ATTEMPTS: usize = 3;
 const RENEWAL_WINDOW_MS: i64 = 5 * 60 * 1000;
 
 pub async fn usable_token(ports: &Ports, account: &Account) -> Result<SecretToken, SyncFailure> {
@@ -34,23 +35,23 @@ async fn access_token(
         })?
         .ok_or(SyncFailure::LoginRevoked)?;
 
-    if credentials.method == LoginMethod::PastedToken || credentials.refresh_token.is_none() {
-        return if rejected {
-            Err(SyncFailure::LoginRevoked)
-        } else if credentials
-            .expires_at
-            .is_some_and(|expiry| expiry <= ports.clock.now())
-        {
-            Err(SyncFailure::LoginExpired)
-        } else {
-            Ok(credentials.access_token)
-        };
-    }
-    if !rejected
-        && credentials.expires_at.is_none_or(|expiry| {
-            expiry.millis().saturating_sub(ports.clock.now().millis()) > RENEWAL_WINDOW_MS
+    let expires_within = |window_ms: i64| {
+        credentials.expires_at.is_some_and(|expiry| {
+            expiry.millis().saturating_sub(ports.clock.now().millis()) <= window_ms
         })
-    {
+    };
+    let renewable =
+        credentials.method == LoginMethod::DeviceFlow && credentials.refresh_token.is_some();
+    if !renewable {
+        if rejected {
+            return Err(SyncFailure::LoginRevoked);
+        }
+        if expires_within(0) {
+            return Err(SyncFailure::LoginExpired);
+        }
+        return Ok(credentials.access_token);
+    }
+    if !rejected && !expires_within(RENEWAL_WINDOW_MS) {
         return Ok(credentials.access_token);
     }
     let renewed = ports
@@ -65,8 +66,14 @@ async fn access_token(
                 SyncFailure::LoginExpired
             }
         })?;
-    if let Err(error) = ports.credential_store.save(account, &renewed).await {
-        eprintln!("save renewed credentials: {error}");
+    for attempt in 1..=SAVE_ATTEMPTS {
+        match ports.credential_store.save(account, &renewed).await {
+            Ok(()) => break,
+            Err(error) if attempt == SAVE_ATTEMPTS => {
+                eprintln!("save renewed credentials: {error}")
+            }
+            Err(_) => continue,
+        }
     }
     Ok(renewed.access_token)
 }
