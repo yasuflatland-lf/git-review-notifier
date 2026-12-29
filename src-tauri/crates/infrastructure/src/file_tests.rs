@@ -210,7 +210,7 @@ fn tracked(account: &Account) -> TrackedPullRequests {
     let snapshot =
         Snapshot::new(Timestamp::new(35), Viewer::new(account.clone()), requests).unwrap();
     let mut t = TrackedPullRequests::new(account.clone());
-    t.record_sync(snapshot, readiness, events);
+    t.record_sync(snapshot, readiness, events).unwrap();
     t.record_panel_closed(Timestamp::new(23));
     t
 }

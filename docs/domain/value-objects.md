@@ -3,7 +3,7 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T14:00:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:20:47Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -17,7 +17,7 @@ The domain layer wraps strings, numbers, and booleans in types that carry meanin
 - A value object never changes after it is created. To change it, create a new one.
 - Two value objects are equal when their contents are equal.
 - Invariants are checked at creation. A value that breaks them cannot exist, so code that receives one does not check again.
-- At a layer boundary (to the screen, to a file, from GitHub) values are converted to and from transfer types made for that boundary. Value objects do not leave the domain and application layers as they are.
+- At an external boundary (to the screen, to a file, from GitHub) values are converted to and from transfer types made for that boundary. Value objects are never serialized or sent to the screen as they are. Adapters take and return them through the ports and convert at the external boundary.
 
 # People and places
 
@@ -50,7 +50,7 @@ The domain layer wraps strings, numbers, and booleans in types that carry meanin
 
 | Type | Values | Invariant |
 |---|---|---|
-| `MergeReadiness` | Ready, blocked, waiting | Blocked holds one or more `Blocker`. Waiting holds one or more `WaitReason`. |
+| `MergeReadiness` | Ready, blocked, waiting | Ready records whether a non-required check failed. Blocked holds one or more `Blocker`. Waiting holds one or more `WaitReason`. |
 | `Blocker` | Conflict, failed checks, behind base | Failed checks holds one or more `FailedCheck` |
 | `WaitReason` | More approvals needed, checks running, draft, computing, unknown | None |
 | `FailedCheck` | Check name and an `OpenTarget` | The name is not empty |
@@ -66,7 +66,7 @@ The domain layer wraps strings, numbers, and booleans in types that carry meanin
 | `PatternRule` | `PatternKind`, the source text, enabled or not | The unit stored in settings |
 | `GroupKey` | A group name | Not empty |
 | `Sequence` | Position, and length when present | Position is 1 or more. With a length, position does not exceed it. |
-| `Group` | A `GroupKey` and its ordered pull requests | Forms with two or more pull requests. Search can leave one visible |
+| `Group` | A `GroupKey` and its ordered pull requests | Forms with two or more distinct pull requests (designer's call). Search can leave one visible |
 
 A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` can be created. That pull request goes to the end of its group as one with no sequence.
 
@@ -136,6 +136,8 @@ Two things have an identity and change over time.
 | Tracked pull requests | `Account` | The latest `Snapshot`, the time the panel was last closed, and for each pull request its last evaluated `MergeReadiness` and the time of its latest activity event | A sync, closing the panel |
 | Settings | `Account` | The ordered list of `PatternRule`, the `MutedRepositories`, `KnownBots`, `LanguagePreference`, `View`, `CollapseState`, launch at login and a `Shortcut` when set | The settings screen, the panel and sync |
 
+The tracked pull requests aggregate records a sync only when the snapshot's `Viewer` matches the aggregate's `Account`. Otherwise, the aggregate stays unchanged (designer's call).
+
 # Display tree
 
 Group and order returns a `DisplayTree` for the [Panel](../ui/panel.md).
@@ -146,13 +148,14 @@ Group and order returns a `DisplayTree` for the [Panel](../ui/panel.md).
 | `Section` | `SectionKey`, count, muted flag, whether it is collapsed and ordered entries |
 | `SectionKey` | An `AttentionCategory` or a `RepositoryName` |
 | `Entry` | A `Row` or a `Group` |
-| `Row` | `PullRequestRef`, title, `Sequence` when present, `Emphasis`, new-activity flag, whether the viewer is the author, muted flag, `OpenTarget`, actor lines and a status line when approved |
-| `ActorLine` | One `Actor`, or every approver on an approval line, `Action`, the review request target when there is one, the number of unanswered comments and an excerpt for a reply, `Timestamp`, `OpenTarget` |
+| `Group` | `GroupKey`, count, the repository name when all rows share one, whether it is collapsed and its rows |
+| `Row` | `PullRequestRef`, reference text as `MarkedText` (`#number` preceded by the repository name only in the "For you" view), title as `MarkedText`, `Sequence` when present, `Emphasis`, new-activity flag, muted flag, whether the viewer is the author, `OpenTarget`, actor lines and a status line when approved |
+| `ActorLine` | One `Actor` or every approver on an approval line, each with its name as `MarkedText`, `Action`, the review request target when there is one, the number of unanswered comments and an excerpt for a reply, `Timestamp`, `OpenTarget` |
 | `StatusLine` | `MergeReadiness` and the `OpenTarget` for the status |
 | `MarkedText` | Text and the ranges the query matched in it, used for titles, references and actor names |
 | `Emphasis` | Normal, quiet, or dimmed |
 
-A `Group` in the tree holds its `GroupKey`, its rows, and whether it is collapsed. Its heading names a repository when all rows share one.
+The display tree shows only the matching rows of each group during search.
 
 # Functions that carry the rules
 
@@ -162,12 +165,12 @@ These functions take value objects and return value objects. A function that nee
 |---|---|---|---|
 | Classify | `PullRequestSnapshot`, `Viewer`, `KnownBots`, `MutedRepositories`, the pull request's `MergeReadiness` | `Attention`, or nothing | [Attention rules](attention.md) |
 | Evaluate merge readiness | `PullRequestSnapshot`, the previous `MergeReadiness` | `MergeReadiness` | [Merge readiness](merge-readiness.md) |
-| Derive events | For the previous and current sync, each `PullRequestSnapshot` with its `Attention` when classified and its `MergeReadiness`. Also the previous fetch time, `Viewer`, `KnownBots`, `MutedRepositories` and current time | A list of `ActivityEvent`, or an `AbsenceSummary` | [Activity events](activity-events.md) |
-| Batch notifications | A list of `ActivityEvent`, the `AbsenceSummary` when present, `MutedRepositories` and each pull request's `GroupKey` when it has one | A list of `Notification` | [Notifications](../ui/notifications.md) |
+| Derive events | For the previous and current sync, each `PullRequestSnapshot` with its `Attention` when classified and its `MergeReadiness`. Also the previous fetch time, `Viewer`, `KnownBots`, `MutedRepositories` and current time | The `ActivityEvent` list, an `AbsenceSummary` when the sync is an absence and the count is positive, and the latest event time of each pull request that had an event, muted repositories included. The list is empty during an absence. | [Activity events](activity-events.md) |
+| Batch notifications | A list of `ActivityEvent`, the `AbsenceSummary` when present, `MutedRepositories`, each pull request's `GroupKey` when it has one, and the open target of each pull request's oldest unanswered comment when it has one | A list of `Notification` | [Notifications](../ui/notifications.md) |
 | Resolve language | `LanguagePreference`, OS language tags in order, `ShippedLocales` | A `Locale` | [Languages](../ui/languages.md) |
 | Match repository | `RepositoryName`, `SearchQuery` | Matched ranges, or nothing | [Settings](../ui/settings.md) |
-| Match | A pull request's searchable fields (title, repository name, number, actor names) and a `SearchQuery` | Matched ranges in each field, or nothing | [Panel](../ui/panel.md) |
-| Group and order | Classified pull requests with merge readiness and new-activity flags, `Viewer`, `KnownBots`, the list of `PatternRule`, `MutedRepositories`, `View`, `CollapseState` and `SearchQuery` | A `DisplayTree` of the sections, groups, and rows that match the query, with the new-activity flag set on each row and the matched ranges marked. | [Grouping](grouping.md) |
+| Match | A classified pull request, a `SearchQuery` | Whether it matches, and the matched ranges in its title, reference (repository name and number), and actor names | [Panel](../ui/panel.md) |
+| Group and order | Classified pull requests, each with its `PullRequestSnapshot`, `MergeReadiness`, and a new-activity flag derived from its latest event time and the time the panel was last closed, `Viewer`, `KnownBots`, the list of `PatternRule`, `MutedRepositories`, `View`, `CollapseState`, and `SearchQuery` | A `DisplayTree` of sections, groups, and rows, with the new-activity flag set on each row and the matched ranges marked. Group and order applies Match and keeps only the pull requests that match the query. | [Grouping](grouping.md) |
 | Count | Classified pull requests | `BadgeCount` | [Attention rules](attention.md) |
 
 [^design-session]: User decisions from the design session

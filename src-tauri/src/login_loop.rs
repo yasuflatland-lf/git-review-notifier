@@ -14,10 +14,10 @@ impl AppState {
         let mut session = self.session.lock().await;
         self.login_attempt.send_replace(());
         login::start_login(&self.ports, &mut session, scope).await;
-        if let LoginState::ShowingCode(code) = &session.login {
+        if let Some(pending) = &session.pending_login {
             tokio::spawn(
                 self.clone()
-                    .poll(self.login_attempt.subscribe(), code.interval),
+                    .poll(self.login_attempt.subscribe(), pending.code.interval),
             );
         }
     }

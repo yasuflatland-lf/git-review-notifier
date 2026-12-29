@@ -87,11 +87,12 @@ async fn device_login_checks_the_grant_and_saves_the_account_and_defaults() {
     assert_eq!(session.settings, Some(settings));
     assert_eq!(session.scope, scope);
     assert_eq!(session.login, LoginState::Done);
+    assert!(session.pending_login.is_none());
     let states = panels(&d);
     assert_eq!(states.len(), 2);
     assert_eq!(
         states[0].access,
-        PanelAccess::Login(LoginState::ShowingCode(device_login()))
+        PanelAccess::Login(LoginState::ShowingCode(LoginCode::from(&device_login())))
     );
     assert_eq!(states[0].account, None);
     assert_eq!(states[0].locale.tag(), "en");
@@ -118,11 +119,11 @@ async fn slow_down_accumulates_and_pending_or_outages_keep_the_interval() {
             PollAgainAfter(Duration::from_secs(seconds))
         );
         assert_eq!(
-            session.login,
-            LoginState::ShowingCode(DeviceLogin {
+            session.pending_login.as_ref().unwrap().code,
+            DeviceLogin {
                 interval: Duration::from_secs(seconds),
                 ..device_login()
-            })
+            }
         );
     }
     assert_eq!(panels(&d).len(), 3);
@@ -162,7 +163,7 @@ async fn expiry_restarts_with_the_original_scope_and_new_interval() {
         );
         assert_eq!(
             panels(&d)[1].access,
-            PanelAccess::Login(LoginState::ShowingCode(next))
+            PanelAccess::Login(LoginState::ShowingCode(LoginCode::from(&next)))
         );
     }
 }

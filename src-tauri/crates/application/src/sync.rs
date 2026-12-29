@@ -33,6 +33,15 @@ pub async fn sync(ports: &Ports, session: &mut Session) -> SyncOutcome {
     publish(ports, session).await;
 
     let outcome = match fetch(ports, &account, previous).await {
+        Ok(fetched)
+            if fetched.snapshot.viewer().account() != &account
+                || session
+                    .tracked
+                    .as_ref()
+                    .is_some_and(|t| t.account() != &account) =>
+        {
+            SyncOutcome::Failed(SyncFailure::GitHubFailing)
+        }
         Ok(fetched) => {
             apply(ports, session, account, fetched).await;
             SyncOutcome::Succeeded
@@ -127,7 +136,9 @@ async fn apply(ports: &Ports, session: &mut Session, account: Account, fetched: 
     let tracked = session
         .tracked
         .get_or_insert_with(|| TrackedPullRequests::new(account));
-    tracked.record_sync(snapshot, readiness, activity.event_times);
+    tracked
+        .record_sync(snapshot, readiness, activity.event_times)
+        .expect("sync verified the viewer and tracking account");
     session.truncated = fetched.truncated;
     if let Err(error) = ports.snapshot_store.save(tracked).await {
         eprintln!("save tracked pull requests: {error}");

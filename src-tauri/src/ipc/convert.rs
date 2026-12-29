@@ -225,6 +225,7 @@ impl From<&Row> for RowDto {
             new_activity: value.new_activity(),
             muted: value.muted(),
             url: value.target().as_str().into(),
+            viewer_authored: value.viewer_authored(),
             sequence: value.sequence().as_ref().map(Into::into),
             actor_lines: value.actor_lines().iter().map(Into::into).collect(),
             status_line: value.status_line().map(Into::into),
@@ -313,19 +314,23 @@ impl From<&(Actor, MarkedText)> for ActorDto {
     }
 }
 
+fn shared_repository<'a>(
+    mut references: impl Iterator<Item = &'a PullRequestRef>,
+) -> Option<RepositoryNameDto> {
+    let repository = references.next()?.repository();
+    references
+        .all(|reference| reference.repository() == repository)
+        .then(|| repository.into())
+}
+
 impl From<&Group> for GroupDto {
     fn from(value: &Group) -> Self {
         let key = value.key().name();
-        let repository = value.rows()[0].pull_request().repository();
         Self {
             key: key.into(),
             label: value.key().display().into(),
             count: value.rows().len(),
-            repository: value
-                .rows()
-                .iter()
-                .all(|row| row.pull_request().repository() == repository)
-                .then(|| repository.into()),
+            repository: shared_repository(value.rows().iter().map(Row::pull_request)),
             collapsed: value.collapsed(),
             rows: value.rows().iter().map(Into::into).collect(),
         }
@@ -379,10 +384,10 @@ impl From<&LoginState> for LoginStateDto {
     fn from(value: &LoginState) -> Self {
         match value {
             LoginState::Idle => Self::Idle,
-            LoginState::ShowingCode(device) => Self::ShowingCode {
-                user_code: device.user_code.clone(),
-                verification_url: device.verification.as_str().into(),
-                expires_at: device.expires_at.millis(),
+            LoginState::ShowingCode(code) => Self::ShowingCode {
+                user_code: code.user_code.clone(),
+                verification_url: code.verification.as_str().into(),
+                expires_at: code.expires_at.millis(),
             },
             LoginState::Failed(failure) => Self::Failed {
                 failure: failure.into(),
@@ -683,9 +688,10 @@ fn preview_row(session: &Session, member: PreviewMember) -> Result<RowDto, Comma
         .as_ref()
         .ok_or(CommandErrorDto::InvalidInput)?;
     let reference = member.pull_request;
-    let request = tracked
-        .snapshot()
-        .and_then(|s| s.pull_requests().get(&reference))
+    let snapshot = tracked.snapshot().ok_or(CommandErrorDto::InvalidInput)?;
+    let request = snapshot
+        .pull_requests()
+        .get(&reference)
         .ok_or(CommandErrorDto::InvalidInput)?;
     let repo = reference.repository();
     let text = format!("{}/{} #{}", repo.owner(), repo.name(), reference.number());
@@ -702,6 +708,10 @@ fn preview_row(session: &Session, member: PreviewMember) -> Result<RowDto, Comma
         muted,
         request.target().clone(),
     )
+    .with_viewer_authored(grn_domain::attention::viewer_is_author(
+        request,
+        snapshot.viewer(),
+    ))
     .with_sequence(member.sequence);
     Ok((&row).into())
 }
@@ -726,7 +736,9 @@ impl PatternPreviewDto {
             PatternPreview::Result { groups, unmatched } => {
                 let mut previews = Vec::new();
                 for group in groups {
-                    let members = group
+                    let repository =
+                        shared_repository(group.members.iter().map(|member| &member.pull_request));
+                    let members: Vec<_> = group
                         .members
                         .into_iter()
                         .map(|m| preview_row(session, m))
@@ -734,6 +746,8 @@ impl PatternPreviewDto {
                     previews.push(PreviewGroupDto {
                         key: group.key.name().into(),
                         label: group.key.display().into(),
+                        count: members.len(),
+                        repository,
                         members,
                     });
                 }

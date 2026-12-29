@@ -80,7 +80,9 @@ fn previous(session: &mut Session, requests: Vec<PullRequestSnapshot>) {
             )
         })
         .collect();
-    tracked.record_sync(snapshot, readiness, Default::default());
+    tracked
+        .record_sync(snapshot, readiness, Default::default())
+        .unwrap();
     session.tracked = Some(tracked);
     session.sync.last_success = Some(Timestamp::new(10_000));
 }
