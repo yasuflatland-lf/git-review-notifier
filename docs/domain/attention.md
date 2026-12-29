@@ -3,7 +3,7 @@ type: Domain Rule
 title: Attention rules
 description: Rules that place a pull request in a category and decide whether it is counted.
 tags: [domain, attention, badge]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T14:00:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:27:55Z" }
 sources:
   - id: gh-search
     resource: https://docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests
@@ -37,10 +37,12 @@ GitHub includes requests to the viewer's teams in `review-requested:@me`.[^gh-se
 The viewer's pull request has unanswered activity when any of these holds.
 
 1. An unresolved review thread ends with a comment from another human, and that comment is newer than the viewer's latest push.
-2. A top-level comment from another human is newer than both the viewer's latest comment and the viewer's latest push.
+2. A top-level comment from another human is newer than both the viewer's latest top-level comment and the viewer's latest push.
 3. A review requesting changes is newer than the viewer's latest push.
 
-Under this definition, replying in the thread or pushing a fix clears the activity. A push counts as an answer to every thread. If each fixed comment also needed a reply, the count would stay up longer than the work does.
+Condition 2 uses the viewer's latest top-level comment because a reply in a review thread answers only that thread (designer's call).
+
+Under this definition, replying in a thread clears that thread's activity, and pushing a fix clears all of it. A push counts as an answer to every thread. If each fixed comment also needed a reply, the count would stay up longer than the work does.
 
 Bot comments do not count as comments from another human. Only bots the viewer has switched on in settings are treated like humans.[^design-session] The same holds for a bot's reviews: a change request or an approval from a bot that is not switched on is ignored in every condition on this page.
 

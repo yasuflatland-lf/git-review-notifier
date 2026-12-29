@@ -14,8 +14,13 @@ serde_json.workspace = true
 time.workspace = true
 tracing.workspace = true
 url.workspace = true
+intl_pluralrules.workspace = true
+unic-langid.workspace = true
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 tracing-subscriber.workspace = true
 wiremock.workspace = true
+
+[build-dependencies]
+serde_json.workspace = true
