@@ -6,13 +6,19 @@ import type { SectionKeyDto } from "@/ipc/generated/SectionKeyDto";
 import { listFixtures } from "./listFixtures";
 
 const { fix, wire, rotate, blocked, ready } = listFixtures();
+const lines = [...fix.actorLines, ...rotate.actorLines];
+const actors = [...lines, ...blocked.actorLines].flatMap((line) => line.actors);
+const actorLine = fc
+  .tuple(fc.constantFrom(...lines), fc.constantFrom(...actors))
+  .map(([line, actor]) => ({ ...line, actors: [actor] }));
+const approval = fc
+  .shuffledSubarray(actors, { minLength: 1 })
+  .map((actors) => ({ ...blocked.actorLines[0], actors }));
 const row = fc.record({
-  actorLines: fc.shuffledSubarray(
-    [...fix.actorLines, ...rotate.actorLines, ...blocked.actorLines],
-    {
-      maxLength: 3,
-    },
-  ),
+  actorLines: fc.uniqueArray(fc.oneof(actorLine, approval), {
+    maxLength: 3,
+    selector: (line) => (line.action === "approved" ? null : line.actors[0].login),
+  }),
   statusLine: fc.constantFrom(null, ready.statusLine),
 });
 const group = fc.record({
