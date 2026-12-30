@@ -8,12 +8,10 @@ pub enum Os {
 impl Os {
     /// The operating system this binary was built for. Anything that is neither macOS nor Windows is `Linux`.
     pub fn current() -> Self {
-        if cfg!(target_os = "macos") {
-            Self::MacOs
-        } else if cfg!(target_os = "windows") {
-            Self::Windows
-        } else {
-            Self::Linux
+        match std::env::consts::OS {
+            "macos" => Self::MacOs,
+            "windows" => Self::Windows,
+            _ => Self::Linux,
         }
     }
 }
