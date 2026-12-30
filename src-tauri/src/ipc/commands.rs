@@ -151,11 +151,7 @@ async fn preview_pattern(
     source: String,
 ) -> Result<PatternPreviewDto, CommandErrorDto> {
     let session = state.session.lock().await;
-    PatternPreviewDto::new(
-        &source,
-        preview_pattern::preview(&session, &source),
-        &session,
-    )
+    Ok((&preview_pattern::preview(&session, &source)).into())
 }
 
 #[tauri::command]
