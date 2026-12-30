@@ -178,6 +178,10 @@ fn failed_checks(contexts: Vec<Context>, host: &Host, url: &str) -> Result<Faile
                 }
                 (context, target_url)
             }
+            Context::Unknown => {
+                tracing::warn!("Skipping a GitHub check of an unknown type");
+                continue;
+            }
         };
         let target = match url_option.and_then(|u| OpenTarget::new(&u, host).ok()) {
             Some(target) => target,
@@ -251,10 +255,14 @@ impl Listed {
                 None | Some(Reviewer::Team | Reviewer::EnterpriseTeam) => {
                     Some(ReviewRequestTarget::Team)
                 }
-                Some(Reviewer::User { login }) if login == account.login().as_str() => {
-                    Some(ReviewRequestTarget::Me)
+                Some(Reviewer::User { login }) => {
+                    (login == account.login().as_str()).then_some(ReviewRequestTarget::Me)
                 }
-                _ => None,
+                Some(Reviewer::Mannequin | Reviewer::Bot) => None,
+                Some(Reviewer::Unknown) => {
+                    tracing::warn!("Skipping a GitHub reviewer of an unknown type");
+                    None
+                }
             })
             .collect();
         let reviews = opinions(pr.latest_opinionated_reviews.nodes, host)?;
