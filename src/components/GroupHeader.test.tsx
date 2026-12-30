@@ -10,7 +10,7 @@ test("omits the badge when the heading includes the count", () => {
     </GroupHeader>,
   );
   const button = screen.getByRole("button", { name: heading });
-  expect(button.querySelector(".bg-heading-count-bg")).toBeNull();
+  expect(button.textContent?.trim()).toBe(heading);
 });
 
 test("draws the shared repository only when supplied", () => {

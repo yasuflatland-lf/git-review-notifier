@@ -23,8 +23,14 @@ pub struct Nodes<T> {
 
 #[derive(Deserialize)]
 pub struct List {
+    pub viewer: ViewerLogin,
     pub authored: Nodes<Value>,
     pub requested: Nodes<Value>,
+}
+
+#[derive(Deserialize)]
+pub struct ViewerLogin {
+    pub login: String,
 }
 
 #[derive(Deserialize)]
@@ -66,11 +72,15 @@ pub struct Request {
 #[derive(Deserialize)]
 #[serde(tag = "__typename")]
 pub enum Reviewer {
-    User { login: String },
+    User {
+        login: String,
+    },
     Team,
     EnterpriseTeam,
     Mannequin,
     Bot,
+    #[serde(other)]
+    Unknown,
 }
 
 #[derive(Deserialize)]
@@ -170,9 +180,15 @@ pub enum Context {
         conclusion: Option<String>,
         details_url: Option<String>,
     },
+    #[expect(
+        clippy::enum_variant_names,
+        reason = "Matches GitHub's GraphQL type name"
+    )]
     StatusContext {
         context: String,
         state: String,
         target_url: Option<String>,
     },
+    #[serde(other)]
+    Unknown,
 }
