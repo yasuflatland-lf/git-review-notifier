@@ -44,6 +44,8 @@ for (const setting of [undefined, "/git-review-notifier/", "/git-review-notifier
     for (const file of [
       "panel-ja.png",
       "panel-en.png",
+      "notifications/pull-request.svg",
+      "notifications/reply.svg",
       "review-bell.svg",
       "review-bell-invert.svg",
       "wallpaper.svg",
