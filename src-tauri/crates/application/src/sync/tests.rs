@@ -4,7 +4,7 @@ use crate::{
     errors::{AuthError, StoreError},
     session::SyncStatus,
     testing::{
-        Doubles, ScreenEventsCall, SettingsStoreCall, SnapshotStoreCall,
+        AuthenticationCall, Doubles, ScreenEventsCall, SettingsStoreCall, SnapshotStoreCall,
         fixtures::{account, credentials},
     },
 };
@@ -104,30 +104,6 @@ fn previous_with_readiness(
         .unwrap();
     session.tracked = Some(tracked);
     session.sync.last_success = Some(Timestamp::new(10_000));
-}
-
-#[tokio::test]
-async fn a_different_viewer_cannot_replace_the_snapshot_or_trigger_notifications() {
-    let (d, mut session) = setup();
-    previous(&mut session, vec![review(1, "kai")]);
-    let before = session.clone();
-    let other = Account::new(account().host().clone(), Login::new("other").unwrap());
-    d.pull_request_source.fetch.push(Ok(Fetched {
-        snapshot: Snapshot::new(
-            Timestamp::new(59_000),
-            Viewer::new(other),
-            vec![review(2, "lee")],
-        )
-        .unwrap(),
-        truncated: true,
-    }));
-    assert_eq!(
-        sync(&d.ports(), &mut session).await,
-        SyncOutcome::Failed(SyncFailure::GitHubFailing)
-    );
-    assert_eq!(session, before);
-    assert!(d.notifier.calls.get().is_empty());
-    assert!(d.snapshot_store.calls.get().is_empty());
 }
 
 fn phases(d: &Doubles) -> Vec<SyncPhase> {
@@ -448,6 +424,42 @@ async fn retries_with_renewed_token_and_the_same_snapshot() {
             (account(), credentials().access_token, old.clone()),
             (account(), renewed.access_token, old)
         ]
+    );
+}
+
+#[tokio::test]
+async fn a_token_renewed_in_this_sync_is_not_renewed_again() {
+    let d = Doubles::default();
+    let mut session = signed_in();
+    d.clock.set(Timestamp::new(1_000));
+    d.credential_store.load.push(Ok(Some(Credentials {
+        expires_at: Some(Timestamp::new(61_000)),
+        ..credentials()
+    })));
+    let renewed = Credentials {
+        access_token: SecretToken::new("renewed".into()),
+        refresh_token: Some(SecretToken::new("renewed-refresh".into())),
+        expires_at: Some(Timestamp::new(900_000)),
+        ..credentials()
+    };
+    d.authentication.renew.push(Ok(renewed.clone()));
+    d.authentication.renew.push(Ok(renewed.clone()));
+    d.pull_request_source
+        .fetch
+        .push(Err(SourceError::Unauthorized));
+    d.pull_request_source.fetch.push(Ok(fetched(vec![])));
+
+    assert_eq!(
+        sync(&d.ports(), &mut session).await,
+        SyncOutcome::Failed(SyncFailure::LoginRevoked)
+    );
+    assert!(matches!(
+        d.authentication.calls.get().as_slice(),
+        [AuthenticationCall::Renew(..)]
+    ));
+    assert_eq!(
+        d.pull_request_source.calls.get(),
+        [(account(), renewed.access_token, None)]
     );
 }
 

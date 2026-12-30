@@ -1,3 +1,5 @@
+mod strategies;
+
 use grn_domain::{
     attention::{
         Action, Attention,
@@ -19,7 +21,7 @@ use grn_domain::{
     open_target::OpenTarget,
     pull_request::{
         CheckRollup, Comment, CommentId, ConflictState, MergeInputs, MergeState,
-        PullRequestSnapshot, ReviewId, ReviewOpinion, ReviewVerdict,
+        PullRequestSnapshot, ReviewId, ReviewOpinion, ReviewVerdict, Snapshot,
     },
     search::SearchQuery,
     settings::{
@@ -28,6 +30,8 @@ use grn_domain::{
     },
     time::Timestamp,
 };
+use proptest::prelude::*;
+use std::collections::BTreeMap;
 
 fn host() -> Host {
     Host::new("github.com").unwrap()
@@ -101,8 +105,13 @@ fn tree(items: &[DisplayItem<'_>], view: View, query: &str) -> DisplayTree {
         CollapseKey::Group(Category(Review), GroupKey::new("P-1".into()).unwrap()),
     ])
     .unwrap();
+    let items = items
+        .iter()
+        .cloned()
+        .map(|item| (item.pull_request.reference(), item))
+        .collect();
     build(&DisplayInput {
-        items,
+        items: &items,
         viewer: &Viewer::new(Account::new(host(), Login::new("me").unwrap())),
         bots: &KnownBots::new(vec![(Login::new("ci[bot]").unwrap(), true)]).unwrap(),
         patterns: &patterns,
@@ -635,5 +644,104 @@ fn approval_times_override_update_times_only_when_present() {
         let fallback = &rows(&result.sections()[0].entries()[1])[0];
         assert!(fallback.actor_lines().is_empty());
         assert_eq!(fallback.activity_time(), None);
+    }
+}
+
+#[derive(Debug)]
+struct DisplayCase {
+    snapshot: Snapshot,
+    readiness: Vec<MergeReadiness>,
+    bots: KnownBots,
+    muted: MutedRepositories,
+    patterns: Vec<PatternRule>,
+    view: View,
+}
+
+fn display_case() -> impl Strategy<Value = DisplayCase> {
+    (
+        strategies::snapshot(),
+        proptest::collection::vec(strategies::readiness(), 4),
+        strategies::known_bots(),
+        strategies::muted(),
+        any::<bool>(),
+        proptest::sample::select(vec![ForYou, ByRepository]),
+    )
+        .prop_map(|(snapshot, readiness, bots, muted, enabled, view)| {
+            let patterns = enabled
+                .then(|| PatternRule::new(PatternKind::FillInTemplate, "P-{id}".into(), true));
+            DisplayCase {
+                snapshot,
+                readiness,
+                bots,
+                muted,
+                patterns: patterns.into_iter().collect(),
+                view,
+            }
+        })
+}
+
+impl DisplayCase {
+    fn build(&self, query: &str) -> (Vec<&PullRequestRef>, DisplayTree) {
+        let evaluated =
+            strategies::evaluated(&self.snapshot, &self.bots, &self.muted, &self.readiness);
+        let items: BTreeMap<_, _> = evaluated
+            .iter()
+            .filter_map(|item| {
+                let pr = item.pull_request;
+                Some((
+                    pr.reference(),
+                    DisplayItem {
+                        pull_request: pr,
+                        attention: item.attention.clone()?,
+                        readiness: &item.readiness,
+                        has_new_activity: false,
+                    },
+                ))
+            })
+            .collect();
+        let tree = build(&DisplayInput {
+            items: &items,
+            viewer: self.snapshot.viewer(),
+            bots: &self.bots,
+            patterns: &self.patterns,
+            muted: &self.muted,
+            collapse: &CollapseState::default(),
+            view: self.view,
+            query: &SearchQuery::parse(query),
+        });
+        (items.keys().copied().collect(), tree)
+    }
+}
+
+fn row_references(tree: &DisplayTree) -> Vec<&PullRequestRef> {
+    tree.sections()
+        .iter()
+        .flat_map(|section| section.entries())
+        .flat_map(rows)
+        .map(Row::pull_request)
+        .collect()
+}
+
+proptest! {
+    #![proptest_config(strategies::config())]
+
+    #[test]
+    fn without_a_query_every_pull_request_appears_once(case in display_case()) {
+        let (input, tree) = case.build("");
+        let mut shown = row_references(&tree);
+        shown.sort();
+        prop_assert_eq!(shown, input);
+        prop_assert_eq!(tree.match_count(), None);
+    }
+
+    #[test]
+    fn the_match_count_is_the_number_of_rows(
+        case in display_case(),
+        query in prop_oneof![strategies::word(), strategies::word().prop_filter("short word", |s| s.chars().count() == 1)],
+    ) {
+        let (input, tree) = case.build(&query);
+        let shown = row_references(&tree);
+        prop_assert_eq!(tree.match_count(), Some(shown.len() as u32));
+        prop_assert!(shown.iter().all(|reference| input.contains(reference)));
     }
 }

@@ -26,7 +26,7 @@ When the viewer opens the [Panel](panel.md) while logged out, the login screen r
 
 Steps 2 and 3 share one screen, where "Cancel" returns the viewer to step 1 (designer's call). The time left appears in minutes and seconds, such as 14:59 (designer's call). If copying fails, the browser still opens so the viewer can type the code shown in the panel (designer's call).
 
-Closing the panel leaves the Done screen. If a viewer who is already logged in tries to log in again and fails, closing the panel also dismisses that failure. The next time the panel opens, it shows the list (designer's call).
+Closing the panel leaves the Done screen. If a viewer who is already logged in tries to log in again and fails, closing the panel also dismisses that failure. The next time the panel opens, it shows the list (designer's call). If a login completes after the panel closes, the app keeps the Done screen until the viewer has seen it (designer's call).
 
 GitHub sets how long the code is valid (15 minutes by default).[^gh-oauth-authorizing] When it expires, the screen returns to step 2 with a new code. If a poll cannot reach GitHub, the app keeps the code on screen and polls again until the code expires (designer's call).
 

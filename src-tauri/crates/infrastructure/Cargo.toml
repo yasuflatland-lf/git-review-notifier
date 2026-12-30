@@ -5,6 +5,9 @@ edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[lib]
+doctest = false
+
 [dependencies]
 grn-domain.workspace = true
 grn-application.workspace = true
@@ -28,6 +31,7 @@ intl_pluralrules.workspace = true
 unic-langid.workspace = true
 
 [dev-dependencies]
+proptest.workspace = true
 global-hotkey.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "time"] }
 tracing-subscriber.workspace = true

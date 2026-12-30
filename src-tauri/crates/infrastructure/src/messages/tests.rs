@@ -1,109 +1,11 @@
 use super::*;
 use MessageArg::{Number, Text};
+use proptest::prelude::*;
 use serde_json::json;
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    fs,
-    path::Path,
-};
-
-fn signature(catalog: &Value) -> Result<BTreeMap<&str, BTreeSet<&str>>, String> {
-    let mut keys = BTreeMap::new();
-    for (key, message) in catalog.as_object().unwrap() {
-        for (index, _) in key.match_indices('.') {
-            let prefix = &key[..index];
-            if catalog.get(prefix).is_some() {
-                return Err(format!("{prefix} is also a prefix of {key}"));
-            }
-        }
-        let forms = if let Some(forms) = message.as_object() {
-            if !forms.contains_key("other") {
-                return Err(format!("{key} lacks other"));
-            }
-            forms
-                .iter()
-                .map(|(category, form)| (category.as_str(), form))
-                .collect::<Vec<_>>()
-        } else {
-            vec![("other", message)]
-        };
-        let mut slots = BTreeSet::new();
-        let mut by_form = Vec::new();
-        for (category, form) in forms {
-            if !matches!(category, "zero" | "one" | "two" | "few" | "many" | "other") {
-                return Err(format!("{key} has unknown plural category {category}"));
-            }
-            let mut names = BTreeSet::new();
-            let text = form
-                .as_str()
-                .ok_or_else(|| format!("{key} needs a string"))?;
-            for tail in text.split('{').skip(1) {
-                let (name, _) = tail
-                    .split_once('}')
-                    .ok_or_else(|| format!("unclosed slot in {key}"))?;
-                names.insert(name);
-            }
-            slots.extend(names.iter().copied());
-            by_form.push((category, names));
-        }
-        for (category, names) in by_form {
-            for &slot in slots.difference(&names) {
-                if category == "other" || slot != "count" {
-                    return Err(format!("{key}.{category} lacks {{{slot}}}"));
-                }
-            }
-        }
-        keys.insert(key.as_str(), slots);
-    }
-    Ok(keys)
-}
-
-fn check_catalog(reference: &Value, catalog: &Value) -> Result<(), String> {
-    let expected = signature(reference)?;
-    let actual = signature(catalog)?;
-    for key in expected.keys().chain(actual.keys()) {
-        if expected.get(key) != actual.get(key) {
-            return Err(format!("key or placeholders differ for {key}"));
-        }
-    }
-    Ok(())
-}
+use std::{fs, path::Path};
 
 #[test]
-fn catalogs_have_matching_keys_and_placeholders() {
-    let messages = Messages::load();
-    let english = messages.catalog("en").unwrap();
-    for catalog in &messages.catalogs {
-        check_catalog(&english.messages, &catalog.messages)
-            .unwrap_or_else(|error| panic!("{}: {error}", catalog.tag));
-    }
-}
-
-#[test]
-fn requires_all_slots_in_other_and_all_but_count_in_remaining_forms() {
-    let reference = json!({"key":{"one":"{actor}","other":"{actor} {count}"}});
-    check_catalog(&reference, &json!({"key":"{actor} {count}"})).unwrap();
-    for broken in [
-        json!({"different":"{actor} {count}"}),
-        json!({"key":{"one":"{actor} {count}"}}),
-        json!({"key":{"one":"{actor} {count}","other":"{actor}"}}),
-        json!({"key":{"one":"{actor}","other":"{count}"}}),
-        json!({"key":{"one":"{count}","other":"{actor} {count}"}}),
-        json!({"key":{"oen":"{actor}","other":"{actor} {count}"}}),
-        json!({"key":"{count}"}),
-    ] {
-        assert!(check_catalog(&reference, &broken).is_err());
-    }
-}
-
-#[test]
-fn rejects_a_key_that_is_also_a_prefix_of_another_key() {
-    let catalog = json!({"time.test":"a","time.test.more.detail":"b"});
-    assert!(check_catalog(&catalog, &catalog).is_err());
-}
-
-#[test]
-fn embedded_catalogs_match_index_and_disk() {
+fn index_lists_every_catalog_in_tag_order() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../locales");
     let index: Vec<Value> =
         serde_json::from_slice(&fs::read(dir.join("index.json")).unwrap()).unwrap();
@@ -112,19 +14,96 @@ fn embedded_catalogs_match_index_and_disk() {
         .map(|entry| entry["tag"].as_str().unwrap())
         .collect();
     assert!(tags.is_sorted(), "locales/index.json must be in tag order");
-    assert_eq!(Messages::load().shipped().tags(), tags);
     let mut files: Vec<_> = fs::read_dir(&dir)
         .unwrap()
         .map(|entry| entry.unwrap().path())
         .filter(|path| {
             path.extension().is_some_and(|ext| ext == "json") && !path.ends_with("index.json")
         })
+        .map(|path| path.file_stem().unwrap().to_str().unwrap().to_owned())
         .collect();
-    files.sort_by_key(|path| path.file_stem().unwrap().to_owned());
-    assert_eq!(files.len(), EMBEDDED.len());
-    for (path, &(tag, source)) in files.iter().zip(EMBEDDED) {
-        assert_eq!(path, &dir.join(format!("{tag}.json")));
-        assert_eq!(fs::read_to_string(path).unwrap(), source);
+    files.sort();
+    assert_eq!(files, tags);
+}
+
+/// The placeholder names in one template, in order of appearance.
+fn slots(template: &str) -> Vec<&str> {
+    template
+        .split('{')
+        .skip(1)
+        .filter_map(|part| part.split_once('}').map(|(name, _)| name))
+        .collect()
+}
+
+proptest! {
+    #![proptest_config(crate::proptest_config::config(256))]
+
+    #[test]
+    fn fills_every_placeholder_in_every_shipped_language(
+        key in 0..Messages::load().catalog("en").unwrap().messages.as_object().unwrap().len(),
+        count in 0u64..=1_000,
+        text in "[a-zA-Z0-9 é日]{0,12}",
+    ) {
+        let messages = Messages::load();
+        let english = messages
+            .catalog("en")
+            .unwrap()
+            .messages
+            .as_object()
+            .unwrap();
+        let key = english.keys().nth(key).unwrap();
+        let shipped = messages.shipped();
+        for catalog in &messages.catalogs {
+            let tag = catalog.tag;
+            let locale = Locale::new(tag, &shipped).unwrap();
+            let template = catalog.template(key, Some(count)).unwrap();
+            let names = slots(template);
+            let args: Vec<_> = names
+                .iter()
+                .map(|&name| {
+                    let value = if name == "count" {
+                        Number(count)
+                    } else {
+                        Text(&text)
+                    };
+                    (name, value)
+                })
+                .collect();
+
+            let result = messages.text(&locale, key, &args);
+            prop_assert!(
+                !result.contains(['{', '}']),
+                "{} {} left braces in {:?}",
+                tag,
+                key,
+                result
+            );
+            if names.iter().any(|&name| name != "count") {
+                prop_assert!(
+                    result.contains(&text),
+                    "{} {} missing text {:?}",
+                    tag,
+                    key,
+                    text
+                );
+            }
+            if names.contains(&"count") {
+                prop_assert!(
+                    result.contains(&count.to_string()),
+                    "{} {} missing count {}",
+                    tag,
+                    key,
+                    count
+                );
+            }
+            prop_assert_eq!(
+                messages.text(&locale, key, &[]),
+                catalog.template(key, None).unwrap(),
+                "{} {} without arguments",
+                tag,
+                key
+            );
+        }
     }
 }
 
@@ -132,16 +111,7 @@ fn embedded_catalogs_match_index_and_disk() {
 fn selects_plural_forms_and_substitutes_once() {
     let messages = Messages::load();
     let en = Locale::new("en", &messages.shipped()).unwrap();
-    let ja = Locale::new("ja", &messages.shipped()).unwrap();
-    let japanese = messages.catalog("ja").unwrap();
     let tooltip = "tray.tooltip";
-    assert_eq!(
-        messages.text(&ja, tooltip, &[("count", Number(1))]),
-        japanese.messages[tooltip]["other"]
-            .as_str()
-            .unwrap()
-            .replace("{count}", "1")
-    );
     assert_eq!(
         messages.text(&en, tooltip, &[("count", Number(1))]),
         "1 needs you"

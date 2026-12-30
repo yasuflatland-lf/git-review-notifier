@@ -3,7 +3,7 @@ type: Domain Rule
 title: Merge readiness
 description: Rules that decide whether an approved pull request can be merged and, if it cannot, why.
 tags: [domain, merge, checks]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T14:00:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T04:56:01Z" }
 sources:
   - id: gh-commits
     resource: https://docs.github.com/en/graphql/reference/commits
@@ -57,7 +57,7 @@ When several apply, show them all in the order of this table. List up to three f
 |---|---|---|
 | More approvals needed | The overall review decision is `REVIEW_REQUIRED` | Needs more approvals |
 | Checks running | The check rollup is pending | Checks running |
-| Draft | The pull request is a draft | Draft |
+| Draft | The pull request is a draft, or the detailed merge state is `DRAFT` (designer's call) | Draft |
 | Unknown | The detailed merge state is `BLOCKED` and nothing above applies | GitHub is blocking the merge |
 
 # A note on "ready"
