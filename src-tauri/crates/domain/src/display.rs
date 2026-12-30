@@ -1,5 +1,5 @@
 use crate::{
-    attention::{self, Action, Attention, AttentionCategory, Muted, MutedRepositories},
+    attention::{self, Attention, AttentionCategory, Muted, MutedRepositories},
     error::ValueError,
     grouping::{
         GroupKey, PatternRule, PreviewGroup, Sequence, TitleMatch, apply_patterns, sequence_order,
@@ -342,71 +342,128 @@ impl Row {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ActorLine {
-    actors: Vec<(Actor, MarkedText)>,
-    action: Action,
-    review_request_target: Option<ReviewRequestTarget>,
-    unanswered_comments: u32,
-    excerpt: Option<String>,
+    activity: ActorActivity,
     time: Timestamp,
     target: OpenTarget,
 }
 
+/// What one actor line says. Read it from `ActorLine::activity`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ActorActivity {
+    ReviewRequested {
+        by: (Actor, MarkedText),
+        from: ReviewRequestTarget,
+    },
+    Replied {
+        by: (Actor, MarkedText),
+        unanswered_comments: u32,
+        excerpt: Option<String>,
+    },
+    ChangesRequested {
+        by: (Actor, MarkedText),
+    },
+    Approved {
+        by: Vec<(Actor, MarkedText)>,
+    },
+}
+
 impl ActorLine {
-    pub fn new(
-        actors: Vec<(Actor, MarkedText)>,
-        action: Action,
-        review_request_target: Option<ReviewRequestTarget>,
+    fn plain_name(actor: Actor) -> (Actor, MarkedText) {
+        let name = MarkedText::plain(actor.login().as_str().into());
+        (actor, name)
+    }
+
+    pub fn review_requested(
+        by: Actor,
+        from: ReviewRequestTarget,
+        time: Timestamp,
+        target: OpenTarget,
+    ) -> Self {
+        Self {
+            activity: ActorActivity::ReviewRequested {
+                by: Self::plain_name(by),
+                from,
+            },
+            time,
+            target,
+        }
+    }
+
+    pub fn replied(
+        by: Actor,
         unanswered_comments: u32,
         excerpt: Option<String>,
         time: Timestamp,
         target: OpenTarget,
     ) -> Result<Self, ValueError> {
-        if actors.is_empty() {
-            return Err(ValueError::EmptyActorLine);
-        }
-        if actors.len() > 1 && action != Action::Approved {
-            return Err(ValueError::MultipleActorsWithoutApproval);
+        if unanswered_comments == 0 {
+            return Err(ValueError::NoUnansweredComments);
         }
         Ok(Self {
-            actors,
-            action,
-            review_request_target,
-            unanswered_comments,
-            excerpt,
+            activity: ActorActivity::Replied {
+                by: Self::plain_name(by),
+                unanswered_comments,
+                excerpt: excerpt.filter(|text| !text.is_empty()),
+            },
             time,
             target,
         })
     }
 
+    pub fn changes_requested(by: Actor, time: Timestamp, target: OpenTarget) -> Self {
+        Self {
+            activity: ActorActivity::ChangesRequested {
+                by: Self::plain_name(by),
+            },
+            time,
+            target,
+        }
+    }
+
+    pub fn approved(
+        approvers: Vec<Actor>,
+        time: Timestamp,
+        target: OpenTarget,
+    ) -> Result<Self, ValueError> {
+        if approvers.is_empty() {
+            return Err(ValueError::EmptyActorLine);
+        }
+        Ok(Self {
+            activity: ActorActivity::Approved {
+                by: approvers.into_iter().map(Self::plain_name).collect(),
+            },
+            time,
+            target,
+        })
+    }
+
+    pub fn activity(&self) -> &ActorActivity {
+        &self.activity
+    }
+
+    /// Every actor on the line, in order. One entry unless the line is an approval.
+    pub fn actors(&self) -> &[(Actor, MarkedText)] {
+        match &self.activity {
+            ActorActivity::ReviewRequested { by, .. }
+            | ActorActivity::Replied { by, .. }
+            | ActorActivity::ChangesRequested { by } => std::slice::from_ref(by),
+            ActorActivity::Approved { by } => by,
+        }
+    }
+
     /// Replaces each actor's name, in order. `names` has one entry per actor.
     pub(crate) fn with_names(self, names: Vec<MarkedText>) -> Self {
-        let mut names = names.into_iter();
-        let actors = self
-            .actors
-            .into_iter()
-            .map(|(actor, name)| (actor, names.next().unwrap_or(name)))
-            .collect();
-        Self { actors, ..self }
-    }
-
-    pub fn actors(&self) -> &[(Actor, MarkedText)] {
-        &self.actors
-    }
-
-    pub fn action(&self) -> Action {
-        self.action
-    }
-
-    pub fn review_request_target(&self) -> Option<ReviewRequestTarget> {
-        self.review_request_target
-    }
-
-    pub fn unanswered_comments(&self) -> u32 {
-        self.unanswered_comments
-    }
-
-    pub fn excerpt(&self) -> Option<&str> {
-        self.excerpt.as_deref()
+        let mut line = self;
+        let actors = match &mut line.activity {
+            ActorActivity::ReviewRequested { by, .. }
+            | ActorActivity::Replied { by, .. }
+            | ActorActivity::ChangesRequested { by } => std::slice::from_mut(by),
+            ActorActivity::Approved { by } => by.as_mut_slice(),
+        };
+        for ((_, name), replacement) in actors.iter_mut().zip(names) {
+            *name = replacement;
+        }
+        line
     }
 
     pub fn time(&self) -> Timestamp {
@@ -790,40 +847,26 @@ fn build_row(
     )
 }
 
-fn named(actor: &Actor) -> (Actor, MarkedText) {
-    (
-        actor.clone(),
-        MarkedText::plain(actor.login().as_str().into()),
-    )
-}
-
 fn unanswered_line(activity: attention::Unanswered<'_>) -> Option<ActorLine> {
     let latest = activity.comments.last();
-    let (action, count, excerpt, time, target) = if let Some(review) = activity.change_request {
+    if let Some(review) = activity.change_request {
         let time = latest.map_or(review.time(), |c| review.time().max(c.time()));
-        (Action::ChangesRequested, 0, None, time, review.target())
-    } else {
-        let comment = latest?;
-        let excerpt = (!comment.excerpt().is_empty()).then(|| comment.excerpt().to_owned());
-        (
-            Action::Replied,
-            activity.comments.len() as u32,
-            excerpt,
-            comment.time(),
-            comment.target(),
-        )
-    };
-    Some(
-        ActorLine::new(
-            vec![named(activity.by)],
-            action,
-            None,
-            count,
-            excerpt,
+        return Some(ActorLine::changes_requested(
+            activity.by.clone(),
             time,
-            target.clone(),
+            review.target().clone(),
+        ));
+    }
+    let comment = latest?;
+    Some(
+        ActorLine::replied(
+            activity.by.clone(),
+            activity.comments.len() as u32,
+            Some(comment.excerpt().to_owned()),
+            comment.time(),
+            comment.target().clone(),
         )
-        .expect("one actor"),
+        .expect("at least one unanswered comment"),
     )
 }
 
@@ -848,18 +891,12 @@ fn actor_lines(
             } else {
                 ReviewRequestTarget::Team
             };
-            vec![
-                ActorLine::new(
-                    vec![named(pr.author())],
-                    Action::ReviewRequested,
-                    Some(request),
-                    0,
-                    None,
-                    pr.updated_at(),
-                    pr.target().clone(),
-                )
-                .expect("one author"),
-            ]
+            vec![ActorLine::review_requested(
+                pr.author().clone(),
+                request,
+                pr.updated_at(),
+                pr.target().clone(),
+            )]
         }
         Approved => {
             let mut approvals = attention::standing_approvals(pr, input.bots);
@@ -867,21 +904,13 @@ fn actor_lines(
             let Some(newest) = approvals.first() else {
                 return Vec::new();
             };
-            let names = approvals
+            let approvers = approvals
                 .iter()
-                .map(|review| named(review.reviewer()))
+                .map(|review| review.reviewer().clone())
                 .collect();
             vec![
-                ActorLine::new(
-                    names,
-                    Action::Approved,
-                    None,
-                    0,
-                    None,
-                    newest.time(),
-                    newest.target().clone(),
-                )
-                .expect("at least one approver"),
+                ActorLine::approved(approvers, newest.time(), newest.target().clone())
+                    .expect("at least one approver"),
             ]
         }
     }
