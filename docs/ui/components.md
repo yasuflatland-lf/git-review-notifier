@@ -3,7 +3,7 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T03:53:02Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T07:17:51Z" }
 sources:
   - id: issue-7
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/7
@@ -14,6 +14,9 @@ sources:
   - id: issue-131
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/131
     title: Shared settings row, card, and caption
+  - id: issue-133
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/133
+    title: One collapsible heading and selection read from the ancestor
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -26,11 +29,12 @@ The screens are assembled from a small set of shared components. The same look a
 | Component | Role | Receives | Used in |
 |---|---|---|---|
 | `SectionList` | Draws a tree of sections, groups, and rows | The display tree and the current time (designer's call) | Both views of the [Panel](panel.md) |
+| `CollapsibleHeading` | A heading that collapses the content under it, with a chevron, a label, and a count[^issue-133] | Variant (section or group), label, count, collapsed or not, selected or not | `SectionHeader` and `GroupHeader` |
 | `SectionHeader` | A section heading with a name, a count, and collapse | Name, count, collapsed or not | Category headings and repository headings |
 | `GroupHeader` | A group heading with the group key, a count, and the repository name when all members share one | `GroupKey`, count, repository name when shared, collapsed or not | The panel, and the result area in settings |
 | `PullRequestRow` | A pull request row with title, reference, sequence, and child lines | Row data | The panel and the result area in settings |
 | `ActorActionLine` | An actor line with avatar, name, action badge, excerpt, and time | `Actor`, `Action`, count, excerpt, time | Inside `PullRequestRow` |
-| `ActionBadge` | The label for an action | `Action` | Inside `ActorActionLine` |
+| `ActionBadge` | The label for an action | The actor line | Inside `ActorActionLine` |
 | `StatusLine` | The merge readiness line | `MergeReadiness` | Inside `PullRequestRow` |
 | `SequenceTag` | The sequence | `Sequence` | Inside `PullRequestRow` |
 | `NewDot` | The new-activity dot | Nothing | Inside `PullRequestRow` |
@@ -75,6 +79,7 @@ The shared controls follow these rules in the panel and settings.[^issue-27]
 - `StatusLine` uses `status.join` to append the note about a failed non-required check to "Ready to merge" and to separate multiple blockers or reasons for waiting (designer's call).
 - The tokens below map actions and merge readiness to colors in one place. No component contains a color value.
 - A clickable element has two looks: selected and pressed. Hovering selects, as [Visual style](visual-style.md) describes.
+- An element inside a selected element reads the selection from that ancestor's `data-selected` attribute. No component takes a prop that says an ancestor is selected (designer's call).
 - Screens import shared components only. Biome rejects imports and re-exports from `src/components/ui/` in `src/features/`.[^issue-7]
 - A component holds no screen text. Every string comes from a message catalog, as [Languages](languages.md) describes.
 
@@ -92,7 +97,7 @@ The user chose shadcn/ui and the latest Tailwind CSS for the screens.[^design-se
 |---|---|
 | `SearchField`, `PatternField`, `PasswordField` | Input |
 | `SegmentedControl` | Tabs |
-| `SectionHeader`, `GroupHeader` | Collapsible |
+| `CollapsibleHeading` | Collapsible |
 | `ActionBadge`, `SequenceTag` | Badge |
 | `Avatar` and the avatar in `ActorActionLine` | Avatar |
 | `Banner` | Alert |
@@ -153,3 +158,4 @@ These are acceptance criteria.
 [^issue-27]: Shared controls, issue #27
 [^issue-7]: Design tokens, Tailwind theme, and shadcn/ui parts
 [^issue-131]: Shared settings row, card, and caption, issue #131
+[^issue-133]: One collapsible heading and selection read from the ancestor, issue #133

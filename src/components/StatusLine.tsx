@@ -9,7 +9,7 @@ import { joinMessages, messageSlots } from "./messageSlots";
 
 type Props = {
   status: StatusLineDto;
-  selected: boolean | "row";
+  selected: boolean;
   onOpen: (url: string) => void;
   onSelect?: () => void;
 };
@@ -27,7 +27,10 @@ const waits = {
   unknown: "status.wait.unknown",
 } as const;
 
-function blockerText(blocker: BlockerDto, t: Translator, detail: string) {
+const detail =
+  "font-normal text-status-line-detail-text in-data-selected:text-row-selected-secondary-text";
+
+function blockerText(blocker: BlockerDto, t: Translator) {
   switch (blocker.kind) {
     case "conflict":
       return t("status.blocker.conflict");
@@ -53,19 +56,8 @@ function blockerText(blocker: BlockerDto, t: Translator, detail: string) {
 }
 export function StatusLine({ status: { readiness, url }, selected, onOpen, onSelect }: Props) {
   const t = useT();
-  const detail = cn(
-    "font-normal",
-    selected ? "text-row-selected-secondary-text" : "text-status-line-detail-text",
-  );
   const { kind } = readiness;
   const Icon = icons[kind];
-  let color: string = colors[kind];
-  if (selected === "row") {
-    color =
-      "bg-status-line-selected-bg text-status-line-selected-text inset-ring-1 inset-ring-status-line-selected-ring";
-  } else if (selected) {
-    color = selection;
-  }
   let parts: ReactNode[];
   switch (readiness.kind) {
     case "ready":
@@ -78,7 +70,7 @@ export function StatusLine({ status: { readiness, url }, selected, onOpen, onSel
         );
       break;
     case "blocked":
-      parts = readiness.blockers.map((blocker) => blockerText(blocker, t, detail));
+      parts = readiness.blockers.map((blocker) => blockerText(blocker, t));
       break;
     case "waiting":
       parts = readiness.reasons.map((reason) => t(waits[reason.kind]));
@@ -87,7 +79,7 @@ export function StatusLine({ status: { readiness, url }, selected, onOpen, onSel
   return (
     <button
       type="button"
-      data-selected={selected === true || undefined}
+      data-selected={selected || undefined}
       onClick={() => onOpen(url)}
       onPointerMove={onSelect}
       className={cn(
@@ -95,7 +87,8 @@ export function StatusLine({ status: { readiness, url }, selected, onOpen, onSel
         pressed,
         kind === "ready" ? "text-13" : "text-11",
         kind !== "waiting" && "font-semibold",
-        color,
+        selected ? selection : colors[kind],
+        "in-data-selected:bg-status-line-selected-bg in-data-selected:text-status-line-selected-text in-data-selected:inset-ring-1 in-data-selected:inset-ring-status-line-selected-ring",
       )}
     >
       <Icon className="size-13 shrink-0" aria-hidden />
