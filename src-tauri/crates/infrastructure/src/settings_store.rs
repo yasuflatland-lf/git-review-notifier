@@ -9,8 +9,8 @@ use grn_domain::{
     identity::{Account, Host, Login, RepositoryName},
     language::{LanguagePreference, Locale, ShippedLocales},
     settings::{
-        CollapseKey, CollapseState, KnownBots, Modifier, MutedRepositories, Settings, Shortcut,
-        View,
+        CollapseKey, CollapseState, KnownBots, Modifier, MutedRepositories, Settings,
+        SettingsParts, Shortcut, View,
     },
 };
 use serde::{Deserialize, Serialize};
@@ -215,40 +215,30 @@ impl From<&Settings> for Preferences {
 
 impl Preferences {
     fn restore(account: Account, file: Self) -> Result<Settings, Invalid> {
-        let mut settings = Settings::default_for(account);
-        for p in file.patterns {
-            settings.add_pattern(PatternRule::new(p.kind.into(), p.text, p.enabled));
-        }
-        // The aggregate's setters would silently merge duplicate keys.
-        let muted = MutedRepositories::new(
+        let patterns = file
+            .patterns
+            .into_iter()
+            .map(|p| PatternRule::new(p.kind.into(), p.text, p.enabled))
+            .collect();
+        let muted_repositories = MutedRepositories::new(
             file.muted_repositories
                 .into_iter()
                 .map(|(host, r)| Ok((Host::new(&host)?, r.restore()?)))
                 .collect::<Result<_, ValueError>>()?,
         )?;
-        for (host, r) in muted.repositories() {
-            settings.mute(host.clone(), r.clone());
-        }
-        let bots = KnownBots::new(
+        let known_bots = KnownBots::new(
             file.known_bots
                 .into_iter()
                 .map(|(login, human)| Ok((Login::new(&login)?, human)))
                 .collect::<Result<_, ValueError>>()?,
         )?;
-        for (login, human) in bots.bots() {
-            settings.record_bot(login.clone());
-            settings.set_bot_treatment(login, *human);
-        }
-        let collapsed = CollapseState::new(
+        let collapse_state = CollapseState::new(
             file.collapse_state
                 .into_iter()
                 .map(Collapsed::restore)
                 .collect::<Result<_, _>>()?,
         )?;
-        for key in collapsed.keys() {
-            settings.set_collapsed(key.clone(), true);
-        }
-        settings.set_language(match file.language {
+        let language = match file.language {
             None => LanguagePreference::MatchSystem,
             Some(tag) => {
                 if tag.is_empty() {
@@ -258,15 +248,24 @@ impl Preferences {
                 let shipped = ShippedLocales::new(vec!["en".into(), tag.clone()])?;
                 LanguagePreference::Explicit(Locale::new(&tag, &shipped)?)
             }
-        });
-        settings.set_view(file.view.into());
-        settings.set_launch_at_login(file.launch_at_login);
-        if let Some(shortcut) = file.shortcut {
-            settings.set_shortcut(Shortcut::new(
+        };
+        let shortcut = match file.shortcut {
+            Some(shortcut) => Some(Shortcut::new(
                 shortcut.modifiers.into_iter().map(Into::into).collect(),
                 shortcut.key,
-            )?);
-        }
-        Ok(settings)
+            )?),
+            None => None,
+        };
+        Ok(Settings::restore(SettingsParts {
+            account,
+            patterns,
+            muted_repositories,
+            known_bots,
+            language,
+            view: file.view.into(),
+            collapse_state,
+            launch_at_login: file.launch_at_login,
+            shortcut,
+        }))
     }
 }

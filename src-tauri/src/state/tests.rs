@@ -133,10 +133,7 @@ async fn login_sync_notify_close_change_settings_restore_and_log_out() {
         );
         assert_eq!(state.panel().await, panel);
         let source = "OPS-{id}";
-        let preview =
-            PatternPreviewDto::new(source, preview_pattern::preview(&session, source), &session)
-                .ok()
-                .unwrap();
+        let preview = PatternPreviewDto::from(&preview_pattern::preview(&session, source));
         let json = serde_json::json!(preview);
         assert_eq!(
             json["outcome"]["groups"][0]["members"][0]["title"]["ranges"][0],
@@ -340,6 +337,35 @@ async fn timer_uses_the_restored_account_and_the_clock_port() {
     timer.abort();
 }
 
+struct PanickingSource;
+
+#[async_trait::async_trait]
+impl grn_application::ports::PullRequestSource for PanickingSource {
+    async fn fetch(
+        &self,
+        _: &Account,
+        _: &SecretToken,
+        _: Option<&Snapshot>,
+    ) -> Result<Fetched, SourceError> {
+        panic!("fetch panicked")
+    }
+}
+
+#[tokio::test]
+async fn a_sync_that_panics_does_not_stop_later_syncs() {
+    let (_, mut state, mut runs) = setup();
+    Arc::get_mut(&mut state).unwrap().ports.pull_request_source = Arc::new(PanickingSource);
+    state.login_with_token(token()).await.unwrap();
+    let generation = runs.try_recv().unwrap();
+    let worker = state.clone();
+    let task = tokio::spawn(async move { worker.run_sync(generation).await });
+    assert!(task.await.unwrap_err().is_panic());
+
+    state.trigger(Trigger::Refresh);
+    assert!(runs.try_recv().is_ok());
+    assert_eq!(state.next_run(), NextRun::At(Timestamp::new(60_000)));
+}
+
 #[derive(Default)]
 struct GatedSource {
     started: tokio::sync::Notify,
@@ -363,27 +389,114 @@ impl grn_application::ports::PullRequestSource for GatedSource {
     }
 }
 
-#[tokio::test]
-async fn settings_are_available_during_sync_and_cleared_on_logout() {
-    let (_d, mut state, mut runs) = setup();
+struct PendingFetch {
+    doubles: Doubles,
+    state: Arc<AppState>,
+    runs: mpsc::UnboundedReceiver<u64>,
+    source: Arc<GatedSource>,
+    task: tokio::task::JoinHandle<()>,
+}
+
+async fn start_second_fetch() -> PendingFetch {
+    let (doubles, mut state, mut runs) = setup();
     let source = Arc::new(GatedSource::default());
     Arc::get_mut(&mut state).unwrap().ports.pull_request_source = source.clone();
     state.login_with_token(token()).await.unwrap();
     state.run_sync(runs.try_recv().unwrap()).await;
-    let expected = state.settings_state().await.unwrap();
+    doubles.clock.set(Timestamp::new(60_000));
     state.trigger(Trigger::Refresh);
+    let generation = runs.try_recv().unwrap();
     let worker = state.clone();
-    let task = tokio::spawn(async move { worker.run_sync(runs.recv().await.unwrap()).await });
-    source.started.notified().await;
+    let task = tokio::spawn(async move { worker.run_sync(generation).await });
+    tokio::time::timeout(Duration::from_secs(1), source.started.notified())
+        .await
+        .unwrap();
+    PendingFetch {
+        doubles,
+        state,
+        runs,
+        source,
+        task,
+    }
+}
+
+#[tokio::test]
+async fn the_session_is_free_during_a_fetch() {
+    let PendingFetch {
+        state,
+        source,
+        task,
+        ..
+    } = start_second_fetch().await;
+    let session = tokio::time::timeout(Duration::from_secs(1), state.session.lock())
+        .await
+        .unwrap();
+    assert_eq!(session.account, Some(account()));
+    drop(session);
     let settings = tokio::time::timeout(Duration::from_secs(1), state.settings_state())
         .await
         .unwrap();
-    assert_eq!(settings, Some(expected));
+    assert!(settings.is_some());
     source.release.notify_one();
     task.await.unwrap();
-    assert!(state.sync_settings.lock().unwrap().is_none());
-    state.log_out().await.unwrap();
-    assert_eq!(state.settings_state().await, None);
+}
+
+#[tokio::test]
+async fn a_fetch_that_ends_after_logout_is_discarded() {
+    let PendingFetch {
+        doubles,
+        state,
+        source,
+        task,
+        ..
+    } = start_second_fetch().await;
+    tokio::time::timeout(Duration::from_secs(1), state.log_out())
+        .await
+        .unwrap()
+        .unwrap();
+    let generation = state.schedule.lock().unwrap().generation;
+    let calls = doubles.snapshot_store.calls.get();
+    source.release.notify_one();
+    task.await.unwrap();
+
+    assert_eq!(state.panel().await.account, None);
+    assert_eq!(state.next_run(), NextRun::WhenLoggedIn);
+    assert_eq!(state.schedule.lock().unwrap().generation, generation);
+    assert!(doubles.notifier.calls.get().is_empty());
+    assert_eq!(doubles.snapshot_store.calls.get(), calls);
+}
+
+#[tokio::test]
+async fn a_fetch_that_ends_after_an_account_change_is_discarded() {
+    let PendingFetch {
+        doubles,
+        state,
+        mut runs,
+        source,
+        task,
+    } = start_second_fetch().await;
+    let other = Account::new(account().host().clone(), Login::new("other").unwrap());
+    doubles.authentication.check_token.push(Ok(TokenOwner {
+        login: other.login().clone(),
+        avatar_url: String::new(),
+        scope: TokenScope::Granted(AccessScope::PublicOnly),
+    }));
+    let token = SecretToken::new("other-token".into());
+    tokio::time::timeout(Duration::from_secs(1), state.login_with_token(token))
+        .await
+        .unwrap()
+        .unwrap();
+    let generation = state.schedule.lock().unwrap().generation;
+    source.release.notify_one();
+    task.await.unwrap();
+
+    let session = state.session.lock().await;
+    assert_eq!(session.account, Some(other));
+    assert!(session.tracked.is_none());
+    assert!(doubles.notifier.calls.get().is_empty());
+    assert_eq!(state.schedule.lock().unwrap().generation, generation);
+    assert_eq!(runs.try_recv().unwrap(), generation);
+    assert!(runs.try_recv().is_err());
 }
 
 #[tokio::test]
@@ -472,9 +585,11 @@ async fn sync_recovers_scope_after_restore_could_not_read_credentials() {
     let (mut session, _) = restore(&state.ports, Session::default().shipped_locales).await;
     d.pull_request_source.fetch.push(Ok(fetched(0, vec![])));
     let reads = d.credential_store.calls.get().len();
+    let request = sync::begin(&state.ports, &mut session).await.unwrap();
+    let response = sync::fetch(&state.ports, &request).await;
     assert_eq!(
-        sync::sync(&state.ports, &mut session).await,
-        SyncOutcome::Succeeded
+        sync::finish(&state.ports, &mut session, request, response).await,
+        Some(SyncOutcome::Succeeded)
     );
     assert_eq!(session.scope, AccessScope::PublicOnly);
     assert_eq!(d.credential_store.calls.get().len(), reads + 1);
