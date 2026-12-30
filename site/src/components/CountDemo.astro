@@ -108,4 +108,18 @@ const first = demo.steps[0];
       min-height: 64px;
     }
   }
+  @media (forced-colors: active) {
+    button {
+      border-bottom-color: Canvas;
+    }
+    button[aria-pressed="true"] {
+      border-bottom-color: Highlight;
+    }
+    button[aria-pressed="true"] :global(.topic-number) {
+      forced-color-adjust: none;
+      background: Highlight;
+      border-color: Highlight;
+      color: HighlightText;
+    }
+  }
 </style>
