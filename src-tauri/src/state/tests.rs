@@ -248,8 +248,8 @@ async fn failed_logout_keeps_the_account_schedule_and_login_attempt() {
     d.pull_request_source.fetch.push(Ok(fetched(0, vec![])));
     state.run_sync(runs.try_recv().unwrap()).await;
     let next_run = state.next_run();
-    let generation = state.schedule.lock().unwrap().generation;
-    let attempt = state.login_attempt.subscribe();
+    let generation = state.sync.generation();
+    let attempt = state.login_attempt.current();
     let error = StoreError::Failed("locked".into());
     for _ in 0..3 {
         d.credential_store.delete.push(Err(error.clone()));
@@ -258,8 +258,8 @@ async fn failed_logout_keeps_the_account_schedule_and_login_attempt() {
     assert_eq!(state.log_out().await, Err(error));
     assert_eq!(state.panel().await.account, Some(account()));
     assert_eq!(state.next_run(), next_run);
-    assert_eq!(state.schedule.lock().unwrap().generation, generation);
-    assert!(!attempt.has_changed().unwrap());
+    assert_eq!(state.sync.generation(), generation);
+    assert_eq!(state.login_attempt.current(), attempt);
 }
 
 fn granted() -> LoginPoll {
@@ -537,14 +537,14 @@ async fn a_fetch_that_ends_after_logout_is_discarded() {
         .await
         .unwrap()
         .unwrap();
-    let generation = state.schedule.lock().unwrap().generation;
+    let generation = state.sync.generation();
     let calls = doubles.snapshot_store.calls.get();
     source.release.notify_one();
     task.await.unwrap();
 
     assert_eq!(state.panel().await.account, None);
     assert_eq!(state.next_run(), NextRun::WhenLoggedIn);
-    assert_eq!(state.schedule.lock().unwrap().generation, generation);
+    assert_eq!(state.sync.generation(), generation);
     assert!(doubles.notifier.calls.get().is_empty());
     assert_eq!(doubles.snapshot_store.calls.get(), calls);
 }
@@ -569,7 +569,7 @@ async fn a_fetch_that_ends_after_an_account_change_is_discarded() {
         .await
         .unwrap()
         .unwrap();
-    let generation = state.schedule.lock().unwrap().generation;
+    let generation = state.sync.generation();
     source.release.notify_one();
     task.await.unwrap();
 
@@ -577,7 +577,7 @@ async fn a_fetch_that_ends_after_an_account_change_is_discarded() {
     assert_eq!(session.account, Some(other));
     assert!(session.tracked.is_none());
     assert!(doubles.notifier.calls.get().is_empty());
-    assert_eq!(state.schedule.lock().unwrap().generation, generation);
+    assert_eq!(state.sync.generation(), generation);
     assert_eq!(runs.try_recv().unwrap(), generation);
     assert!(runs.try_recv().is_err());
 }

@@ -3,12 +3,15 @@
 //! may also depend on the domain and infrastructure layers.
 
 mod compose;
+mod generation;
 mod ipc;
 mod login_loop;
+mod seen_panel;
 mod shell;
 mod shell_actions;
 mod state;
 mod sync_loop;
+mod sync_runner;
 mod tray;
 mod windows;
 

@@ -1,75 +1,26 @@
+use crate::{generation::Generation, seen_panel::SeenPanel, sync_runner::SyncRunner};
 #[cfg(test)]
 use grn_application::sync_schedule::NextRun;
 use grn_application::{
     build_display,
     errors::StoreError,
     locale, log_out, panel_seen,
-    ports::{Ports, ScreenEvents},
-    session::{Session, SyncFailure, SyncOutcome},
+    ports::Ports,
+    session::{Session, SyncOutcome},
     settings, sync,
-    sync_schedule::{Decision, SyncSchedule, Tick, Trigger},
-    view_state::{PanelAccess, PanelState, SettingsState},
+    sync_schedule::{Tick, Trigger},
+    view_state::{PanelState, SettingsState},
 };
 use grn_domain::language::Locale;
-use std::sync::{Arc, Mutex};
-use tokio::sync::{Mutex as AsyncMutex, mpsc, watch};
-
-struct Schedule {
-    sync: SyncSchedule,
-    generation: u64,
-}
-
-struct Screens {
-    events: Arc<dyn ScreenEvents>,
-    last: Mutex<PanelAccess>,
-}
-
-#[async_trait::async_trait]
-impl ScreenEvents for Screens {
-    async fn panel_changed(&self, state: &PanelState) {
-        *self.last.lock().unwrap() = state.access.clone();
-        self.events.panel_changed(state).await;
-    }
-
-    async fn settings_changed(&self, state: &SettingsState) {
-        self.events.settings_changed(state).await;
-    }
-}
+use std::sync::Arc;
+use tokio::sync::{Mutex as AsyncMutex, mpsc};
 
 pub struct AppState {
     pub ports: Ports,
     pub session: AsyncMutex<Session>,
-    screens: Arc<Screens>,
-    schedule: Mutex<Schedule>,
-    runs: mpsc::UnboundedSender<u64>,
-    pub login_attempt: watch::Sender<()>,
-}
-
-/// Ends the run in the schedule when `run_sync` is left without reaching `on_finished`.
-struct RunGuard<'a> {
-    state: &'a AppState,
-    generation: u64,
-    finished: bool,
-}
-
-impl Drop for RunGuard<'_> {
-    fn drop(&mut self) {
-        if self.finished {
-            return;
-        }
-        let Ok(mut schedule) = self.state.schedule.lock() else {
-            return;
-        };
-        if self.generation != schedule.generation {
-            return;
-        }
-        let now = self.state.ports.clock.now();
-        schedule
-            .sync
-            .on_finished(&SyncOutcome::Failed(SyncFailure::GitHubFailing), now);
-        drop(schedule);
-        tracing::warn!("Sync stopped without a result");
-    }
+    sync: SyncRunner,
+    seen: Arc<SeenPanel>,
+    pub(crate) login_attempt: Generation,
 }
 
 impl AppState {
@@ -78,24 +29,19 @@ impl AppState {
         session: Session,
         locale: &Locale,
     ) -> (Arc<Self>, mpsc::UnboundedReceiver<u64>) {
-        let screens = Arc::new(Screens {
-            events: ports.screen_events.clone(),
-            last: Mutex::new(build_display::panel_state(&session, locale).access),
-        });
-        ports.screen_events = screens.clone();
-        let schedule = Schedule {
-            sync: SyncSchedule::starting_at(ports.clock.now()),
-            generation: 0,
-        };
-        let (runs, rx) = mpsc::unbounded_channel();
+        let seen = Arc::new(SeenPanel::new(
+            ports.screen_events.clone(),
+            build_display::panel_state(&session, locale).access,
+        ));
+        ports.screen_events = seen.clone();
+        let (sync, rx) = SyncRunner::new(ports.clock.clone());
         (
             Arc::new(Self {
                 ports,
                 session: AsyncMutex::new(session),
-                screens,
-                schedule: Mutex::new(schedule),
-                runs,
-                login_attempt: watch::channel(()).0,
+                sync,
+                seen,
+                login_attempt: Generation::default(),
             }),
             rx,
         )
@@ -114,43 +60,26 @@ impl AppState {
 
     #[cfg(test)]
     fn next_run(&self) -> NextRun {
-        self.schedule.lock().unwrap().sync.next_run()
+        self.sync.next_run()
     }
 
     pub fn trigger(&self, trigger: Trigger) {
-        let mut schedule = self.schedule.lock().unwrap();
-        if schedule.sync.on_trigger(trigger, self.ports.clock.now()) == Decision::Start {
-            let _ = self.runs.send(schedule.generation);
-        }
+        self.sync.trigger(trigger);
     }
 
-    // Check the due time and admit the run together. A sync can finish between ticks.
     pub fn tick(&self, previous: Option<Tick>, current: Tick) {
-        let mut schedule = self.schedule.lock().unwrap();
-        if schedule.sync.on_tick(previous, current) == Decision::Start {
-            let _ = self.runs.send(schedule.generation);
-        }
-    }
-
-    fn reset_schedule(&self) {
-        let mut schedule = self.schedule.lock().unwrap();
-        schedule.sync = SyncSchedule::waiting_for_login();
-        schedule.generation += 1;
+        self.sync.tick(previous, current);
     }
 
     pub async fn run_sync(&self, generation: u64) {
-        let mut guard = RunGuard {
-            state: self,
-            generation,
-            finished: false,
-        };
+        let _guard = self.sync.guard(generation);
         let request = {
             let mut session = self.session.lock().await;
-            if generation != self.schedule.lock().unwrap().generation {
+            if !self.sync.is_current(generation) {
                 return;
             }
             let Some(request) = sync::begin(&self.ports, &mut session).await else {
-                self.reset_schedule();
+                self.sync.reset();
                 return;
             };
             request
@@ -159,7 +88,7 @@ impl AppState {
         let response = sync::fetch(&self.ports, &request).await;
 
         let mut session = self.session.lock().await;
-        if generation != self.schedule.lock().unwrap().generation {
+        if !self.sync.is_current(generation) {
             return;
         }
         let Some(outcome) = sync::finish(
@@ -167,16 +96,11 @@ impl AppState {
             &mut session,
             request,
             response,
-            |outcome, now| {
-                let mut schedule = self.schedule.lock().unwrap();
-                schedule.sync.on_finished(outcome, now);
-                guard.finished = true;
-                schedule.sync.visible_failure().cloned()
-            },
+            |outcome, now| self.sync.finished(generation, outcome, now),
         )
         .await
         else {
-            self.reset_schedule();
+            self.sync.reset();
             return;
         };
         if let SyncOutcome::Failed(failure) = outcome {
@@ -193,22 +117,22 @@ impl AppState {
     }
 
     pub fn logged_in(&self) {
-        self.reset_schedule();
+        self.sync.reset();
         self.trigger(Trigger::Refresh);
     }
 
     pub async fn log_out(&self) -> Result<(), StoreError> {
         let mut session = self.session.lock().await;
         log_out::log_out(&self.ports, &mut session).await?;
-        self.login_attempt.send_replace(());
-        self.reset_schedule();
+        self.login_attempt.advance();
+        self.sync.reset();
         Ok(())
     }
 
     // Capture what the viewer saw before a running sync can finish.
     pub fn panel_closed(self: &Arc<Self>) -> impl Future<Output = ()> + use<> {
         let closed_at = self.ports.clock.now();
-        let seen = self.screens.last.lock().unwrap().clone();
+        let seen = self.seen.access();
         let state = self.clone();
         async move {
             let mut session = state.session.lock().await;
