@@ -48,14 +48,6 @@ pub enum ReviewRequestTargetDto {
 #[derive(Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub enum ActorKindDto {
-    Human,
-    Bot,
-}
-
-#[derive(Clone, Serialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub enum EmphasisDto {
     Normal,
     Quiet,
@@ -259,7 +251,6 @@ pub struct ActorLineDto {
 #[ts(export)]
 pub struct ActorDto {
     pub login: String,
-    pub kind: ActorKindDto,
     pub avatar_url: String,
     pub name: MarkedTextDto,
 }
@@ -277,7 +268,6 @@ pub struct StatusLineDto {
 #[ts(export)]
 pub struct FailedCheckDto {
     pub name: String,
-    pub url: String,
 }
 
 #[derive(Clone, Serialize, TS)]
@@ -287,12 +277,9 @@ pub struct SettingsStateDto {
     pub locale: String,
     pub account: AccountDto,
     pub scope: AccessScopeDto,
-    pub shipped_locales: Vec<String>,
     pub patterns: Vec<PatternRuleDto>,
-    pub muted_repositories: Vec<RepositoryNameDto>,
     pub known_bots: Vec<KnownBotDto>,
     pub language: LanguagePreferenceDto,
-    pub view: ViewDto,
     pub launch_at_login: bool,
     pub shortcut: Option<ShortcutDto>,
 }
@@ -440,7 +427,7 @@ pub enum SectionKeyDto {
     Repository { repository: RepositoryNameDto },
 }
 
-#[derive(Clone, Serialize, Deserialize, TS)]
+#[derive(Clone, Deserialize, TS)]
 #[serde(
     rename_all = "camelCase",
     rename_all_fields = "camelCase",
