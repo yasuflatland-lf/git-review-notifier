@@ -3,7 +3,7 @@ type: Engineering Standard
 title: CI
 description: The checks, the builds for three operating systems, and the release run in GitHub Actions, and SonarQube Cloud checks code quality.
 tags: [engineering, ci, github-actions, build, release, sonarqube]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T01:56:26Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T03:35:49Z" }
 sources:
   - id: issue-3
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/3
@@ -17,6 +17,12 @@ sources:
   - id: sonar-automatic-analysis
     resource: https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/automatic-analysis.md
     title: SonarQube Cloud documentation, Automatic analysis
+  - id: sonar-project-gate
+    resource: SonarQube Cloud API (2026-12-30)
+    title: Project quality gate and conditions
+  - id: sonar-quality-gates
+    resource: https://docs.sonarsource.com/sonarqube-cloud/standards/managing-quality-gates/introduction-to-quality-gates.md
+    title: SonarQube Cloud documentation, Introduction to quality gates
   - id: tauri-github-pipeline
     resource: https://v2.tauri.app/distribute/pipelines/github/
     title: Tauri v2, GitHub pipeline
@@ -62,6 +68,15 @@ The repository owner sets the source file exclusions in the SonarQube Cloud proj
 | `**/tests.rs`, `**/*_tests.rs`, `**/tests/**` | Rust tests |
 | `**/fixtures/**`, `src-tauri/crates/application/src/testing/**` | Test data and test doubles |
 
+The project uses the built-in Sonar way quality gate.[^sonar-project-gate] All conditions apply only to new code. SonarQube Cloud skips the coverage and duplication checks when there are fewer than 20 new lines.[^sonar-quality-gates]
+
+| Measure | Requirement |
+|---|---|
+| Security, reliability, and maintainability ratings | A for each |
+| Security hotspots reviewed | 100% |
+| Coverage | At least 80% |
+| Duplicated lines | At most 3% |
+
 # Build
 
 Builds use Tauri's official action with these targets.[^tauri-github-pipeline]
@@ -102,4 +117,6 @@ A manual run is always a dry run that builds all four targets and saves the bund
 [^design-session]: User decisions from the design session
 [^code-quality-decision]: User decision of 2026-12-30 on code quality
 [^sonar-automatic-analysis]: SonarQube Cloud documentation, Automatic analysis
+[^sonar-project-gate]: Project quality gate and conditions
+[^sonar-quality-gates]: SonarQube Cloud documentation, Introduction to quality gates
 [^tauri-github-pipeline]: Tauri v2, GitHub pipeline

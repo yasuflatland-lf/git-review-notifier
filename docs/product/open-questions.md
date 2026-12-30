@@ -3,7 +3,17 @@ type: Open Questions
 title: Open questions
 description: Facts to confirm at the start of implementation and decisions not yet made.
 tags: [product, risk]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T02:07:55Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T03:35:49Z" }
+sources:
+  - id: sonar-project-analysis
+    resource: SonarQube Cloud API and organization page (2026-12-30)
+    title: Pull request quality gate results and organization plan
+  - id: sonar-automatic-analysis
+    resource: https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/automatic-analysis.md
+    title: SonarQube Cloud documentation, Automatic analysis
+  - id: sonar-subscription-plans
+    resource: https://docs.sonarsource.com/sonarqube-cloud/administering-sonarcloud/managing-subscription/subscription-plans.md
+    title: SonarQube Cloud documentation, Subscription plans
 ---
 
 This document lists what the specification states without confirmation and what nobody has decided yet. When an item is settled, write the result into the document it belongs to and delete the row here.
@@ -24,7 +34,7 @@ This document lists what the specification states without confirmation and what 
 |---|---|
 | OAuth endpoints on GitHub Enterprise | Unconfirmed. Out of scope for the first version; confirm when support is added. |
 | Whether a team's name can be read with the `repo` scope alone | Unconfirmed. The first version does not read team data, so nothing depends on the answer. |
-| How the SonarQube Cloud quality gate treats a project with no coverage data and which gate this project uses | Unconfirmed. SonarQube Cloud receives no coverage data, and nobody has seen an analysis of this project yet. Use the first analysis to answer both questions and record the gate in [Code quality](../engineering/ci.md#code-quality). |
+| Whether the Sonar way coverage condition fails a pull request with 20 or more new lines | Unconfirmed. The gate results for the two pull requests analyzed so far listed no coverage or duplication condition.[^sonar-project-analysis] Automatic Analysis does not support coverage.[^sonar-automatic-analysis] If the coverage condition fails, removing it requires a custom quality gate. The organization uses the Free plan.[^sonar-project-analysis] Only the Team and Enterprise plans list custom quality gates.[^sonar-subscription-plans] Check the quality gate result for the first pull request with 20 or more new lines. See [Code quality](../engineering/ci.md#code-quality). |
 
 # Not yet decided
 
@@ -43,3 +53,7 @@ This document lists what the specification states without confirmation and what 
 | How a security fix reaches a package that appears only in a lock file | Renovate proposes none. See [Dependency updates](../engineering/dependency-updates.md). |
 | How a disabled control looks | The parts show only a not-allowed cursor. A disabled button takes no hover or pressed style. |
 | Text contrast | The app keeps the approved mock colors. Some pairs fall below the [4.5 to 1 minimum](../ui/components.md#accessibility). These include white text on selected badges, status lines, sequence tags and count pills, secondary text on selected status lines, and text on search highlights, including those on the soft row fill. Approved badges and Ready status lines also fall short on the soft fill in light appearance. Slot chips fall short in selected pattern rows in both appearances, and slot chips and preview matches fall short in light settings cards. `src/tokens/theme.test.ts` checks the ratios for each pair. The user needs to decide whether to change the colors. |
+
+[^sonar-project-analysis]: Pull request quality gate results and organization plan
+[^sonar-automatic-analysis]: SonarQube Cloud documentation, Automatic analysis
+[^sonar-subscription-plans]: SonarQube Cloud documentation, Subscription plans
