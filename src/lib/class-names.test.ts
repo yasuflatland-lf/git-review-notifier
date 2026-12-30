@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { expect, test } from "vitest";
 import { arbitraryValueLines } from "../../scripts/check-classes";
 import { cn } from "./class-names";
