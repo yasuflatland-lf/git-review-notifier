@@ -49,9 +49,9 @@
       },
       {
         "action": "Merge",
-        "heading": "You’re all caught up",
-        "message": "The number next to the bell is gone.",
-        "detail": "You’ve merged the last PR on GitHub. The number disappears because no PRs need your attention."
+        "heading": "Ready to merge",
+        "message": "Fix token refresh race",
+        "detail": "Your PR is ready to merge. Merge it on GitHub and the number disappears."
       }
     ]
   },

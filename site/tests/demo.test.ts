@@ -19,7 +19,7 @@ function bell(textContent: string) {
 
 for (const [locale, { demo }] of Object.entries(catalogs)) {
   test(`count demo in ${locale} leaves the hero bell alone`, (t) => {
-    const icons = ["pull-request", "pull-request", "reply", "pull-request"];
+    const icons = ["pull-request", "pull-request", "reply", "mergeable"];
     const buttons = demo.steps.map(({ heading, message, detail }, index) => ({
       dataset: { src: `/notifications/${icons[index]}.svg`, title: heading, body: message },
       querySelector: (selector: string) =>
@@ -69,7 +69,7 @@ for (const [locale, { demo }] of Object.entries(catalogs)) {
       assert.equal(nodes["[data-heading]"].textContent, expected.heading);
       assert.equal(nodes["[data-message]"].textContent, expected.message);
       assert.equal(nodes["[data-detail]"].textContent, expected.detail);
-      assert.equal(nodes["[data-count]"].textContent, ["3", "2", "1", ""][index]);
+      assert.equal(nodes["[data-count]"].textContent, ["3", "2", "1", "1"][index]);
       assert.equal(nodes["[data-tray]"].seen, step !== 1);
       assert.equal(hero["[data-count]"].textContent, "6");
       assert.equal(hero["[data-tray]"].seen, false);
