@@ -1,11 +1,11 @@
 import { GripVertical, Plus, Trash2 } from "lucide-react";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/Button";
+import { Card } from "@/components/Card";
 import { EmptyState } from "@/components/EmptyState";
 import { ToggleRow } from "@/components/ToggleRow";
 import { UndoToast } from "@/components/UndoToast";
 import { useT } from "@/i18n";
-import { Card } from "../Card";
 import type { usePatterns } from "./usePatterns";
 
 type Props = { patterns: ReturnType<typeof usePatterns>; onAdd: () => void };

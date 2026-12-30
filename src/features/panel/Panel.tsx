@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Banner } from "@/components/Banner";
+import { Caption } from "@/components/Caption";
 import { EmptyState } from "@/components/EmptyState";
 import { PanelFooter } from "@/components/PanelFooter";
 import { RowSkeleton } from "@/components/RowSkeleton";
@@ -303,9 +304,7 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
           </>
         }
         after={
-          state.truncated && (
-            <p className="p-13 text-center text-11 text-row-secondary-text">{t("panel.limit")}</p>
-          )
+          state.truncated && <Caption className="p-13 text-center">{t("panel.limit")}</Caption>
         }
         onOpen={open}
         onToggle={selection.toggle}
