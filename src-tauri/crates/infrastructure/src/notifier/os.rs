@@ -1,5 +1,5 @@
 use super::{icons, text};
-use crate::messages::Messages;
+use crate::{messages::Messages, os::Os};
 use grn_application::ports::Notifier;
 use grn_domain::{
     language::Locale,
@@ -10,23 +10,44 @@ use std::{path::PathBuf, sync::Arc, thread};
 use tauri::Manager;
 use tokio::sync::mpsc::Sender;
 
-fn banner(summary: &str, body: &str) -> notify_rust::Notification {
+#[derive(Debug, PartialEq, Eq)]
+struct BannerStyle {
+    sound: Option<&'static str>,
+    app_icon: bool,
+    default_action: bool,
+}
+
+fn banner_style(os: Os) -> BannerStyle {
+    BannerStyle {
+        sound: match os {
+            Os::MacOs => Some("NSUserNotificationDefaultSoundName"),
+            Os::Windows => Some("Default"),
+            Os::Linux => None,
+        },
+        app_icon: os == Os::Linux,
+        default_action: os == Os::Linux,
+    }
+}
+
+fn banner(summary: &str, body: &str, style: &BannerStyle) -> notify_rust::Notification {
     let mut banner = notify_rust::Notification::new();
     banner.summary(summary).body(body);
-    #[cfg(target_os = "macos")]
-    banner.sound_name("NSUserNotificationDefaultSoundName");
-    #[cfg(windows)]
-    banner.sound_name("Default");
-    #[cfg(all(unix, not(target_os = "macos")))]
-    banner.auto_icon();
-    #[cfg(target_os = "linux")]
-    banner.action("default", "");
+    if let Some(sound) = style.sound {
+        banner.sound_name(sound);
+    }
+    if style.app_icon {
+        banner.auto_icon();
+    }
+    if style.default_action {
+        banner.action("default", "");
+    }
     banner
 }
 
 pub struct OsNotifier {
     messages: Arc<Messages>,
     clicks: Sender<NotificationTarget>,
+    style: BannerStyle,
     icon_dir: Option<PathBuf>,
     #[cfg(windows)]
     app_id: String,
@@ -37,6 +58,7 @@ impl OsNotifier {
         app: tauri::AppHandle,
         messages: Arc<Messages>,
         clicks: Sender<NotificationTarget>,
+        os: Os,
     ) -> Self {
         // Set the identity before the first send to avoid the AppleScript lookup.
         #[cfg(target_os = "macos")]
@@ -63,6 +85,7 @@ impl OsNotifier {
         Self {
             messages,
             clicks,
+            style: banner_style(os),
             icon_dir,
             #[cfg(windows)]
             app_id: app.config().identifier.clone(),
@@ -74,7 +97,7 @@ impl OsNotifier {
 impl Notifier for OsNotifier {
     async fn send(&self, notification: &Notification, locale: &Locale) {
         let (summary, body) = text::render(notification, locale, &self.messages);
-        let mut banner = banner(&summary, &body);
+        let mut banner = banner(&summary, &body, &self.style);
         let icon = notification.icon();
         let image = self
             .icon_dir
@@ -131,18 +154,32 @@ mod tests {
     use super::*;
 
     #[test]
-    fn builds_platform_banner() {
-        let banner = banner("summary", "a < b & c");
-        assert_eq!(banner.summary, "summary");
-        assert_eq!(banner.body, "a < b & c");
-        #[cfg(target_os = "macos")]
-        assert!(
-            format!("{banner:?}")
-                .contains(r#"sound_name: Some("NSUserNotificationDefaultSoundName")"#)
-        );
-        #[cfg(windows)]
-        assert!(format!("{banner:?}").contains(r#"sound_name: Some("Default")"#));
-        #[cfg(all(unix, not(target_os = "macos")))]
-        assert_eq!(banner.icon, banner.appname);
+    fn banner_style_per_os() {
+        for os in [Os::MacOs, Os::Windows, Os::Linux] {
+            let expected = match os {
+                Os::MacOs => BannerStyle {
+                    sound: Some("NSUserNotificationDefaultSoundName"),
+                    app_icon: false,
+                    default_action: false,
+                },
+                Os::Windows => BannerStyle {
+                    sound: Some("Default"),
+                    app_icon: false,
+                    default_action: false,
+                },
+                Os::Linux => BannerStyle {
+                    sound: None,
+                    app_icon: true,
+                    default_action: true,
+                },
+            };
+            let style = banner_style(os);
+            assert_eq!(style, expected, "{os:?}");
+            let banner = banner("summary", "a < b & c", &style);
+            assert_eq!(
+                (banner.summary.as_str(), banner.body.as_str()),
+                ("summary", "a < b & c")
+            );
+        }
     }
 }

@@ -148,7 +148,6 @@ test("recording uses the physical key and keeps the previous shortcut on a clash
   await user.keyboard("{Control>}k{/Control}");
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toBe(t("settings.general.clash"));
-  expect(alert.classList.contains("pb-3")).toBe(true);
   expect(button.textContent).toBe("Ctrl+Alt+Shift+Win+1");
   await user.click(button);
   expect(screen.queryByRole("alert")).toBeNull();

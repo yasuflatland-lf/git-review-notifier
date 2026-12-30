@@ -102,13 +102,9 @@
     "one": "{count} pull request did not match",
     "other": "{count} pull requests did not match"
   },
-  "settings.grouping.on": "On",
-  "settings.grouping.off": "Off",
   "settings.grouping.delete": "Delete",
   "settings.grouping.deleted": "Pattern deleted",
   "settings.grouping.undo": "Undo",
-  "settings.grouping.move_up": "Move up",
-  "settings.grouping.move_down": "Move down",
   "settings.muted.description": "A repository switched on here sends no notifications and adds nothing to the count. Its pull requests stay in the list.",
   "settings.muted.switch": "Turn notifications off",
   "settings.muted.search.placeholder": "Search repositories",

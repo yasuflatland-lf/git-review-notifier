@@ -67,11 +67,7 @@ export function TokenLogin({ scope, error, onError, pending, onPendingChange }: 
           </p>
         )}
       </div>
-      <Button
-        variant="ghost"
-        className="self-start px-1 underline"
-        onClick={() => ipc.openTarget(url)}
-      >
+      <Button variant="link" onClick={() => ipc.openTarget(url)}>
         {t("login.token.create")}
       </Button>
       <Button type="submit" variant="primary" disabled={!token || pending}>

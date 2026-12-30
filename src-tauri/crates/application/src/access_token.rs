@@ -1,10 +1,10 @@
 use crate::{
-    credentials::{LoginMethod, SecretToken},
+    credentials::{Credentials, LoginMethod, SecretToken},
     errors::{AuthError, StoreError},
     ports::Ports,
     session::SyncFailure,
 };
-use grn_domain::{identity::Account, settings::AccessScope};
+use grn_domain::{identity::Account, settings::AccessScope, time::Timestamp};
 
 const STORE_ATTEMPTS: usize = 3;
 const RENEWAL_WINDOW_MS: i64 = 5 * 60 * 1000;
@@ -39,6 +39,31 @@ pub async fn renew_after_rejection(
     Ok((renewed.token, renewed.scope))
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TokenDecision {
+    Use,
+    Renew,
+    LoginExpired,
+    LoginRevoked,
+}
+
+fn decide(credentials: &Credentials, now: Timestamp, rejected: bool) -> TokenDecision {
+    if credentials.method == LoginMethod::DeviceFlow && credentials.refresh_token.is_some() {
+        if rejected
+            || credentials.expires_at.is_some_and(|expiry| {
+                expiry.millis().saturating_sub(now.millis()) <= RENEWAL_WINDOW_MS
+            })
+        {
+            return TokenDecision::Renew;
+        }
+    } else if rejected {
+        return TokenDecision::LoginRevoked;
+    } else if credentials.expires_at.is_some_and(|expiry| expiry <= now) {
+        return TokenDecision::LoginExpired;
+    }
+    TokenDecision::Use
+}
+
 async fn access_token(
     ports: &Ports,
     account: &Account,
@@ -54,27 +79,17 @@ async fn access_token(
         })?
         .ok_or(SyncFailure::LoginRevoked)?;
 
-    let expires_within = |window_ms: i64| {
-        credentials.expires_at.is_some_and(|expiry| {
-            expiry.millis().saturating_sub(ports.clock.now().millis()) <= window_ms
-        })
-    };
-    let renewable =
-        credentials.method == LoginMethod::DeviceFlow && credentials.refresh_token.is_some();
-    if !renewable {
-        if rejected {
-            return Err(SyncFailure::LoginRevoked);
+    match decide(&credentials, ports.clock.now(), rejected) {
+        TokenDecision::Use => {
+            return Ok(UsableToken {
+                token: credentials.access_token,
+                scope: credentials.scope,
+                renewed: false,
+            });
         }
-        if expires_within(0) {
-            return Err(SyncFailure::LoginExpired);
-        }
-    }
-    if !renewable || (!rejected && !expires_within(RENEWAL_WINDOW_MS)) {
-        return Ok(UsableToken {
-            token: credentials.access_token,
-            scope: credentials.scope,
-            renewed: false,
-        });
+        TokenDecision::LoginExpired => return Err(SyncFailure::LoginExpired),
+        TokenDecision::LoginRevoked => return Err(SyncFailure::LoginRevoked),
+        TokenDecision::Renew => {}
     }
     let renewed = ports
         .authentication
