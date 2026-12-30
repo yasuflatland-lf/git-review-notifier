@@ -3,8 +3,14 @@ type: Open Questions
 title: Open questions
 description: Facts to confirm at the start of implementation and decisions not yet made.
 tags: [product, risk]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T03:35:49Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T08:01:17Z" }
 sources:
+  - id: gh-oauth-authorizing
+    resource: https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps
+    title: GitHub Docs, Authorizing OAuth apps
+  - id: gh-app-refresh
+    resource: https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/refreshing-user-access-tokens
+    title: GitHub Docs, Refreshing user access tokens
   - id: sonar-project-analysis
     resource: SonarQube Cloud API and organization page (2026-12-30)
     title: Pull request quality gate results and organization plan
@@ -33,6 +39,7 @@ This document lists what the specification states without confirmation and what 
 | Item | Current state |
 |---|---|
 | OAuth endpoints on GitHub Enterprise | Unconfirmed. Out of scope for the first version; confirm when support is added. |
+| Whether GitHub returns an empty `scope` when an OAuth app renews an expiring token | Unconfirmed. Check "Refreshing an access token with a refresh token" in the OAuth app documentation.[^gh-oauth-authorizing] The GitHub Apps documentation says that `scope` is always an empty string for GitHub Apps.[^gh-app-refresh] |
 | Whether a team's name can be read with the `repo` scope alone | Unconfirmed. The first version does not read team data, so nothing depends on the answer. |
 | Whether the Sonar way coverage condition fails a pull request with 20 or more new lines | Unconfirmed. The gate results for the two pull requests analyzed so far listed no coverage or duplication condition.[^sonar-project-analysis] Automatic Analysis does not support coverage.[^sonar-automatic-analysis] If the coverage condition fails, removing it requires a custom quality gate. The organization uses the Free plan.[^sonar-project-analysis] Only the Team and Enterprise plans list custom quality gates.[^sonar-subscription-plans] Check the quality gate result for the first pull request with 20 or more new lines. See [Code quality](../engineering/ci.md#code-quality). |
 
@@ -54,6 +61,8 @@ This document lists what the specification states without confirmation and what 
 | How a disabled control looks | The parts show only a not-allowed cursor. A disabled button takes no hover or pressed style. |
 | Text contrast | The app keeps the approved mock colors. Some pairs fall below the [4.5 to 1 minimum](../ui/components.md#accessibility). These include white text on selected badges, status lines, sequence tags and count pills, secondary text on selected status lines, and text on search highlights, including those on the soft row fill. Approved badges and Ready status lines also fall short on the soft fill in light appearance. Slot chips fall short in selected pattern rows in both appearances, and slot chips and preview matches fall short in light settings cards. `src/tokens/theme.test.ts` checks the ratios for each pair. The user needs to decide whether to change the colors. |
 
+[^gh-oauth-authorizing]: GitHub Docs, Authorizing OAuth apps
+[^gh-app-refresh]: GitHub Docs, Refreshing user access tokens
 [^sonar-project-analysis]: Pull request quality gate results and organization plan
 [^sonar-automatic-analysis]: SonarQube Cloud documentation, Automatic analysis
 [^sonar-subscription-plans]: SonarQube Cloud documentation, Subscription plans
