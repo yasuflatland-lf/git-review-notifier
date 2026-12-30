@@ -3,7 +3,7 @@ type: Architecture Decision
 title: Sync strategy
 description: How the app learns about activity on GitHub, with the fetch interval, the fetch steps, and failure handling.
 tags: [architecture, sync, polling, rate-limit]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T05:08:10Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T06:18:10Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -57,6 +57,8 @@ The split keeps the app inside the rate limit. GitHub charges a query by the num
 | The panel opens | Sync if the previous sync was 15 or more seconds ago |
 | "Refresh" | Sync at once |
 | Another trigger during a sync | Ignored. One sync runs at a time. |
+
+If a fetch finishes after the viewer logs out or logs in again, the app discards the result without saving anything, sending notifications, or changing the schedule for the new login.
 
 Opening the panel starts a sync if no sync has finished yet or the clock has moved back to before the last sync finished (designer's call). While the app waits for the rate limit to reset, opening the panel does not start a sync (designer's call).
 
