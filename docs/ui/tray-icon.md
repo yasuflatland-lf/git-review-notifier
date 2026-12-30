@@ -3,8 +3,11 @@ type: UI Spec
 title: Tray icon
 description: Icon states, how the count is shown, and the differences between operating systems.
 tags: [ui, tray, platform]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T13:05:13Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T08:21:24Z" }
 sources:
+  - id: icon-design
+    resource: Session with the user (2026-12-30)
+    title: User decision on the app and menu bar icon
   - id: tauri-tray
     resource: https://v2.tauri.app/learn/system-tray/
     title: Tauri v2, System Tray
@@ -14,6 +17,12 @@ sources:
 ---
 
 The tray icon sits in the macOS menu bar, the Windows notification area, and the Linux tray. A glance at it tells the viewer whether they need to act. A left click toggles the [Panel](panel.md) on macOS and Windows.
+
+# App icon and macOS menu bar
+
+One drawing serves the app icon and the macOS menu bar icon. The app icon is a white bell on a dark rounded square, with a pull request mark cut out of the bell and sound waves beside it. The macOS menu bar icon is the inverse. The 18° tilt and the 89 to 55 ratio between the widths of the bell and the pull request mark are part of the drawing.[^icon-design]
+
+Only [review-bell.svg](assets/review-bell.svg) is edited by hand. `tools/review-bell/render.mjs` generates [review-bell-invert.svg](assets/review-bell-invert.svg) from it.
 
 # States
 
@@ -56,5 +65,6 @@ The tooltip shows the full count. It stays hidden when the count is zero or the 
 
 GNOME may hide tray icons unless an extension is installed. On Linux, the first-run screen in [First run and login](onboarding.md) tells the viewer what to do when the icon is missing.
 
+[^icon-design]: User decision on the app and menu bar icon
 [^tauri-tray]: Tauri v2, System Tray
 [^tauri-tray-api]: tauri crate, TrayIcon
