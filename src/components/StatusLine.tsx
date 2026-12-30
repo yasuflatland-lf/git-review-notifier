@@ -37,7 +37,8 @@ function blockerText(blocker: BlockerDto, t: Translator) {
     case "behindBase":
       return t("status.blocker.behind_base");
     case "failedChecks": {
-      const names = blocker.names.reduce((first, next) => t("status.check_names", { first, next }));
+      const [head, ...rest] = blocker.names;
+      const names = rest.reduce((first, next) => t("status.check_names", { first, next }), head);
       return messageSlots(t("status.blocker.failed_checks"), {
         "{names}": (
           <span key="names" className={detail}>
