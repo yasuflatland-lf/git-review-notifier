@@ -11,7 +11,6 @@ import type { PatternPreviewDto } from "./generated/PatternPreviewDto";
 import type { PatternRuleDto } from "./generated/PatternRuleDto";
 import type { RepositoryNameDto } from "./generated/RepositoryNameDto";
 import type { SectionKeyDto } from "./generated/SectionKeyDto";
-import type { SettingsPageDto } from "./generated/SettingsPageDto";
 import type { SettingsStateDto } from "./generated/SettingsStateDto";
 import type { ShortcutDto } from "./generated/ShortcutDto";
 import type { ShortcutErrorDto } from "./generated/ShortcutErrorDto";
@@ -38,7 +37,7 @@ export class MockClient implements IpcClient {
   private readonly panelListeners = new Set<(state: PanelStateDto) => void>();
   private readonly settingsListeners = new Set<(state: SettingsStateDto) => void>();
   readonly openedUrls: string[] = [];
-  readonly openedSettingsPages: (SettingsPageDto | undefined)[] = [];
+  settingsOpened = 0;
   height?: number;
   private requestedScope?: AccessScopeDto;
 
@@ -50,7 +49,6 @@ export class MockClient implements IpcClient {
     this.panel = structuredClone(initial ?? this.fixtures.panel);
     this.hasRows = this.panel.tree.sections.length > 0 || this.panel.query !== "";
     this.settings = this.fixtures.settings;
-    this.settings.view = this.panel.view;
   }
 
   onPanelState(listener: (state: PanelStateDto) => void) {
@@ -104,7 +102,7 @@ export class MockClient implements IpcClient {
   }
 
   async setView(view: ViewDto) {
-    this.panel.view = this.settings.view = view;
+    this.panel.view = view;
     this.selectTree();
     this.emitPanel();
     this.emitSettings();
@@ -171,8 +169,8 @@ export class MockClient implements IpcClient {
     this.height = height;
   }
 
-  async openSettings(page?: SettingsPageDto) {
-    this.openedSettingsPages.push(page);
+  async openSettings() {
+    this.settingsOpened += 1;
   }
 
   private *sections() {
@@ -211,7 +209,7 @@ export class MockClient implements IpcClient {
       this.emitPanel();
       return;
     }
-    this.pushPanelState({ ...state, locale: this.settings.locale, view: this.settings.view });
+    this.pushPanelState({ ...state, locale: this.settings.locale, view: this.panel.view });
   }
 
   async startLogin(scope: AccessScopeDto) {
@@ -229,7 +227,7 @@ export class MockClient implements IpcClient {
     this.pushPanelState({
       ...this.fixtures.loggedOut,
       locale: this.settings.locale,
-      view: this.settings.view,
+      view: this.panel.view,
     });
   }
 
@@ -269,10 +267,6 @@ export class MockClient implements IpcClient {
       sameRepository(item.repository, repository),
     );
     if (item) item.muted = muted;
-    const list = this.settings.mutedRepositories;
-    const index = list.findIndex((name) => sameRepository(name, repository));
-    if (muted && index < 0) list.push(structuredClone(repository));
-    if (!muted && index >= 0) list.splice(index, 1);
     for (const section of this.sections()) {
       if (section.key.kind === "repository" && sameRepository(section.key.repository, repository))
         section.muted = muted;
