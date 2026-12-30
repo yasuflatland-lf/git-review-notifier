@@ -5,7 +5,7 @@ import type { BlockerDto } from "@/ipc/generated/BlockerDto";
 import type { StatusLineDto } from "@/ipc/generated/StatusLineDto";
 import { cn } from "@/lib/class-names";
 import { pressed, selection } from "./listStyles";
-import { joinMessages, messageSlots } from "./messageSlots";
+import { joinMessages, joinWith, messageSlots } from "./messageSlots";
 
 type Props = {
   status: StatusLineDto;
@@ -37,8 +37,8 @@ function blockerText(blocker: BlockerDto, t: Translator) {
     case "behindBase":
       return t("status.blocker.behind_base");
     case "failedChecks": {
-      const [head, ...rest] = blocker.names;
-      const names = rest.reduce((first, next) => t("status.check_names", { first, next }), head);
+      const names =
+        joinWith(blocker.names, (first, next) => t("status.check_names", { first, next })) ?? "";
       return messageSlots(t("status.blocker.failed_checks"), {
         "{names}": (
           <span key="names" className={detail}>

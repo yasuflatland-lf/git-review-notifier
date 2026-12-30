@@ -179,6 +179,7 @@ The keys work even if a button has focus. On the login screen, only Esc applies 
 | First sync in progress | Three placeholder rows |
 | Later sync in progress | The list stays. A progress mark appears next to the update time in the footer. |
 | Fetch failing | A banner at the top gives the reason and the fix in one line. The previous list stays, labeled "Last updated 12:04". |
+| A screen failed while drawing | A failure banner reads "This window couldn't be shown." with a "Reload" button, which loads the window again. The settings window shows the same banner (designer's call). |
 | Not logged in | The [login screen](onboarding.md) replaces the list |
 | Either fetched set reached its limit of 100 | A line at the end reads "Some older pull requests are not shown" |
 
