@@ -50,7 +50,6 @@ export class MockClient implements IpcClient {
     this.panel = structuredClone(initial ?? this.fixtures.panel);
     this.hasRows = this.panel.tree.sections.length > 0 || this.panel.query !== "";
     this.settings = this.fixtures.settings;
-    this.settings.view = this.panel.view;
   }
 
   onPanelState(listener: (state: PanelStateDto) => void) {
@@ -104,7 +103,7 @@ export class MockClient implements IpcClient {
   }
 
   async setView(view: ViewDto) {
-    this.panel.view = this.settings.view = view;
+    this.panel.view = view;
     this.selectTree();
     this.emitPanel();
     this.emitSettings();
@@ -211,7 +210,7 @@ export class MockClient implements IpcClient {
       this.emitPanel();
       return;
     }
-    this.pushPanelState({ ...state, locale: this.settings.locale, view: this.settings.view });
+    this.pushPanelState({ ...state, locale: this.settings.locale, view: this.panel.view });
   }
 
   async startLogin(scope: AccessScopeDto) {
@@ -229,7 +228,7 @@ export class MockClient implements IpcClient {
     this.pushPanelState({
       ...this.fixtures.loggedOut,
       locale: this.settings.locale,
-      view: this.settings.view,
+      view: this.panel.view,
     });
   }
 
@@ -269,10 +268,6 @@ export class MockClient implements IpcClient {
       sameRepository(item.repository, repository),
     );
     if (item) item.muted = muted;
-    const list = this.settings.mutedRepositories;
-    const index = list.findIndex((name) => sameRepository(name, repository));
-    if (muted && index < 0) list.push(structuredClone(repository));
-    if (!muted && index >= 0) list.splice(index, 1);
     for (const section of this.sections()) {
       if (section.key.kind === "repository" && sameRepository(section.key.repository, repository))
         section.muted = muted;
