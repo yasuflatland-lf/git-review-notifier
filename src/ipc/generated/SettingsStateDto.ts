@@ -4,8 +4,6 @@ import type { AccountDto } from "./AccountDto";
 import type { KnownBotDto } from "./KnownBotDto";
 import type { LanguagePreferenceDto } from "./LanguagePreferenceDto";
 import type { PatternRuleDto } from "./PatternRuleDto";
-import type { RepositoryNameDto } from "./RepositoryNameDto";
 import type { ShortcutDto } from "./ShortcutDto";
-import type { ViewDto } from "./ViewDto";
 
-export type SettingsStateDto = { locale: string, account: AccountDto, scope: AccessScopeDto, shippedLocales: Array<string>, patterns: Array<PatternRuleDto>, mutedRepositories: Array<RepositoryNameDto>, knownBots: Array<KnownBotDto>, language: LanguagePreferenceDto, view: ViewDto, launchAtLogin: boolean, shortcut: ShortcutDto | null, };
+export type SettingsStateDto = { locale: string, account: AccountDto, scope: AccessScopeDto, patterns: Array<PatternRuleDto>, knownBots: Array<KnownBotDto>, language: LanguagePreferenceDto, launchAtLogin: boolean, shortcut: ShortcutDto | null, };

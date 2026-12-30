@@ -1,7 +1,6 @@
 import { BellOff, Bot, Layers, type LucideIcon, Settings, User } from "lucide-react";
 import type { ComponentType } from "react";
 import type { MessageKey } from "@/i18n";
-import type { SettingsPageDto } from "@/ipc/generated/SettingsPageDto";
 import type { SettingsStateDto } from "@/ipc/generated/SettingsStateDto";
 import { AccountPage } from "./AccountPage";
 import { BotsPage } from "./BotsPage";
@@ -9,10 +8,12 @@ import { GeneralPage } from "./GeneralPage";
 import { GroupingPage } from "./grouping/GroupingPage";
 import { MutedPage } from "./muted/MutedPage";
 
+export type SettingsPageId = "grouping" | "muted" | "bots" | "general" | "account";
+
 export type PageProps = { state: SettingsStateDto };
 
 export const pages: {
-  id: SettingsPageDto;
+  id: SettingsPageId;
   title: MessageKey;
   icon: LucideIcon;
   component: ComponentType<PageProps>;
