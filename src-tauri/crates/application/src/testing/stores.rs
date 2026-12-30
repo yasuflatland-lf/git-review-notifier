@@ -86,7 +86,6 @@ impl CredentialStore for FakeCredentialStore {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SnapshotStoreCall {
     Save(Box<TrackedPullRequests>),
-    Load(Account),
     Delete(Account),
 }
 
@@ -95,7 +94,6 @@ pub struct FakeSnapshotStore {
     pub calls: Calls<SnapshotStoreCall>,
     pub save: Script<Result<(), StoreError>>,
     pub load: Script<Result<Option<TrackedPullRequests>, StoreError>>,
-    pub delete: Script<Result<(), StoreError>>,
     values: Values<TrackedPullRequests>,
 }
 
@@ -108,14 +106,14 @@ impl SnapshotStore for FakeSnapshotStore {
     }
 
     async fn load(&self, account: &Account) -> Result<Option<TrackedPullRequests>, StoreError> {
-        self.calls.record(SnapshotStoreCall::Load(account.clone()));
         load(&self.values, &self.load, account)
     }
 
     async fn delete(&self, account: &Account) -> Result<(), StoreError> {
         self.calls
             .record(SnapshotStoreCall::Delete(account.clone()));
-        delete(&self.values, &self.delete, account)
+        self.values.lock().unwrap().remove(account);
+        Ok(())
     }
 }
 
@@ -124,7 +122,6 @@ pub enum SettingsStoreCall {
     Save(Box<Settings>),
     Load(Account),
     SaveCurrentAccount(Option<Account>),
-    LoadCurrentAccount,
 }
 
 #[derive(Default)]
@@ -160,7 +157,6 @@ impl SettingsStore for FakeSettingsStore {
     }
 
     async fn load_current_account(&self) -> Result<Option<Account>, StoreError> {
-        self.calls.record(SettingsStoreCall::LoadCurrentAccount);
         self.load_current_account
             .next()
             .unwrap_or_else(|| Ok(self.current.lock().unwrap().clone()))
