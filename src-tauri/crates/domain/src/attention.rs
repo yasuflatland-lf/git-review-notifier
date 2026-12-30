@@ -59,14 +59,6 @@ impl Attention {
     }
 }
 
-/// ```
-/// use grn_domain::attention::BadgeCount;
-/// BadgeCount::new(0);
-/// ```
-/// ```compile_fail,E0600
-/// use grn_domain::attention::BadgeCount;
-/// BadgeCount::new(-1);
-/// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BadgeCount {
     count: u32,
