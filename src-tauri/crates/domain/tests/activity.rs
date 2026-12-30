@@ -448,6 +448,21 @@ fn absence_and_event_times() {
     }
 }
 
+fn absence_snapshots() -> impl Strategy<Value = (Snapshot, Snapshot)> {
+    // A readiness change needs a standing approval across both syncs.
+    let approved = strategies::timestamp().prop_map(|time| {
+        let approval = review("ken", "approval", ReviewVerdict::Approved);
+        let pull = pr("api", "mika")
+            .with_seen_ids(Default::default(), [approval.id().clone()].into())
+            .with_reviews(vec![], vec![approval]);
+        Snapshot::new(time, strategies::viewer(), vec![pull]).unwrap()
+    });
+    prop_oneof![
+        (strategies::snapshot(), strategies::snapshot()),
+        prop_oneof![strategies::snapshot(), approved].prop_map(|s| (s.clone(), s)),
+    ]
+}
+
 proptest! {
     #![proptest_config(strategies::config())]
 
@@ -468,7 +483,7 @@ proptest! {
 
     #[test]
     fn an_absence_keeps_the_times_and_counts_the_events(
-        previous in strategies::snapshot(), current in strategies::snapshot(),
+        (previous, current) in absence_snapshots(),
         old_readiness in proptest::collection::vec(strategies::readiness(), 4),
         new_readiness in proptest::collection::vec(strategies::readiness(), 4),
         bots in strategies::known_bots(), muted in strategies::muted(), now in strategies::timestamp(),

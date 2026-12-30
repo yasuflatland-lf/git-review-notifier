@@ -403,7 +403,30 @@ fn often_mine() -> impl Strategy<Value = PullRequestSnapshot> {
 }
 
 fn shuffled_request() -> impl Strategy<Value = (PullRequestSnapshot, PullRequestSnapshot)> {
-    often_mine().prop_flat_map(|pr| {
+    let tied = often_mine()
+        .prop_filter("conflicting opinions from one reviewer", |pr| {
+            pr.opinions().windows(2).any(|pair| {
+                pair[0].reviewer() == pair[1].reviewer() && pair[0].verdict() != pair[1].verdict()
+            })
+        })
+        .prop_map(|pr| {
+            let opinions = pr
+                .opinions()
+                .iter()
+                .map(|o| {
+                    ReviewOpinion::new(
+                        o.id().clone(),
+                        o.reviewer().clone(),
+                        o.verdict(),
+                        pr.updated_at(),
+                        o.target().clone(),
+                    )
+                })
+                .collect();
+            let requests = pr.review_requests().to_vec();
+            pr.with_reviews(requests, opinions)
+        });
+    prop_oneof![often_mine(), tied].prop_flat_map(|pr| {
         (
             Just(pr.opinions().to_vec()).prop_shuffle(),
             Just(pr.unresolved_thread_comments().to_vec()).prop_shuffle(),
