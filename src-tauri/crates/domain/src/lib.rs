@@ -12,6 +12,7 @@ pub mod merge_readiness;
 pub mod notification;
 pub mod open_target;
 pub mod pull_request;
+pub mod repository_list;
 pub mod search;
 pub mod settings;
 pub mod time;

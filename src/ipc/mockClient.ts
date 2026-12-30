@@ -6,12 +6,10 @@ import type { CollapseKeyDto } from "./generated/CollapseKeyDto";
 import type { LanguagePreferenceDto } from "./generated/LanguagePreferenceDto";
 import type { LoginErrorDto } from "./generated/LoginErrorDto";
 import type { PanelStateDto } from "./generated/PanelStateDto";
-import type { PatternErrorDto } from "./generated/PatternErrorDto";
 import type { PatternPreviewDto } from "./generated/PatternPreviewDto";
 import type { PatternRuleDto } from "./generated/PatternRuleDto";
 import type { RepositoryNameDto } from "./generated/RepositoryNameDto";
 import type { SectionKeyDto } from "./generated/SectionKeyDto";
-import type { SettingsPageDto } from "./generated/SettingsPageDto";
 import type { SettingsStateDto } from "./generated/SettingsStateDto";
 import type { ShortcutDto } from "./generated/ShortcutDto";
 import type { ShortcutErrorDto } from "./generated/ShortcutErrorDto";
@@ -27,20 +25,33 @@ function sameSection(a: SectionKeyDto, b: SectionKeyDto) {
     : b.kind === "repository" && sameRepository(a.repository, b.repository);
 }
 
-// Search "retry" in the panel or "api" in repositories. See fixtures.previews for
-// accepted and rejected sources. Control+K clashes and "missing-scope" fails login.
+function sampleTree(fixtures: ReturnType<typeof createFixtures>, view: ViewDto, query: string) {
+  if (query === "") return structuredClone(fixtures.trees[view]);
+  if (query === "retry") return structuredClone(fixtures.retry[view]);
+  return { sections: [], matchCount: 0 };
+}
+
+function missingScope(failedLogins: PanelStateDto[]) {
+  for (const { access } of failedLogins) {
+    if (
+      access.kind === "login" &&
+      access.state.kind === "failed" &&
+      access.state.failure.kind === "missingScope"
+    ) {
+      return { access, failure: access.state.failure };
+    }
+  }
+  throw new Error("Missing login fixture for missingScope");
+}
+
+// Search "retry" in the panel or "api" in repositories. Pattern sources are in
+// fixtures.previews. The token "missing-scope" fails login and Control+K clashes.
 export class MockClient implements IpcClient {
   private readonly fixtures;
   private panel: PanelStateDto;
-  private hasRows: boolean;
-  private readonly collapseChoices: { key: CollapseKeyDto; collapsed: boolean }[] = [];
   private readonly settings: SettingsStateDto;
   private readonly panelListeners = new Set<(state: PanelStateDto) => void>();
   private readonly settingsListeners = new Set<(state: SettingsStateDto) => void>();
-  readonly openedUrls: string[] = [];
-  readonly openedSettingsPages: (SettingsPageDto | undefined)[] = [];
-  height?: number;
-  private requestedScope?: AccessScopeDto;
 
   constructor(
     private readonly now = Date.now(),
@@ -48,8 +59,7 @@ export class MockClient implements IpcClient {
   ) {
     this.fixtures = createFixtures(now);
     this.panel = structuredClone(initial ?? this.fixtures.panel);
-    this.hasRows = this.panel.tree.sections.length > 0 || this.panel.query !== "";
-    this.settings = this.fixtures.settings;
+    this.settings = structuredClone(this.fixtures.settings);
   }
 
   onPanelState(listener: (state: PanelStateDto) => void) {
@@ -80,7 +90,6 @@ export class MockClient implements IpcClient {
 
   pushPanelState(state: PanelStateDto) {
     this.panel = structuredClone(state);
-    this.hasRows = state.tree.sections.length > 0 || state.query !== "";
     this.emitPanel();
   }
 
@@ -88,52 +97,19 @@ export class MockClient implements IpcClient {
     return structuredClone(this.settings);
   }
 
-  private selectTree() {
-    const { query, view } = this.panel;
-    if (query === "" && this.hasRows) {
-      this.panel.tree = structuredClone(this.fixtures.trees[view]);
-      for (const { key, collapsed } of this.collapseChoices) this.applyCollapse(key, collapsed);
-    } else if (query === "") {
-      this.panel.tree = { sections: [], matchCount: null };
-    } else if (query === "retry" && this.hasRows) {
-      this.panel.tree = structuredClone(this.fixtures.retry[view]);
-    } else {
-      this.panel.tree = { sections: [], matchCount: 0 };
-    }
-  }
-
   async setView(view: ViewDto) {
     this.panel.view = view;
-    this.selectTree();
+    this.panel.tree = sampleTree(this.fixtures, view, this.panel.query);
     this.emitPanel();
-    this.emitSettings();
   }
 
   async setSearchQuery(query: string) {
-    this.panel.query = query.split(/\s+/).filter(Boolean).join(" ").toLowerCase();
-    this.selectTree();
+    this.panel.query = query;
+    this.panel.tree = sampleTree(this.fixtures, this.panel.view, query);
     this.emitPanel();
   }
 
   async setCollapsed(key: CollapseKeyDto, collapsed: boolean) {
-    if (this.panel.query !== "") {
-      this.emitPanel();
-      return;
-    }
-    const choice = this.collapseChoices.find(
-      ({ key: saved }) =>
-        sameSection(saved.section, key.section) &&
-        (saved.kind === "section"
-          ? key.kind === "section"
-          : key.kind === "group" && saved.group === key.group),
-    );
-    if (choice) choice.collapsed = collapsed;
-    else this.collapseChoices.push({ key: structuredClone(key), collapsed });
-    this.applyCollapse(key, collapsed);
-    this.emitPanel();
-  }
-
-  private applyCollapse(key: CollapseKeyDto, collapsed: boolean) {
     const section = this.panel.tree.sections.find((s) => sameSection(s.key, key.section));
     if (section) {
       if (key.kind === "section") section.collapsed = collapsed;
@@ -144,110 +120,55 @@ export class MockClient implements IpcClient {
         }
       }
     }
+    this.emitPanel();
   }
 
   async refresh() {
-    const { access } = this.panel;
-    if (
-      this.panel.sync.phase === "firstSync" ||
-      (access.kind === "login" && access.state.kind === "done")
-    ) {
-      this.panel.access = { kind: "loggedIn" };
-    }
-    if (this.panel.sync.phase === "firstSync") {
-      this.hasRows = true;
-      this.selectTree();
-    }
+    this.panel.access = { kind: "loggedIn" };
+    this.panel.tree = sampleTree(this.fixtures, this.panel.view, this.panel.query);
     this.panel.sync = { phase: "idle", failure: null, lastSuccess: this.now };
     this.emitPanel();
   }
 
-  async openTarget(url: string) {
-    this.openedUrls.push(url);
-  }
+  async openTarget(_url: string) {}
 
-  async resizePanel(height: number) {
-    this.height = height;
-  }
+  async resizePanel(_height: number) {}
 
-  async openSettings(page?: SettingsPageDto) {
-    this.openedSettingsPages.push(page);
-  }
+  async openSettings() {}
 
-  private *sections() {
-    const { trees, retry } = this.fixtures;
-    for (const tree of new Set([
-      this.panel.tree,
-      ...Object.values(trees),
-      ...Object.values(retry),
-    ])) {
-      yield* tree.sections;
-    }
-  }
+  async panelClosed() {}
 
-  private *rows(kind?: SectionKeyDto["kind"]) {
-    for (const section of this.sections()) {
-      if (kind && section.key.kind !== kind) continue;
-      for (const entry of section.entries) {
-        if (entry.kind === "row") yield entry.row;
-        else yield* entry.group.rows;
-      }
-    }
-  }
-
-  async panelClosed() {
-    if (this.panel.query) {
-      this.panel.query = "";
-      this.selectTree();
-    }
-    for (const row of this.rows()) row.newActivity = false;
+  async startLogin(_scope: AccessScopeDto) {
+    this.panel.access = this.fixtures.showingCode.access;
     this.emitPanel();
   }
 
-  private showLogin(state: PanelStateDto) {
-    if (this.panel.account !== null) {
-      this.panel.access = structuredClone(state.access);
-      this.emitPanel();
-      return;
-    }
-    this.pushPanelState({ ...state, locale: this.settings.locale, view: this.panel.view });
-  }
-
-  async startLogin(scope: AccessScopeDto) {
-    this.requestedScope = scope;
-    this.showLogin(this.fixtures.showingCode);
-  }
-
   async cancelLogin() {
-    this.requestedScope = undefined;
-    this.showLogin(this.panel.account === null ? this.fixtures.loggedOut : this.fixtures.panel);
+    this.panel.access = this.panel.account
+      ? this.fixtures.panel.access
+      : this.fixtures.loggedOut.access;
+    this.emitPanel();
   }
 
   async logOut() {
-    this.requestedScope = undefined;
     this.pushPanelState({
       ...this.fixtures.loggedOut,
-      locale: this.settings.locale,
+      locale: this.panel.locale,
       view: this.panel.view,
     });
   }
 
   async loginWithToken(token: string) {
     if (token === "missing-scope") {
-      const failure = {
-        kind: "missingScope",
-        scope: this.requestedScope ?? this.settings.scope,
-      } as const;
-      this.showLogin({
-        ...this.fixtures.loggedOut,
-        access: { kind: "login", state: { kind: "failed", failure } },
-      });
-      throw { kind: "failed", failure } satisfies LoginErrorDto;
+      const { access, failure } = missingScope(this.fixtures.failedLogins);
+      this.panel.access = access;
+      this.emitPanel();
+      throw { kind: "failed", failure: structuredClone(failure) } satisfies LoginErrorDto;
     }
-    this.settings.scope = this.requestedScope ?? this.settings.scope;
-    this.requestedScope = undefined;
-    this.showLogin(this.fixtures.done);
-    this.emitSettings();
+    this.panel.account = this.fixtures.panel.account;
+    this.panel.avatarUrl = this.fixtures.panel.avatarUrl;
+    this.panel.access = this.fixtures.done.access;
+    this.emitPanel();
   }
 
   async repositories(query: string) {
@@ -268,28 +189,19 @@ export class MockClient implements IpcClient {
       sameRepository(item.repository, repository),
     );
     if (item) item.muted = muted;
-    for (const section of this.sections()) {
-      if (section.key.kind === "repository" && sameRepository(section.key.repository, repository))
-        section.muted = muted;
-    }
-    for (const row of this.rows("category")) {
-      if (sameRepository(row.pullRequest.repository, repository)) row.muted = muted;
-    }
     this.emitSettings();
-    this.emitPanel();
   }
 
   async setBotTrusted(login: string, trusted: boolean) {
     const bot = this.settings.knownBots.find((bot) => bot.login === login);
     if (bot) bot.trusted = trusted;
     this.emitSettings();
-    this.emitPanel();
   }
 
   async setLanguage(preference: LanguagePreferenceDto) {
     this.settings.language = structuredClone(preference);
     this.settings.locale = this.panel.locale =
-      preference.kind === "matchSystem" ? "en" : preference.locale;
+      preference.kind === "matchSystem" ? this.fixtures.settings.locale : preference.locale;
     this.emitSettings();
     this.emitPanel();
   }
@@ -316,18 +228,7 @@ export class MockClient implements IpcClient {
   }
 
   async savePatterns(patterns: PatternRuleDto[]) {
-    for (const [index, { source, enabled }] of patterns.entries()) {
-      if (!enabled) continue;
-      const outcome = this.fixtures.previews.get(source)?.outcome;
-      if (outcome?.kind === "rejected")
-        throw {
-          kind: "rejected",
-          index,
-          error: structuredClone(outcome.error),
-        } satisfies PatternErrorDto;
-    }
     this.settings.patterns = structuredClone(patterns);
     this.emitSettings();
-    this.emitPanel();
   }
 }

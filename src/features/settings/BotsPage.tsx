@@ -1,10 +1,10 @@
 import { Bot } from "lucide-react";
+import { Card } from "@/components/Card";
 import { EmptyState } from "@/components/EmptyState";
 import { SettingsPage } from "@/components/SettingsPage";
 import { ToggleRow } from "@/components/ToggleRow";
 import { useT } from "@/i18n";
 import { useIpc } from "@/ipc/IpcProvider";
-import { Card } from "./Card";
 import type { PageProps } from "./pages";
 
 export function BotsPage({ state }: PageProps) {

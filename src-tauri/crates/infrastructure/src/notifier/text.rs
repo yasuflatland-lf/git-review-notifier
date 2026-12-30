@@ -4,7 +4,7 @@ use crate::messages::{
 };
 use grn_domain::{
     attention::Action,
-    identity::{Actor, RepositoryName},
+    identity::Actor,
     language::Locale,
     merge_readiness::{Blocker, MergeReadiness, WaitReason},
     notification::{ActivityDetail, Notification, NotificationContent, ReviewRequestScope},
@@ -69,7 +69,7 @@ pub fn render(
                     "notification.review_request.single",
                     &[
                         ("title", Text(title)),
-                        ("repository", Text(&repository(repo))),
+                        ("repository", Text(&repo.full_name())),
                     ],
                 ),
                 ActivityDetail::CommentCount(count) => text(
@@ -101,12 +101,12 @@ pub fn render(
                     &[
                         count,
                         ("group", Text(group.name())),
-                        ("repository", Text(&repository(repo))),
+                        ("repository", Text(&repo.full_name())),
                     ],
                 ),
                 ReviewRequestScope::Repository(repo) => text(
                     "notification.review_request.repository",
-                    &[count, ("repository", Text(&repository(repo)))],
+                    &[count, ("repository", Text(&repo.full_name()))],
                 ),
                 ReviewRequestScope::Repositories(n) => text(
                     "notification.review_request.repositories",
@@ -123,10 +123,6 @@ pub fn render(
             text("notification.open_list", &[]),
         ),
     }
-}
-
-fn repository(repo: &RepositoryName) -> String {
-    format!("{}/{}", repo.owner(), repo.name())
 }
 
 fn readiness(value: &MergeReadiness, locale: &Locale, messages: &Messages) -> String {
