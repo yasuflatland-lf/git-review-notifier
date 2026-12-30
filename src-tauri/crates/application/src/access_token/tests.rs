@@ -25,15 +25,14 @@ fn renewed() -> Credentials {
 #[test]
 fn decision_for_every_combination() {
     let now = 1_000_000;
-    let boundary = now + RENEWAL_WINDOW_MS;
     let expiries = [
         None,
         Some(now - 1),
         Some(now),
         Some(now + 1),
-        Some(boundary - 1),
-        Some(boundary),
-        Some(boundary + 1),
+        Some(now + 299_999),
+        Some(now + 300_000),
+        Some(now + 300_001),
     ];
     for method in [LoginMethod::DeviceFlow, LoginMethod::PastedToken] {
         for has_refresh in [false, true] {
@@ -51,7 +50,7 @@ fn decision_for_every_combination() {
                         (false, false, Some(at)) if at <= now => TokenDecision::LoginExpired,
                         (false, false, _) => TokenDecision::Use,
                         (true, true, _) => TokenDecision::Renew,
-                        (true, false, Some(at)) if at <= boundary => TokenDecision::Renew,
+                        (true, false, Some(at)) if at <= now + 300_000 => TokenDecision::Renew,
                         (true, false, _) => TokenDecision::Use,
                     };
                     assert_eq!(
