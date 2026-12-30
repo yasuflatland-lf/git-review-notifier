@@ -4,6 +4,9 @@ query Search {
     remaining
     resetAt
   }
+  viewer {
+    login
+  }
   authored: search(
     type: ISSUE
     first: 100

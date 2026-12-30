@@ -23,8 +23,14 @@ pub struct Nodes<T> {
 
 #[derive(Deserialize)]
 pub struct List {
+    pub viewer: ViewerLogin,
     pub authored: Nodes<Value>,
     pub requested: Nodes<Value>,
+}
+
+#[derive(Deserialize)]
+pub struct ViewerLogin {
+    pub login: String,
 }
 
 #[derive(Deserialize)]
