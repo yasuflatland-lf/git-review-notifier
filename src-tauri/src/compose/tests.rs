@@ -14,6 +14,9 @@ use grn_domain::{
 #[tokio::test]
 async fn restore_returns_what_a_login_and_a_sync_saved() {
     let (d, state, mut runs) = fixtures::setup();
+    let mut settings = Settings::default_for(fixtures::account());
+    settings.mute(settings.account().host().clone(), fixtures::repository());
+    state.ports.settings_store.save(&settings).await.unwrap();
     state.login_with_token(fixtures::token()).await.unwrap();
     d.clock.set(Timestamp::new(60_000));
     d.pull_request_source.fetch.push(Ok(fixtures::fetched(
@@ -30,6 +33,8 @@ async fn restore_returns_what_a_login_and_a_sync_saved() {
     let snapshot = restored.tracked.as_ref().unwrap().snapshot().unwrap();
     assert_eq!(restored.sync.last_success, Some(snapshot.fetched_at()));
     assert_eq!(restored.settings, session.settings);
+    let settings = restored.settings.unwrap();
+    assert_eq!(settings.muted_repositories().repositories().len(), 1);
 }
 
 #[tokio::test]
