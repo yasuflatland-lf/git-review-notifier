@@ -49,6 +49,8 @@ The app uses GitHub's GraphQL API. On github.com the endpoint is `https://api.gi
 
 Both searches use `sort:updated-desc` to return the most recently updated pull requests first (designer's call). Both exclude archived repositories. `author:@me` selects the viewer's own pull requests. `review-requested:@me` includes requests to the viewer and to teams the viewer belongs to. GitHub removes the request from the results after review. The app needs both kinds of request, so it skips the direct-only qualifier `user-review-requested:@me`.[^gh-search]
 
+The search query also reads the viewer's login, and the snapshot records that login as its viewer.
+
 ## Fields read from a pull request
 
 The official reference lists every field below.[^gh-graphql-pulls]
@@ -77,7 +79,7 @@ The app drops comments and reviews by deleted accounts and attributes their pull
 
 For the [Attention rules](../domain/attention.md), the app uses the latest commit's `committedDate` as the time of the viewer's latest push on their own pull requests (designer's call).[^gh-commits] It leaves that time unset on other people's pull requests. Comment excerpts keep the first 200 characters of `bodyText` after collapsing whitespace to single spaces (designer's call).
 
-The infrastructure layer converts values from GitHub into [Value objects](../domain/value-objects.md). When a value cannot be converted (an unknown enum value, for example), that pull request keeps its previous state for the sync and the problem is logged.
+The infrastructure layer converts values from GitHub into [Value objects](../domain/value-objects.md). When a value cannot be converted (an unknown enum value, for example), that pull request keeps its previous state for the sync and the problem is logged. A requested reviewer or a check whose type the app does not know is skipped and logged, and the rest of the pull request is read (designer's call).
 
 # Authentication
 

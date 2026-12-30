@@ -3,7 +3,7 @@ type: Engineering Standard
 title: Toolchain
 description: The languages, frameworks, lint and test tools, and how coverage is measured.
 tags: [engineering, tauri, rust, typescript, tailwind, shadcn, biome, vitest, codecov, sonarqube]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T01:56:26Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T04:55:02Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -63,6 +63,8 @@ The designer proposed these and the user approved them.[^design-session]
 | Message catalog reader | Two small readers written in this repository, one in TypeScript and one in Rust. TypeScript uses `Intl.PluralRules` and Rust uses the `intl_pluralrules` crate to select the plural category. |
 | HTTP client | `reqwest` |
 | Logging | `tracing` |
+| Property tests in Rust | `proptest`, a development dependency of every Rust crate in the workspace (designer's call) |
+| Property tests in TypeScript | `fast-check` |
 
 # What passes
 
@@ -76,7 +78,9 @@ The designer proposed these and the user approved them.[^design-session]
 
 Each layer is tested in its own way, as listed under "Tests per layer" in [Layers](../architecture/layers.md).
 
-Domain tests are written as tables copied from the tables in the rule documents. A change to a rule updates the document table and the test table in the same change.
+Domain example tests mirror the tables in the rule documents. A change to a rule updates the document table and the test table in the same change.
+
+In every layer, put property tests beside the example tests for the same code. When a property finds a failing case, add it as a row in the example table. Run every property with file persistence off and never commit a regression file (designer's call).
 
 # Coverage
 

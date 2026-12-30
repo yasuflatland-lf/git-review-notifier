@@ -16,7 +16,7 @@ use grn_domain::{
 use grn_infrastructure::{
     auth::GitHubAuth, browser::SystemBrowser, clock::SystemClock,
     credential_store::KeyringCredentialStore, github::GitHubSource, login_item::OsLoginItem,
-    messages::Messages, notifier::OsNotifier, panel_shortcut::GlobalPanelShortcut,
+    messages::Messages, notifier::OsNotifier, os::Os, panel_shortcut::GlobalPanelShortcut,
     settings_store::FileSettingsStore, snapshot_store::FileSnapshotStore,
     system_languages::OsLanguages, tray::TauriTray,
 };
@@ -80,6 +80,7 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os = "macos")]
     app.set_activation_policy(tauri::ActivationPolicy::Accessory);
     let app = app.handle();
+    let os = Os::current();
     let messages = Arc::new(Messages::load());
     let (clicks, clicked) = mpsc::channel(32);
     let (presses, pressed) = mpsc::channel(32);
@@ -95,16 +96,16 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let mut ports = Ports {
         pull_request_source: Arc::new(GitHubSource::new(http.clone())),
         authentication: Arc::new(GitHubAuth::new(http, client_id)),
-        credential_store: Arc::new(KeyringCredentialStore::new()),
+        credential_store: Arc::new(KeyringCredentialStore),
         snapshot_store: Arc::new(FileSnapshotStore::new(app.path().app_data_dir()?)),
         settings_store: Arc::new(FileSettingsStore::new(app.path().app_config_dir()?)),
-        notifier: Arc::new(OsNotifier::new(app.clone(), messages.clone(), clicks)),
-        tray: Arc::new(TauriTray::new(app.clone(), messages.clone())),
+        notifier: Arc::new(OsNotifier::new(app.clone(), messages.clone(), clicks, os)),
+        tray: Arc::new(TauriTray::new(app.clone(), messages.clone(), os)),
         screen_events: Arc::new(TauriScreenEvents::new(app.clone())),
         browser: Arc::new(SystemBrowser::new(app.clone())),
         system_languages: Arc::new(OsLanguages),
         login_item: Arc::new(OsLoginItem::new(app.clone())),
-        panel_shortcut: Arc::new(GlobalPanelShortcut::new(app.clone(), presses)),
+        panel_shortcut: Arc::new(GlobalPanelShortcut::new(app.clone(), presses, os)),
         clock: Arc::new(SystemClock),
     };
     let (session, saved) = async_runtime::block_on(restore(&ports, messages.shipped()));
@@ -121,7 +122,7 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         app: app.clone(),
         state: state.clone(),
     }) as Arc<dyn ShellActions>);
-    tray::install(app, &messages, &locale)?;
+    tray::install(app, &messages, &locale, os)?;
     shell_actions::listen(app.clone(), state.clone(), clicked, pressed);
     async_runtime::spawn(async move {
         state.startup(saved).await;

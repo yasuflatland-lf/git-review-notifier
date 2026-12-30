@@ -428,6 +428,24 @@ async fn close_preserves_a_login_completed_afterwards() {
 }
 
 #[tokio::test]
+async fn close_on_a_failed_login_preserves_a_login_completed_afterwards() {
+    use grn_application::errors::AuthError;
+
+    let (d, state, _) = setup();
+    d.authentication
+        .start_device_login
+        .push(Err(AuthError::Unavailable));
+    state.start_login(AccessScope::PublicOnly).await;
+    let close = state.panel_closed();
+    state.login_with_token(token()).await.unwrap();
+    close.await;
+    assert_eq!(
+        state.panel().await.access,
+        PanelAccess::Login(LoginState::Done)
+    );
+}
+
+#[tokio::test]
 async fn close_dismisses_the_published_login_while_session_is_busy() {
     let (d, state, _) = setup();
     state.login_with_token(token()).await.unwrap();

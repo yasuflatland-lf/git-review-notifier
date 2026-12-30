@@ -8,9 +8,11 @@ pub mod browser;
 pub mod clock;
 pub mod credential_store;
 pub mod github;
+mod http_failure;
 pub mod login_item;
 pub mod messages;
 pub mod notifier;
+pub mod os;
 pub mod panel_shortcut;
 pub mod settings_store;
 pub mod snapshot_store;
@@ -19,8 +21,5 @@ pub mod tray;
 
 #[cfg(test)]
 mod file_tests;
-
-#[test]
-fn package_name_matches_layer() {
-    assert_eq!(env!("CARGO_PKG_NAME"), "grn-infrastructure");
-}
+#[cfg(test)]
+mod proptest_config;

@@ -1,23 +1,5 @@
+use crate::os::Os;
 use grn_application::view_state::TrayState;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Os {
-    MacOs,
-    Windows,
-    Linux,
-}
-
-impl Os {
-    pub fn current() -> Self {
-        if cfg!(target_os = "macos") {
-            Self::MacOs
-        } else if cfg!(windows) {
-            Self::Windows
-        } else {
-            Self::Linux
-        }
-    }
-}
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum TrayImage {
@@ -64,7 +46,8 @@ pub fn appearance(state: &TrayState, os: Os) -> TrayAppearance {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{TrayAppearance, TrayImage, TrayState, appearance};
+    use crate::os::Os;
     use grn_domain::attention::BadgeCount;
 
     #[test]
