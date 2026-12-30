@@ -105,6 +105,8 @@ test("release runs restore no cache", () => {
 describe.skipIf(process.platform === "win32")("release scripts", () => {
   const tag = "v1.2.3";
   const endpoint = "repos/owner/repo/releases";
+  const notes = `release-notes/${tag}.md`;
+  const notesStep = step(draft.steps, "Require release notes");
   const draftStep = step(draft.steps, "release");
   const uploadStep = step(upload.steps, "Upload bundles to the draft release");
   let cwd: string;
@@ -164,6 +166,20 @@ esac
   const existing = { tag_name: tag, id: 42, draft: true };
   const lookup = ["api", "--paginate", "--slurp", `${endpoint}?per_page=100`];
 
+  test("stops before the lookup if the tag has no release notes", () => {
+    const result = run(notesStep, null);
+    expect(result.status).toBe(1);
+    expect(result.log).toContain(`::error::${notes} is missing`);
+    expect(result.calls).toEqual([]);
+    expect(draft.steps.indexOf(notesStep)).toBeLessThan(draft.steps.indexOf(draftStep));
+  });
+
+  test("continues if the tag has release notes", () => {
+    file(notes);
+    const result = run(notesStep, null);
+    expect(result.status, result.log).toBe(0);
+  });
+
   test("reuses a draft on a later page", () => {
     const result = run(draftStep, [[{ ...existing, tag_name: "v0", draft: false }], [existing]]);
     expect(result.status, result.log).toBe(0);
@@ -186,6 +202,10 @@ esac
         `name=${tag}`,
         "-F",
         "draft=true",
+        "-F",
+        `body=@${notes}`,
+        "-F",
+        "generate_release_notes=true",
         "--jq",
         ".id",
       ],

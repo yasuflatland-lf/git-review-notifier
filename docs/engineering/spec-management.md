@@ -3,7 +3,7 @@ type: Engineering Standard
 title: Specification management
 description: How this specification is written and kept in Open Knowledge Format, and the language rule for all written material.
 tags: [engineering, okf, documentation, language]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T11:54:00Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-30T01:14:15Z" }
 sources:
   - id: issue-3
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/3
@@ -26,9 +26,9 @@ The specification is kept in Open Knowledge Format (OKF).[^design-session] `docs
 
 # Language
 
-All written material in this repository is in English.[^design-session] That covers the documents under `docs/`, `AGENTS.md`, pull request titles and descriptions, issues, commit messages, and code comments. The rule holds whatever language the conversation with an agent or a reviewer is in. The one exception is the message catalogs, which hold the app's screen text in each language it ships. [Languages](../ui/languages.md) describes them.
+All written material in this repository is in English.[^design-session] That covers the documents under `docs/`, release notes, `AGENTS.md`, pull request titles and descriptions, issues, commit messages, and code comments. The rule holds whatever language the conversation with an agent or a reviewer is in. The one exception is the message catalogs, which hold the app's screen text in each language it ships. [Languages](../ui/languages.md) describes them.
 
-Prose is edited with the humanizer skill before it is committed or posted.[^design-session] The skill removes patterns that mark text as machine-written; its checklist derives from Wikipedia's list of such signs.[^humanizer] In practice: state each point once and plainly, use no em dashes or en dashes, put headings in sentence case, and leave out bold labels, staged contrasts, and closing lines that repeat the paragraph.
+Prose is edited with the humanizer skill before it is committed or posted.[^design-session] The skill removes patterns that mark text as machine-written; its checklist derives from Wikipedia's list of such signs.[^humanizer] In practice: state each point once and plainly, use no em dashes or en dashes, put headings in sentence case, and leave out bold labels, staged contrasts, and closing lines that repeat the paragraph. [Release notes](releases.md#release-notes) may set feature names in bold.
 
 # Rules specific to this repository
 
@@ -47,6 +47,7 @@ A commit that changes the specification says what changed in one line. A change 
 | Location | Content | Rule |
 |---|---|---|
 | `AGENTS.md` | The entry point an agent reads first | 50 lines at most.[^design-session] It points to documents under `docs/` and holds no rule text of its own. |
+| `release-notes/v<version>.md` | The notes of one version | [Releases](releases.md) has the format. |
 | `docs/index.md` | The table of contents of the bundle | Declares the OKF version, a title, and a description at the top |
 | `docs/<section>/index.md` | The table of contents of a section | No frontmatter. Each entry is a link to a document followed by its description. |
 | `docs/<section>/<subject>.md` | One subject | One file per subject |
