@@ -19,10 +19,15 @@ pub(crate) async fn delete_credentials(ports: &Ports, account: &Account) -> Resu
     ports.credential_store.delete(account).await
 }
 
-pub async fn usable_token(
-    ports: &Ports,
-    account: &Account,
-) -> Result<(SecretToken, AccessScope), SyncFailure> {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UsableToken {
+    pub token: SecretToken,
+    pub scope: AccessScope,
+    /// This call renewed the token.
+    pub renewed: bool,
+}
+
+pub async fn usable_token(ports: &Ports, account: &Account) -> Result<UsableToken, SyncFailure> {
     access_token(ports, account, false).await
 }
 
@@ -30,14 +35,15 @@ pub async fn renew_after_rejection(
     ports: &Ports,
     account: &Account,
 ) -> Result<(SecretToken, AccessScope), SyncFailure> {
-    access_token(ports, account, true).await
+    let renewed = access_token(ports, account, true).await?;
+    Ok((renewed.token, renewed.scope))
 }
 
 async fn access_token(
     ports: &Ports,
     account: &Account,
     rejected: bool,
-) -> Result<(SecretToken, AccessScope), SyncFailure> {
+) -> Result<UsableToken, SyncFailure> {
     let credentials = ports
         .credential_store
         .load(account)
@@ -62,10 +68,13 @@ async fn access_token(
         if expires_within(0) {
             return Err(SyncFailure::LoginExpired);
         }
-        return Ok((credentials.access_token, credentials.scope));
     }
-    if !rejected && !expires_within(RENEWAL_WINDOW_MS) {
-        return Ok((credentials.access_token, credentials.scope));
+    if !renewable || (!rejected && !expires_within(RENEWAL_WINDOW_MS)) {
+        return Ok(UsableToken {
+            token: credentials.access_token,
+            scope: credentials.scope,
+            renewed: false,
+        });
     }
     let renewed = ports
         .authentication
@@ -88,7 +97,11 @@ async fn access_token(
             Err(_) => continue,
         }
     }
-    Ok((renewed.access_token, renewed.scope))
+    Ok(UsableToken {
+        token: renewed.access_token,
+        scope: renewed.scope,
+        renewed: true,
+    })
 }
 
 #[cfg(test)]

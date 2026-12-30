@@ -1,26 +1,14 @@
 use crate::{ports::Ports, session::Session, settings::change_settings};
-use grn_domain::grouping::{PatternRule, TemplateError};
-
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[error("invalid pattern at index {index}")]
-pub struct PatternError {
-    pub index: usize,
-    #[source]
-    pub error: TemplateError,
-}
+pub use grn_domain::grouping::PatternError;
+use grn_domain::grouping::{PatternList, PatternRule};
 
 pub async fn save_patterns(
     ports: &Ports,
     session: &mut Session,
     rules: Vec<PatternRule>,
 ) -> Result<(), PatternError> {
-    for (index, rule) in rules.iter().enumerate() {
-        if rule.enabled() {
-            rule.parse()
-                .map_err(|error| PatternError { index, error })?;
-        }
-    }
-    change_settings(ports, session, |settings| settings.set_patterns(rules)).await;
+    let patterns = PatternList::new(rules)?;
+    change_settings(ports, session, |settings| settings.set_patterns(patterns)).await;
     Ok(())
 }
 
@@ -28,7 +16,7 @@ pub async fn save_patterns(
 mod tests {
     use super::*;
     use crate::testing::{Doubles, SettingsStoreCall, signed_in};
-    use grn_domain::grouping::PatternKind;
+    use grn_domain::grouping::{PatternKind, TemplateError};
 
     fn rule(text: &str, enabled: bool) -> PatternRule {
         PatternRule::new(PatternKind::FillInTemplate, text.into(), enabled)
