@@ -214,11 +214,13 @@ impl AppState {
     pub fn panel_closed(self: &Arc<Self>) -> impl Future<Output = ()> + use<> {
         let closed_at = self.ports.clock.now();
         let mut last = self.screens.last.lock().unwrap();
-        let dismiss = matches!(
-            last.access,
-            PanelAccess::Login(LoginState::Done | LoginState::Failed(_))
-        );
-        let update = (dismiss && last.account.is_some()).then(|| {
+        let seen: Option<LoginState> = match &last.access {
+            PanelAccess::Login(login @ (LoginState::Done | LoginState::Failed(_))) => {
+                Some(login.clone())
+            }
+            _ => None,
+        };
+        let update = (seen.is_some() && last.account.is_some()).then(|| {
             last.access = PanelAccess::LoggedIn;
             last.clone()
         });
@@ -228,7 +230,7 @@ impl AppState {
                 state.screens.events.panel_changed(&panel).await;
             }
             let mut session = state.session.lock().await;
-            if dismiss && matches!(session.login, LoginState::Done | LoginState::Failed(_)) {
+            if seen.as_ref() == Some(&session.login) {
                 login::cancel_login(&state.ports, &mut session).await;
             }
             panel_seen::record_panel_seen(&state.ports, &mut session, closed_at).await;
