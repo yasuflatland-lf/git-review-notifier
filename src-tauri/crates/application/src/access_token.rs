@@ -1,18 +1,33 @@
 use crate::{
     credentials::{LoginMethod, SecretToken},
-    errors::AuthError,
+    errors::{AuthError, StoreError},
     ports::Ports,
     session::SyncFailure,
 };
 use grn_domain::{identity::Account, settings::AccessScope};
 
-const SAVE_ATTEMPTS: usize = 3;
+const STORE_ATTEMPTS: usize = 3;
 const RENEWAL_WINDOW_MS: i64 = 5 * 60 * 1000;
 
-pub async fn usable_token(
-    ports: &Ports,
-    account: &Account,
-) -> Result<(SecretToken, AccessScope), SyncFailure> {
+/// Deletes the account's credentials, trying up to `STORE_ATTEMPTS` times.
+pub(crate) async fn delete_credentials(ports: &Ports, account: &Account) -> Result<(), StoreError> {
+    for _ in 1..STORE_ATTEMPTS {
+        if ports.credential_store.delete(account).await.is_ok() {
+            return Ok(());
+        }
+    }
+    ports.credential_store.delete(account).await
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UsableToken {
+    pub token: SecretToken,
+    pub scope: AccessScope,
+    /// This call renewed the token.
+    pub renewed: bool,
+}
+
+pub async fn usable_token(ports: &Ports, account: &Account) -> Result<UsableToken, SyncFailure> {
     access_token(ports, account, false).await
 }
 
@@ -20,14 +35,15 @@ pub async fn renew_after_rejection(
     ports: &Ports,
     account: &Account,
 ) -> Result<(SecretToken, AccessScope), SyncFailure> {
-    access_token(ports, account, true).await
+    let renewed = access_token(ports, account, true).await?;
+    Ok((renewed.token, renewed.scope))
 }
 
 async fn access_token(
     ports: &Ports,
     account: &Account,
     rejected: bool,
-) -> Result<(SecretToken, AccessScope), SyncFailure> {
+) -> Result<UsableToken, SyncFailure> {
     let credentials = ports
         .credential_store
         .load(account)
@@ -52,10 +68,13 @@ async fn access_token(
         if expires_within(0) {
             return Err(SyncFailure::LoginExpired);
         }
-        return Ok((credentials.access_token, credentials.scope));
     }
-    if !rejected && !expires_within(RENEWAL_WINDOW_MS) {
-        return Ok((credentials.access_token, credentials.scope));
+    if !renewable || (!rejected && !expires_within(RENEWAL_WINDOW_MS)) {
+        return Ok(UsableToken {
+            token: credentials.access_token,
+            scope: credentials.scope,
+            renewed: false,
+        });
     }
     let renewed = ports
         .authentication
@@ -69,16 +88,20 @@ async fn access_token(
                 SyncFailure::LoginExpired
             }
         })?;
-    for attempt in 1..=SAVE_ATTEMPTS {
+    for attempt in 1..=STORE_ATTEMPTS {
         match ports.credential_store.save(account, &renewed).await {
             Ok(()) => break,
-            Err(error) if attempt == SAVE_ATTEMPTS => {
+            Err(error) if attempt == STORE_ATTEMPTS => {
                 eprintln!("save renewed credentials: {error}")
             }
             Err(_) => continue,
         }
     }
-    Ok((renewed.access_token, renewed.scope))
+    Ok(UsableToken {
+        token: renewed.access_token,
+        scope: renewed.scope,
+        renewed: true,
+    })
 }
 
 #[cfg(test)]

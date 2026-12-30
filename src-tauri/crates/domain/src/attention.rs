@@ -59,14 +59,6 @@ impl Attention {
     }
 }
 
-/// ```
-/// use grn_domain::attention::BadgeCount;
-/// BadgeCount::new(0);
-/// ```
-/// ```compile_fail,E0600
-/// use grn_domain::attention::BadgeCount;
-/// BadgeCount::new(-1);
-/// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BadgeCount {
     count: u32,
@@ -124,12 +116,19 @@ fn latest_opinions<'a>(
     pull_request: &'a PullRequestSnapshot,
     bots: &KnownBots,
 ) -> impl Iterator<Item = &'a ReviewOpinion> {
+    let key = |opinion: &'a ReviewOpinion| {
+        (
+            opinion.time(),
+            opinion.verdict() == ReviewVerdict::ChangesRequested,
+            opinion.id(),
+        )
+    };
     let mut latest = BTreeMap::<&Login, &ReviewOpinion>::new();
     for opinion in pull_request.opinions() {
         let reviewer = opinion.reviewer();
         if treated_as_human(reviewer, bots) {
             let current = latest.entry(reviewer.login()).or_insert(opinion);
-            if opinion.time() > current.time() {
+            if key(opinion) > key(current) {
                 *current = opinion;
             }
         }

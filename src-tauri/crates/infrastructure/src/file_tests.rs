@@ -285,6 +285,41 @@ fn duplicate(value: &mut Value) {
 }
 
 #[tokio::test]
+async fn an_unreadable_settings_file_is_kept_aside_before_it_is_replaced() {
+    let temp = tempdir().unwrap();
+    let store = FileSettingsStore::new(temp.path().into());
+    let account = account("a");
+    let path = account_file::path(temp.path(), "settings", &account);
+    let bytes = br#"{"version":2}"#;
+    fs::write(&path, bytes).unwrap();
+
+    assert_eq!(store.load(&account).await.unwrap(), None);
+    let defaults = Settings::default_for(account.clone());
+    store.save(&defaults).await.unwrap();
+
+    let kept = path.with_added_extension("unreadable");
+    assert!(kept.is_file());
+    assert_eq!(fs::read(kept).unwrap(), bytes);
+    assert_eq!(store.load(&account).await.unwrap(), Some(defaults));
+}
+
+#[tokio::test]
+async fn settings_load_returns_none_and_preserves_the_file_when_rename_fails() {
+    let temp = tempdir().unwrap();
+    let store = FileSettingsStore::new(temp.path().into());
+    let account = account("a");
+    let path = account_file::path(temp.path(), "settings", &account);
+    let bytes = b"invalid JSON";
+    fs::write(&path, bytes).unwrap();
+    let kept = path.with_added_extension("unreadable");
+    fs::create_dir(&kept).unwrap();
+    fs::write(kept.join("blocker"), b"").unwrap();
+
+    assert_eq!(store.load(&account).await.unwrap(), None);
+    assert_eq!(fs::read(path).unwrap(), bytes);
+}
+
+#[tokio::test]
 async fn settings_reject_invalid_values_and_duplicate_keys() {
     let temp = tempdir().unwrap();
     let a = account("a");
@@ -492,4 +527,62 @@ async fn loads_version_one_files() {
         .remove("discussion_counts");
     write(&path, &legacy);
     assert_eq!(snapshots.load(&a).await.unwrap(), Some(tracked(&a)));
+}
+
+#[tokio::test]
+async fn missing_files_are_silent_and_invalid_files_warn() {
+    let temp = tempdir().unwrap();
+    let dir = temp.path().join("files");
+    let a = account("a");
+    let settings = FileSettingsStore::new(dir.clone());
+    let snapshots = FileSnapshotStore::new(dir.clone());
+    let log = temp.path().join("warnings");
+    let subscriber = tracing_subscriber::fmt()
+        .without_time()
+        .with_ansi(false)
+        .with_writer(fs::File::create(&log).unwrap())
+        .finish();
+    let _guard = tracing::subscriber::set_default(subscriber);
+    assert_eq!(settings.load(&a).await.unwrap(), None);
+    assert_eq!(settings.load_current_account().await.unwrap(), None);
+    assert_eq!(snapshots.load(&a).await.unwrap(), None);
+    assert_eq!(fs::read_to_string(&log).unwrap(), "");
+    settings
+        .save(&Settings::default_for(a.clone()))
+        .await
+        .unwrap();
+    settings.save_current_account(Some(&a)).await.unwrap();
+    snapshots
+        .save(&TrackedPullRequests::new(a.clone()))
+        .await
+        .unwrap();
+    let kept = account_file::path(&dir, "settings", &a).with_added_extension("unreadable");
+    let paths: Vec<_> = fs::read_dir(&dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    assert_eq!(paths.len(), 3);
+    for raw in [
+        "{",
+        r#"{"version":999,"data":"different schema"}"#,
+        r#"{"version":1,"host":"github.com","login":"","data":null}"#,
+    ] {
+        for path in &paths {
+            fs::write(path, raw).unwrap();
+        }
+        assert_eq!(settings.load(&a).await.unwrap(), None);
+        assert_eq!(fs::read(&kept).unwrap(), raw.as_bytes());
+        assert_eq!(settings.load_current_account().await.unwrap(), None);
+        assert_eq!(snapshots.load(&a).await.unwrap(), None);
+    }
+    let unreadable: Vec<_> = fs::read_dir(dir)
+        .unwrap()
+        .map(Result::unwrap)
+        .filter(|entry| entry.file_name().to_string_lossy().ends_with(".unreadable"))
+        .map(|entry| entry.path())
+        .collect();
+    assert_eq!(unreadable, [kept]);
+    let warnings = fs::read_to_string(log).unwrap();
+    assert_eq!(warnings.matches("WARN").count(), 9);
+    assert_eq!(warnings.matches("unknown format version").count(), 3);
 }
