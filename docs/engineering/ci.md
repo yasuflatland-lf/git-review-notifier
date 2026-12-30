@@ -3,7 +3,7 @@ type: Engineering Standard
 title: CI
 description: GitHub Actions runs checks, builds the app, manages releases and publishes the site.
 tags: [engineering, ci, github-actions, build, release, sonarqube]
-generated: { by: "codex/gpt-6", at: "2026-12-30T13:11:40Z" }
+generated: { by: "codex/gpt-6", at: "2026-12-30T13:18:52Z" }
 sources:
   - id: issue-171
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/171
@@ -177,7 +177,7 @@ The build job checks out current `main` even for a release event. It requests `r
 
 For a release event, the returned ID must match the event ID. The job skips publication if a newer stable release has replaced the event release. If the API lags, the job retries up to five times at 15-second intervals. An unresolved mismatch fails the job.[^issue-267] The job treats a higher stable version as newer and retries a 404 only for release events (designer's call). Other lookup errors fail the job.[^issue-267]
 
-The job validates all four installers before saving the response to `$RUNNER_TEMP/release.json` (designer's call). The fetch, build and verification steps require an absolute path for `SITE_RELEASE_FILE`. The normalized path must lie under `site/`, the OS temporary directory or `RUNNER_TEMP` (if set) both before and after following symlinks. The resolved path must end in `.json` (designer's call). All three steps reject dangling symlinks. For a new file, the fetch step resolves the parent directory before writing (designer's call).
+The job validates all four installers before saving the response to `$RUNNER_TEMP/release.json` (designer's call). The fetch, build and verification steps require an absolute path for `SITE_RELEASE_FILE`. The normalized path must lie under `site/`, the OS temporary directory or `RUNNER_TEMP` (if set) both before and after following symlinks. An allowed directory is ignored if its value is empty or relative, or if the directory does not exist (designer's call). The resolved path must end in `.json` (designer's call). All three steps reject dangling symlinks. For a new file, the fetch step resolves the parent directory before writing (designer's call).
 
 The job installs dependencies with the frozen site lockfile (designer's call). It builds with `SITE_PUBLISH=1` and `SITE_RELEASE_FILE` pointing to the saved response.[^issue-267] It appends `/` to the base path from `configure-pages` for `SITE_BASE` (designer's call). Both HTML files must link to exactly the four expected downloads before the job uploads only `site/dist`.[^issue-267]
 

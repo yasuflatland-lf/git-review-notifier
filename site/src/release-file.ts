@@ -1,4 +1,4 @@
-import { lstatSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, isAbsolute, join, resolve, sep } from "node:path";
 
@@ -13,7 +13,7 @@ export function releaseFilePath(file: string): string {
   const prefixes: string[] = [];
   const canonicalPrefixes: string[] = [];
   for (const dir of [site, tmpdir(), process.env.RUNNER_TEMP]) {
-    if (!dir) continue;
+    if (!dir || !isAbsolute(dir) || !existsSync(dir)) continue;
     const canonical = realpathSync.native(dir) + sep;
     prefixes.push(resolve(dir) + sep, canonical);
     canonicalPrefixes.push(canonical);

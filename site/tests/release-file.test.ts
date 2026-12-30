@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, sep } from "node:path";
+import { join, relative, sep } from "node:path";
 import test, { type TestContext } from "node:test";
 import { fetchRelease } from "../src/fetch-release.ts";
 import { loadInstallers } from "../src/load-installers.ts";
@@ -44,6 +44,21 @@ test("accepts release files under the site, OS temp and runner temp directories"
     writeFileSync(file, JSON.stringify(release));
     assert.deepEqual(loadInstallers(file), expected);
   }
+});
+
+test("a relative RUNNER_TEMP does not allow an outside file", (t) => {
+  const { root } = directories(t);
+  const outside = join(root, "release.json");
+  writeFileSync(outside, JSON.stringify(release));
+  process.env.RUNNER_TEMP = relative(process.cwd(), root);
+  assert.throws(() => releaseFilePath(outside), /outside the allowed directories/);
+});
+
+test("a missing RUNNER_TEMP directory still allows files under the OS temp directory", (t) => {
+  const { root, temp } = directories(t);
+  process.env.RUNNER_TEMP = join(root, "missing");
+  const file = join(temp, "release.json");
+  assert.equal(releaseFilePath(file), join(realpathSync(temp), "release.json"));
 });
 
 test("rejects traversal, shared prefixes and symlinks outside the allowed directories", (t) => {

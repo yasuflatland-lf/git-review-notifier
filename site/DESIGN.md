@@ -65,7 +65,7 @@ The heading is 28px on desktop and 22px on mobile. The bell is 55px. A row turns
 
 The Japanese page at `/` and the English page at `/en/` share a layout and use the catalogs in `src/locales/`. A link in the header switches between languages. Both interactive examples use fixed sample data.
 
-The hero download button jumps to the installer choices. Both languages use the same GitHub release JSON file. Set `SITE_RELEASE_FILE` to an absolute path. The normalized path must lie under `site/`, the OS temporary directory or `RUNNER_TEMP` (if set) both before and after following symlinks. The resolved path must end in `.json` (designer's call). The fetch script applies the same rule when it writes the file. It resolves the parent directory for a new file and rejects dangling symlinks (designer's call).
+The hero download button jumps to the installer choices. Both languages use the same GitHub release JSON file. Set `SITE_RELEASE_FILE` to an absolute path. The normalized path must lie under `site/`, the OS temporary directory or `RUNNER_TEMP` (if set) both before and after following symlinks. An allowed directory is ignored if its value is empty or relative, or if the directory does not exist (designer's call). The resolved path must end in `.json` (designer's call). The fetch script applies the same rule when it writes the file. It resolves the parent directory for a new file and rejects dangling symlinks (designer's call).
 
 The build validates the release and writes the four installer URLs into the HTML. A relative path, an unreadable file or an invalid release stops the build.
 
