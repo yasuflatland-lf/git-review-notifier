@@ -91,7 +91,7 @@ describe.each(["en", "ja"])("StatusLine in %s", (tag) => {
 
   test("joins blockers in the supplied order", () => {
     const distinct = fc.uniqueArray(blocker, { minLength: 1, selector: (item) => item.kind });
-    fc.assert(
+    return fc.assert(
       fc.property(distinct, (blockers) => {
         const texts = blockers.map((item) => {
           if (item.kind === "failedChecks") return failedChecksText(item.checks);
@@ -113,7 +113,7 @@ describe.each(["en", "ja"])("StatusLine in %s", (tag) => {
       ["computing", "status.wait.computing"],
       ["unknown", "status.wait.unknown"],
     ] as const;
-    fc.assert(
+    return fc.assert(
       fc.property(fc.shuffledSubarray(waits, { minLength: 1 }), (items) => {
         const reasons = items.map(([kind]) => ({ kind }));
         const texts = items.map(([, key]) => t(key));
@@ -124,7 +124,7 @@ describe.each(["en", "ja"])("StatusLine in %s", (tag) => {
   });
 
   test("names up to three failed checks and counts the rest", () => {
-    fc.assert(
+    return fc.assert(
       fc.property(fc.array(failedCheck, { minLength: 1, maxLength: 10 }), (checks) => {
         check(
           { kind: "blocked", blockers: [{ kind: "failedChecks", checks }] },
