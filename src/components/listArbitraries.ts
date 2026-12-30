@@ -1,4 +1,5 @@
 import * as fc from "fast-check";
+import type { ActorLineDto } from "@/ipc/generated/ActorLineDto";
 import type { DisplayTreeDto } from "@/ipc/generated/DisplayTreeDto";
 import type { EntryDto } from "@/ipc/generated/EntryDto";
 import type { RowDto } from "@/ipc/generated/RowDto";
@@ -6,18 +7,34 @@ import type { SectionKeyDto } from "@/ipc/generated/SectionKeyDto";
 import { listFixtures } from "./listFixtures";
 
 const { fix, wire, rotate, blocked, ready } = listFixtures();
-const lines = [...fix.actorLines, ...rotate.actorLines];
-const actors = [...lines, ...blocked.actorLines].flatMap((line) => line.actors);
-const actorLine = fc
-  .tuple(fc.constantFrom(...lines), fc.constantFrom(...actors))
-  .map(([line, actor]) => ({ ...line, actors: [actor] }));
-const approval = fc
-  .shuffledSubarray(actors, { minLength: 1 })
-  .map((actors) => ({ ...blocked.actorLines[0], actors }));
+const reply = fix.actorLines[1].activity;
+if (reply.kind !== "replied") throw new Error("Expected a reply in the fix fixture");
+const actors = [...fix.actorLines, ...rotate.actorLines, ...blocked.actorLines].flatMap(
+  ({ activity }) => activity.by,
+);
+const actor = fc.constantFrom(...actors);
+const actorLine = fc.oneof(
+  actor.map<ActorLineDto>((by) => ({
+    ...fix.actorLines[0],
+    activity: { kind: "changesRequested", by },
+  })),
+  actor.map<ActorLineDto>((by) => ({
+    ...fix.actorLines[1],
+    activity: { ...reply, by },
+  })),
+  actor.map<ActorLineDto>((by) => ({
+    ...rotate.actorLines[0],
+    activity: { kind: "reviewRequested", by, from: "me" },
+  })),
+  fc.shuffledSubarray(actors, { minLength: 1 }).map<ActorLineDto>((by) => ({
+    ...blocked.actorLines[0],
+    activity: { kind: "approved", by },
+  })),
+);
 const row = fc.record({
-  actorLines: fc.uniqueArray(fc.oneof(actorLine, approval), {
+  actorLines: fc.uniqueArray(actorLine, {
     maxLength: 3,
-    selector: (line) => (line.action === "approved" ? null : line.actors[0].login),
+    selector: ({ activity }) => (activity.kind === "approved" ? null : activity.by.login),
   }),
   statusLine: fc.constantFrom(null, ready.statusLine),
 });
