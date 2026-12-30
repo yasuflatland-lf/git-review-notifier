@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Banner } from "@/components/Banner";
+import { Caption } from "@/components/Caption";
 import { EmptyState } from "@/components/EmptyState";
 import { PanelFooter } from "@/components/PanelFooter";
 import { RowSkeleton } from "@/components/RowSkeleton";
@@ -11,6 +12,7 @@ import { formatClockTime, formatUpdate, I18nProvider, useT } from "@/i18n";
 import type { CollapseKeyDto } from "@/ipc/generated/CollapseKeyDto";
 import type { PanelStateDto } from "@/ipc/generated/PanelStateDto";
 import { useIpc } from "@/ipc/IpcProvider";
+import { currentPlatform } from "@/lib/platform";
 import { send } from "./send";
 import { usePanelHeight } from "./usePanelHeight";
 import { usePanelKeys } from "./usePanelKeys";
@@ -212,7 +214,7 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
     },
   });
 
-  const modifier = navigator.platform.startsWith("Mac") ? "⌘" : "Ctrl+";
+  const modifier = currentPlatform() === "macos" ? "⌘" : "Ctrl+";
   const banner = failure && (
     <div className="mx-5 mb-5">
       <Banner
@@ -303,9 +305,7 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
           </>
         }
         after={
-          state.truncated && (
-            <p className="p-13 text-center text-11 text-row-secondary-text">{t("panel.limit")}</p>
-          )
+          state.truncated && <Caption className="p-13 text-center">{t("panel.limit")}</Caption>
         }
         onOpen={open}
         onToggle={selection.toggle}
