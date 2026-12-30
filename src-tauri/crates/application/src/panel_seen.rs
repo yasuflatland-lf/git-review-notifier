@@ -14,13 +14,13 @@ pub async fn record_panel_seen(
     seen: &PanelAccess,
 ) {
     if let PanelAccess::Login(login @ (LoginState::Done | LoginState::Failed(_))) = seen
-        && session.login == *login
+        && session.login_state() == *login
     {
-        session.login = LoginState::Idle;
-        session.pending_login = None;
+        session.cancel_login();
     }
-    session.query = SearchQuery::empty();
-    if let Some(tracked) = &mut session.tracked {
+    if let Some(signed_in) = session.signed_in_mut() {
+        signed_in.set_query(SearchQuery::empty());
+        let tracked = signed_in.tracked_mut();
         tracked.record_panel_closed(closed_at);
         if let Err(error) = ports.snapshot_store.save(tracked).await {
             eprintln!("Failed to save snapshot: {error}");
@@ -40,9 +40,30 @@ mod tests {
     };
 
     #[tokio::test]
+    async fn closing_before_first_sync_saves_the_close_time_without_a_snapshot() {
+        let doubles = Doubles::default();
+        let mut session = crate::testing::signed_in();
+        let closed_at = Timestamp::new(20);
+        record_panel_seen(
+            &doubles.ports(),
+            &mut session,
+            closed_at,
+            &PanelAccess::LoggedIn,
+        )
+        .await;
+        let tracked = session.signed_in().unwrap().tracked();
+        assert_eq!(tracked.panel_closed_at(), Some(closed_at));
+        assert!(tracked.snapshot().is_none());
+        assert_eq!(
+            doubles.snapshot_store.calls.get(),
+            [SnapshotStoreCall::Save(Box::new(tracked.clone()))]
+        );
+    }
+
+    #[tokio::test]
     async fn closing_leaves_only_the_login_screen_the_viewer_saw() {
         use crate::{
-            session::{LoginCode, LoginFailure, LoginState::*, PendingLogin},
+            session::{LoginCode, LoginFailure, LoginState::*},
             testing::fixtures::device_login,
             view_state::PanelAccess::{LoggedIn, Login},
         };
@@ -57,19 +78,20 @@ mod tests {
             (LoggedIn, showing.clone(), showing),
         ] {
             let doubles = Doubles::default();
-            let mut session = Session {
-                login: current,
-                ..Session::default()
-            };
-            session.pending_login = Some(PendingLogin {
-                code: device_login(),
-                scope: session.scope,
-            });
-            let pending = session.pending_login.clone();
+            let mut session = crate::testing::signed_in();
+            let current_account = session.signed_in().unwrap();
+            let scope = current_account.scope();
+            match current {
+                Done => session.complete_login(current_account.settings().clone(), scope, None),
+                Failed(error) => session.fail_login(error),
+                ShowingCode(_) => session.show_code(device_login(), scope),
+                Idle => session.cancel_login(),
+            }
+            let pending = session.pending_login().cloned();
             record_panel_seen(&doubles.ports(), &mut session, Timestamp::new(20), &seen).await;
-            assert_eq!(session.login, expected);
+            assert_eq!(session.login_state(), expected);
             assert_eq!(
-                session.pending_login,
+                session.pending_login().cloned(),
                 if expected == Idle { None } else { pending }
             );
             assert!(matches!(
@@ -100,7 +122,10 @@ mod tests {
         let doubles = Doubles::default();
         let closed_at = Timestamp::new(20);
         let mut session = with_request("kai", true);
-        session.query = SearchQuery::parse("retry");
+        session
+            .signed_in_mut()
+            .unwrap()
+            .set_query(SearchQuery::parse("retry"));
         assert!(first_row_shows_dot(&session));
         record_panel_seen(
             &doubles.ports(),
@@ -109,7 +134,7 @@ mod tests {
             &PanelAccess::LoggedIn,
         )
         .await;
-        assert!(session.query.is_empty());
+        assert!(session.signed_in().unwrap().query().is_empty());
         let calls = doubles.screen_events.calls.get();
         let Some(ScreenEventsCall::PanelChanged(state)) = calls.last() else {
             panic!("Expected a panel update");
@@ -118,7 +143,7 @@ mod tests {
         assert_eq!(state.tree.match_count(), None);
         assert!(!first_row_shows_dot(&session));
         assert!(!doubles.tray.calls.get()[0].0.new_activity);
-        let saved = session.tracked.unwrap();
+        let saved = session.signed_in().unwrap().tracked().clone();
         assert_eq!(saved.panel_closed_at(), Some(closed_at));
         assert_eq!(
             doubles.snapshot_store.calls.get(),
@@ -144,7 +169,7 @@ mod tests {
         )
         .await;
         assert_eq!(
-            session.tracked.as_ref().unwrap().panel_closed_at(),
+            session.signed_in().unwrap().tracked().panel_closed_at(),
             Some(Timestamp::new(20))
         );
         assert!(matches!(

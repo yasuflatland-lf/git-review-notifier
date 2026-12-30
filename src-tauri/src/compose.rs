@@ -6,12 +6,12 @@ use grn_application::{
     errors::StoreError,
     locale,
     ports::{Ports, Tray},
-    session::Session,
+    session::{Session, SignedIn},
     view_state::TrayState,
 };
 use grn_domain::{
     language::{Locale, ShippedLocales},
-    settings::Settings,
+    settings::{AccessScope, Settings},
 };
 use grn_infrastructure::{
     auth::GitHubAuth, browser::SystemBrowser, clock::SystemClock,
@@ -53,27 +53,23 @@ fn loaded<T>(item: &str, result: Result<Option<T>, StoreError>) -> Option<T> {
 }
 
 pub async fn restore(ports: &Ports, shipped_locales: ShippedLocales) -> (Session, bool) {
-    let mut session = Session {
-        shipped_locales,
-        ..Session::default()
-    };
     let Some(account) = loaded("account", ports.settings_store.load_current_account().await) else {
-        return (session, false);
+        return (Session::new(shipped_locales), false);
     };
     let settings = loaded("settings", ports.settings_store.load(&account).await);
     let saved = settings.is_some();
-    session.settings = Some(settings.unwrap_or_else(|| Settings::default_for(account.clone())));
-    session.tracked = loaded("snapshot", ports.snapshot_store.load(&account).await);
-    session.sync.last_success = session
-        .tracked
-        .as_ref()
-        .and_then(|tracked| tracked.snapshot())
+    let tracked = loaded("snapshot", ports.snapshot_store.load(&account).await);
+    let scope = loaded("credentials", ports.credential_store.load(&account).await)
+        .map_or(AccessScope::PrivateIncluded, |credentials| {
+            credentials.scope
+        });
+    let settings = settings.unwrap_or_else(|| Settings::default_for(account));
+    let mut signed_in = SignedIn::new(settings, tracked, scope, None);
+    signed_in.sync_mut().last_success = signed_in
+        .tracked()
+        .snapshot()
         .map(|snapshot| snapshot.fetched_at());
-    if let Some(credentials) = loaded("credentials", ports.credential_store.load(&account).await) {
-        session.scope = credentials.scope;
-    }
-    session.account = Some(account);
-    (session, saved)
+    (Session::restored(shipped_locales, signed_in), saved)
 }
 
 pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {

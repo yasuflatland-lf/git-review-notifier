@@ -31,7 +31,7 @@ async fn replacement_and_cancel_stop_polling() {
     yield_now().await;
     assert_eq!(d.authentication.calls.get().len(), 2);
     assert!(runs.try_recv().is_err());
-    assert_eq!(state.session.lock().await.login, LoginState::Idle);
+    assert_eq!(state.session.lock().await.login_state(), LoginState::Idle);
 }
 
 #[tokio::test(start_paused = true)]
@@ -47,7 +47,7 @@ async fn a_granted_device_login_triggers_a_sync() {
         assert_eq!(d.authentication.calls.get().len(), calls);
     }
     assert!(runs.try_recv().is_ok());
-    assert_eq!(state.session.lock().await.login, LoginState::Done);
+    assert_eq!(state.session.lock().await.login_state(), LoginState::Done);
 }
 
 #[tokio::test(start_paused = true)]
@@ -70,11 +70,11 @@ async fn cancel_and_replacement_stop_a_poll_queued_on_the_session() {
             tokio::join!(state.cancel_login(), async { drop(guard) });
         }
         let session = state.session.lock().await;
-        assert!(session.account.is_none());
+        assert!(session.signed_in().is_none());
         if replace {
-            assert!(matches!(session.login, LoginState::ShowingCode(_)));
+            assert!(matches!(session.login_state(), LoginState::ShowingCode(_)));
         } else {
-            assert_eq!(session.login, LoginState::Idle);
+            assert_eq!(session.login_state(), LoginState::Idle);
         }
         assert!(runs.try_recv().is_err());
     }
@@ -138,7 +138,7 @@ async fn the_session_is_free_while_a_token_is_checked() {
     let limit = Duration::from_secs(1);
     timeout(limit, auth.started.notified()).await.unwrap();
     let session = timeout(limit, state.session.lock()).await.unwrap();
-    assert!(session.account.is_none());
+    assert!(session.signed_in().is_none());
     drop(session);
     let panel = timeout(limit, state.panel()).await.unwrap();
     assert_eq!(panel.access, PanelAccess::Login(LoginState::Idle));

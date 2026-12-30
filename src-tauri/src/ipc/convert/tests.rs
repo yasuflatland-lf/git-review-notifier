@@ -232,7 +232,8 @@ fn repository_and_preview_use_utf16_offsets() {
         json!({"text":"🚀/api","ranges":[{"start":3,"end":6}]})
     );
     let source = "🚀{id}{id}";
-    let session = Session::default();
+    let session =
+        Session::new(grn_domain::language::ShippedLocales::new(vec!["en".into()]).unwrap());
     let preview = grn_application::preview_pattern::preview(&session, source);
     let result = PatternPreviewDto::from(&preview);
     assert_eq!(

@@ -82,7 +82,7 @@ async fn login_sync_notify_close_and_log_out() {
     {
         let session = state.session.lock().await;
         assert_eq!(
-            session.tracked.as_ref().unwrap().panel_closed_at(),
+            session.signed_in().unwrap().tracked().panel_closed_at(),
             Some(Timestamp::new(60_000))
         );
     }
@@ -217,7 +217,10 @@ async fn the_session_is_free_during_a_fetch() {
     let session = tokio::time::timeout(Duration::from_secs(1), state.session.lock())
         .await
         .unwrap();
-    assert_eq!(session.account, Some(account()));
+    assert_eq!(
+        session.signed_in().map(|s| s.account().clone()),
+        Some(account())
+    );
     drop(session);
     let settings = tokio::time::timeout(Duration::from_secs(1), state.settings_state())
         .await
@@ -277,8 +280,12 @@ async fn a_fetch_that_ends_after_an_account_change_is_discarded() {
     task.await.unwrap();
 
     let session = state.session.lock().await;
-    assert_eq!(session.account, Some(other));
-    assert!(session.tracked.is_none());
+    let current = session.signed_in().unwrap();
+    assert_eq!(current.account(), &other);
+    assert_eq!(
+        current.tracked(),
+        &grn_domain::tracking::TrackedPullRequests::new(other)
+    );
     assert!(doubles.notifier.calls.get().is_empty());
     assert_eq!(state.sync.generation(), generation);
     assert_eq!(runs.try_recv().unwrap(), generation);
@@ -305,9 +312,9 @@ async fn closing_during_fetch_keeps_later_activity() {
     let session = state.session.lock().await;
     assert!(
         session
-            .tracked
-            .as_ref()
+            .signed_in()
             .unwrap()
+            .tracked()
             .has_new_activity(review_request().reference())
     );
     assert!(d.tray.calls.get().last().unwrap().0.new_activity);
@@ -352,8 +359,7 @@ async fn startup_only_applies_saved_settings_and_always_publishes() {
         settings.set_launch_at_login(false);
         {
             let mut session = state.session.lock().await;
-            session.account = Some(account());
-            session.settings = Some(settings);
+            *session = crate::fixtures::restored(session.shipped_locales().clone(), settings);
         }
         state.startup(saved).await;
         assert_eq!(

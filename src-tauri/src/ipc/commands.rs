@@ -211,7 +211,7 @@ async fn set_language(
     preference: LanguagePreferenceDto,
 ) -> Result<(), CommandErrorDto> {
     let mut session = state.session.lock().await;
-    let preference = preference.resolve(&session.shipped_locales)?;
+    let preference = preference.resolve(session.shipped_locales())?;
     change_language::set_language(&state.ports, &mut session, preference).await;
     Ok(())
 }
@@ -299,8 +299,9 @@ mod tests {
                 .start_device_login
                 .push(Err(StartLoginError::NotConfigured));
         }
-        let session = Session::default();
-        let locale = Locale::new("en", &session.shipped_locales).unwrap();
+        let session =
+            Session::new(grn_domain::language::ShippedLocales::new(vec!["en".into()]).unwrap());
+        let locale = Locale::new("en", session.shipped_locales()).unwrap();
         let (state, _runs) = super::AppState::new(doubles.ports(), session, &locale);
         let opened = Arc::new(Recorder::default());
         let app = super::register(test::mock_builder())
@@ -350,11 +351,8 @@ mod tests {
             avatar_url: String::new(),
             scope: TokenScope::Granted(AccessScope::PublicOnly),
         }));
-        let session = Session {
-            shipped_locales: ShippedLocales::new(vec!["en".into(), "ja".into()]).unwrap(),
-            ..Session::default()
-        };
-        let locale = Locale::new("en", &session.shipped_locales).unwrap();
+        let session = Session::new(ShippedLocales::new(vec!["en".into(), "ja".into()]).unwrap());
+        let locale = Locale::new("en", session.shipped_locales()).unwrap();
         let (state, mut runs) = super::AppState::new(doubles.ports(), session, &locale);
         let app = super::register(test::mock_builder())
             .manage(state.clone())
@@ -409,9 +407,9 @@ mod tests {
                 state
                     .session
                     .blocking_lock()
-                    .settings
-                    .as_mut()
+                    .signed_in_mut()
                     .unwrap()
+                    .settings_mut()
                     .record_bot(bot.clone());
             }
             let response = invoke(&webview, cmd, body);
@@ -419,7 +417,7 @@ mod tests {
         }
         {
             let session = state.session.blocking_lock();
-            let settings = session.settings.as_ref().unwrap();
+            let settings = session.signed_in().unwrap().settings();
             let repository = RepositoryName::new("acme".into(), "api".into()).unwrap();
             assert!(
                 settings
@@ -438,7 +436,10 @@ mod tests {
                     ))
             );
             assert_eq!(settings.view(), View::ByRepository);
-            assert_eq!(session.query, SearchQuery::parse("retry"));
+            assert_eq!(
+                session.signed_in().unwrap().query(),
+                &SearchQuery::parse("retry")
+            );
             assert_eq!(
                 settings.patterns(),
                 &[PatternRule::new(

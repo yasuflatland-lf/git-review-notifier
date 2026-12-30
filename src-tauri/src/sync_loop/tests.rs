@@ -4,7 +4,7 @@ use crate::{
     fixtures::{fetched, setup, token},
     state::AppState,
 };
-use grn_application::{locale, session::Session, sync_schedule::NextRun};
+use grn_application::{locale, sync_schedule::NextRun};
 use grn_domain::time::Timestamp;
 use std::time::Duration;
 
@@ -12,7 +12,11 @@ use std::time::Duration;
 async fn timer_uses_the_restored_account_and_the_clock_port() {
     let (d, first, _pending) = setup();
     first.login_with_token(token()).await.unwrap();
-    let (session, _) = restore(&d.ports(), Session::default().shipped_locales).await;
+    let (session, _) = restore(
+        &d.ports(),
+        grn_domain::language::ShippedLocales::new(vec!["en".into()]).unwrap(),
+    )
+    .await;
     let locale = locale::current_locale(&d.ports(), &session).await;
     let (state, runs) = AppState::new(d.ports(), session, &locale);
     d.pull_request_source.fetch.push(Ok(fetched(0, vec![])));

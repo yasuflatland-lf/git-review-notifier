@@ -26,28 +26,30 @@ async fn restore_returns_what_a_login_and_a_sync_saved() {
     state.run_sync(runs.try_recv().unwrap()).await;
 
     let session = state.session.lock().await;
-    let (restored, saved) = restore(&state.ports, session.shipped_locales.clone()).await;
+    let (restored, saved) = restore(&state.ports, session.shipped_locales().clone()).await;
     assert!(saved);
-    assert_eq!(restored.scope, AccessScope::PublicOnly);
-    assert_eq!(restored.tracked, session.tracked);
-    let snapshot = restored.tracked.as_ref().unwrap().snapshot().unwrap();
-    assert_eq!(restored.sync.last_success, Some(snapshot.fetched_at()));
-    assert_eq!(restored.settings, session.settings);
-    let settings = restored.settings.unwrap();
+    let current = session.signed_in().unwrap();
+    let restored = restored.signed_in().unwrap();
+    assert_eq!(restored.scope(), AccessScope::PublicOnly);
+    assert_eq!(restored.tracked(), current.tracked());
+    let snapshot = restored.tracked().snapshot().unwrap();
+    assert_eq!(restored.sync().last_success, Some(snapshot.fetched_at()));
+    assert_eq!(restored.settings(), current.settings());
+    let settings = restored.settings();
     assert_eq!(settings.muted_repositories().repositories().len(), 1);
 }
 
 #[tokio::test]
 async fn restore_tolerates_store_errors_without_applying_defaults() {
     let d = Doubles::default();
-    let locales = Session::default().shipped_locales;
+    let locales = grn_domain::language::ShippedLocales::new(vec!["en".into()]).unwrap();
     let error = StoreError::Failed("read".into());
     d.settings_store
         .load_current_account
         .push(Err(error.clone()));
     assert_eq!(
         restore(&d.ports(), locales.clone()).await,
-        (Session::default(), false)
+        (Session::new(locales.clone()), false)
     );
     d.settings_store
         .load_current_account
@@ -57,11 +59,15 @@ async fn restore_tolerates_store_errors_without_applying_defaults() {
     d.credential_store.load.push(Err(error));
     let (session, saved) = restore(&d.ports(), locales).await;
     assert!(!saved);
+    let current = session.signed_in().unwrap();
     assert_eq!(
-        session.settings,
-        Some(Settings::default_for(fixtures::account()))
+        current.settings(),
+        &Settings::default_for(fixtures::account())
     );
-    assert!(session.tracked.is_none());
+    assert_eq!(
+        current.tracked(),
+        &grn_domain::tracking::TrackedPullRequests::new(fixtures::account())
+    );
 }
 
 #[tokio::test]
@@ -71,7 +77,11 @@ async fn sync_recovers_scope_after_restore_could_not_read_credentials() {
     d.credential_store
         .load
         .push(Err(StoreError::Failed("read".into())));
-    let (mut session, _) = restore(&state.ports, Session::default().shipped_locales).await;
+    let (mut session, _) = restore(
+        &state.ports,
+        grn_domain::language::ShippedLocales::new(vec!["en".into()]).unwrap(),
+    )
+    .await;
     d.pull_request_source
         .fetch
         .push(Ok(fixtures::fetched(0, vec![])));
@@ -82,6 +92,9 @@ async fn sync_recovers_scope_after_restore_could_not_read_credentials() {
         sync::finish(&state.ports, &mut session, request, response, |_, _| None).await,
         Some(SyncOutcome::Succeeded)
     );
-    assert_eq!(session.scope, AccessScope::PublicOnly);
+    assert_eq!(
+        session.signed_in().unwrap().scope(),
+        AccessScope::PublicOnly
+    );
     assert_eq!(d.credential_store.calls.get().len(), reads + 1);
 }
