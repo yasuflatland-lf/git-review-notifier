@@ -11,6 +11,9 @@ sources:
   - id: issue-171
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/171
     title: Move the adapters that need Tauri to their own crate
+  - id: issue-266
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/266
+    title: Build both product pages and test them on pull requests
   - id: issue-3
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/3
     title: Check workflow
@@ -56,7 +59,7 @@ The check workflow runs separate Linux jobs for TypeScript, Rust without Tauri, 
 
 | Job | Steps |
 |---|---|
-| TypeScript | Install dependencies, Biome check, Tailwind class check, [release notes](releases.md#release-notes) check, type check, bundle the screens with Vite, Vitest with coverage, upload to Codecov with the flag `frontend` |
+| TypeScript | Install dependencies, Biome check, Tailwind class check, [release notes](releases.md#release-notes) check, type check, bundle the screens with Vite, Vitest with coverage, upload to Codecov with the flag `frontend`, then check the product pages[^issue-266] |
 | Rust without Tauri | Install no Linux libraries. Check formatting across the workspace with rustfmt. Run Clippy on `grn-domain`, `grn-application`, `grn-infrastructure`, and `grn-presentation`. Clear `src/ipc/generated/` and run the tests for those four crates with coverage. Fail if the regenerated TypeScript types differ from the committed files. Upload coverage to Codecov with the flag `rust`. |
 | Rust with Tauri | Install the Linux libraries. Run Clippy and the tests with coverage for `grn-desktop` and `git-review-notifier`. Upload coverage to Codecov with the flag `rust`. |
 | Specification | Validate the OKF bundle with the [validator](spec-management.md#validation) downloaded at runtime from a pinned OKF commit and check the `AGENTS.md` line limit.[^issue-3] |
@@ -64,6 +67,8 @@ The check workflow runs separate Linux jobs for TypeScript, Rust without Tauri, 
 Each workspace member belongs to exactly one Rust job. When you add a crate, update the package list for its job in the same pull request.[^issue-172]
 
 The upload steps run when the repository secret `CODECOV_TOKEN` is available.[^issue-3] They also run on pull requests from forks, which receive no repository secrets and upload without the token (designer's call).
+
+The TypeScript job installs dependencies in `site/` with its frozen lockfile and runs Biome, type checks and Node tests. It builds both languages under `/git-review-notifier/` with the committed release fixture. Playwright tests the build in headless Chromium and blocks requests outside the local preview. The job publishes no site.[^issue-266]
 
 # Code quality
 
@@ -184,5 +189,6 @@ The ruleset matches a check by its reported job name. A pull request that adds, 
 [^sonar-project-gate]: Project quality gate and conditions
 [^sonar-quality-gates]: SonarQube Cloud documentation, Introduction to quality gates
 [^tauri-github-pipeline]: Tauri v2, GitHub pipeline
+[^issue-266]: Build both product pages and test them on pull requests, issue #266
 [^issue-171]: Move the adapters that need Tauri to their own crate, issue #171
 [^issue-172]: Check the Tauri-free crates without the Linux desktop libraries, issue #172
