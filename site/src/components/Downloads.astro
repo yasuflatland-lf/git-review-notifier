@@ -1,0 +1,99 @@
+---
+import * as faApple from "@fortawesome/free-brands-svg-icons/faApple";
+import * as faLinux from "@fortawesome/free-brands-svg-icons/faLinux";
+import * as faWindows from "@fortawesome/free-brands-svg-icons/faWindows";
+import type { InstallerLinks } from "../installers";
+import type { Copy } from "../locales";
+import { repo } from "../paths";
+import Arrow from "./Arrow.astro";
+import BrandIcon from "./BrandIcon.astro";
+import PhraseText from "./PhraseText.astro";
+
+interface Props {
+  copy: Copy;
+  links: InstallerLinks;
+}
+
+const { copy, links } = Astro.props;
+const { downloads, install } = copy;
+const [beforeName, afterName] = install.title.split("{name}");
+const bundles = [
+  ["silicon", faApple],
+  ["intel", faApple],
+  ["windows", faWindows],
+  ["linux", faLinux],
+] as const;
+---
+<section id="download" class="wrap text-center py-[55px] md:py-[89px]" aria-labelledby="install-title">
+  <h2 id="install-title">{beforeName}<span class="block whitespace-nowrap md:inline">{copy.name}</span>{afterName}</h2>
+  <p class="mx-auto max-w-[600px] mt-label mb-copy md:mt-copy md:mb-action">
+    <PhraseText text={install.body[0]} /><br /><PhraseText text={install.body[1]} />
+  </p>
+  <div class="downloads grid mx-auto gap-label">
+    {bundles.map(([key, icon]) => {
+      const { os, variant } = downloads[key];
+      return (
+        <a
+          class="primary justify-center"
+          data-bundle={key}
+          href={links[key].href}
+          aria-label={`${os} ${variant} ${downloads.title}`}
+        >
+          <BrandIcon icon={icon} />
+          <span class="text-left">{os}<span class="variant block text-xs font-normal">{variant}</span></span>
+        </a>
+      );
+    })}
+  </div>
+  <a class="mt-copy inline-flex items-center gap-1 text-sm text-brand underline" href={`${repo}/releases/latest`}>
+    {install.other}<Arrow />
+  </a>
+  <small class="block mt-label md:mt-copy text-balance text-[13px] leading-[21px]">
+    {install.warning} <a class="inline-flex items-center gap-1 text-brand underline" href={`${repo}#getting-started`}>{install.guide}<Arrow /></a>
+  </small>
+</section>
+
+<style>
+  section {
+    container-type: inline-size;
+  }
+  .downloads {
+    max-width: 456px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .downloads .primary {
+    line-height: 1.4;
+    padding-block: var(--spacing-label);
+  }
+  @container (width >= 800px) {
+    .downloads {
+      max-width: 868px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  @container (width <= 360px) {
+    .downloads {
+      gap: 8px;
+    }
+    .downloads .primary {
+      gap: 8px;
+      padding-inline: 8px;
+    }
+  }
+  @container (width <= 328px) {
+    .downloads .primary {
+      font-size: 14px;
+    }
+    .downloads :global(svg) {
+      width: 20px;
+    }
+    .variant {
+      font-size: 11px;
+    }
+  }
+  @container (width < 280px) {
+    .downloads {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
