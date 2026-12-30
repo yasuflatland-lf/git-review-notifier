@@ -1,5 +1,5 @@
 use crate::{
-    attention::{self, Action, Attention, AttentionCategory, MutedRepositories},
+    attention::{self, Action, Attention, AttentionCategory, Muted, MutedRepositories},
     error::ValueError,
     grouping::{
         GroupKey, PatternRule, PreviewGroup, Sequence, TitleMatch, apply_patterns, sequence_order,
@@ -19,6 +19,60 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     ops::Range,
 };
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Collapsed {
+    Yes,
+    No,
+}
+
+impl From<bool> for Collapsed {
+    fn from(value: bool) -> Self {
+        if value { Self::Yes } else { Self::No }
+    }
+}
+
+impl Collapsed {
+    pub fn is_yes(self) -> bool {
+        self == Self::Yes
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NewActivity {
+    Yes,
+    No,
+}
+
+impl From<bool> for NewActivity {
+    fn from(value: bool) -> Self {
+        if value { Self::Yes } else { Self::No }
+    }
+}
+
+impl NewActivity {
+    pub fn is_yes(self) -> bool {
+        self == Self::Yes
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ViewerAuthored {
+    Yes,
+    No,
+}
+
+impl From<bool> for ViewerAuthored {
+    fn from(value: bool) -> Self {
+        if value { Self::Yes } else { Self::No }
+    }
+}
+
+impl ViewerAuthored {
+    pub fn is_yes(self) -> bool {
+        self == Self::Yes
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DisplayTree {
@@ -47,8 +101,8 @@ impl DisplayTree {
 pub struct Section {
     key: SectionKey,
     count: u32,
-    muted: bool,
-    collapsed: bool,
+    muted: Muted,
+    collapsed: Collapsed,
     entries: Vec<Entry>,
 }
 
@@ -56,8 +110,8 @@ impl Section {
     pub fn new(
         key: SectionKey,
         count: u32,
-        muted: bool,
-        collapsed: bool,
+        muted: Muted,
+        collapsed: Collapsed,
         entries: Vec<Entry>,
     ) -> Self {
         Self {
@@ -78,11 +132,11 @@ impl Section {
     }
 
     pub fn muted(&self) -> bool {
-        self.muted
+        self.muted.is_yes()
     }
 
     pub fn collapsed(&self) -> bool {
-        self.collapsed
+        self.collapsed.is_yes()
     }
 
     pub fn entries(&self) -> &[Entry] {
@@ -95,7 +149,15 @@ pub struct Group {
     key: GroupKey,
     shared_repository: Option<RepositoryName>,
     rows: Vec<Row>,
-    collapsed: bool,
+    collapsed: Collapsed,
+}
+
+fn check_unique_pull_requests(rows: &[Row]) -> Result<(), ValueError> {
+    let references: BTreeSet<_> = rows.iter().map(Row::pull_request).collect();
+    if references.len() != rows.len() {
+        return Err(ValueError::DuplicatePullRequest);
+    }
+    Ok(())
 }
 
 impl Group {
@@ -103,15 +165,12 @@ impl Group {
         key: GroupKey,
         shared_repository: Option<RepositoryName>,
         rows: Vec<Row>,
-        collapsed: bool,
+        collapsed: Collapsed,
     ) -> Result<Self, ValueError> {
         if rows.len() < 2 {
             return Err(ValueError::GroupTooSmall);
         }
-        let references: BTreeSet<_> = rows.iter().map(Row::pull_request).collect();
-        if references.len() != rows.len() {
-            return Err(ValueError::DuplicatePullRequest);
-        }
+        check_unique_pull_requests(&rows)?;
         Ok(Self {
             key,
             shared_repository,
@@ -128,11 +187,12 @@ impl Group {
         if rows.is_empty() {
             return Err(ValueError::GroupTooSmall);
         }
+        check_unique_pull_requests(&rows)?;
         Ok(Self {
             key,
             shared_repository,
             rows,
-            collapsed: false,
+            collapsed: Collapsed::No,
         })
     }
 
@@ -149,7 +209,7 @@ impl Group {
     }
 
     pub fn collapsed(&self) -> bool {
-        self.collapsed
+        self.collapsed.is_yes()
     }
 }
 
@@ -196,10 +256,10 @@ pub struct Row {
     title: MarkedText,
     reference: MarkedText,
     emphasis: Emphasis,
-    new_activity: bool,
-    muted: bool,
+    new_activity: NewActivity,
+    muted: Muted,
     target: OpenTarget,
-    viewer_authored: bool,
+    viewer_authored: ViewerAuthored,
     sequence: Option<Sequence>,
     actor_lines: Vec<ActorLine>,
     status_line: Option<StatusLine>,
@@ -211,8 +271,8 @@ impl Row {
         title: MarkedText,
         reference: MarkedText,
         emphasis: Emphasis,
-        new_activity: bool,
-        muted: bool,
+        new_activity: NewActivity,
+        muted: Muted,
         target: OpenTarget,
     ) -> Self {
         Self {
@@ -223,14 +283,14 @@ impl Row {
             new_activity,
             muted,
             target,
-            viewer_authored: false,
+            viewer_authored: ViewerAuthored::No,
             sequence: Default::default(),
             actor_lines: Default::default(),
             status_line: Default::default(),
         }
     }
 
-    pub fn with_viewer_authored(self, viewer_authored: bool) -> Self {
+    pub fn with_viewer_authored(self, viewer_authored: ViewerAuthored) -> Self {
         Self {
             viewer_authored,
             ..self
@@ -238,7 +298,7 @@ impl Row {
     }
 
     pub fn viewer_authored(&self) -> bool {
-        self.viewer_authored
+        self.viewer_authored.is_yes()
     }
 
     pub fn activity_time(&self) -> Option<Timestamp> {
@@ -280,11 +340,11 @@ impl Row {
     }
 
     pub fn new_activity(&self) -> bool {
-        self.new_activity
+        self.new_activity.is_yes()
     }
 
     pub fn muted(&self) -> bool {
-        self.muted
+        self.muted.is_yes()
     }
 
     pub fn target(&self) -> &OpenTarget {
@@ -544,7 +604,7 @@ fn build_section(
     let section = Section::new(
         key,
         count,
-        muted,
+        Muted::from(muted),
         collapsed,
         entries.into_iter().map(|(_, entry)| entry).collect(),
     );
@@ -596,8 +656,8 @@ fn build_entry(
     )
 }
 
-fn is_collapsed(input: &DisplayInput<'_>, key: &CollapseKey) -> bool {
-    input.query.is_empty() && input.collapse.keys().contains(key)
+fn is_collapsed(input: &DisplayInput<'_>, key: &CollapseKey) -> Collapsed {
+    Collapsed::from(input.query.is_empty() && input.collapse.keys().contains(key))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -631,11 +691,14 @@ pub fn preview_rows(
                     title,
                     reference_text(reference, true, vec![], vec![]),
                     Emphasis::Normal,
-                    tracked.has_new_activity(reference),
-                    muted.contains(reference),
+                    NewActivity::from(tracked.has_new_activity(reference)),
+                    Muted::from(muted.contains(reference)),
                     request.target().clone(),
                 )
-                .with_viewer_authored(attention::viewer_is_author(request, snapshot.viewer()))
+                .with_viewer_authored(ViewerAuthored::from(attention::viewer_is_author(
+                    request,
+                    snapshot.viewer(),
+                )))
                 .with_sequence(member.sequence),
             )
         })
@@ -737,11 +800,14 @@ fn build_row(
             title,
             reference_text,
             emphasis,
-            item.has_new_activity,
-            for_you && input.muted.contains(reference),
+            NewActivity::from(item.has_new_activity),
+            Muted::from(for_you && input.muted.contains(reference)),
             pr.target().clone(),
         )
-        .with_viewer_authored(attention::viewer_is_author(pr, input.viewer))
+        .with_viewer_authored(ViewerAuthored::from(attention::viewer_is_author(
+            pr,
+            input.viewer,
+        )))
         .with_sequence(found.and_then(|m| m.sequence))
         .with_actor_lines(lines)
         .with_status_line((category == AttentionCategory::Approved).then(|| status_line(item))),
@@ -888,4 +954,31 @@ fn actor_lines(
 fn status_line(item: &DisplayItem<'_>) -> StatusLine {
     let target = item.readiness.open_target(item.pull_request);
     StatusLine::new(item.readiness.clone(), target.clone())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::identity::Host;
+
+    #[test]
+    fn filtered_group_rejects_duplicate_pull_requests() {
+        let host = Host::new("github.com").unwrap();
+        let repository = RepositoryName::new("acme".into(), "api".into()).unwrap();
+        let target = OpenTarget::new("https://github.com/acme/api/pull/1", &host).unwrap();
+        let row = Row::new(
+            PullRequestRef::new(host, repository, 1).unwrap(),
+            MarkedText::new("Title".into(), vec![]).unwrap(),
+            MarkedText::new("#1".into(), vec![]).unwrap(),
+            Emphasis::Normal,
+            NewActivity::No,
+            Muted::No,
+            target,
+        );
+        let key = GroupKey::new("A1".into()).unwrap();
+        assert_eq!(
+            Group::filtered(key, None, vec![row.clone(), row]),
+            Err(ValueError::DuplicatePullRequest)
+        );
+    }
 }
