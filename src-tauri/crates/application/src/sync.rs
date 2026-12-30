@@ -9,7 +9,7 @@ use crate::{
 use grn_domain::{
     activity::{self, Evaluated, Previous},
     attention, grouping,
-    identity::{Account, ActorKind},
+    identity::Account,
     merge_readiness::{self, MergeReadiness},
     notification::{self, Notification},
     pull_request::{PullRequestSnapshot, Snapshot},
@@ -61,10 +61,10 @@ async fn fetch(
     scope: &mut AccessScope,
 ) -> Result<Fetched, SyncFailure> {
     let source = &ports.pull_request_source;
-    let (token, granted) = usable_token(ports, account).await?;
-    *scope = granted;
-    let result = match source.fetch(account, &token, previous).await {
-        Err(SourceError::Unauthorized) => {
+    let usable = usable_token(ports, account).await?;
+    *scope = usable.scope;
+    let result = match source.fetch(account, &usable.token, previous).await {
+        Err(SourceError::Unauthorized) if !usable.renewed => {
             let (renewed, granted) = renew_after_rejection(ports, account).await?;
             *scope = granted;
             source.fetch(account, &renewed, previous).await
@@ -97,7 +97,7 @@ async fn apply(ports: &Ports, session: &mut Session, account: Account, fetched: 
             classify(pr, &snapshot, settings, readiness)
         })
         .collect();
-    let added_bot = record_bots(&snapshot, settings);
+    let added_bot = settings.record_bots(&snapshot);
 
     let previous_snapshot = tracked.and_then(TrackedPullRequests::snapshot);
     let previous = tracked
@@ -201,24 +201,6 @@ fn classify<'a>(
         attention,
         readiness,
     }
-}
-
-fn record_bots(snapshot: &Snapshot, settings: &mut Settings) -> bool {
-    let before = settings.known_bots().bots().len();
-    for pr in snapshot.pull_requests().values() {
-        let actors = std::iter::once(pr.author())
-            .chain(pr.opinions().iter().map(|review| review.reviewer()))
-            .chain(
-                pr.unresolved_thread_comments()
-                    .iter()
-                    .chain(pr.top_level_comments())
-                    .map(|comment| comment.author()),
-            );
-        for actor in actors.filter(|actor| actor.kind() == ActorKind::Bot) {
-            settings.record_bot(actor.login().clone());
-        }
-    }
-    settings.known_bots().bots().len() > before
 }
 
 #[cfg(test)]

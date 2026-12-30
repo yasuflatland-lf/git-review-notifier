@@ -1,6 +1,6 @@
 use crate::{
     error::ValueError,
-    identity::{Actor, ActorKind, Login, Viewer},
+    identity::{Actor, Login, Viewer},
     merge_readiness::MergeReadiness,
     pull_request::{Comment, PullRequestSnapshot, ReviewOpinion, ReviewVerdict},
     settings::{KnownBots, MutedRepositories},
@@ -108,20 +108,23 @@ pub fn viewer_is_author(pull_request: &PullRequestSnapshot, viewer: &Viewer) -> 
     pull_request.author().login() == viewer.account().login()
 }
 
-pub(crate) fn treated_as_human(actor: &Actor, bots: &KnownBots) -> bool {
-    actor.kind() == ActorKind::Human || bots.bots().get(actor.login()) == Some(&true)
-}
-
 fn latest_opinions<'a>(
     pull_request: &'a PullRequestSnapshot,
     bots: &KnownBots,
 ) -> impl Iterator<Item = &'a ReviewOpinion> {
+    let key = |opinion: &'a ReviewOpinion| {
+        (
+            opinion.time(),
+            opinion.verdict() == ReviewVerdict::ChangesRequested,
+            opinion.id(),
+        )
+    };
     let mut latest = BTreeMap::<&Login, &ReviewOpinion>::new();
     for opinion in pull_request.opinions() {
         let reviewer = opinion.reviewer();
-        if treated_as_human(reviewer, bots) {
+        if bots.treats_as_human(reviewer) {
             let current = latest.entry(reviewer.login()).or_insert(opinion);
-            if opinion.time() > current.time() {
+            if key(opinion) > key(current) {
                 *current = opinion;
             }
         }
@@ -196,7 +199,7 @@ pub fn unanswered_activity<'a>(
         .chain(recent)
     {
         let by = comment.author();
-        if by.login() != me && treated_as_human(by, bots) && Some(comment.time()) > push {
+        if by.login() != me && bots.treats_as_human(by) && Some(comment.time()) > push {
             entries
                 .entry(by.login())
                 .or_insert_with(|| Unanswered::new(by))

@@ -31,6 +31,7 @@ pub fn evaluate(
     if state == MergeState::Behind {
         blockers.push(Blocker::BehindBase);
     }
+    blockers.sort_by_key(Blocker::rank);
     if let Ok(blockers) = Blockers::new(blockers) {
         return MergeReadiness::Blocked(blockers);
     }
@@ -42,7 +43,7 @@ pub fn evaluate(
     if matches!(inputs.check_rollup(), CheckRollup::Pending) {
         reasons.push(WaitReason::ChecksRunning);
     }
-    if is_draft {
+    if is_draft || state == MergeState::Draft {
         reasons.push(WaitReason::Draft);
     }
     if reasons.is_empty() && state == MergeState::Blocked {
@@ -64,6 +65,20 @@ pub enum MergeReadiness {
     Waiting(WaitReasons),
 }
 
+impl MergeReadiness {
+    /// What a status line opens: the failed-checks blocker's target when there is one, the pull request otherwise.
+    pub fn open_target<'a>(&'a self, pull_request: &'a PullRequestSnapshot) -> &'a OpenTarget {
+        if let Self::Blocked(blockers) = self {
+            for blocker in blockers.items() {
+                if matches!(blocker, Blocker::FailedChecks(_)) {
+                    return blocker.open_target(pull_request);
+                }
+            }
+        }
+        pull_request.target()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Blocker {
     Conflict,
@@ -72,10 +87,20 @@ pub enum Blocker {
 }
 
 impl Blocker {
-    pub fn open_target(&self, pull_request: &PullRequestSnapshot) -> OpenTarget {
+    /// Place in the "Blockers" table: conflict 0, failed checks 1, behind base 2.
+    pub fn rank(&self) -> u8 {
         match self {
-            Self::FailedChecks(checks) => checks.items()[0].target().clone(),
-            Self::Conflict | Self::BehindBase => pull_request.target().clone(),
+            Self::Conflict => 0,
+            Self::FailedChecks(_) => 1,
+            Self::BehindBase => 2,
+        }
+    }
+
+    /// The first failed check for failed checks, the pull request otherwise.
+    pub fn open_target<'a>(&'a self, pull_request: &'a PullRequestSnapshot) -> &'a OpenTarget {
+        match self {
+            Self::FailedChecks(checks) => checks.first().target(),
+            Self::Conflict | Self::BehindBase => pull_request.target(),
         }
     }
 }
@@ -163,5 +188,10 @@ impl FailedChecks {
 
     pub fn items(&self) -> &[FailedCheck] {
         &self.items
+    }
+
+    /// The check a failed-checks blocker opens.
+    pub fn first(&self) -> &FailedCheck {
+        &self.items[0]
     }
 }
