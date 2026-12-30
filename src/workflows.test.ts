@@ -98,19 +98,55 @@ test("every action is pinned to a commit SHA", () => {
   }
 });
 
+const tag = "v1.2.3";
+const endpoint = "repos/owner/repo/releases";
+let cwd: string;
+
+beforeEach(() => {
+  cwd = mkdtempSync(join(tmpdir(), "grn-workflow-"));
+  writeFileSync(join(cwd, "output"), "");
+  writeFileSync(join(cwd, "calls"), "");
+});
+
+afterEach(() => rmSync(cwd, { recursive: true, force: true }));
+
+function run(s: Step, response: unknown, env = {}) {
+  if (!s.run) throw new Error(`Missing script for ${s.name}`);
+  writeFileSync(join(cwd, "step.sh"), s.run);
+  const result = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "step.sh"], {
+    cwd,
+    encoding: "utf8",
+    env: {
+      PATH: `${cwd}:${process.env.PATH}`,
+      TAG: tag,
+      GITHUB_REPOSITORY: "owner/repo",
+      GITHUB_OUTPUT: join(cwd, "output"),
+      RELEASE_ID: "42",
+      ENDPOINT: endpoint,
+      RESPONSE: JSON.stringify(response),
+      ...env,
+    },
+  });
+  if (result.error) throw result.error;
+  const calls: string[][] = readFileSync(join(cwd, "calls"), "utf8")
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+  return {
+    status: result.status,
+    log: result.stdout + result.stderr,
+    calls,
+    output: readFileSync(join(cwd, "output"), "utf8"),
+  };
+}
+
 describe.skipIf(process.platform === "win32")("release scripts", () => {
-  const tag = "v1.2.3";
-  const endpoint = "repos/owner/repo/releases";
   const notes = `release-notes/${tag}.md`;
   const notesStep = step(draft.steps, "Require release notes");
   const draftStep = step(draft.steps, "release");
   const uploadStep = step(upload.steps, "Upload bundles to the draft release");
-  let cwd: string;
 
   beforeEach(() => {
-    cwd = mkdtempSync(join(tmpdir(), "grn-release-"));
-    writeFileSync(join(cwd, "output"), "");
-    writeFileSync(join(cwd, "calls"), "");
     writeFileSync(
       join(cwd, "gh"),
       `#!/bin/bash
@@ -126,38 +162,6 @@ esac
       { mode: 0o755 },
     );
   });
-
-  afterEach(() => rmSync(cwd, { recursive: true, force: true }));
-
-  function run(s: Step, response: unknown, env = {}) {
-    if (!s.run) throw new Error(`Missing script for ${s.name}`);
-    writeFileSync(join(cwd, "step.sh"), s.run);
-    const result = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "step.sh"], {
-      cwd,
-      encoding: "utf8",
-      env: {
-        PATH: `${cwd}:${process.env.PATH}`,
-        TAG: tag,
-        GITHUB_REPOSITORY: "owner/repo",
-        GITHUB_OUTPUT: join(cwd, "output"),
-        RELEASE_ID: "42",
-        ENDPOINT: endpoint,
-        RESPONSE: JSON.stringify(response),
-        ...env,
-      },
-    });
-    if (result.error) throw result.error;
-    const calls: string[][] = readFileSync(join(cwd, "calls"), "utf8")
-      .split("\n")
-      .filter(Boolean)
-      .map((line) => JSON.parse(line));
-    return {
-      status: result.status,
-      log: result.stdout + result.stderr,
-      calls,
-      output: readFileSync(join(cwd, "output"), "utf8"),
-    };
-  }
 
   const existing = { tag_name: tag, id: 42, draft: true };
   const lookup = ["api", "--paginate", "--slurp", `${endpoint}?per_page=100`];
@@ -292,5 +296,95 @@ esac
     expect(result.status, result.log).toBe(0);
     expect(result.output).toBe(`arch=${arch}\npath=${path}\n`);
     expect(readFileSync(join(cwd, path), "utf8")).toBe("bundle");
+  });
+});
+
+describe.skipIf(process.platform === "win32")("build change detection", () => {
+  const { changes, result } = workflows.build.jobs;
+
+  function detect(changed: string, event = "pull_request") {
+    writeFileSync(
+      join(cwd, "git"),
+      `#!/bin/bash
+set -e
+jq -cn --args -- '$ARGS.positional' "$@" >> calls
+printf '%s\\n' "$CHANGED"
+`,
+      { mode: 0o755 },
+    );
+    return run(step(changes?.steps ?? [], "detect"), null, { EVENT_NAME: event, CHANGED: changed });
+  }
+
+  test.each([
+    "src-tauri/src/lib.rs",
+    "src-tauri/crates/infrastructure/src/browser.rs",
+    "src-tauri/capabilities/default.json",
+    "src-tauri/icons/icon.ico",
+    "locales/en.json",
+    ".github/workflows/check.yml",
+    "src-tauri/Cargo.toml",
+    "src-tauri/Cargo.lock",
+    "src-tauri/.cargo/config.toml",
+    "src-tauri/tauri.conf.json",
+    "src-tauri/build.rs",
+    "package.json",
+    "pnpm-lock.yaml",
+    "rust-toolchain.toml",
+  ])("builds for a change to %s", (path) => {
+    const detected = detect(path);
+    expect(detected.status, detected.log).toBe(0);
+    expect(detected.output).toBe("build=true\n");
+    expect(detected.log).toContain(path);
+  });
+
+  test.each([
+    "docs/engineering/ci.md",
+    "src/main.tsx",
+    "src-tauri/crates/domain/src/lib.rs",
+    "src-tauri/crates/application/src/sync.rs",
+    "src-tauri/crates/domain/Cargo.toml",
+    "docs/package.json",
+    "src-tauri/Cargo.toml.orig",
+  ])("skips the build for a change to %s", (path) => {
+    const detected = detect(path);
+    expect(detected.status, detected.log).toBe(0);
+    expect(detected.output).toBe("build=false\n");
+  });
+
+  test("builds when one of several changed files is OS-dependent", () => {
+    const detected = detect("docs/index.md\nsrc-tauri/icons/32x32.png");
+    expect(detected.status, detected.log).toBe(0);
+    expect(detected.output).toBe("build=true\n");
+  });
+
+  test("asks git for both sides of a moved file", () => {
+    expect(detect("src/main.tsx").calls).toEqual([
+      ["diff", "--name-only", "--no-renames", "HEAD^1", "HEAD"],
+    ]);
+  });
+
+  test("always builds on the schedule", () => {
+    const detected = detect("", "schedule");
+    expect(detected.status, detected.log).toBe(0);
+    expect(detected.output).toBe("build=true\n");
+    expect(detected.calls).toEqual([]);
+  });
+
+  test.each([
+    ["success", "true", "success", 0],
+    ["success", "false", "skipped", 0],
+    ["success", "true", "failure", 1],
+    ["success", "true", "cancelled", 1],
+    ["success", "true", "skipped", 1],
+    ["failure", "", "skipped", 1],
+    ["cancelled", "", "skipped", 1],
+  ])("reports the build result", (changesResult, wanted, buildResult, status) => {
+    const report = run(step(result?.steps ?? [], "Report the build result"), null, {
+      CHANGES_RESULT: changesResult,
+      BUILD_WANTED: wanted,
+      BUILD_RESULT: buildResult,
+    });
+    expect(report.status, report.log).toBe(status);
+    if (status === 1) expect(report.log).toContain("::error::");
   });
 });
