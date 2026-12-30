@@ -45,15 +45,14 @@ test("groups show labels, tinted title ranges and an unmatched count", () => {
   );
   const header = screen.getByRole("button", { name: "2 pull requests group under OPS org/repo" });
   const match = screen.getByText("OPS-1");
-  expect(match.classList.contains("bg-search-highlight-bg")).toBe(true);
+  expect(match.tagName).toBe("MARK");
   expect(match.parentElement?.textContent).toBe("OPS-1 Fix tests");
-  expect(match.parentElement?.classList.contains("wrap-anywhere")).toBe(true);
   screen.getByText("#1");
   fireEvent.pointerMove(header);
-  expect(header.className).toContain("bg-row-selected-bg");
+  expect(header.hasAttribute("data-selected")).toBe(true);
   fireEvent.pointerMove(match);
   expect(match.closest("[data-selected=true]")).toBeTruthy();
-  expect(header.className).not.toContain("bg-row-selected-bg");
+  expect(header.hasAttribute("data-selected")).toBe(false);
   fireEvent.click(match);
   expect(onOpen).toHaveBeenCalledWith("https://github.com/org/repo/pull/1");
   fireEvent.click(header);

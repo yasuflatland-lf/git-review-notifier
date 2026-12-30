@@ -3,7 +3,7 @@ use crate::{
     error::ValueError,
     grouping::{Group, GroupKey, PatternRule, Sequence, TitleMatch, apply_patterns},
     identity::{Actor, PullRequestRef, RepositoryName, Viewer},
-    merge_readiness::{Blocker, MergeReadiness},
+    merge_readiness::MergeReadiness,
     open_target::OpenTarget,
     pull_request::PullRequestSnapshot,
     search::{SearchQuery, SearchableFields, match_fields},
@@ -368,10 +368,7 @@ pub fn build(input: &DisplayInput<'_>) -> DisplayTree {
             let SectionKey::Repository(repo) = section.key() else {
                 unreachable!("repository view has only repository sections")
             };
-            (
-                Reverse((*counted, *newest)),
-                (repo.owner().to_lowercase(), repo.name().to_lowercase()),
-            )
+            (Reverse((*counted, *newest)), repo.alphabetical_key())
         });
     }
     let sections: Vec<_> = shown.into_iter().map(|(_, _, section)| section).collect();
@@ -548,7 +545,7 @@ fn build_row(
     let pr = item.pull_request;
     let reference = pr.reference();
     let repo = reference.repository();
-    let repository = format!("{}/{}", repo.owner(), repo.name());
+    let repository = repo.full_name();
     let number = format!("#{}", reference.number());
     let category = item.attention.category();
     let mut lines = actor_lines(input, pr, category);
@@ -761,15 +758,6 @@ fn actor_lines(
 }
 
 fn status_line(item: &DisplayItem<'_>) -> StatusLine {
-    let failed_check = match item.readiness {
-        MergeReadiness::Blocked(blockers) => {
-            blockers.items().iter().find_map(|blocker| match blocker {
-                Blocker::FailedChecks(checks) => checks.items().first(),
-                _ => None,
-            })
-        }
-        _ => None,
-    };
-    let target = failed_check.map_or(item.pull_request.target(), |check| check.target());
+    let target = item.readiness.open_target(item.pull_request);
     StatusLine::new(item.readiness.clone(), target.clone())
 }
