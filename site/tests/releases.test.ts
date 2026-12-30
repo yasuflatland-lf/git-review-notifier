@@ -48,8 +48,7 @@ test("a supplied release file must be absolute, readable and valid", () => {
       buildInstallerLinks({ SITE_PUBLISH, SITE_RELEASE_FILE });
     assert.throws(() => build("tests/fixtures/release.json"), /absolute path/);
     assert.throws(() => build(join(import.meta.dirname, "missing.json")), /ENOENT/);
-    assert.throws(() => build(import.meta.filename), /Invalid JSON/);
-    assert.throws(() => build(join(import.meta.dirname, "../package.json")), /release tag/);
+    assert.throws(() => build(import.meta.filename), /must be a \.json file/);
   }
 });
 
@@ -75,15 +74,17 @@ test("resolves another version with the assets in reverse order", () => {
   });
 });
 
-test("reports the file containing malformed JSON", (t) => {
+test("distinguishes malformed JSON from an invalid release", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "installers-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = join(dir, "broken.json");
   writeFileSync(file, "{");
   assert.throws(
     () => loadInstallers(file),
-    (error: Error) => error.message.includes(file),
+    (error: Error) => error.message.includes(`Invalid JSON in ${file}`),
   );
+  writeFileSync(file, "{}");
+  assert.throws(() => loadInstallers(file), /release tag/);
 });
 
 test("requires a plain release object", () => {
