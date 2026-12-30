@@ -5,6 +5,9 @@ description: How the DDD layered architecture divides the code, which way depend
 tags: [architecture, ddd, layers, cohesion]
 generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T09:33:37Z" }
 sources:
+  - id: issue-159
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/159
+    title: Content security policy and a narrower capability for the screens
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -132,6 +135,19 @@ For a failed-checks blocker, the screen receives the names to show and the numbe
 
 Relative times ("5m ago") change as time passes. The screen writes them itself and can refresh them without a new tree.
 
+# What the screens may load and call
+
+The content security policy for the panel and settings screens sets these limits (designer's call).
+
+- Scripts, stylesheets and fonts may load only from the app bundle (`'self'`). The screens use system fonts and load no font files.
+- Images may come from the bundle or `https://avatars.githubusercontent.com`. If an avatar fails to load, the row shows initials.
+- The scroll area and select control in [Shared components](../ui/components.md) insert style elements at run time,[^issue-159] so the policy allows inline styles. It blocks inline scripts.
+- The screens may connect only to Rust through `ipc:` or `http://ipc.localhost`. They make no requests to the GitHub API.
+
+The screens may call the app's commands and start or stop listening for its events (designer's call). They have no other permissions, including access to windows, the tray, menus, paths or the URL opener. Rust opens a URL only after [`OpenTarget`](../domain/value-objects.md) accepts it.
+
+The development policy also allows inline scripts, connections to the page's own origin and `ws://localhost:1420` so the Vite development server can reload modules (designer's call).
+
 # Where text is produced
 
 The domain and application layers pass values and a `Locale`. The TypeScript screens and the notifier and tray adapters turn those values into text using the message catalogs in [Languages](../ui/languages.md). Rust presentation code takes the tray menu labels from the same catalogs.
@@ -163,3 +179,4 @@ No screen or setting is built for these in the first version. The preparation is
 In any layer, a test can state a property that a rule or pure function must satisfy for every input. The test can generate inputs or list every input in a finite set. A property can replace example rows only if it states the whole rule. Keep rows that mirror a table in a rule document. Property tests follow the same limits as other tests in their layer, including a fixed clock and no real network calls.
 
 [^design-session]: User decisions from the design session
+[^issue-159]: Content security policy and a narrower capability for the screens, issue #159
