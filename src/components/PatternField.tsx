@@ -1,7 +1,7 @@
-import { type ReactNode, type Ref, type SyntheticEvent, useId, useRef } from "react";
+import { type Ref, type SyntheticEvent, useId, useRef } from "react";
 import { type MessageKey, useT } from "@/i18n";
 import type { PatternSlotDto } from "@/ipc/generated/PatternSlotDto";
-import type { Utf16RangeDto } from "@/ipc/generated/Utf16RangeDto";
+import { splitByRanges } from "@/lib/split-by-ranges";
 import { Input } from "./ui/input";
 
 type Props = {
@@ -11,25 +11,6 @@ type Props = {
   errorKey: MessageKey | null;
   onChange: (source: string) => void;
 };
-
-function tintRanges(text: string, ranges: Utf16RangeDto[]) {
-  const parts: ReactNode[] = [];
-  let cursor = 0;
-  for (const range of ranges) {
-    const start = Math.max(cursor, range.start);
-    const end = Math.min(text.length, range.end);
-    if (end <= start) continue;
-    parts.push(
-      text.slice(cursor, start),
-      <span key={start} className="rounded-3 bg-pattern-slot-bg">
-        {text.slice(start, end)}
-      </span>,
-    );
-    cursor = end;
-  }
-  parts.push(text.slice(cursor));
-  return parts;
-}
 
 export function PatternField({ ref, source, slots, errorKey, onChange }: Props) {
   const t = useT();
@@ -47,9 +28,17 @@ export function PatternField({ ref, source, slots, errorKey, onChange }: Props) 
           aria-hidden
           className="pointer-events-none absolute inset-x-8 top-5 overflow-hidden whitespace-pre text-transparent"
         >
-          {tintRanges(
+          {splitByRanges(
             source,
             slots.map((slot) => slot.range),
+          ).map((part) =>
+            part.marked ? (
+              <span key={part.start} className="rounded-3 bg-pattern-slot-bg">
+                {part.text}
+              </span>
+            ) : (
+              part.text
+            ),
           )}
           <span className="inline-block w-2" />
         </div>
