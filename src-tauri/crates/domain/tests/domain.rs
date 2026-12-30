@@ -60,11 +60,18 @@ fn collapse_key() -> CollapseKey {
 }
 
 fn request(number: u32) -> PullRequestSnapshot {
-    PullRequestSnapshot::new(
+    request_with(
         reference(number),
+        Actor::new(login(), ActorKind::Human, String::new()),
+    )
+}
+
+fn request_with(reference: PullRequestRef, author: Actor) -> PullRequestSnapshot {
+    PullRequestSnapshot::new(
+        reference,
         "Title".into(),
         target(),
-        Actor::new(login(), ActorKind::Human, String::new()),
+        author,
         false,
         Timestamp::new(1),
         MergeInputs::new(
@@ -296,6 +303,101 @@ fn recording_a_known_bot_keeps_its_treatment() {
     settings.set_bot_treatment(&login(), true).unwrap();
     settings.record_bot(login());
     assert!(settings.known_bots().bots()[&login()]);
+}
+
+#[test]
+fn bots_are_recorded_from_every_actor_source() {
+    let bot = |name: &str| Actor::new(Login::new(name).unwrap(), ActorKind::Bot, String::new());
+    let time = Timestamp::new(10);
+    let comment = |name: &str| {
+        Comment::new(
+            CommentId::new(name.into()),
+            bot(name),
+            time,
+            String::new(),
+            target(),
+        )
+    };
+    let pr = request_with(reference(1), bot("author"))
+        .with_reviews(
+            vec![],
+            vec![ReviewOpinion::new(
+                ReviewId::new("review".into()),
+                bot("reviewer"),
+                ReviewVerdict::Approved,
+                time,
+                target(),
+            )],
+        )
+        .with_comments(vec![comment("thread")], vec![comment("top")]);
+    let snapshot = Snapshot::new(time, Viewer::new(account()), vec![pr, request(2)]).unwrap();
+    let mut settings = Settings::default_for(account());
+    assert!(settings.record_bots(&snapshot));
+    let mut expected = BTreeMap::from([
+        (Login::new("author").unwrap(), false),
+        (Login::new("reviewer").unwrap(), false),
+        (Login::new("thread").unwrap(), false),
+        (Login::new("top").unwrap(), false),
+    ]);
+    assert_eq!(settings.known_bots().bots(), &expected);
+
+    let reviewer = Login::new("reviewer").unwrap();
+    settings.set_bot_treatment(&reviewer, true).unwrap();
+    expected.insert(reviewer, true);
+    assert!(!settings.record_bots(&snapshot));
+    assert_eq!(settings.known_bots().bots(), &expected);
+}
+
+#[test]
+fn known_bots_decide_who_counts_as_human() {
+    let bots = KnownBots::new(vec![
+        (Login::new("off").unwrap(), false),
+        (Login::new("on").unwrap(), true),
+    ])
+    .unwrap();
+    for (name, kind, expected) in [
+        ("human", ActorKind::Human, true),
+        ("unknown", ActorKind::Bot, false),
+        ("off", ActorKind::Bot, false),
+        ("on", ActorKind::Bot, true),
+    ] {
+        let actor = Actor::new(Login::new(name).unwrap(), kind, String::new());
+        assert_eq!(bots.treats_as_human(&actor), expected, "{name}");
+    }
+}
+
+#[test]
+fn unmuted_new_activity_ignores_muted_repositories() {
+    let muted = MutedRepositories::new(vec![(host(), repo())]).unwrap();
+    let mut tracked = TrackedPullRequests::new(account());
+    tracked
+        .record_sync(
+            snapshot(&[1]),
+            BTreeMap::new(),
+            BTreeMap::from([(reference(1), Timestamp::new(10))]),
+        )
+        .unwrap();
+    assert!(!tracked.has_unmuted_new_activity(&muted));
+
+    let other = RepositoryName::new("acme".into(), "other".into()).unwrap();
+    let reference = PullRequestRef::new(host(), other, 1).unwrap();
+    let pr = request_with(
+        reference.clone(),
+        Actor::new(login(), ActorKind::Human, String::new()),
+    );
+    let time = Timestamp::new(20);
+    let current = Snapshot::new(time, Viewer::new(account()), vec![request(1), pr]).unwrap();
+    tracked
+        .record_sync(
+            current,
+            BTreeMap::new(),
+            BTreeMap::from([(reference, time)]),
+        )
+        .unwrap();
+    assert!(tracked.has_unmuted_new_activity(&muted));
+
+    tracked.record_panel_closed(time);
+    assert!(!tracked.has_unmuted_new_activity(&muted));
 }
 
 #[test]
