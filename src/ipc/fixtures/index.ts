@@ -18,18 +18,15 @@ export function createFixtures(now = Date.now()) {
     locale: "en",
     account,
     scope: "privateIncluded",
-    shippedLocales: ["en", "ja"],
     patterns: [
       { kind: "fillInTemplate", source: plaSource, enabled: true },
       { kind: "fillInTemplate", source: opsSource, enabled: true },
     ],
-    mutedRepositories: [web, legacy],
     knownBots: [
       { login: "codecov[bot]", trusted: false },
       { login: "renovate[bot]", trusted: false },
     ],
     language: { kind: "matchSystem" },
-    view: "forYou",
     launchAtLogin: true,
     shortcut: null,
   };

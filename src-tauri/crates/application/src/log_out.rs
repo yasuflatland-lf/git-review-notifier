@@ -1,10 +1,8 @@
-use crate::{ports::Ports, session::Session};
+use crate::{access_token::delete_credentials, errors::StoreError, ports::Ports, session::Session};
 
-pub async fn log_out(ports: &Ports, session: &mut Session) {
+pub async fn log_out(ports: &Ports, session: &mut Session) -> Result<(), StoreError> {
     if let Some(account) = &session.account {
-        if let Err(error) = ports.credential_store.delete(account).await {
-            eprintln!("delete credentials: {error}");
-        }
+        delete_credentials(ports, account).await?;
         if let Err(error) = ports.snapshot_store.delete(account).await {
             eprintln!("delete snapshot: {error}");
         }
@@ -17,6 +15,7 @@ pub async fn log_out(ports: &Ports, session: &mut Session) {
         ..Session::default()
     };
     crate::build_display::publish(ports, session).await;
+    Ok(())
 }
 
 #[cfg(test)]
