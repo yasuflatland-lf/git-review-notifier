@@ -139,125 +139,153 @@ mod tests {
         Timestamp::new(ms)
     }
 
-    fn finished(outcome: SyncOutcome) -> SyncSchedule {
-        let mut schedule = SyncSchedule::new();
-        assert_eq!(schedule.on_trigger(Refresh, at(0)), Start);
-        schedule.on_finished(&outcome, at(20_000));
-        schedule
+    #[derive(Clone, Default)]
+    struct Expected {
+        last_finished: Option<i64>,
+        pending_reset: Option<i64>,
+        transient_failures: u32,
+        banner: Option<SyncFailure>,
     }
 
-    #[test]
-    fn every_trigger_can_start_the_first_sync_and_blocks_all_others() {
-        for first in TRIGGERS {
-            let mut schedule = SyncSchedule::new();
-            assert_eq!(schedule.visible_failure(), None);
-            assert_eq!(schedule.on_trigger(first, at(0)), Start);
-            for other in TRIGGERS {
-                assert_eq!(schedule.on_trigger(other, at(60_000)), Skip);
+    impl Expected {
+        fn finish(&mut self, outcome: &SyncOutcome, now: i64) -> NextRun {
+            self.last_finished = Some(now);
+            match outcome {
+                Succeeded => {
+                    self.pending_reset = None;
+                    self.transient_failures = 0;
+                    self.banner = None;
+                    At(at(now + 60_000))
+                }
+                Failed(failure @ (Offline | GitHubFailing)) => {
+                    let backoff = (60_000 * 2_i64.pow(self.transient_failures)).min(900_000);
+                    self.transient_failures += 1;
+                    if self.transient_failures >= 3 {
+                        self.banner = Some(failure.clone());
+                    }
+                    self.pending_reset = self.pending_reset.filter(|&reset| reset > now);
+                    At(at((now + backoff).max(self.pending_reset.unwrap_or(now))))
+                }
+                Failed(RateLimited(reset)) => {
+                    self.pending_reset = Some(reset.millis());
+                    self.banner = Some(RateLimited(*reset));
+                    if now < reset.millis() {
+                        At(*reset)
+                    } else {
+                        At(at(now + 60_000))
+                    }
+                }
+                Failed(failure @ (LoginExpired | LoginRevoked)) => {
+                    self.pending_reset = None;
+                    self.banner = Some(failure.clone());
+                    WhenLoggedIn
+                }
+            }
+        }
+
+        fn panel_opened(&self, time: i64) -> Decision {
+            let recent = self
+                .last_finished
+                .is_some_and(|last| (0..15_000).contains(&(time - last)));
+            if recent || self.pending_reset.is_some_and(|reset| time < reset) {
+                Skip
+            } else {
+                Start
             }
         }
     }
 
-    #[test]
-    fn only_panel_opening_checks_time_since_completion() {
-        for outcome in [
-            Succeeded,
-            Failed(Offline),
-            Failed(LoginExpired),
-            Failed(RateLimited(at(21_000))),
-        ] {
-            let schedule = finished(outcome);
-            for (trigger, now, expected) in [
-                (PanelOpened, 34_999, Skip),
-                (PanelOpened, 35_000, Start),
-                (Refresh, 20_000, Start),
-                (Wake, 20_000, Start),
-                (NetworkBack, 20_000, Start),
-                (Timer, 20_000, Start),
-                (Timer, 80_000, Start),
-            ] {
+    fn check_round(
+        schedule: &mut SyncSchedule,
+        expected: &mut Expected,
+        history: &[(i64, SyncOutcome)],
+    ) {
+        let &(now, ref outcome) = history.last().unwrap();
+        assert_eq!(schedule.on_trigger(Refresh, at(now)), Start, "{history:?}");
+        for trigger in TRIGGERS {
+            for time in [now - 1, now, now + 1_000_000] {
                 assert_eq!(
-                    schedule.clone().on_trigger(trigger, at(now)),
-                    expected,
-                    "{trigger:?} at {now}"
+                    schedule.on_trigger(trigger, at(time)),
+                    Skip,
+                    "{history:?}, running, {trigger:?} at {time}"
                 );
             }
         }
-    }
 
-    #[test]
-    fn opening_the_panel_starts_a_sync_after_the_clock_moves_backward() {
-        let mut schedule = finished(Succeeded);
-        assert_eq!(schedule.on_trigger(PanelOpened, at(19_999)), Start);
-    }
+        let next = expected.finish(outcome, now);
+        assert_eq!(schedule.on_finished(outcome, at(now)), next, "{history:?}");
+        assert_eq!(
+            schedule.visible_failure(),
+            expected.banner.as_ref(),
+            "{history:?}"
+        );
 
-    #[test]
-    fn a_reset_at_or_before_now_uses_the_normal_interval() {
-        let now = 20_000;
-        for reset in [now, now - 1] {
-            let mut schedule = SyncSchedule::new();
-            assert_eq!(schedule.on_trigger(Timer, at(0)), Start);
+        for trigger in [Timer, Wake, NetworkBack, Refresh] {
             assert_eq!(
-                schedule.on_finished(&Failed(RateLimited(at(reset))), at(now)),
-                At(at(now + 60_000))
+                schedule.clone().on_trigger(trigger, at(now)),
+                Start,
+                "{history:?}, idle, {trigger:?} at {now}"
             );
         }
-    }
-
-    #[test]
-    fn only_panel_opening_waits_for_the_rate_limit_reset() {
-        let mut schedule = finished(Failed(RateLimited(at(90_000))));
-        for trigger in [Timer, Refresh, Wake, NetworkBack] {
-            assert_eq!(schedule.clone().on_trigger(trigger, at(20_000)), Start);
+        let check_panel = |time| {
+            assert_eq!(
+                schedule.clone().on_trigger(PanelOpened, at(time)),
+                expected.panel_opened(time),
+                "{history:?}, PanelOpened at {time}"
+            );
+        };
+        for time in [now - 1, now, now + 14_999, now + 15_000] {
+            check_panel(time);
         }
-        assert_eq!(schedule.on_trigger(PanelOpened, at(89_999)), Skip);
-        assert_eq!(schedule.on_trigger(PanelOpened, at(90_000)), Start);
+        if let Some(reset) = expected.pending_reset {
+            check_panel(reset - 1);
+            check_panel(reset);
+        }
     }
 
-    #[test]
-    fn transient_failures_keep_the_rate_limit_but_success_and_login_failures_clear_it() {
-        let limit = RateLimited(at(90_000));
-        for (outcome, visible, decision) in [
-            (Succeeded, None, Start),
-            (Failed(Offline), Some(limit.clone()), Skip),
-            (Failed(GitHubFailing), Some(limit.clone()), Skip),
-            (Failed(LoginRevoked), Some(LoginRevoked), Start),
+    fn walk(
+        schedule: &SyncSchedule,
+        expected: &Expected,
+        history: &mut Vec<(i64, SyncOutcome)>,
+        now: i64,
+    ) {
+        for outcome in [
+            Succeeded,
+            Failed(Offline),
+            Failed(GitHubFailing),
+            Failed(LoginExpired),
+            Failed(LoginRevoked),
+            Failed(RateLimited(at(now - 1))),
+            Failed(RateLimited(at(now))),
+            Failed(RateLimited(at(now + 10_000))),
+            Failed(RateLimited(at(now + 2_000_000))),
         ] {
-            let mut schedule = finished(Failed(limit.clone()));
-            assert_eq!(schedule.on_trigger(Refresh, at(21_000)), Start);
-            schedule.on_finished(&outcome, at(22_000));
-            assert_eq!(schedule.visible_failure(), visible.as_ref());
-            assert_eq!(schedule.on_trigger(PanelOpened, at(37_000)), decision);
-        }
-    }
-
-    #[test]
-    fn backoff_wins_when_the_reset_is_earlier_and_expired_limits_are_dropped() {
-        for (reset, waiting) in [(50_000, Some(at(50_000))), (21_000, None)] {
-            let mut schedule = finished(Failed(RateLimited(at(reset))));
-            assert_eq!(schedule.on_trigger(Refresh, at(21_000)), Start);
-            assert_eq!(
-                schedule.on_finished(&Failed(Offline), at(22_000)),
-                At(at(82_000))
-            );
-            assert_eq!(schedule.rate_limit_reset, waiting);
-        }
-    }
-
-    #[test]
-    fn login_failures_leave_the_next_sync_to_a_trigger() {
-        for failure in [LoginExpired, LoginRevoked] {
-            let mut schedule = SyncSchedule::new();
-            assert_eq!(schedule.on_trigger(Timer, at(0)), Start);
-            assert_eq!(
-                schedule.on_finished(&Failed(failure.clone()), at(1)),
-                WhenLoggedIn
-            );
-            assert_eq!(schedule.visible_failure(), Some(&failure));
-            for trigger in TRIGGERS {
-                assert_eq!(schedule.clone().on_trigger(trigger, at(15_001)), Start);
+            history.push((now, outcome));
+            let mut branch = schedule.clone();
+            let mut model = expected.clone();
+            check_round(&mut branch, &mut model, history);
+            if history.len() < 4 {
+                for step in [-30_000, 0, 20_000, 1_000_000] {
+                    walk(&branch, &model, history, now + step);
+                }
             }
+            history.pop();
         }
+    }
+
+    #[test]
+    fn every_short_history_follows_the_schedule_rules() {
+        let schedule = SyncSchedule::new();
+        let now = 5_000_000;
+        assert_eq!(schedule.visible_failure(), None, "empty history");
+        for trigger in TRIGGERS {
+            assert_eq!(
+                schedule.clone().on_trigger(trigger, at(now)),
+                Start,
+                "empty history, trigger {trigger:?}"
+            );
+        }
+        walk(&schedule, &Expected::default(), &mut Vec::new(), now);
     }
 
     #[test]
@@ -325,22 +353,24 @@ mod tests {
     }
 
     #[test]
-    fn backoff_stays_capped_when_the_failure_count_saturates() {
-        let mut schedule = SyncSchedule {
-            transient_failures_since_success: u32::MAX,
-            ..SyncSchedule::default()
-        };
-        assert_eq!(schedule.on_trigger(Timer, at(0)), Start);
-        assert_eq!(
-            schedule.on_finished(&Failed(Offline), at(0)),
-            At(at(900_000))
-        );
-        assert_eq!(schedule.visible_failure(), Some(&Offline));
-        assert_eq!(schedule.on_trigger(Timer, at(i64::MAX)), Start);
-        assert_eq!(
-            schedule.on_finished(&Succeeded, at(i64::MAX)),
-            At(at(i64::MAX))
-        );
-        assert_eq!(schedule.on_trigger(PanelOpened, at(i64::MAX)), Skip);
+    fn seventy_transient_failures_stay_at_the_cap() {
+        let mut schedule = SyncSchedule::new();
+        for round in 1..=70 {
+            let now = round * 1_000;
+            assert_eq!(schedule.on_trigger(Timer, at(now)), Start);
+            let next = schedule.on_finished(&Failed(Offline), at(now));
+            if round >= 5 {
+                assert_eq!(next, At(at(now + 900_000)), "round {round}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_last_representable_time_saturates() {
+        let mut schedule = SyncSchedule::new();
+        let now = Timestamp::new(i64::MAX);
+        assert_eq!(schedule.on_trigger(Timer, now), Start);
+        assert_eq!(schedule.on_finished(&Succeeded, now), At(now));
+        assert_eq!(schedule.on_trigger(PanelOpened, now), Skip);
     }
 }
