@@ -22,6 +22,30 @@ use grn_domain::{
     tracking::TrackedPullRequests,
 };
 
+async fn start_login(ports: &Ports, session: &mut Session, scope: AccessScope) {
+    let host = login_host(session);
+    let code = request_code(ports, &host, scope).await;
+    show_code(ports, session, scope, code).await;
+}
+
+async fn poll_login(ports: &Ports, session: &mut Session) -> LoginStep {
+    let Some(request) = begin_poll(session) else {
+        return Finished;
+    };
+    let response = poll(ports, &request).await;
+    finish_poll(ports, session, &request, response).await
+}
+
+async fn login_with_token(
+    ports: &Ports,
+    session: &mut Session,
+    token: SecretToken,
+) -> Result<(), LoginFailure> {
+    let check = begin_token_login(session, token);
+    let owner = check_token(ports, &check).await;
+    finish_token_login(ports, session, check, owner).await
+}
+
 fn owner(scope: TokenScope) -> TokenOwner {
     TokenOwner {
         login: account().login().clone(),
@@ -31,11 +55,28 @@ fn owner(scope: TokenScope) -> TokenOwner {
 }
 
 fn panels(d: &Doubles) -> Vec<PanelState> {
+    panel_states(screen_calls(d))
+}
+
+fn panels_after_login(d: &Doubles) -> Vec<PanelState> {
+    let mut calls = screen_calls(d);
+    assert!(matches!(
+        calls.pop(),
+        Some(ScreenEventsCall::SettingsChanged(_))
+    ));
+    panel_states(calls)
+}
+
+fn screen_calls(d: &Doubles) -> Vec<ScreenEventsCall> {
     let calls = d.screen_events.calls.get();
     let debug = format!("{calls:?}");
     for secret in ["access-secret", "refresh-secret"] {
         assert!(!debug.contains(secret));
     }
+    calls
+}
+
+fn panel_states(calls: Vec<ScreenEventsCall>) -> Vec<PanelState> {
     calls
         .into_iter()
         .map(|call| match call {
@@ -105,11 +146,16 @@ async fn device_login_checks_the_grant_and_saves_the_account_and_defaults() {
             SettingsStoreCall::Save(Box::new(settings.clone()))
         ]
     );
+    assert_eq!(d.login_item.calls.get(), [settings.launch_at_login()]);
+    assert_eq!(d.panel_shortcut.calls.get(), [settings.shortcut().cloned()]);
+    assert!(matches!(d.screen_events.calls.get().as_slice(),
+        [ScreenEventsCall::PanelChanged(_), ScreenEventsCall::PanelChanged(_), ScreenEventsCall::SettingsChanged(state)] if state.settings == settings
+    ));
     assert_eq!(session.settings, Some(settings));
     assert_eq!(session.scope, scope);
     assert_eq!(session.login, LoginState::Done);
     assert!(session.pending_login.is_none());
-    let states = panels(&d);
+    let states = panels_after_login(&d);
     assert_eq!(states.len(), 2);
     assert_eq!(
         states[0].access,
@@ -348,7 +394,10 @@ async fn pasted_token_is_checked_once_and_saved_with_either_granted_scope() {
             )]
         );
         assert_eq!(session.scope, scope);
-        assert_eq!(panels(&d)[0].access, PanelAccess::Login(LoginState::Done));
+        assert_eq!(
+            panels_after_login(&d)[0].access,
+            PanelAccess::Login(LoginState::Done)
+        );
     }
 }
 
@@ -511,7 +560,7 @@ async fn same_account_keeps_tracking_and_loads_the_saved_view_and_language() {
     assert_eq!(session.tracked, signed_in().tracked);
     assert_eq!(session.sync.failure, None);
     assert_eq!(session.sync.last_success, signed_in().sync.last_success);
-    let panel = &panels(&d)[0];
+    let panel = &panels_after_login(&d)[0];
     assert_eq!(panel.locale.tag(), "fr");
     assert_eq!(panel.view, View::ByRepository);
     assert!(panel.truncated);
@@ -695,4 +744,78 @@ async fn cancel_login_publishes_the_tracked_review_request() {
     );
     assert!(matches!(section.entries(), [Entry::Row(_)]));
     assert_eq!(d.tray.calls.get()[0].0.badge.count(), 1);
+}
+
+#[tokio::test]
+async fn a_grant_for_a_cancelled_login_is_discarded() {
+    let d = Doubles::default();
+    let mut session = start(&d).await;
+    let request = begin_poll(&session).unwrap();
+    cancel_login(&d.ports(), &mut session).await;
+    let before = panels(&d);
+    let response = PollResponse::Granted {
+        credentials: credentials(),
+        owner: Ok(owner(TokenScope::Granted(AccessScope::PublicOnly))),
+    };
+    assert_eq!(
+        finish_poll(&d.ports(), &mut session, &request, response).await,
+        Finished
+    );
+    assert!(session.account.is_none());
+    assert_eq!(session.login, LoginState::Idle);
+    assert!(d.settings_store.calls.get().is_empty());
+    assert!(d.credential_store.calls.get().is_empty());
+    assert!(d.snapshot_store.calls.get().is_empty());
+    assert_eq!(panels(&d), before);
+}
+
+#[tokio::test]
+async fn a_response_for_a_replaced_code_is_discarded() {
+    let d = Doubles::default();
+    let mut session = start(&d).await;
+    let request = begin_poll(&session).unwrap();
+    let replacement = PendingLogin {
+        code: DeviceLogin {
+            device_code: SecretToken::new("replacement".into()),
+            ..device_login()
+        },
+        scope: request.scope,
+    };
+    session.pending_login = Some(replacement.clone());
+    let before = panels(&d);
+    assert_eq!(
+        finish_poll(&d.ports(), &mut session, &request, PollResponse::SlowDown).await,
+        Finished
+    );
+    assert_eq!(session.pending_login, Some(replacement));
+    assert_eq!(panels(&d), before);
+}
+
+#[tokio::test]
+async fn poll_checks_the_token_without_a_session() {
+    let d = Doubles::default();
+    let request = PollRequest {
+        host: account().host().clone(),
+        code: device_login(),
+        scope: AccessScope::PublicOnly,
+    };
+    let viewer = owner(TokenScope::Granted(request.scope));
+    d.authentication
+        .poll_device_login
+        .push(Ok(LoginPoll::Granted(credentials())));
+    d.authentication.check_token.push(Ok(viewer.clone()));
+    assert_eq!(
+        poll(&d.ports(), &request).await,
+        PollResponse::Granted {
+            credentials: credentials(),
+            owner: Ok(viewer),
+        }
+    );
+    assert_eq!(
+        d.authentication.calls.get(),
+        [
+            AuthenticationCall::PollDeviceLogin(request.code),
+            AuthenticationCall::CheckToken(request.host, credentials().access_token),
+        ]
+    );
 }
