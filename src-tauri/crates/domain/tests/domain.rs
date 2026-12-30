@@ -436,3 +436,103 @@ proptest! {
         }
     }
 }
+
+#[derive(Debug)]
+struct SyncInput {
+    snapshot: Snapshot,
+    readiness: BTreeMap<PullRequestRef, MergeReadiness>,
+    event_times: BTreeMap<PullRequestRef, Timestamp>,
+}
+
+impl SyncInput {
+    fn record(self, tracked: &mut TrackedPullRequests) -> Result<(), ValueError> {
+        tracked.record_sync(self.snapshot, self.readiness, self.event_times)
+    }
+}
+
+fn sync_input(snapshot: Snapshot) -> impl Strategy<Value = SyncInput> {
+    let size = snapshot.pull_requests().len();
+    (
+        proptest::collection::btree_map(
+            strategies::pull_request_ref(),
+            strategies::readiness(),
+            0..=4,
+        ),
+        proptest::collection::btree_map(
+            strategies::pull_request_ref(),
+            strategies::timestamp(),
+            0..=4,
+        ),
+        vec(proptest::option::of(strategies::readiness()), size),
+        vec(proptest::option::of(strategies::timestamp()), size),
+    )
+        .prop_map(move |(mut readiness, mut event_times, states, times)| {
+            let keys = snapshot.pull_requests().keys();
+            for (key, state) in keys.clone().zip(states) {
+                if let Some(state) = state {
+                    readiness.insert(key.clone(), state);
+                }
+            }
+            for (key, time) in keys.zip(times) {
+                if let Some(time) = time {
+                    event_times.insert(key.clone(), time);
+                }
+            }
+            SyncInput {
+                snapshot: snapshot.clone(),
+                readiness,
+                event_times,
+            }
+        })
+}
+
+fn two_syncs() -> impl Strategy<Value = (SyncInput, SyncInput)> {
+    strategies::snapshot().prop_flat_map(|first| {
+        // Reuse references often enough to compare independently generated history.
+        let second = prop_oneof![Just(first.clone()), strategies::snapshot()];
+        (sync_input(first), second.prop_flat_map(sync_input))
+    })
+}
+
+proptest! {
+    #![proptest_config(strategies::config())]
+
+    #[test]
+    fn recorded_history_covers_only_current_pull_requests((first, second) in two_syncs()) {
+        let mut tracked = TrackedPullRequests::new(strategies::viewer().account().clone());
+        for input in [first, second] {
+            let snapshot = input.snapshot.clone();
+            input.record(&mut tracked).unwrap();
+            for key in tracked.readiness().keys().chain(tracked.event_times().keys()) {
+                prop_assert!(snapshot.pull_requests().contains_key(key));
+            }
+        }
+    }
+
+    #[test]
+    fn event_times_never_go_back((first, second) in two_syncs()) {
+        let mut tracked = TrackedPullRequests::new(strategies::viewer().account().clone());
+        first.record(&mut tracked).unwrap();
+        let before = tracked.event_times().clone();
+        second.record(&mut tracked).unwrap();
+        for (key, time) in tracked.event_times() {
+            if let Some(previous) = before.get(key) {
+                prop_assert!(time >= previous);
+            }
+        }
+    }
+
+    #[test]
+    fn a_foreign_snapshot_changes_nothing((first, mut second) in two_syncs(), closed in strategies::timestamp()) {
+        let mut tracked = TrackedPullRequests::new(strategies::viewer().account().clone());
+        first.record(&mut tracked).unwrap();
+        tracked.record_panel_closed(closed);
+        let before = tracked.clone();
+        second.snapshot = Snapshot::new(
+            second.snapshot.fetched_at(), Viewer::new(account()),
+            second.snapshot.pull_requests().values().cloned().collect(),
+        ).unwrap();
+        prop_assert_eq!(second.record(&mut tracked), Err(ValueError::ViewerMismatch));
+        prop_assert_eq!(tracked, before);
+    }
+}

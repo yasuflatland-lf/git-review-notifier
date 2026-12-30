@@ -20,3 +20,5 @@ pub mod tray;
 
 #[cfg(test)]
 mod file_tests;
+#[cfg(test)]
+mod proptest_config;
