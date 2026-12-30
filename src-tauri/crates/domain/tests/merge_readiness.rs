@@ -333,11 +333,10 @@ fn assert_evaluation_order(inputs: &MergeInputs, is_draft: bool) {
     }
 }
 
-#[test]
-fn blockers_open_the_first_failed_check_or_the_pull_request() {
+fn pull_request() -> PullRequestSnapshot {
     let host = Host::new("github.com").unwrap();
     let repo = RepositoryName::new("acme".into(), "platform".into()).unwrap();
-    let request = PullRequestSnapshot::new(
+    PullRequestSnapshot::new(
         PullRequestRef::new(host, repo, 9).unwrap(),
         "Update dependencies".into(),
         target("pull/9"),
@@ -355,8 +354,12 @@ fn blockers_open_the_first_failed_check_or_the_pull_request() {
                 .unwrap(),
             ),
         ),
-    );
+    )
+}
 
+#[test]
+fn blockers_open_the_first_failed_check_or_the_pull_request() {
+    let request = pull_request();
     for (blocker, expected) in [
         (Blocker::Conflict, target("pull/9")),
         (
@@ -365,6 +368,37 @@ fn blockers_open_the_first_failed_check_or_the_pull_request() {
         ),
         (Blocker::BehindBase, target("pull/9")),
     ] {
-        assert_eq!(blocker.open_target(&request), expected, "{blocker:?}");
+        assert_eq!(blocker.open_target(&request), &expected, "{blocker:?}");
     }
+}
+
+#[test]
+fn readiness_opens_the_failed_check_when_one_blocks() {
+    let request = pull_request();
+    for (readiness, expected) in [
+        (
+            MergeReadiness::Ready {
+                non_required_check_failed: false,
+            },
+            target("pull/9"),
+        ),
+        (waiting(vec![WaitReason::ChecksRunning]), target("pull/9")),
+        (blocked(vec![Blocker::Conflict]), target("pull/9")),
+        (
+            blocked(vec![
+                Blocker::Conflict,
+                Blocker::FailedChecks(failed_checks()),
+            ]),
+            target("actions/runs/0"),
+        ),
+    ] {
+        assert_eq!(readiness.open_target(&request), &expected, "{readiness:?}");
+    }
+}
+
+#[test]
+fn blocker_rank_follows_the_specification_table() {
+    assert_eq!(Blocker::Conflict.rank(), 0);
+    assert_eq!(Blocker::FailedChecks(failed_checks()).rank(), 1);
+    assert_eq!(Blocker::BehindBase.rank(), 2);
 }
