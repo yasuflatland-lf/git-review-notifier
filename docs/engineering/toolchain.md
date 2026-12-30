@@ -64,6 +64,7 @@ The designer proposed these and the user approved them.[^design-session]
 | HTTP client | `reqwest` |
 | Logging | `tracing` |
 | Property tests in Rust | `proptest`, a development dependency of every Rust crate in the workspace (designer's call) |
+| Property tests in TypeScript | `fast-check` |
 
 # What passes
 

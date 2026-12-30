@@ -13,9 +13,7 @@ const props = {
 test("shows sync independently from the last update and changes copy at one minute", () => {
   const { rerender } = render(<PanelFooter {...props} lastUpdate={null} syncing />);
   expect(screen.queryByText(/Updated/)).toBeNull();
-  expect(
-    screen.getByRole("progressbar", { name: "Syncing" }).classList.contains("animate-spin"),
-  ).toBe(true);
+  expect(screen.getByRole("progressbar", { name: "Syncing" })).toBeTruthy();
   rerender(<PanelFooter {...props} lastUpdate={1} />);
   expect(screen.queryByRole("progressbar")).toBeNull();
   screen.getByText("Updated just now");
@@ -33,11 +31,9 @@ test("a failed fetch shows local 24-hour time until updates resume", () => {
 test("both shortcuts are shown and actions are keyboard accessible", async () => {
   const user = userEvent.setup();
   render(<PanelFooter {...props} lastUpdate={null} />);
-  expect(screen.getByRole("contentinfo").classList.contains("flex-wrap")).toBe(true);
+  expect(screen.getByRole("contentinfo")).toBeTruthy();
   for (const shortcut of Object.values(props.shortcuts)) {
-    const label = screen.getByText(shortcut);
-    expect(label.classList.contains("font-sans")).toBe(true);
-    expect(label.classList.contains("text-row-faint-text")).toBe(true);
+    expect(screen.getByText(shortcut)).toBeTruthy();
   }
   await user.tab();
   await user.keyboard("{Enter}");

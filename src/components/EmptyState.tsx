@@ -1,5 +1,6 @@
 import { CircleCheck, Search } from "lucide-react";
 import { Button } from "./Button";
+import { Caption } from "./Caption";
 
 type Props = {
   text: string;
@@ -15,7 +16,7 @@ export function EmptyState({ text, button, detail, icon }: Props) {
       )}
       {icon === "search" && <Search aria-hidden className="mb-8 size-34 text-row-faint-text" />}
       {text}
-      {detail && <small className="text-11 font-normal text-row-secondary-text">{detail}</small>}
+      {detail && <Caption as="small">{detail}</Caption>}
       {button && (
         <Button type="button" onClick={button.onClick}>
           {button.label}
