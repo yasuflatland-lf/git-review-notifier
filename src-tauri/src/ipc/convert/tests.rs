@@ -9,6 +9,7 @@ use grn_domain::{
     grouping::GroupKey,
     identity::{ActorKind, Host, Login},
     language::{Locale, ShippedLocales},
+    marked_text::MarkedText,
     merge_readiness::{Blockers, WaitReasons},
     open_target::OpenTarget,
     pull_request::{FailedCheck, FailedChecks},
@@ -29,6 +30,14 @@ fn repository() -> RepositoryName {
 }
 fn marked(text: &str) -> MarkedText {
     MarkedText::new(text.into(), vec![]).unwrap()
+}
+
+#[test]
+fn utf16_ranges_preserve_touching_offsets() {
+    assert_eq!(
+        json!(utf16_ranges("é🚀test", &[2..6, 6..10])),
+        json!([{"start": 1, "end": 3}, {"start": 3, "end": 7}])
+    );
 }
 
 #[test]
@@ -56,7 +65,7 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
     );
     let row = Row::new(
         PullRequestRef::new(host(), repository(), 1).unwrap(),
-        MarkedText::new("é🚀test".into(), vec![2..6, 6..10]).unwrap(),
+        MarkedText::new("é🚀 test".into(), vec![2..6, 7..11]).unwrap(),
         marked("#1"),
         Emphasis::Quiet,
         NewActivity::Yes,
@@ -79,7 +88,7 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
                     "repository": {"owner": "acme", "name": "api"},
                     "number": 1
                 },
-                "title": {"text": "é🚀test", "ranges": [{"start": 1, "end": 3}, {"start": 3, "end": 7}]},
+                "title": {"text": "é🚀 test", "ranges": [{"start": 1, "end": 3}, {"start": 4, "end": 8}]},
                 "reference": {"text": "#1", "ranges": []},
                 "emphasis": "quiet",
                 "newActivity": true,
