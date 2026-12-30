@@ -3,7 +3,7 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T04:55:02Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T06:18:10Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -97,6 +97,8 @@ A module has one job. These rules keep it that way.
 | Start login, wait for completion | The login screen | Gets a code, waits for approval, stores the tokens |
 | Log out | Settings | Deletes the tokens and the snapshot |
 | Read and change settings | Settings | Reads and writes general settings and bot handling |
+
+A procedure that waits for the network runs in three steps. It reads what it needs from the session, releases the session while it waits, then applies the result only if the session still belongs to the same account.
 
 When a notification's target is the panel, the composition root has the Rust presentation code show the panel.
 
