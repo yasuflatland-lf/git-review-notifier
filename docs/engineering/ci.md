@@ -1,7 +1,7 @@
 ---
 type: Engineering Standard
 title: CI
-description: The checks, the builds for three operating systems, and the release run in GitHub Actions, and SonarQube Cloud checks code quality.
+description: GitHub Actions runs checks, builds the app, manages releases and publishes the site.
 tags: [engineering, ci, github-actions, build, release, sonarqube]
 generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T12:30:50Z" }
 sources:
@@ -44,9 +44,24 @@ sources:
   - id: tauri-github-pipeline
     resource: https://v2.tauri.app/distribute/pipelines/github/
     title: Tauri v2, GitHub pipeline
+  - id: issue-267
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/267
+    title: Site publication and installer checks, issue #267
+  - id: pages-api
+    resource: GitHub REST API (2026-12-30)
+    title: Pages site and environments of the repository
+  - id: release-event
+    resource: https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#release
+    title: GitHub Docs, Release events
+  - id: concurrency
+    resource: https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency
+    title: GitHub Docs, Control workflow concurrency
+  - id: pages-workflow
+    resource: https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages
+    title: GitHub Docs, Using custom workflows with GitHub Pages
 ---
 
-Builds run in GitHub Actions.[^design-session] [Toolchain](toolchain.md) lists the tools. The repository is public on GitHub, and the user installs the Renovate, Codecov, and SonarQube Cloud apps on it.[^design-session] [^code-quality-decision] SonarQube Cloud runs its analysis outside the three GitHub Actions workflows.
+Builds run in GitHub Actions.[^design-session] [Toolchain](toolchain.md) lists the tools. The repository is public on GitHub, and the user installs the Renovate, Codecov, and SonarQube Cloud apps on it.[^design-session] [^code-quality-decision] SonarQube Cloud runs its analysis outside the four GitHub Actions workflows.
 
 # Workflows
 
@@ -55,6 +70,7 @@ Builds run in GitHub Actions.[^design-session] [Toolchain](toolchain.md) lists t
 | Check | A pull request, or a push to the default branch | Formatting and linting, type checking, bundling the screens, tests, coverage measurement, upload to Codecov, and specification validation |
 | Build | A pull request that changes an OS-dependent input, and once a week on the default branch[^build-triggers] | Builds the app for three operating systems and stores the artifacts |
 | Release | A push of a tag that starts with `v`, or a manual dry run (designer's call) | Saves bundles for all four targets as workflow artifacts and attaches them to a draft release on tag pushes |
+| Pages | A push to `main` that changes `site/**` or `.github/workflows/pages.yml`, a published release, or a manual run | Publishes both language pages with links to the latest stable installers[^issue-267] |
 
 # Check
 
@@ -154,6 +170,20 @@ The user reviews the release before publishing it. The first version does no cod
 
 A manual run is always a dry run that builds all four targets and saves the bundles as workflow artifacts for inspection without creating or changing a release (designer's call).
 
+# Pages
+
+The Pages publishing source is GitHub Actions.[^issue-267] [^pages-api] The `github-pages` environment allows deployments from the `main` branch and from tags matching `v*` (designer's call).[^pages-api] A release event runs on the tag ref.[^release-event] Pages reports https://yasuflatland-lf.github.io/git-review-notifier/ as the site URL and lists no custom domain.[^pages-api]
+
+Pages skips drafts, prereleases and manual runs outside `main`.[^issue-267] Each of these runs gets its own concurrency group so it cannot replace a waiting run (designer's call). The `pages` group runs one workflow at a time through deployment.[^issue-267] A new run can replace the waiting run but cannot cancel the active run.[^concurrency]
+
+The build job checks out current `main` even for a release event. It requests `releases/latest` with `contents: read`.[^issue-267] Its only other permission is `pages: read` (designer's call).
+
+For a release event, the returned ID must match the event ID. The job skips publication if a newer stable release has replaced the event release. If the API lags, the job retries up to five times at 15-second intervals. An unresolved mismatch fails the job.[^issue-267] The job treats a higher stable version as newer and retries a 404 only for release events (designer's call). Other lookup errors fail the job.[^issue-267]
+
+The job validates all four installers before saving the response outside the site (designer's call). It installs dependencies with the frozen site lockfile (designer's call). It builds with `SITE_PUBLISH=1` and `SITE_RELEASE_FILE` pointing to the saved response.[^issue-267] It appends `/` to the base path from `configure-pages` for `SITE_BASE` (designer's call). Both HTML files must link to exactly the four expected downloads before the job uploads only `site/dist`.[^issue-267]
+
+The deploy job requires a successful build with `publish=true` (designer's call). Only this job gets `pages: write` and `id-token: write`. It deploys the artifact and reports the deployment URL in the `github-pages` environment.[^issue-267] [^pages-workflow]
+
 # Merge requirements
 
 The repository owner configures the `main` ruleset on GitHub to protect the default branch. It requires these GitHub Actions checks to pass before a merge.[^merge-checks]
@@ -182,6 +212,7 @@ The ruleset matches a check by its reported job name. A pull request that adds, 
 - A newer push to the default branch does not cancel a run already in progress there (designer's call).
 - Check and build runs cache Rust build output and downloaded dependencies to save time. The weekly build on the default branch renews the caches that pull request builds restore (designer's call).
 - Release runs restore no cache, so nothing cached by another run reaches a released bundle (designer's call).
+- Pages runs restore no cache (designer's call).
 
 [^issue-3]: Check workflow, issue #3
 [^design-session]: User decisions from the design session
@@ -193,6 +224,11 @@ The ruleset matches a check by its reported job name. A pull request that adds, 
 [^sonar-project-gate]: Project quality gate and conditions
 [^sonar-quality-gates]: SonarQube Cloud documentation, Introduction to quality gates
 [^tauri-github-pipeline]: Tauri v2, GitHub pipeline
+[^issue-267]: Site publication and installer checks, issue #267
+[^pages-api]: Pages site and environments of the repository
+[^release-event]: GitHub Docs, Release events
+[^concurrency]: GitHub Docs, Control workflow concurrency
+[^pages-workflow]: GitHub Docs, Using custom workflows with GitHub Pages
 [^issue-266]: Build both product pages and test them on pull requests, issue #266
 [^issue-171]: Move the adapters that need Tauri to their own crate, issue #171
 [^issue-172]: Check the Tauri-free crates without the Linux desktop libraries, issue #172
