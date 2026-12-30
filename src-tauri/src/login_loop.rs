@@ -12,7 +12,7 @@ impl AppState {
         let attempt = self.login_attempt.advance();
         let host = {
             let session = self.session.lock().await;
-            login::login_host(&session)
+            session.host()
         };
         let code = login::request_code(&self.ports, &host, scope).await;
 
@@ -21,8 +21,8 @@ impl AppState {
             return;
         }
         login::show_code(&self.ports, &mut session, scope, code).await;
-        if let Some(pending) = &session.pending_login {
-            tokio::spawn(self.clone().poll(attempt, pending.code.interval));
+        if let Some(pending) = session.pending_login() {
+            tokio::spawn(self.clone().poll(attempt, pending.code().interval));
         }
     }
 
@@ -48,7 +48,7 @@ impl AppState {
             match login::finish_poll(&self.ports, &mut session, &request, response).await {
                 LoginStep::PollAgainAfter(interval) => delay = interval,
                 LoginStep::Finished => {
-                    if session.login == LoginState::Done {
+                    if session.login_state() == LoginState::Done {
                         self.logged_in();
                     }
                     return;

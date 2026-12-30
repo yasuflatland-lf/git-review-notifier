@@ -1,6 +1,5 @@
 use crate::session::Session;
 use grn_domain::{
-    attention::MutedRepositories,
     display::{self, PreviewRows},
     grouping::{self, PatternPreview, PatternTemplate, Slot, TemplateError},
 };
@@ -34,12 +33,9 @@ pub fn preview(session: &Session, source: &str) -> PatternPreviewState {
     let outcome = match grouping::preview(source, &titles) {
         PatternPreview::Rejected(error) => PreviewOutcome::Rejected(error),
         PatternPreview::Result { groups, unmatched } => {
-            let empty = MutedRepositories::default();
-            let muted = session
-                .settings
-                .as_ref()
-                .map_or(&empty, |settings| settings.muted_repositories());
-            let groups = session.tracked.as_ref().map_or_else(Vec::new, |tracked| {
+            let groups = session.signed_in().map_or_else(Vec::new, |signed_in| {
+                let tracked = signed_in.tracked();
+                let muted = signed_in.settings().muted_repositories();
                 groups
                     .iter()
                     .map(|group| display::preview_rows(group, tracked, muted))
@@ -73,7 +69,10 @@ mod tests {
                 (repo, "Other"),
             ],
         );
-        session.query = SearchQuery::parse("missing");
+        session
+            .signed_in_mut()
+            .unwrap()
+            .set_query(SearchQuery::parse("missing"));
         let state = preview(&session, "Fix-{id}");
         assert_eq!(state.source, "Fix-{id}");
         assert_eq!(state.slots, [(Slot::Id, 4..8)]);
@@ -92,7 +91,7 @@ mod tests {
 
     #[test]
     fn preview_still_checks_the_template_without_a_snapshot() {
-        let session = Session::default();
+        let session = crate::testing::logged_out();
         assert_eq!(
             preview(&session, "{id}"),
             PatternPreviewState {

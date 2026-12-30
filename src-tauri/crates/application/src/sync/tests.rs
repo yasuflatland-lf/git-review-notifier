@@ -29,7 +29,7 @@ async fn sync(ports: &Ports, session: &mut Session) -> SyncOutcome {
         return SyncOutcome::Failed(SyncFailure::LoginRevoked);
     };
     let response = fetch(ports, &request).await;
-    let previous = session.sync.failure.clone();
+    let previous = session.signed_in().unwrap().sync().failure.clone();
     finish(
         ports,
         session,
@@ -45,11 +45,7 @@ async fn sync(ports: &Ports, session: &mut Session) -> SyncOutcome {
 }
 
 fn signed_in() -> Session {
-    Session {
-        account: Some(account()),
-        settings: Some(Settings::default_for(account())),
-        ..Session::default()
-    }
+    crate::testing::signed_in_for(account(), crate::testing::english())
 }
 
 fn setup() -> (Doubles, Session) {
@@ -112,7 +108,7 @@ fn previous_with_readiness(
     requests: Vec<PullRequestSnapshot>,
     readiness: MergeReadiness,
 ) {
-    let mut tracked = TrackedPullRequests::new(account());
+    let tracked = session.signed_in_mut().unwrap().tracked_mut();
     let snapshot = Snapshot::new(Timestamp::new(10_000), Viewer::new(account()), requests).unwrap();
     let readiness = snapshot
         .pull_requests()
@@ -122,8 +118,7 @@ fn previous_with_readiness(
     tracked
         .record_sync(snapshot, readiness, Default::default())
         .unwrap();
-    session.tracked = Some(tracked);
-    session.sync.last_success = Some(Timestamp::new(10_000));
+    session.signed_in_mut().unwrap().sync_mut().last_success = Some(Timestamp::new(10_000));
 }
 
 fn success_phases(d: &Doubles) -> [SyncPhase; 2] {
@@ -153,10 +148,13 @@ fn phases(d: &Doubles) -> Vec<SyncPhase> {
 
 #[tokio::test]
 async fn first_sync_summarizes_counted_requests_and_publishes_success() {
-    let (d, mut session) = setup();
-    session.shipped_locales = ShippedLocales::new(vec!["en".into(), "ja".into()]).unwrap();
+    let (d, _) = setup();
+    let mut session = crate::testing::signed_in_for(
+        account(),
+        ShippedLocales::new(vec!["en".into(), "ja".into()]).unwrap(),
+    );
     d.system_languages.set(vec!["ja-JP".into()]);
-    session.sync.failure = Some(SyncFailure::Offline);
+    session.signed_in_mut().unwrap().sync_mut().failure = Some(SyncFailure::Offline);
     let mut result = fetched(vec![review(1, "kai"), review(2, "lee")]);
     result.truncated = true;
     d.pull_request_source.fetch.push(Ok(result.clone()));
@@ -182,12 +180,12 @@ async fn first_sync_summarizes_counted_requests_and_publishes_success() {
         }
     );
     assert_eq!(d.tray.calls.get()[1].0.badge.count(), 2);
-    let tracked = session.tracked.unwrap();
+    let tracked = session.signed_in().unwrap().tracked();
     assert_eq!(tracked.snapshot(), Some(&result.snapshot));
     assert!(tracked.event_times().is_empty());
     assert_eq!(
         d.snapshot_store.calls.get(),
-        [SnapshotStoreCall::Save(Box::new(tracked))]
+        [SnapshotStoreCall::Save(Box::new(tracked.clone()))]
     );
 }
 
@@ -204,7 +202,7 @@ async fn later_sync_keeps_computing_readiness_and_notifies_once_per_new_request(
     ])));
     assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);
     assert_eq!(success_phases(&d), [SyncPhase::Syncing, SyncPhase::Idle]);
-    let tracked = session.tracked.unwrap();
+    let tracked = session.signed_in().unwrap().tracked();
     assert_eq!(
         tracked.readiness()[old.reference()],
         MergeReadiness::Ready {
@@ -310,7 +308,10 @@ async fn exactly_five_minutes_since_fetch_summarizes_and_records_new_activity() 
         calls[0].0.content(),
         &NotificationContent::AbsenceSummary(AbsenceSummary::new(1).unwrap())
     );
-    assert_eq!(session.tracked.unwrap().event_times()[pr.reference()], now);
+    assert_eq!(
+        session.signed_in().unwrap().tracked().event_times()[pr.reference()],
+        now
+    );
 }
 
 #[tokio::test]
@@ -318,7 +319,7 @@ async fn muted_activity_is_saved_but_silent_and_uncounted() {
     let (d, mut session) = setup();
     previous(&mut session, vec![]);
     let pr = review(1, "lee");
-    session.settings.as_mut().unwrap().mute(
+    session.signed_in_mut().unwrap().settings_mut().mute(
         account().host().clone(),
         pr.reference().repository().clone(),
     );
@@ -326,7 +327,13 @@ async fn muted_activity_is_saved_but_silent_and_uncounted() {
         .fetch
         .push(Ok(fetched(vec![pr.clone()])));
     assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);
-    assert!(session.tracked.unwrap().has_new_activity(pr.reference()));
+    assert!(
+        session
+            .signed_in()
+            .unwrap()
+            .tracked()
+            .has_new_activity(pr.reference())
+    );
     assert!(d.notifier.calls.get().is_empty());
     let tray = &d.tray.calls.get()[1].0;
     assert_eq!(tray.badge.count(), 0);
@@ -338,9 +345,9 @@ async fn matching_titles_group_requests_from_the_same_author() {
     let (d, mut session) = setup();
     previous(&mut session, vec![]);
     session
-        .settings
-        .as_mut()
+        .signed_in_mut()
         .unwrap()
+        .settings_mut()
         .add_pattern(PatternRule::new(
             PatternKind::FillInTemplate,
             "OPS-{id}".into(),
@@ -395,7 +402,7 @@ async fn records_each_bot_source_once_and_preserves_trust() {
     let result = fetched(vec![pr]);
     d.pull_request_source.fetch.push(Ok(result.clone()));
     assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);
-    let settings = session.settings.as_mut().unwrap();
+    let settings = session.signed_in_mut().unwrap().settings_mut();
     let names = ["author", "reviewer", "thread", "top"];
     assert_eq!(
         settings.known_bots().bots(),
@@ -407,28 +414,8 @@ async fn records_each_bot_source_once_and_preserves_trust() {
     d.credential_store.load.push(Ok(Some(credentials())));
     d.pull_request_source.fetch.push(Ok(result));
     assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);
-    assert!(session.settings.unwrap().known_bots().bots()[&trusted]);
+    assert!(session.signed_in().unwrap().settings().known_bots().bots()[&trusted]);
     assert_eq!(d.settings_store.calls.get(), [saved]);
-}
-
-#[tokio::test]
-async fn missing_settings_use_temporary_defaults_even_when_a_bot_is_new() {
-    let (d, mut session) = setup();
-    session.settings = None;
-    session.tracked = Some(TrackedPullRequests::new(account()));
-    d.pull_request_source.fetch.push(Ok(fetched(vec![request(
-        1,
-        actor("bot", ActorKind::Bot),
-        MergeState::Clean,
-    )])));
-    assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);
-    assert_eq!(phases(&d), [SyncPhase::FirstSync, SyncPhase::Idle]);
-    assert_eq!(
-        d.notifier.calls.get()[0].0.content(),
-        &NotificationContent::AbsenceSummary(AbsenceSummary::new(1).unwrap())
-    );
-    assert!(session.settings.is_none());
-    assert!(d.settings_store.calls.get().is_empty());
 }
 
 fn reject(d: &Doubles, renewal: Result<Credentials, RenewError>) {
@@ -443,7 +430,7 @@ fn reject(d: &Doubles, renewal: Result<Credentials, RenewError>) {
 async fn retries_with_renewed_token_and_the_same_snapshot() {
     let (d, mut session) = setup();
     previous(&mut session, vec![review(1, "lee")]);
-    let old = session.tracked.as_ref().unwrap().snapshot().cloned();
+    let old = session.snapshot().cloned();
     let renewed = Credentials {
         access_token: SecretToken::new("renewed".into()),
         ..credentials()
@@ -497,12 +484,10 @@ async fn a_token_renewed_in_this_sync_is_not_renewed_again() {
 }
 
 async fn assert_failure(d: &Doubles, expected: SyncFailure) {
-    let mut session = Session {
-        truncated: true,
-        ..signed_in()
-    };
+    let mut session = signed_in();
+    session.signed_in_mut().unwrap().set_truncated(true);
     previous(&mut session, vec![review(1, "lee")]);
-    session.sync.failure = Some(SyncFailure::GitHubFailing);
+    session.signed_in_mut().unwrap().sync_mut().failure = Some(SyncFailure::GitHubFailing);
     let before = session.clone();
     assert_eq!(
         sync(&d.ports(), &mut session).await,
@@ -533,34 +518,6 @@ async fn a_snapshot_for_another_viewer_fails_without_applying_changes() {
         truncated: false,
     }));
     assert_failure(&d, SyncFailure::GitHubFailing).await;
-}
-
-#[tokio::test]
-async fn tracking_for_another_viewer_is_replaced_on_first_sync() {
-    let (d, mut session) = setup();
-    previous(&mut session, vec![review(1, "kai")]);
-    session.account = Some(other_account());
-    session.settings = Some(Settings::default_for(other_account()));
-    let snapshot = Snapshot::new(
-        Timestamp::new(59_000),
-        Viewer::new(other_account()),
-        vec![review(1, "kai")],
-    )
-    .unwrap();
-    d.pull_request_source.fetch.push(Ok(Fetched {
-        snapshot: snapshot.clone(),
-        truncated: false,
-    }));
-    assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);
-    assert_eq!(success_phases(&d), [SyncPhase::FirstSync, SyncPhase::Idle]);
-    assert_eq!(d.pull_request_source.calls.get()[0].2, None);
-    let tracked = session.tracked.unwrap();
-    assert_eq!(tracked.account(), &other_account());
-    assert_eq!(tracked.snapshot(), Some(&snapshot));
-    assert_eq!(
-        d.notifier.calls.get()[0].0.content(),
-        &NotificationContent::AbsenceSummary(AbsenceSummary::new(1).unwrap())
-    );
 }
 
 #[tokio::test]
@@ -622,11 +579,16 @@ async fn failed_saves_leave_the_success_in_memory() {
         .save
         .push(Err(StoreError::Failed("full".into())));
     assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);
-    assert_eq!(session.tracked.unwrap().snapshot(), Some(&result.snapshot));
-    assert_eq!(session.sync.last_success, Some(Timestamp::new(60_000)));
+    assert_eq!(session.snapshot(), Some(&result.snapshot));
+    assert_eq!(
+        session.signed_in().unwrap().sync().last_success,
+        Some(Timestamp::new(60_000))
+    );
     assert_eq!(
         d.settings_store.calls.get(),
-        [SettingsStoreCall::Save(Box::new(session.settings.unwrap()))]
+        [SettingsStoreCall::Save(Box::new(
+            session.signed_in().unwrap().settings().clone()
+        ))]
     );
     assert_eq!(success_phases(&d), [SyncPhase::FirstSync, SyncPhase::Idle]);
 }
@@ -665,9 +627,9 @@ fn assert_no_calls(d: &Doubles) {
 #[tokio::test]
 async fn begin_without_an_account_uses_no_port() {
     let d = Doubles::default();
-    let mut session = Session::default();
+    let mut session = Session::new(crate::testing::english());
     assert_eq!(begin(&unused_ports(&d), &mut session).await, None);
-    assert_eq!(session, Session::default());
+    assert_eq!(session, Session::new(crate::testing::english()));
     assert_no_calls(&d);
 }
 
@@ -689,10 +651,13 @@ async fn finish_writes_the_recorded_failure_and_publishes_once() {
     })
     .await;
     assert_eq!(result, Some(expected));
-    assert_eq!(session.sync.failure, Some(SyncFailure::Offline));
-    assert_eq!(session.sync.phase, SyncPhase::Idle);
+    assert_eq!(
+        session.signed_in().unwrap().sync().failure,
+        Some(SyncFailure::Offline)
+    );
+    assert_eq!(session.signed_in().unwrap().sync().phase, SyncPhase::Idle);
     assert!(matches!(d.screen_events.calls.get().as_slice(),
-        [ScreenEventsCall::PanelChanged(panel)] if panel.sync == session.sync));
+        [ScreenEventsCall::PanelChanged(panel)] if panel.sync == *session.signed_in().unwrap().sync()));
 }
 
 #[tokio::test]
@@ -711,14 +676,18 @@ async fn a_successful_finish_publishes_the_settings_once() {
         Some(SyncOutcome::Succeeded)
     );
     assert!(matches!(d.screen_events.calls.get().as_slice(),
-        [ScreenEventsCall::PanelChanged(_), ScreenEventsCall::SettingsChanged(state)] if Some(&state.settings) == session.settings.as_ref()));
+        [ScreenEventsCall::PanelChanged(_), ScreenEventsCall::SettingsChanged(state)] if Some(&state.settings) == session.signed_in().map(|s|s.settings())));
 }
 
 #[tokio::test]
 async fn finish_discards_a_response_for_another_account() {
     let (d, mut session) = setup();
     let request = begin(&d.ports(), &mut session).await.unwrap();
-    session.account = Some(other_account());
+    session.complete_login(
+        Settings::default_for(other_account()),
+        AccessScope::PrivateIncluded,
+        None,
+    );
     let before = session.clone();
     let response = SyncResponse {
         granted: Some(AccessScope::PublicOnly),
@@ -746,7 +715,7 @@ async fn finish_applies_to_the_session_as_it_is_now() {
     let first = review(1, "kai");
     previous(&mut session, vec![first.clone()]);
     let request = begin(&d.ports(), &mut session).await.unwrap();
-    session.settings.as_mut().unwrap().mute(
+    session.signed_in_mut().unwrap().settings_mut().mute(
         account().host().clone(),
         first.reference().repository().clone(),
     );
@@ -758,10 +727,10 @@ async fn finish_applies_to_the_session_as_it_is_now() {
         Some(SyncOutcome::Succeeded)
     );
     assert!(d.notifier.calls.get().is_empty());
-    let tracked = session.tracked.unwrap();
+    let tracked = session.signed_in().unwrap().tracked();
     assert_eq!(tracked.snapshot(), Some(&result.snapshot));
     assert_eq!(
         d.snapshot_store.calls.get(),
-        [SnapshotStoreCall::Save(Box::new(tracked))]
+        [SnapshotStoreCall::Save(Box::new(tracked.clone()))]
     );
 }

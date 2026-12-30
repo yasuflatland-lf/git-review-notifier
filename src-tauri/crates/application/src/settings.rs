@@ -12,12 +12,13 @@ use grn_domain::{
 };
 
 pub async fn settings_state(ports: &Ports, session: &Session) -> Option<SettingsState> {
+    let signed_in = session.signed_in()?;
     Some(SettingsState {
-        account: session.account.clone()?,
-        settings: session.settings.clone()?,
+        account: signed_in.account().clone(),
+        settings: signed_in.settings().clone(),
         locale: current_locale(ports, session).await,
-        scope: session.scope,
-        shipped_locales: session.shipped_locales.clone(),
+        scope: signed_in.scope(),
+        shipped_locales: session.shipped_locales().clone(),
     })
 }
 
@@ -27,7 +28,8 @@ pub(crate) async fn change_panel_settings(
     session: &mut Session,
     change: impl FnOnce(&mut Settings),
 ) {
-    if let Some(settings) = &mut session.settings {
+    if let Some(signed_in) = session.signed_in_mut() {
+        let settings = signed_in.settings_mut();
         change(settings);
         if let Err(error) = ports.settings_store.save(settings).await {
             eprintln!("Failed to save settings: {error}");
@@ -118,17 +120,18 @@ mod tests {
         let doubles = Doubles::default();
         let ports = doubles.ports();
         doubles.system_languages.set(vec!["ja-JP".into()]);
-        let mut session = signed_in();
-        session.shipped_locales = ShippedLocales::new(vec!["en".into(), "ja".into()]).unwrap();
-        session.scope = AccessScope::PublicOnly;
+        let mut session = crate::testing::signed_in_with_locales(
+            ShippedLocales::new(vec!["en".into(), "ja".into()]).unwrap(),
+        );
+        session
+            .signed_in_mut()
+            .unwrap()
+            .set_scope(AccessScope::PublicOnly);
         let state = settings_state(&ports, &session).await.unwrap();
         assert_eq!(state.locale.tag(), "ja");
-        assert_eq!(state.scope, session.scope);
-        assert_eq!(state.shipped_locales, session.shipped_locales);
-        session.account = None;
-        assert_eq!(settings_state(&ports, &session).await, None);
-        session.account = Some(state.account);
-        session.settings = None;
+        assert_eq!(state.scope, session.signed_in().unwrap().scope());
+        assert_eq!(&state.shipped_locales, session.shipped_locales());
+        session.log_out();
         assert_eq!(settings_state(&ports, &session).await, None);
     }
 
@@ -141,12 +144,16 @@ mod tests {
         let before = session.clone();
         set_bot_trusted(&ports, &mut session, login.clone(), true).await;
         assert_eq!(session, before);
-        session.settings.as_mut().unwrap().record_bot(login.clone());
+        session
+            .signed_in_mut()
+            .unwrap()
+            .settings_mut()
+            .record_bot(login.clone());
         set_bot_trusted(&ports, &mut session, login.clone(), true).await;
-        assert!(session.settings.as_ref().unwrap().known_bots().bots()[&login]);
+        assert!(session.signed_in().unwrap().settings().known_bots().bots()[&login]);
 
         set_bot_trusted(&ports, &mut session, login.clone(), false).await;
-        let settings = session.settings.unwrap();
+        let settings = session.signed_in().unwrap().settings().clone();
         assert!(!settings.known_bots().bots()[&login]);
         assert_eq!(
             doubles.settings_store.calls.get().last(),
@@ -169,13 +176,13 @@ mod tests {
             set_launch_at_login(&ports, &mut session, false).await,
             Err(error)
         );
-        assert!(session.settings.as_ref().unwrap().launch_at_login());
+        assert!(session.signed_in().unwrap().settings().launch_at_login());
         assert!(doubles.screen_events.calls.get().is_empty());
         set_launch_at_login(&ports, &mut session, false)
             .await
             .unwrap();
         assert_eq!(doubles.login_item.calls.get(), [false, false]);
-        let settings = session.settings.unwrap();
+        let settings = session.signed_in().unwrap().settings().clone();
         assert!(!settings.launch_at_login());
         assert_eq!(
             doubles.settings_store.calls.get(),
@@ -193,7 +200,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(
-            session.settings.as_ref().unwrap().shortcut(),
+            session.signed_in().unwrap().settings().shortcut(),
             shortcut("P").as_ref()
         );
         let before = session.clone();
@@ -207,7 +214,7 @@ mod tests {
         );
         assert_eq!(session, before);
         set_shortcut(&ports, &mut session, None).await.unwrap();
-        assert!(session.settings.unwrap().shortcut().is_none());
+        assert!(session.signed_in().unwrap().settings().shortcut().is_none());
         assert_eq!(
             doubles.panel_shortcut.calls.get(),
             [shortcut("P"), shortcut("Q"), None]
@@ -239,7 +246,7 @@ mod tests {
     async fn logged_out_changes_still_call_the_system_and_publish_the_display() {
         let doubles = Doubles::default();
         let ports = doubles.ports();
-        let mut session = Session::default();
+        let mut session = crate::testing::logged_out();
         set_launch_at_login(&ports, &mut session, false)
             .await
             .unwrap();

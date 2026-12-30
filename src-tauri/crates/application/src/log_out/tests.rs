@@ -11,31 +11,26 @@ use crate::{
 use grn_domain::{
     attention::BadgeCount,
     language::{Locale, ShippedLocales},
-    settings::Settings,
-    tracking::TrackedPullRequests,
+    settings::{AccessScope, Settings},
 };
 
 fn signed_in() -> Session {
-    Session {
-        shipped_locales: ShippedLocales::new(vec!["en".into(), "fr".into()]).unwrap(),
-        account: Some(account()),
-        settings: Some(Settings::default_for(account())),
-        tracked: Some(TrackedPullRequests::new(account())),
-        login: LoginState::Done,
-        truncated: true,
-        ..Session::default()
-    }
+    let mut session = Session::new(ShippedLocales::new(vec!["en".into(), "fr".into()]).unwrap());
+    session.complete_login(
+        Settings::default_for(account()),
+        AccessScope::PrivateIncluded,
+        None,
+    );
+    session.signed_in_mut().unwrap().set_truncated(true);
+    session
 }
 
 #[tokio::test]
 async fn logout_clears_account_data_and_updates_both_surfaces() {
     let d = Doubles::default();
     let mut session = signed_in();
-    let reset = Session {
-        shipped_locales: session.shipped_locales.clone(),
-        ..Session::default()
-    };
-    let locale = Locale::new("fr", &session.shipped_locales).unwrap();
+    let reset = Session::new(session.shipped_locales().clone());
+    let locale = Locale::new("fr", session.shipped_locales()).unwrap();
     d.system_languages.set(vec!["fr-CA".into()]);
     log_out(&d.ports(), &mut session).await.unwrap();
     assert_eq!(session, reset);
@@ -100,11 +95,7 @@ async fn logout_never_leaves_tokens_behind() {
     for failures in [3, 1] {
         let d = Doubles::default();
         let ports = d.ports();
-        let mut session = Session {
-            account: Some(account()),
-            login: LoginState::Done,
-            ..Session::default()
-        };
+        let mut session = signed_in();
         ports
             .credential_store
             .save(&account(), &credentials())
@@ -118,9 +109,12 @@ async fn logout_never_leaves_tokens_behind() {
         _ = log_out(&ports, &mut session).await;
         let stored = ports.credential_store.load(&account()).await.unwrap();
         if failures == 3 {
-            assert!(session.account == Some(account()) || stored.is_none());
+            assert!(
+                session.signed_in().map(|s| s.account().clone()) == Some(account())
+                    || stored.is_none()
+            );
         } else {
-            assert_eq!(session.account, None);
+            assert_eq!(session.signed_in().map(|s| s.account().clone()), None);
             assert_eq!(stored, None);
         }
     }

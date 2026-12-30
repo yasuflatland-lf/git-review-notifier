@@ -5,7 +5,7 @@ use grn_application::{
     },
     errors::SourceError,
     fetched::Fetched,
-    session::Session,
+    session::{Session, SignedIn},
     testing::Doubles,
 };
 use grn_domain::{
@@ -16,7 +16,7 @@ use grn_domain::{
         CheckRollup, ConflictState, MergeInputs, MergeState, PullRequestSnapshot,
         ReviewRequestTarget, Snapshot,
     },
-    settings::AccessScope,
+    settings::{AccessScope, Settings},
     time::Timestamp,
 };
 use std::{sync::Arc, time::Duration};
@@ -37,13 +37,17 @@ pub(crate) fn fetched(ms: i64, requests: Vec<PullRequestSnapshot>) -> Fetched {
     }
 }
 
+pub(crate) fn restored(locales: ShippedLocales, settings: Settings) -> Session {
+    Session::restored(
+        locales,
+        SignedIn::new(settings, None, AccessScope::PrivateIncluded, None),
+    )
+}
+
 pub(crate) fn setup() -> (Doubles, Arc<AppState>, mpsc::UnboundedReceiver<u64>) {
     let doubles = Doubles::default();
-    let session = Session {
-        shipped_locales: ShippedLocales::new(vec!["en".into(), "ja".into()]).unwrap(),
-        ..Session::default()
-    };
-    let locale = Locale::new("en", &session.shipped_locales).unwrap();
+    let session = Session::new(ShippedLocales::new(vec!["en".into(), "ja".into()]).unwrap());
+    let locale = Locale::new("en", session.shipped_locales()).unwrap();
     let (state, runs) = AppState::new(doubles.ports(), session, &locale);
     doubles.authentication.check_token.push(Ok(TokenOwner {
         login: account().login().clone(),
