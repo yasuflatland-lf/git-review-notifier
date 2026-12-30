@@ -102,7 +102,7 @@ fn badge_character(pixels: &[[u8; 4]], width: usize, left: usize) -> char {
         // The center separates 8 from 0 but is antialiased on some other digits.
         0b101_111_011 if probe(5, 8) == 1 => '8',
         0b101_111_011 => '0',
-        0b110_000_111 => '1',
+        0b110_000_111 if probe(2, 4) == 1 => '1',
         0b101_000_111 => '2',
         0b101_001_011 => '3',
         0b111_011_101 => '4',

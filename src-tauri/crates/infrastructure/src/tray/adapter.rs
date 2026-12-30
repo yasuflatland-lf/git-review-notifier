@@ -94,18 +94,23 @@ mod tests {
     }
 
     #[test]
-    fn macos_badge_clears_the_previous_title() {
+    fn macos_badge_and_linux_zero_count_clear_the_previous_title() {
         let messages = Messages::load();
         let locale = Locale::new("en", &messages.shipped()).unwrap();
-        let mut icon = FakeIcon::default();
-        for new_activity in [false, true] {
-            let state = TrayState {
-                badge: BadgeCount::new(5),
-                new_activity,
-                cannot_fetch: false,
-            };
-            show(&mut icon, &state, Os::MacOs, &messages, &locale);
+        for (os, states) in [
+            (Os::MacOs, [(5, false), (5, true)]),
+            (Os::Linux, [(5, false), (0, false)]),
+        ] {
+            let mut icon = FakeIcon::default();
+            for (count, new_activity) in states {
+                let state = TrayState {
+                    badge: BadgeCount::new(count),
+                    new_activity,
+                    cannot_fetch: false,
+                };
+                show(&mut icon, &state, os, &messages, &locale);
+            }
+            assert_eq!(icon.titles, [Some("5".into()), None], "{os:?}");
         }
-        assert_eq!(icon.titles, [Some("5".into()), None]);
     }
 }
