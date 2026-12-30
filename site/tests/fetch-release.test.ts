@@ -158,6 +158,8 @@ test("CLI uses the repository, API, token and event only when applicable", async
           GITHUB_EVENT_NAME: name,
           GITHUB_EVENT_PATH: payload,
           GITHUB_OUTPUT: output,
+          TMPDIR: tmpdir(),
+          TEMP: tmpdir(),
           SITE_RELEASE_FILE: file,
         },
       },

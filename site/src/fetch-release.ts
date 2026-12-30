@@ -1,5 +1,6 @@
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { setTimeout } from "node:timers/promises";
+import { releaseFilePath } from "./release-file.ts";
 import { resolveInstallers } from "./releases.ts";
 
 type Release = {
@@ -45,7 +46,7 @@ export async function fetchRelease({ expected, request, sleep, file, output }: O
     const latest: Release | undefined = response.ok ? await response.json() : undefined;
     if (latest && (!expected || latest.id === expected.id)) {
       resolveInstallers(latest);
-      writeFileSync(file, JSON.stringify(latest));
+      writeFileSync(releaseFilePath(file), JSON.stringify(latest));
       appendFileSync(output, "publish=true\n");
       return;
     }
