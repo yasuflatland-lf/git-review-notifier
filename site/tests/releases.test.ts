@@ -1,0 +1,141 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { loadInstallers } from "../src/load-installers.ts";
+import { resolveInstallers } from "../src/releases.ts";
+import release from "./fixtures/release.json" with { type: "json" };
+
+const expected = {
+  silicon: new URL(
+    "https://github.com/yasuflatland-lf/git-review-notifier/releases/download/v1.2.3/git-review-notifier_1.2.3_aarch64.dmg",
+  ),
+  intel: new URL(
+    "https://github.com/yasuflatland-lf/git-review-notifier/releases/download/v1.2.3/git-review-notifier_1.2.3_x64.dmg",
+  ),
+  windows: new URL(
+    "https://github.com/yasuflatland-lf/git-review-notifier/releases/download/v1.2.3/git-review-notifier_1.2.3_x64-setup.exe",
+  ),
+  linux: new URL(
+    "https://github.com/yasuflatland-lf/git-review-notifier/releases/download/v1.2.3/git-review-notifier_1.2.3_amd64.AppImage",
+  ),
+};
+
+test("loads the four installers alongside MSI, DEB, RPM and macOS tarballs", () => {
+  const file = fileURLToPath(new URL("./fixtures/release.json", import.meta.url));
+  assert.deepEqual(loadInstallers(file), expected);
+});
+
+test("resolves another version with the assets in reverse order", () => {
+  const assets = release.assets.toReversed().map((asset) => ({
+    ...asset,
+    name: asset.name.replace("1.2.3", "10.0.24"),
+    browser_download_url: asset.browser_download_url.replaceAll("1.2.3", "10.0.24"),
+  }));
+  assert.deepEqual(resolveInstallers({ ...release, tag_name: "v10.0.24", assets }), {
+    silicon: new URL(
+      "https://github.com/yasuflatland-lf/git-review-notifier/releases/download/v10.0.24/git-review-notifier_10.0.24_aarch64.dmg",
+    ),
+    intel: new URL(
+      "https://github.com/yasuflatland-lf/git-review-notifier/releases/download/v10.0.24/git-review-notifier_10.0.24_x64.dmg",
+    ),
+    windows: new URL(
+      "https://github.com/yasuflatland-lf/git-review-notifier/releases/download/v10.0.24/git-review-notifier_10.0.24_x64-setup.exe",
+    ),
+    linux: new URL(
+      "https://github.com/yasuflatland-lf/git-review-notifier/releases/download/v10.0.24/git-review-notifier_10.0.24_amd64.AppImage",
+    ),
+  });
+});
+
+test("reports the file containing malformed JSON", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "installers-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, "broken.json");
+  writeFileSync(file, "{");
+  assert.throws(
+    () => loadInstallers(file),
+    (error: Error) => error.message.includes(file),
+  );
+});
+
+test("requires a plain release object", () => {
+  for (const value of [null, 1, "release", [], new Date()]) {
+    assert.throws(() => resolveInstallers(value), /object/);
+  }
+});
+
+test("requires a stable release tag", () => {
+  for (const tag_name of [
+    "",
+    "1.2.3",
+    "v1.2",
+    "v01.2.3",
+    "v1.02.3",
+    "v1.2.03",
+    "v1.2.3-rc.1",
+    "v1.2.3+build",
+  ]) {
+    assert.throws(
+      () => resolveInstallers({ ...release, tag_name }),
+      (error: Error) => error.message.includes("tag") && error.message.includes(tag_name),
+    );
+  }
+  assert.throws(() => resolveInstallers({ ...release, tag_name: undefined }), /tag/);
+});
+
+for (const flag of ["draft", "prerelease"]) {
+  test(`requires ${flag} to be false`, () => {
+    for (const value of [true, undefined, "false"]) {
+      assert.throws(
+        () => resolveInstallers({ ...release, [flag]: value }),
+        new RegExp(`v1\\.2\\.3.*${flag}`),
+      );
+    }
+  });
+}
+
+test("requires an array of named assets", () => {
+  for (const assets of [undefined, {}, [null], [{}], [{ name: 1 }]]) {
+    assert.throws(() => resolveInstallers({ ...release, assets }), /v1\.2\.3.*asset/);
+  }
+});
+
+for (const [key, url] of Object.entries(expected)) {
+  const asset = release.assets.find((a) => a.browser_download_url === url.href);
+  assert.ok(asset);
+  const others = release.assets.filter((a) => a !== asset);
+  const problem = new RegExp(`v1\\.2\\.3.*${key}`);
+
+  test(`rejects missing and duplicate ${key} assets regardless of state`, () => {
+    for (const assets of [
+      others,
+      [...release.assets, asset],
+      [...release.assets, { ...asset, state: "new" }],
+    ]) {
+      assert.throws(() => resolveInstallers({ ...release, assets }), problem);
+    }
+  });
+
+  const invalid = {
+    empty: { size: 0 },
+    negative: { size: -1 },
+    fractional: { size: 1.5 },
+    unuploaded: { state: "new" },
+    version: { browser_download_url: url.href.replace("v1.2.3", "v1.2.4") },
+    host: { browser_download_url: url.href.replace("github.com", "example.com") },
+    repository: { browser_download_url: url.href.replace("/git-review-notifier/", "/other/") },
+    scheme: { browser_download_url: url.href.replace("https:", "http:") },
+    filename: { browser_download_url: `${url.href}.bak` },
+    query: { browser_download_url: `${url.href}?download=1` },
+    fragment: { browser_download_url: `${url.href}#file` },
+  };
+  for (const [reason, change] of Object.entries(invalid)) {
+    test(`rejects invalid ${key} asset (${reason})`, () => {
+      const assets = [...others, { ...asset, ...change }];
+      assert.throws(() => resolveInstallers({ ...release, assets }), problem);
+    });
+  }
+}
