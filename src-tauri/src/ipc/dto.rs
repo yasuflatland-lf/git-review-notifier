@@ -16,16 +16,6 @@ pub enum AccessScopeDto {
     PublicOnly,
 }
 
-#[derive(Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
-pub enum ActionDto {
-    ReviewRequested,
-    Replied,
-    ChangesRequested,
-    Approved,
-}
-
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
@@ -225,13 +215,34 @@ pub struct Utf16RangeDto {
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct ActorLineDto {
-    pub actors: Vec<ActorDto>,
-    pub action: ActionDto,
-    pub review_request_target: Option<ReviewRequestTargetDto>,
-    pub unanswered_comments: u32,
-    pub excerpt: Option<String>,
+    pub activity: ActorActivityDto,
     pub time: i64,
     pub url: String,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    tag = "kind"
+)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub enum ActorActivityDto {
+    ReviewRequested {
+        by: ActorDto,
+        from: ReviewRequestTargetDto,
+    },
+    Replied {
+        by: ActorDto,
+        unanswered_comments: u32,
+        excerpt: Option<String>,
+    },
+    ChangesRequested {
+        by: ActorDto,
+    },
+    Approved {
+        by: Vec<ActorDto>,
+    },
 }
 
 #[derive(Clone, Serialize)]

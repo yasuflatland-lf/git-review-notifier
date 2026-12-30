@@ -9,7 +9,9 @@ export function rowId({ pullRequest: { host, repository, number } }: RowDto) {
   return `pr:${host}/${repositoryName(repository)}/${number}`;
 }
 export function actorId(id: string, line: ActorLineDto) {
-  return line.action === "approved" ? `${id}:approval` : `${id}:actor:${line.actors[0].login}`;
+  return line.activity.kind === "approved"
+    ? `${id}:approval`
+    : `${id}:actor:${line.activity.by.login}`;
 }
 export function statusId(id: string) {
   return `${id}:status`;

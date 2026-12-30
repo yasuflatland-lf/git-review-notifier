@@ -6,6 +6,7 @@ import { listFixtures, now } from "./listFixtures";
 test("names the button in reading order and describes it with the excerpt", () => {
   const { fix } = listFixtures();
   const line = fix.actorLines[1];
+  if (line.activity.kind !== "replied") throw new Error("Expected a reply");
   render(
     <>
       <span id="title">{fix.title.text}</span>
@@ -14,14 +15,15 @@ test("names the button in reading order and describes it with the excerpt", () =
   );
   const button = screen.getByRole("button", {
     name: "ken Replied 2 Fix token refresh race 18m ago",
-    description: line.excerpt ?? "",
+    description: line.activity.excerpt ?? "",
   });
   expect(button.hasAttribute("data-selected")).toBe(true);
 });
 test("keeps each approver's highlight and avatar on the shared line", () => {
   const { ready } = listFixtures();
   const line = ready.actorLines[0];
-  for (const actor of line.actors) actor.name.ranges = [{ start: 0, end: 2 }];
+  if (line.activity.kind !== "approved") throw new Error("Expected an approval");
+  for (const actor of line.activity.by) actor.name.ranges = [{ start: 0, end: 2 }];
   const { container } = render(
     <ActorActionLine line={line} titleId="title" selected={false} now={now} onOpen={vi.fn()} />,
   );

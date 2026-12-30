@@ -2,7 +2,7 @@ mod strategies;
 
 use grn_domain::{
     activity::AbsenceSummary,
-    attention::{Action, Attention, AttentionCategory, Counted, Muted, MutedRepositories},
+    attention::{Attention, AttentionCategory, Counted, Muted, MutedRepositories},
     display::{ActorLine, Collapsed, Emphasis, Group, NewActivity, Row},
     error::ValueError,
     grouping::*,
@@ -47,10 +47,6 @@ fn reference(number: u32) -> PullRequestRef {
 
 fn target() -> OpenTarget {
     OpenTarget::new("https://github.com", &host()).unwrap()
-}
-
-fn actor_line(actors: Vec<(Actor, MarkedText)>, action: Action) -> Result<ActorLine, ValueError> {
-    ActorLine::new(actors, action, None, 0, None, Timestamp::new(0), target())
 }
 
 fn shipped_locales(tags: &[&str]) -> ShippedLocales {
@@ -161,7 +157,21 @@ fn constructors_reject_invalid_values() {
             CollapseState::new(vec![collapse_key(), collapse_key()]).err(),
             DuplicateCollapseKey,
         ),
-        (actor_line(vec![], Action::Approved).err(), EmptyActorLine),
+        (
+            ActorLine::approved(vec![], Timestamp::new(0), target()).err(),
+            EmptyActorLine,
+        ),
+        (
+            ActorLine::replied(
+                Actor::new(login(), ActorKind::Human, String::new()),
+                0,
+                None,
+                Timestamp::new(0),
+                target(),
+            )
+            .err(),
+            NoUnansweredComments,
+        ),
     ] {
         assert_eq!(actual.as_ref(), Some(&expected), "{expected:?}");
     }
@@ -614,22 +624,6 @@ fn sync_preserves_history_only_for_current_requests() {
         .record_sync(snapshot(&[1]), BTreeMap::new(), BTreeMap::new())
         .unwrap();
     assert_eq!(tracked, restored);
-}
-
-#[test]
-fn only_approvers_can_share_a_line() {
-    let actors = ["sora", "ken"].map(|name| {
-        (
-            Actor::new(Login::new(name).unwrap(), ActorKind::Human, String::new()),
-            MarkedText::new(name.into(), vec![]).unwrap(),
-        )
-    });
-    let line = |action| actor_line(actors.to_vec(), action);
-    assert_eq!(
-        line(Action::ChangesRequested),
-        Err(ValueError::MultipleActorsWithoutApproval)
-    );
-    assert_eq!(line(Action::Approved).unwrap().actors(), &actors);
 }
 
 proptest! {
