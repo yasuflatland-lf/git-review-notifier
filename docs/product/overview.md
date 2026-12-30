@@ -3,11 +3,14 @@ type: Product Brief
 title: Overview
 description: What the app is, who it is for, and why it exists, with its goals, non-goals, and failure modes to avoid.
 tags: [product, goals]
-generated: { by: "claude-code/claude-fable-5-2", at: "2026-12-29T07:39:33Z" }
+generated: { by: "claude-code/claude-sonnet-5-6", at: "2026-12-30T00:57:36Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
+  - id: license-decision
+    resource: Session with the user (2026-12-30)
+    title: User decision on the license
 ---
 
 git-review-notifier is a desktop app that sits in the tray on macOS, Windows, and Linux and tells a GitHub user which pull requests need their action next. The name is the repository name; the product name is undecided. The app covers two kinds of activity: review requests sent to the user, and replies, change requests, and approvals on the user's own pull requests.
@@ -53,4 +56,9 @@ The app has failed if any of these happen, even when every feature works.
 
 The app fetches pull request state on a timer and compares it with the previous fetch. [Sync strategy](../architecture/sync-strategy.md) records the alternatives and the reasons.
 
+# License
+
+The repository is under the MIT License, and `LICENSE` at its root holds the text.[^license-decision]
+
 [^design-session]: User decisions from the design session
+[^license-decision]: User decision on the license

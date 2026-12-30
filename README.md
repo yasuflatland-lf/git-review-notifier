@@ -51,7 +51,7 @@ The specification has the details: [panel](docs/ui/panel.md), [notifications](do
 
 The first version is [released](https://github.com/yasuflatland-lf/git-review-notifier/releases). CI runs the tests on Linux and builds the app for all three systems. Nobody has yet run the [manual checks](docs/engineering/manual-checks.md) on a real desktop, so the tray icon, window placement, and notifications are unconfirmed on all three systems ([#21](https://github.com/yasuflatland-lf/git-review-notifier/issues/21), [#37](https://github.com/yasuflatland-lf/git-review-notifier/issues/37)).
 
-The app supports one account on github.com. The builds are not signed. The repository has no license yet. [Open questions](docs/product/open-questions.md) lists what is still undecided.
+The app supports one account on github.com. The builds are not signed. The code is under the [MIT License](LICENSE). [Open questions](docs/product/open-questions.md) lists what is still undecided.
 
 ## Architecture
 
