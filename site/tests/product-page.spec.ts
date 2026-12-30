@@ -50,6 +50,43 @@ for (const lang of ["ja", "en"] as const) {
   const copy = catalogs[lang];
   const path = routes[lang];
 
+  test(`${lang} hero alignment`, async ({ page }) => {
+    await page.goto(path);
+    for (const width of [320, 393, 600, 767, 768, 1360]) {
+      await page.setViewportSize({ width, height: 900 });
+      const { left, right, rows } = await page.locator(".intro").evaluate((intro) => {
+        const box = intro.getBoundingClientRect();
+        const style = getComputedStyle(intro);
+        const rows: { left: number; right: number; bottom: number }[] = [];
+        const range = document.createRange();
+        for (const element of intro.querySelectorAll("h1 span, p span, a")) {
+          range.selectNodeContents(element);
+          const rects = (element.matches("a") ? element : range).getClientRects();
+          for (const { left, right, top, bottom, width } of rects) {
+            if (!width) continue;
+            const row = rows.at(-1);
+            if (row && top < row.bottom) {
+              row.left = Math.min(row.left, left);
+              row.right = Math.max(row.right, right);
+            } else {
+              rows.push({ left, right, bottom });
+            }
+          }
+        }
+        return {
+          left: box.left + Number.parseFloat(style.paddingLeft),
+          right: box.right - Number.parseFloat(style.paddingRight),
+          rows,
+        };
+      });
+      expect(rows.length).toBeGreaterThanOrEqual(3);
+      for (const row of rows) {
+        const offset = width < 768 ? (row.left + row.right - left - right) / 2 : row.left - left;
+        expect(Math.abs(offset), `${width}px`).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
   for (const width of [320, 375, 768, 1360]) {
     test(`${lang} at ${width}px`, async ({ page, baseURL }) => {
       await page.setViewportSize({ width, height: 900 });
