@@ -1,3 +1,5 @@
+mod strategies;
+
 use grn_domain::{
     activity::{
         AbsenceSummary, ActivityEvent, Derivation, Evaluated,
@@ -21,6 +23,7 @@ use grn_domain::{
     time::Timestamp,
     tracking::TrackedPullRequests,
 };
+use proptest::prelude::*;
 use std::collections::BTreeMap;
 
 const NOW: i64 = 400_000;
@@ -442,5 +445,45 @@ fn absence_and_event_times() {
                 request(&app),
             ]
         );
+    }
+}
+
+proptest! {
+    #![proptest_config(strategies::config())]
+
+    #[test]
+    fn a_snapshot_compared_with_itself_has_no_events(
+        snapshot in strategies::snapshot(), readiness in proptest::collection::vec(strategies::readiness(), 4),
+        bots in strategies::known_bots(), muted in strategies::muted(), elapsed in 1i64..300_000,
+    ) {
+        let items = strategies::evaluated(&snapshot, &bots, &muted, &readiness);
+        let fetched_at = snapshot.fetched_at();
+        let now = Timestamp::new(fetched_at.millis() + elapsed);
+        let result = derive(Some(Previous { items: &items, fetched_at }), &items,
+            snapshot.viewer(), &bots, &muted, now);
+        prop_assert!(result.events.is_empty());
+        prop_assert_eq!(result.summary, None);
+        prop_assert!(result.event_times.is_empty());
+    }
+
+    #[test]
+    fn an_absence_keeps_the_times_and_counts_the_events(
+        previous in strategies::snapshot(), current in strategies::snapshot(),
+        old_readiness in proptest::collection::vec(strategies::readiness(), 4),
+        new_readiness in proptest::collection::vec(strategies::readiness(), 4),
+        bots in strategies::known_bots(), muted in strategies::muted(), now in strategies::timestamp(),
+    ) {
+        let old = strategies::evaluated(&previous, &bots, &muted, &old_readiness);
+        let new = strategies::evaluated(&current, &bots, &muted, &new_readiness);
+        let after = |minutes: i64| {
+            let fetched_at = Timestamp::new(now.millis() - minutes * 60_000);
+            derive(Some(Previous { items: &old, fetched_at }), &new, current.viewer(), &bots, &muted, now)
+        };
+        let recent = after(1);
+        let absent = after(10);
+        let count = recent.events.iter().filter(|e| !muted.contains(e.reference())).count();
+        prop_assert!(absent.events.is_empty());
+        prop_assert_eq!(absent.event_times, recent.event_times);
+        prop_assert_eq!(absent.summary.map(|s| s.event_count()), (count > 0).then_some(count as u32));
     }
 }
