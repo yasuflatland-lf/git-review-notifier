@@ -1,3 +1,5 @@
+mod strategies;
+
 use grn_domain::{
     attention::{
         Attention,
@@ -16,6 +18,7 @@ use grn_domain::{
     settings::{KnownBots, MutedRepositories},
     time::Timestamp,
 };
+use proptest::prelude::*;
 
 fn host() -> Host {
     Host::new("github.com").unwrap()
@@ -356,6 +359,22 @@ fn only_the_latest_opinion_per_reviewer_applies_regardless_of_input_order() {
 }
 
 #[test]
+fn same_time_opinions_do_not_depend_on_input_order() {
+    let approval = opinion("a", 5, Approve);
+    let change = opinion("a", 5, ChangesRequested);
+    let bots = KnownBots::default();
+    let check = |opinions| {
+        let pr = mine().with_reviews(vec![], opinions);
+        let entries = unanswered_activity(&pr, &viewer(), &bots);
+        assert!(standing_approvals(&pr, &bots).is_empty());
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].change_request, Some(&change));
+    };
+    check(vec![change.clone(), approval.clone()]);
+    check(vec![approval, change.clone()]);
+}
+
+#[test]
 fn badge_counts_each_counted_request_once() {
     assert_eq!(count([]).count(), 0);
     let rows = [
@@ -368,4 +387,108 @@ fn badge_counts_each_counted_request_once() {
         Attention::new(TeamRequest, false, false).unwrap(),
     ];
     assert_eq!(count(&rows).count(), 4);
+}
+
+fn generated_request() -> impl Strategy<Value = PullRequestSnapshot> {
+    strategies::pull_request_ref().prop_flat_map(strategies::pull_request)
+}
+
+fn often_mine() -> impl Strategy<Value = PullRequestSnapshot> {
+    prop_oneof![
+        generated_request(),
+        generated_request().prop_filter("viewer is the author", |pr| {
+            pr.author().login() == strategies::viewer().account().login()
+        }),
+    ]
+}
+
+fn shuffled_request() -> impl Strategy<Value = (PullRequestSnapshot, PullRequestSnapshot)> {
+    let tied = often_mine()
+        .prop_filter("conflicting opinions from one reviewer", |pr| {
+            pr.opinions().windows(2).any(|pair| {
+                pair[0].reviewer() == pair[1].reviewer() && pair[0].verdict() != pair[1].verdict()
+            })
+        })
+        .prop_map(|pr| {
+            let opinions = pr
+                .opinions()
+                .iter()
+                .map(|o| {
+                    ReviewOpinion::new(
+                        o.id().clone(),
+                        o.reviewer().clone(),
+                        o.verdict(),
+                        pr.updated_at(),
+                        o.target().clone(),
+                    )
+                })
+                .collect();
+            let requests = pr.review_requests().to_vec();
+            pr.with_reviews(requests, opinions)
+        });
+    prop_oneof![often_mine(), tied].prop_flat_map(|pr| {
+        (
+            Just(pr.opinions().to_vec()).prop_shuffle(),
+            Just(pr.unresolved_thread_comments().to_vec()).prop_shuffle(),
+            Just(pr.top_level_comments().to_vec()).prop_shuffle(),
+        )
+            .prop_map(move |(opinions, threads, top)| {
+                let shuffled = pr
+                    .clone()
+                    .with_reviews(pr.review_requests().to_vec(), opinions)
+                    .with_comments(threads, top);
+                (pr.clone(), shuffled)
+            })
+    })
+}
+
+proptest! {
+    #![proptest_config(strategies::config())]
+
+    #[test]
+    fn muting_changes_only_the_count(
+        pr in generated_request(), bots in strategies::known_bots(), readiness in strategies::readiness(),
+    ) {
+        let viewer = strategies::viewer();
+        let reference = pr.reference();
+        let muted = MutedRepositories::new(vec![(reference.host().clone(), reference.repository().clone())]).unwrap();
+        let normal = classify(&pr, &viewer, &bots, &MutedRepositories::default(), &readiness);
+        let quiet = classify(&pr, &viewer, &bots, &muted, &readiness);
+        prop_assert_eq!(quiet.as_ref().map(Attention::category), normal.as_ref().map(Attention::category));
+        prop_assert!(!quiet.as_ref().is_some_and(Attention::counted));
+    }
+
+    #[test]
+    fn team_requests_are_never_counted(
+        pr in generated_request(), bots in strategies::known_bots(),
+        muted in strategies::muted(), readiness in strategies::readiness(),
+    ) {
+        if let Some(result) = classify(&pr, &strategies::viewer(), &bots, &muted, &readiness)
+            && result.category() == TeamRequest
+        {
+            prop_assert!(!result.counted());
+        }
+    }
+
+    #[test]
+    fn a_later_push_never_adds_a_reply(
+        pr in often_mine(), bots in strategies::known_bots(), muted in strategies::muted(),
+        readiness in strategies::readiness(), delta in 1i64..=1_000_001,
+    ) {
+        let responds = |pr: &PullRequestSnapshot| classify(pr, &strategies::viewer(), &bots, &muted, &readiness)
+            .is_some_and(|a| a.category() == Respond);
+        prop_assume!(!responds(&pr));
+        let later = Timestamp::new(pr.latest_viewer_push().map_or(-1, |time| time.millis()) + delta);
+        prop_assert!(!responds(&pr.with_latest_viewer_push(Some(later))));
+    }
+
+    #[test]
+    fn classify_ignores_the_order_of_opinions_and_comments(
+        (pr, shuffled) in shuffled_request(), bots in strategies::known_bots(),
+        muted in strategies::muted(), readiness in strategies::readiness(),
+    ) {
+        let viewer = strategies::viewer();
+        let result = |pr| classify(pr, &viewer, &bots, &muted, &readiness);
+        prop_assert_eq!(result(&pr), result(&shuffled));
+    }
 }

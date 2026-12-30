@@ -81,7 +81,9 @@ pub(super) fn registration_error(error: Error) -> ShortcutError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::{collection::vec, prelude::*, sample::select};
     use std::cell::RefCell;
+    use std::collections::{HashSet, VecDeque};
 
     #[test]
     fn x11_requires_a_nonempty_display() {
@@ -100,124 +102,80 @@ mod tests {
         assert!(supported_key(Code::NumpadEqual, "macos"));
     }
 
-    #[derive(Debug, PartialEq)]
-    enum Call {
-        Register(HotKey),
-        Unregister(HotKey),
-    }
-    use Call::{Register, Unregister};
-
-    fn check_change(
-        old: Option<HotKey>,
-        new: Option<HotKey>,
-        steps: impl IntoIterator<Item = (Call, Result<(), &'static str>)>,
-        expected: (Option<HotKey>, Result<(), &str>),
-    ) {
-        let steps = RefCell::new(steps.into_iter());
-        let call = |actual| {
-            let (expected, result) = steps.borrow_mut().next().expect("unexpected call");
-            assert_eq!(actual, expected);
-            result.map_err(|message| Error::GlobalHotkey(message.into()))
-        };
-        let (current, result) = change(
-            old,
-            new,
-            |key| call(Unregister(key)),
-            |key| call(Register(key)),
-        );
-        assert!(steps.into_inner().next().is_none());
-        assert_eq!(current, expected.0);
-        assert_eq!(
-            result.map_err(|error| error.to_string()),
-            expected.1.map_err(String::from)
-        );
+    /// What the fake operating system has registered, plus the scripted failures.
+    struct Registry {
+        registered: HashSet<HotKey>,
+        failures: VecDeque<bool>,
+        calls: usize,
+        first_failure: Option<String>,
     }
 
-    #[test]
-    fn registers_the_first_shortcut() {
-        let new = HotKey::new(None, Code::F2);
-        check_change(
+    fn next_call(registry: &mut Registry) -> Result<(), Error> {
+        registry.calls += 1;
+        if registry.failures.pop_front().unwrap_or(false) {
+            let message = format!("failure {}", registry.calls);
+            registry
+                .first_failure
+                .get_or_insert_with(|| message.clone());
+            return Err(Error::GlobalHotkey(message));
+        }
+        Ok(())
+    }
+
+    impl Registry {
+        fn register(&mut self, key: HotKey) -> Result<(), Error> {
+            next_call(self)?;
+            self.registered.insert(key);
+            Ok(())
+        }
+
+        fn unregister(&mut self, key: HotKey) -> Result<(), Error> {
+            next_call(self)?;
+            self.registered.remove(&key);
+            Ok(())
+        }
+    }
+
+    fn shortcut() -> impl Strategy<Value = Option<HotKey>> {
+        select(vec![
             None,
-            Some(new),
-            [(Register(new), Ok(()))],
-            (Some(new), Ok(())),
-        );
+            Some(HotKey::new(None, Code::F1)),
+            Some(HotKey::new(None, Code::F2)),
+            Some(HotKey::new(None, Code::F3)),
+        ])
     }
 
-    #[test]
-    fn replaces_the_previous_shortcut() {
-        let old = HotKey::new(None, Code::F1);
-        let new = HotKey::new(None, Code::F2);
-        check_change(
-            Some(old),
-            Some(new),
-            [(Unregister(old), Ok(())), (Register(new), Ok(()))],
-            (Some(new), Ok(())),
-        );
-    }
+    proptest! {
+        #![proptest_config(crate::proptest_config::config(256))]
 
-    #[test]
-    fn clears_the_shortcut() {
-        let old = HotKey::new(None, Code::F1);
-        check_change(Some(old), None, [(Unregister(old), Ok(()))], (None, Ok(())));
-        check_change(None, None, [], (None, Ok(())));
-    }
+        #[test]
+        fn current_shortcut_matches_the_registry(
+            old in shortcut(),
+            new in shortcut(),
+            failures in vec(any::<bool>(), 0..=5),
+        ) {
+            let registry = RefCell::new(Registry {
+                registered: old.into_iter().collect(),
+                failures: failures.into(),
+                calls: 0,
+                first_failure: None,
+            });
+            let (current, result) = change(
+                old,
+                new,
+                |key| registry.borrow_mut().unregister(key),
+                |key| registry.borrow_mut().register(key),
+            );
 
-    #[test]
-    fn failed_unregister_keeps_the_previous_shortcut() {
-        let old = HotKey::new(None, Code::F1);
-        let new = HotKey::new(None, Code::F2);
-        check_change(
-            Some(old),
-            Some(new),
-            [(Unregister(old), Err("busy"))],
-            (Some(old), Err("busy")),
-        );
-    }
-
-    #[test]
-    fn cleans_up_a_refused_shortcut_before_restoring_the_previous_one() {
-        let old = HotKey::new(None, Code::F1);
-        let new = HotKey::new(None, Code::F2);
-        check_change(
-            Some(old),
-            Some(new),
-            [
-                (Unregister(old), Ok(())),
-                (Register(new), Err("refused")),
-                (Unregister(new), Err("missing")),
-                (Register(old), Ok(())),
-            ],
-            (Some(old), Err("refused")),
-        );
-    }
-
-    #[test]
-    fn failed_restore_leaves_no_shortcut_and_returns_the_original_error() {
-        let old = HotKey::new(None, Code::F1);
-        let new = HotKey::new(None, Code::F2);
-        check_change(
-            Some(old),
-            Some(new),
-            [
-                (Unregister(old), Ok(())),
-                (Register(new), Err("refused")),
-                (Unregister(new), Ok(())),
-                (Register(old), Err("restore failed")),
-            ],
-            (None, Err("refused")),
-        );
-    }
-
-    #[test]
-    fn cleans_up_a_refused_first_shortcut() {
-        let new = HotKey::new(None, Code::F2);
-        check_change(
-            None,
-            Some(new),
-            [(Register(new), Err("refused")), (Unregister(new), Ok(()))],
-            (None, Err("refused")),
-        );
+            let registry = registry.into_inner();
+            prop_assert_eq!(registry.registered, current.into_iter().collect::<HashSet<_>>());
+            match registry.first_failure {
+                None => prop_assert!(result.is_ok()),
+                Some(message) => {
+                    prop_assert!(result.is_err_and(|error| error.to_string().contains(&message)));
+                }
+            }
+        }
     }
 
     #[test]

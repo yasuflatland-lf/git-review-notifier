@@ -97,8 +97,8 @@ async fn device_login_checks_the_grant_and_saves_the_account_and_defaults() {
         d.settings_store.calls.get(),
         [
             SettingsStoreCall::Load(account()),
-            SettingsStoreCall::Save(Box::new(settings.clone())),
-            SettingsStoreCall::SaveCurrentAccount(Some(account()))
+            SettingsStoreCall::SaveCurrentAccount(Some(account())),
+            SettingsStoreCall::Save(Box::new(settings.clone()))
         ]
     );
     assert_eq!(session.settings, Some(settings));
@@ -293,10 +293,7 @@ async fn device_completion_reports_missing_scope_or_failed_save() {
         if matches!(grant, TokenScope::Granted(_)) {
             assert_eq!(
                 d.settings_store.calls.get(),
-                [
-                    SettingsStoreCall::Load(account()),
-                    SettingsStoreCall::Save(Box::new(Settings::default_for(account())))
-                ]
+                [SettingsStoreCall::Load(account())]
             );
         } else {
             assert!(d.settings_store.calls.get().is_empty());
@@ -394,14 +391,9 @@ async fn failed_account_switch_keeps_the_previous_session_and_stored_credentials
     let other = Account::new(account().host().clone(), Login::new("alex").unwrap());
     enum Step {
         LoadSettings,
-        SaveDefaults,
         SaveCurrentAccount,
     }
-    for step in [
-        Step::LoadSettings,
-        Step::SaveDefaults,
-        Step::SaveCurrentAccount,
-    ] {
+    for step in [Step::LoadSettings, Step::SaveCurrentAccount] {
         let d = Doubles::default();
         let ports = d.ports();
         let mut session = signed_in();
@@ -423,7 +415,6 @@ async fn failed_account_switch_keeps_the_previous_session_and_stored_credentials
         let error = StoreError::Failed("disk full".into());
         match step {
             Step::LoadSettings => d.settings_store.load.push(Err(error)),
-            Step::SaveDefaults => d.settings_store.save.push(Err(error)),
             Step::SaveCurrentAccount => d.settings_store.save_current_account.push(Err(error)),
         }
         assert_eq!(
@@ -452,6 +443,27 @@ async fn failed_account_switch_keeps_the_previous_session_and_stored_credentials
 }
 
 #[tokio::test]
+async fn account_switch_uses_defaults_even_when_saving_them_fails() {
+    let d = Doubles::default();
+    let mut session = signed_in();
+    let other = Account::new(account().host().clone(), Login::new("alex").unwrap());
+    d.authentication.check_token.push(Ok(TokenOwner {
+        login: other.login().clone(),
+        ..owner(TokenScope::Granted(session.scope))
+    }));
+    d.settings_store
+        .save
+        .push(Err(StoreError::Failed("disk full".into())));
+
+    assert_eq!(
+        login_with_token(&d.ports(), &mut session, credentials().access_token).await,
+        Ok(())
+    );
+    assert_eq!(session.account, Some(other.clone()));
+    assert_eq!(session.settings, Some(Settings::default_for(other)));
+}
+
+#[tokio::test]
 async fn same_account_keeps_tracking_and_loads_the_saved_view_and_language() {
     let d = Doubles::default();
     let mut session = signed_in();
@@ -471,10 +483,7 @@ async fn same_account_keeps_tracking_and_loads_the_saved_view_and_language() {
     assert_eq!(session.settings, Some(settings));
     assert_eq!(
         d.settings_store.calls.get(),
-        [
-            SettingsStoreCall::Load(account()),
-            SettingsStoreCall::SaveCurrentAccount(Some(account()))
-        ]
+        [SettingsStoreCall::Load(account())]
     );
     assert!(matches!(
         d.credential_store.calls.get().as_slice(),
@@ -536,4 +545,115 @@ async fn cancel_returns_to_idle_and_stops_polling() {
     session.login = LoginState::Done;
     cancel_login(&d.ports(), &mut session).await;
     assert_eq!(panels(&d)[2].access, PanelAccess::LoggedIn);
+}
+
+#[tokio::test]
+async fn switching_accounts_retries_the_deletion_of_previous_tokens() {
+    let d = Doubles::default();
+    let ports = d.ports();
+    let mut session = signed_in();
+    ports
+        .credential_store
+        .save(&account(), &credentials())
+        .await
+        .unwrap();
+    d.authentication.check_token.push(Ok(TokenOwner {
+        login: Login::new("alex").unwrap(),
+        ..owner(TokenScope::Granted(session.scope))
+    }));
+    d.credential_store
+        .delete
+        .push(Err(StoreError::Failed("locked".into())));
+    assert_eq!(
+        login_with_token(&ports, &mut session, credentials().access_token).await,
+        Ok(())
+    );
+    assert_eq!(ports.credential_store.load(&account()).await.unwrap(), None);
+}
+
+#[tokio::test]
+async fn switching_accounts_succeeds_when_deleting_previous_tokens_fails_three_times() {
+    let d = Doubles::default();
+    let ports = d.ports();
+    let mut session = signed_in();
+    let other = Account::new(account().host().clone(), Login::new("alex").unwrap());
+    ports
+        .credential_store
+        .save(&account(), &credentials())
+        .await
+        .unwrap();
+    d.authentication.check_token.push(Ok(TokenOwner {
+        login: other.login().clone(),
+        ..owner(TokenScope::Granted(session.scope))
+    }));
+    for _ in 0..3 {
+        d.credential_store
+            .delete
+            .push(Err(StoreError::Failed("locked".into())));
+    }
+
+    assert_eq!(
+        login_with_token(&ports, &mut session, credentials().access_token).await,
+        Ok(())
+    );
+    assert_eq!(session.account, Some(other.clone()));
+    assert!(ports.credential_store.load(&other).await.unwrap().is_some());
+    assert_eq!(
+        d.credential_store
+            .calls
+            .get()
+            .iter()
+            .filter(|call| **call == CredentialStoreCall::Delete(account()))
+            .count(),
+        3
+    );
+}
+
+#[tokio::test]
+async fn a_failed_login_as_the_same_account_keeps_the_stored_tokens() {
+    let d = Doubles::default();
+    let ports = d.ports();
+    let mut session = signed_in();
+    session.scope = AccessScope::PrivateIncluded;
+    ports
+        .credential_store
+        .save(&account(), &credentials())
+        .await
+        .unwrap();
+    d.authentication
+        .check_token
+        .push(Ok(owner(TokenScope::Granted(AccessScope::PublicOnly))));
+    d.settings_store
+        .save_current_account
+        .push(Err(StoreError::Failed("disk full".into())));
+    let result = login_with_token(&ports, &mut session, credentials().access_token).await;
+    let stored = ports.credential_store.load(&account()).await.unwrap();
+    match result {
+        Err(_) => assert_eq!(stored, Some(credentials())),
+        Ok(()) => assert_eq!(session.scope, stored.unwrap().scope),
+    }
+}
+
+#[tokio::test]
+async fn a_failed_first_login_saves_no_settings() {
+    let d = Doubles::default();
+    let mut session = start(&d).await;
+    d.authentication
+        .poll_device_login
+        .push(Ok(LoginPoll::Granted(credentials())));
+    d.authentication
+        .check_token
+        .push(Ok(owner(TokenScope::Granted(AccessScope::PublicOnly))));
+    d.credential_store
+        .save
+        .push(Err(StoreError::Failed("locked".into())));
+    assert_eq!(poll_login(&d.ports(), &mut session).await, Finished);
+    assert_eq!(session.login, LoginState::Failed(LoginFailure::Unavailable));
+    assert!(
+        !d.settings_store
+            .calls
+            .get()
+            .iter()
+            .any(|call| matches!(call, SettingsStoreCall::Save(_)))
+    );
 }

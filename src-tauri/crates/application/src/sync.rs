@@ -61,10 +61,10 @@ async fn fetch(
     scope: &mut AccessScope,
 ) -> Result<Fetched, SyncFailure> {
     let source = &ports.pull_request_source;
-    let (token, granted) = usable_token(ports, account).await?;
-    *scope = granted;
-    let result = match source.fetch(account, &token, previous).await {
-        Err(SourceError::Unauthorized) => {
+    let usable = usable_token(ports, account).await?;
+    *scope = usable.scope;
+    let result = match source.fetch(account, &usable.token, previous).await {
+        Err(SourceError::Unauthorized) if !usable.renewed => {
             let (renewed, granted) = renew_after_rejection(ports, account).await?;
             *scope = granted;
             source.fetch(account, &renewed, previous).await
