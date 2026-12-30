@@ -133,10 +133,7 @@ async fn login_sync_notify_close_change_settings_restore_and_log_out() {
         );
         assert_eq!(state.panel().await, panel);
         let source = "OPS-{id}";
-        let preview =
-            PatternPreviewDto::new(source, preview_pattern::preview(&session, source), &session)
-                .ok()
-                .unwrap();
+        let preview = PatternPreviewDto::from(&preview_pattern::preview(&session, source));
         let json = serde_json::json!(preview);
         assert_eq!(
             json["outcome"]["groups"][0]["members"][0]["title"]["ranges"][0],
