@@ -7,8 +7,10 @@ import { scripts } from "../package.json";
 const workflow = readFileSync(".github/workflows/check.yml", "utf8");
 const rust = workflow.split("\n  rust:\n")[1].split("\n\n")[0];
 
-test("pnpm check fails on Biome warnings and checks Tailwind classes", () => {
-  expect(scripts.check).toBe("biome check --error-on-warnings . && node scripts/check-classes.ts");
+test("pnpm check fails on Biome warnings and checks Tailwind classes and release notes", () => {
+  expect(scripts.check).toBe(
+    "biome check --error-on-warnings . && node scripts/check-classes.ts && node scripts/check-release-notes.ts",
+  );
 });
 
 test("features must import shared components instead of UI parts", () => {

@@ -21,6 +21,22 @@ jobs:
     outputs:
       release_id: ${{ steps.release.outputs.id }}
     steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Require release notes
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          notes="release-notes/$TAG.md"
+          if [[ ! -f "$notes" ]]; then
+            echo "::error::$notes is missing. Copy release-notes/TEMPLATE.md, merge the notes, and tag that commit."
+            exit 1
+          fi
+
       - name: Find or create the draft release
         id: release
         shell: bash
@@ -36,7 +52,9 @@ jobs:
             if .draft then .id else error("Release \($tag) is already published; use a new tag") end
           ' <<< "$releases")
           if [[ -z "$id" ]]; then
-            id=$(gh api "$endpoint" -f tag_name="$TAG" -f name="$TAG" -F draft=true --jq '.id')
+            # GitHub puts the body above the pull request list it generates.
+            id=$(gh api "$endpoint" -f tag_name="$TAG" -f name="$TAG" -F draft=true \
+              -F body=@"release-notes/$TAG.md" -F generate_release_notes=true --jq '.id')
           fi
           if ! [[ "$id" =~ ^[0-9]+$ ]]; then
             echo "::error::Expected one draft release for $TAG, got IDs ${id//$'\n'/ }. Delete the extra drafts before re-running."

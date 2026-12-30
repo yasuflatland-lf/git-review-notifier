@@ -7,7 +7,7 @@ Tauri v2 with Rust; the screens are TypeScript. The repository holds the specifi
 
 - Write everything in English: documents, pull request titles and descriptions, issues, commit messages, and code comments.
 - This holds whatever language the conversation is in. Other languages appear only in the message catalogs (`docs/ui/languages.md`).
-- Edit prose with the humanizer skill before committing or posting it. No em dashes, no bold labels, sentence-case headings.
+- Edit prose with the humanizer skill before committing or posting it. No em dashes, no bold labels (except feature names in release notes), sentence-case headings.
 
 ## Read first
 
@@ -19,7 +19,7 @@ The specification is in `docs/` (Open Knowledge Format v0.3). Read the documents
 - Rules: `docs/domain/`
 - Screen behavior: `docs/ui/`
 - Layers, sync, GitHub integration: `docs/architecture/`
-- Tools, CI, dependency updates, issue and pull request rules: `docs/engineering/`
+- Tools, CI, releases and release notes, dependency updates, issue and pull request rules: `docs/engineering/`
 
 ## Design rules
 
