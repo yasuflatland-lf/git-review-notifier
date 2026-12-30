@@ -2,14 +2,11 @@ use crate::session::Session;
 pub use grn_domain::repository_list::RepositoryEntry;
 use grn_domain::{
     attention::MutedRepositories, repository_list::repository_list, search::SearchQuery,
-    settings::Settings, tracking::TrackedPullRequests,
+    settings::Settings,
 };
 
 pub fn repositories(session: &Session, query: &str) -> Vec<RepositoryEntry> {
-    let snapshot = session
-        .tracked
-        .as_ref()
-        .and_then(TrackedPullRequests::snapshot);
+    let snapshot = session.snapshot();
     let empty = MutedRepositories::default();
     let muted = session
         .settings

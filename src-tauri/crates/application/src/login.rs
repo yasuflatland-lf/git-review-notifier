@@ -239,7 +239,7 @@ async fn complete_login(
         }
         session.tracked = None;
         session.truncated = false;
-        session.query = SearchQuery::parse("");
+        session.query = SearchQuery::empty();
         session.sync = Default::default();
     }
     session.account = Some(account);
