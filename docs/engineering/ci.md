@@ -3,7 +3,7 @@ type: Engineering Standard
 title: CI
 description: GitHub Actions runs checks, builds the app, manages releases and publishes the site.
 tags: [engineering, ci, github-actions, build, release, sonarqube]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T11:43:11Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-30T12:34:17Z" }
 sources:
   - id: issue-172
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/172
@@ -14,6 +14,9 @@ sources:
   - id: issue-266
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/266
     title: Build both product pages and test them on pull requests
+  - id: issue-288
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/288
+    title: Show a 404 page for missing site addresses
   - id: issue-3
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/3
     title: Check workflow
@@ -84,7 +87,7 @@ Each workspace member belongs to exactly one Rust job. When you add a crate, upd
 
 The upload steps run when the repository secret `CODECOV_TOKEN` is available.[^issue-3] They also run on pull requests from forks, which receive no repository secrets and upload without the token (designer's call).
 
-The TypeScript job installs dependencies in `site/` with its frozen lockfile and runs Biome, type checks and Node tests. It builds both languages under `/git-review-notifier/` with the committed release fixture. Playwright tests the build in headless Chromium and blocks requests outside the local preview. The job publishes no site.[^issue-266]
+The TypeScript job installs dependencies in `site/` with its frozen lockfile and runs Biome, type checks and Node tests. It builds both languages under `/git-review-notifier/` with the committed release fixture. Playwright tests the build in headless Chromium and blocks requests outside the local preview.[^issue-266] It also opens missing addresses and checks the 404 page.[^issue-288] The job publishes no site.[^issue-266]
 
 # Code quality
 
@@ -226,5 +229,6 @@ The ruleset matches a check by its reported job name. A pull request that adds, 
 [^concurrency]: GitHub Docs, Control workflow concurrency
 [^pages-workflow]: GitHub Docs, Using custom workflows with GitHub Pages
 [^issue-266]: Build both product pages and test them on pull requests, issue #266
+[^issue-288]: Show a 404 page for missing site addresses, issue #288
 [^issue-171]: Move the adapters that need Tauri to their own crate, issue #171
 [^issue-172]: Check the Tauri-free crates without the Linux desktop libraries, issue #172
