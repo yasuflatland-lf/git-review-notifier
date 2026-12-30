@@ -63,6 +63,7 @@ mod tests {
             (1, Some("1"), TrayImage::Badge { count: 1 }),
             (99, Some("99"), TrayImage::Badge { count: 99 }),
             (100, Some("99+"), TrayImage::OverflowBadge),
+            (101, Some("99+"), TrayImage::OverflowBadge),
         ] {
             for (new_activity, cannot_fetch, dot) in [
                 (false, false, false),
@@ -83,7 +84,7 @@ mod tests {
                 };
                 let windows_image = if cannot_fetch {
                     TrayImage::CannotFetch
-                } else if count == 100 {
+                } else if count >= 100 {
                     TrayImage::Overflow { dot }
                 } else {
                     TrayImage::Count {
