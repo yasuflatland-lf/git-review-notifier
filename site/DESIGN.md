@@ -1,0 +1,49 @@
+# Product page
+
+Use the [Yamaha design guide](https://github.com/kzhrknt/awesome-design-md-jp/blob/main/design-md/yamaha/DESIGN.md) for the type, surfaces and controls. The page uses the review bell for its app icon and the light variant in the macOS menu bar.
+
+The panel comes first. The grouping example shows how three repositories contribute to a single ticket. The notification demo walks through four moments on GitHub. The page ends with download and installation links.
+
+## Typography and color
+
+Use the Hiragino Kaku Gothic Pro stack, normal letter spacing and 16px body text on a 28px line. Desktop headings use 32px and 28px at weight 700. Use #333 for text and #4b1e78 for primary actions and links. Reserve light lavender for interaction states and matching group keys.
+
+## Spacing
+
+Keep the 60px corner radius on all primary actions. Separate the three grouping topics with two 1px rules in #e4e1e7. Leave equal space above and below each rule. Successive Fibonacci intervals approximate the golden ratio.
+
+| Space | Desktop | Mobile |
+| --- | ---: | ---: |
+| GitHub icon button diameter | 40px | 40px |
+| Download label to icon | 13px | 13px |
+| Download button side padding | 21px | 21px |
+| Grouping section top and bottom | 89px | 55px |
+| Grouping divider to highlight edge | 13px | 13px |
+| Grouping highlight top and bottom padding | 21px | 21px |
+| Grouping highlight side padding | 34px above 1000px, 21px otherwise | 21px |
+| Grouping number to subheading | 13px | 13px |
+| Grouping subheading to body | 13px | 13px |
+| Grouping body to pattern examples | 34px | 21px |
+| Download section heading to body | 21px | 13px |
+| Body to download link | 34px | 21px |
+| Download link to note | 21px | 13px |
+| Download section top and bottom | 89px | 55px |
+
+## Behavior
+
+The Japanese page at `/` and the English page at `/en/` share a layout and use the catalogs in `src/locales/`. A link in the header switches between languages. Both interactive examples use fixed sample data.
+
+The hero download button jumps to the installer choices. The build resolves all four installer links from one GitHub release file. Without that file, a local build links to the latest release page. Publishing requires a valid release file.
+
+## Local preview
+
+```sh
+cd site/
+pnpm install --frozen-lockfile
+pnpm dev
+pnpm check
+pnpm typecheck
+pnpm test
+pnpm build
+SITE_BASE=/git-review-notifier/ pnpm build
+```

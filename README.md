@@ -1,3 +1,7 @@
+<div align="center">
+
+<img src="src-tauri/icons/icon.svg" width="128" height="128" alt="git-review-notifier logo">
+
 # git-review-notifier
 
 [![CI](https://img.shields.io/github/actions/workflow/status/yasuflatland-lf/git-review-notifier/check.yml?branch=main&label=CI&logo=github)](https://github.com/yasuflatland-lf/git-review-notifier/actions/workflows/check.yml)
@@ -8,6 +12,8 @@
 [![downloads@all](https://img.shields.io/github/downloads/yasuflatland-lf/git-review-notifier/total?label=downloads@all&logo=github)](https://github.com/yasuflatland-lf/git-review-notifier/releases)
 [![downloads@latest](https://img.shields.io/github/downloads/yasuflatland-lf/git-review-notifier/latest/total?logo=github)](https://github.com/yasuflatland-lf/git-review-notifier/releases/latest)
 [![release](https://img.shields.io/github/v/release/yasuflatland-lf/git-review-notifier?logo=github)](https://github.com/yasuflatland-lf/git-review-notifier/releases/latest)
+
+</div>
 
 The number in your tray is how many GitHub pull requests are waiting for you. No number means you have nothing to do.
 
@@ -68,13 +74,13 @@ The app is built with Tauri v2. Rust does the syncing, the rules, and the notifi
 ```mermaid
 flowchart LR
   screens["Presentation<br/>src, src-tauri/src, crates/presentation"] --> app["Application<br/>crates/application"]
-  infra["Infrastructure<br/>crates/infrastructure"] --> app
+  infra["Infrastructure<br/>crates/infrastructure, crates/desktop"] --> app
   app --> domain["Domain<br/>crates/domain"]
   infra --> domain
   infra -.-> outside["GitHub, credential store,<br/>OS notifications, files"]
 ```
 
-Solid arrows are dependencies, and they point inward. The domain layer holds the rules, such as what counts as your turn and what blocks a merge, and does no input or output. The application layer runs one procedure per trigger and declares a port for everything outside the app. The infrastructure layer implements the ports for GitHub, the credential store, notifications, and files. Startup code in `src-tauri/src` connects the layers. Each layer in Rust is its own crate, so the compiler enforces the boundaries.
+Solid arrows are dependencies, and they point inward. The domain layer holds the rules, such as what counts as your turn and what blocks a merge, and does no input or output. The application layer runs one procedure per trigger and declares a port for everything outside the app. The infrastructure layer implements the ports for GitHub, the credential store, notifications, and files. Startup code in `src-tauri/src` connects the layers. Separate Rust crates let the compiler enforce the layer boundaries.
 
 About once a minute, the app fetches your open pull requests from GitHub's GraphQL API and compares them with the previous fetch. The differences become notifications, and the current state becomes the count and the panel. [Layers](docs/architecture/layers.md) and [Sync strategy](docs/architecture/sync-strategy.md) explain the design and the alternatives.
 

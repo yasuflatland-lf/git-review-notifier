@@ -2,9 +2,10 @@ use crate::{
     shell::ShellActions,
     windows::{self, SettingsTitle},
 };
+pub use grn_desktop::tray::TRAY_ID;
+use grn_desktop::tray::initial_image;
 use grn_domain::language::Locale;
-pub use grn_infrastructure::tray::TRAY_ID;
-use grn_infrastructure::{messages::Messages, os::Os, tray::initial_image};
+use grn_infrastructure::{messages::Messages, os::Os};
 use std::{
     sync::{Arc, Mutex},
     time::{Duration, Instant},

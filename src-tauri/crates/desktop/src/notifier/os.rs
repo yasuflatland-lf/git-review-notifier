@@ -1,10 +1,10 @@
-use super::{icons, text};
-use crate::{messages::Messages, os::Os};
+use super::icons;
 use grn_application::ports::Notifier;
 use grn_domain::{
     language::Locale,
     notification::{Notification, NotificationTarget},
 };
+use grn_infrastructure::{messages::Messages, notifier::text, os::Os};
 use notify_rust::NotificationResponse;
 use std::{path::PathBuf, sync::Arc, thread};
 use tauri::Manager;

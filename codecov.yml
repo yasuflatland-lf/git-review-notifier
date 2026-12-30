@@ -20,9 +20,9 @@ ignore:
   - src-tauri/src/tray.rs # Native menu and tray events need a running app.
   - src-tauri/src/windows.rs # Native focus, visibility and placement need a running app.
   - src-tauri/crates/application/src/testing/ # Test doubles for the ports, compiled for tests only.
-  - src-tauri/crates/infrastructure/src/tray/adapter.rs # Updating the system tray needs a running app.
-  - src-tauri/crates/infrastructure/src/browser.rs # Opens the system browser through Tauri.
-  - src-tauri/crates/infrastructure/src/login_item.rs # Changes OS login items.
-  - src-tauri/crates/infrastructure/src/panel_shortcut/mod.rs # Registers shortcuts and receives OS key events.
-  - src-tauri/crates/infrastructure/src/notifier/os.rs # Native notification delivery and clicks require a desktop session.
+  - src-tauri/crates/desktop/src/tray/adapter.rs # Updating the system tray needs a running app.
+  - src-tauri/crates/desktop/src/browser.rs # Opens the system browser through Tauri.
+  - src-tauri/crates/desktop/src/login_item.rs # Changes OS login items.
+  - src-tauri/crates/desktop/src/panel_shortcut/mod.rs # Registers shortcuts and receives OS key events.
+  - src-tauri/crates/desktop/src/notifier/os.rs # Native notification delivery and clicks require a desktop session.
   - src-tauri/crates/infrastructure/src/credential_store.rs # The OS credential store requires an interactive keychain.

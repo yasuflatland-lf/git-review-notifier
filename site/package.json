@@ -1,0 +1,25 @@
+{
+  "name": "git-review-notifier-site",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.31.0",
+  "scripts": {
+    "dev": "astro dev",
+    "check": "biome check --error-on-warnings .",
+    "typecheck": "astro check",
+    "test": "node --test \"tests/**/*.test.ts\"",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.12",
+    "@biomejs/biome": "2.6.12",
+    "@fortawesome/free-brands-svg-icons": "7.3.1",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "26.6.12",
+    "astro": "7.5.4",
+    "tailwindcss": "4.3.5",
+    "typescript": "6.0.3",
+    "vite": "8.4.6"
+  }
+}

@@ -1,10 +1,10 @@
 use super::appearance::appearance;
 use super::{TRAY_ID, image};
-use crate::messages::{MessageArg, Messages};
-use crate::os::Os;
 use async_trait::async_trait;
 use grn_application::{ports::Tray, view_state::TrayState};
 use grn_domain::language::Locale;
+use grn_infrastructure::messages::{MessageArg, Messages};
+use grn_infrastructure::os::Os;
 use std::sync::Arc;
 use tauri::image::Image;
 

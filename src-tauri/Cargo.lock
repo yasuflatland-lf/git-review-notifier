@@ -1489,6 +1489,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "grn-application",
+ "grn-desktop",
  "grn-domain",
  "grn-infrastructure",
  "grn-presentation",
@@ -1598,6 +1599,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "grn-desktop"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "global-hotkey",
+ "grn-application",
+ "grn-domain",
+ "grn-infrastructure",
+ "notify-rust",
+ "proptest",
+ "tauri",
+ "tauri-plugin-autostart",
+ "tauri-plugin-global-shortcut",
+ "tauri-plugin-opener",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "grn-domain"
 version = "0.1.0"
 dependencies = [
@@ -1611,21 +1631,15 @@ name = "grn-infrastructure"
 version = "0.1.0"
 dependencies = [
  "async-trait",
- "global-hotkey",
  "grn-application",
  "grn-domain",
  "intl_pluralrules",
  "keyring",
- "notify-rust",
  "proptest",
  "reqwest",
  "serde",
  "serde_json",
  "sys-locale",
- "tauri",
- "tauri-plugin-autostart",
- "tauri-plugin-global-shortcut",
- "tauri-plugin-opener",
  "tempfile",
  "time",
  "tokio",

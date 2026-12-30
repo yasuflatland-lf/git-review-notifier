@@ -3,8 +3,8 @@ mod appearance;
 
 pub use adapter::TauriTray;
 
-use crate::os::Os;
 use appearance::TrayImage;
+use grn_infrastructure::os::Os;
 use tauri::image::Image;
 
 pub const TRAY_ID: &str = "main";

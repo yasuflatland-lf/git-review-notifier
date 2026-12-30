@@ -1,0 +1,65 @@
+import type { Installer, InstallerLinks } from "./installers.ts";
+import { repo } from "./paths.ts";
+
+const suffix: Record<Installer, string> = {
+  silicon: "aarch64.dmg",
+  intel: "x64.dmg",
+  windows: "x64-setup.exe",
+  linux: "amd64.AppImage",
+};
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function resolveInstallers(release: unknown): InstallerLinks {
+  if (!isObject(release)) throw new Error("Expected a release object");
+  const { tag_name: tag, assets } = release;
+  const prototype = Object.getPrototypeOf(release);
+  if (prototype !== Object.prototype && prototype !== null) {
+    throw new Error(
+      `Expected a plain release object for ${typeof tag === "string" ? tag : "unknown tag"}`,
+    );
+  }
+  if (typeof tag !== "string" || !/^v(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}$/.test(tag)) {
+    throw new Error(
+      typeof tag === "string" ? `Invalid release tag ${tag}` : "Expected a release tag string",
+    );
+  }
+  if (release.draft !== false) throw new Error(`${tag} draft must be false`);
+  if (release.prerelease !== false) throw new Error(`${tag} prerelease must be false`);
+  if (!Array.isArray(assets)) throw new Error(`${tag} requires an assets array`);
+
+  const files: Record<string, unknown>[] = [];
+  for (const asset of assets) {
+    if (!isObject(asset) || typeof asset.name !== "string") {
+      throw new Error(`${tag} requires a string name for each asset`);
+    }
+    files.push(asset);
+  }
+
+  const version = tag.slice(1);
+  function download(key: Installer): URL {
+    const name = `git-review-notifier_${version}_${suffix[key]}`;
+    const matches = files.filter((asset) => asset.name === name);
+    const label = `${tag} ${key}`;
+    if (matches.length === 0) throw new Error(`${label} installer is missing`);
+    if (matches.length > 1) throw new Error(`${label} installer is duplicated`);
+    const { state, size, browser_download_url } = matches[0];
+    if (state !== "uploaded") throw new Error(`${label} installer is not uploaded`);
+    if (typeof size !== "number" || !Number.isInteger(size) || size <= 0) {
+      throw new Error(`${label} installer has an invalid size`);
+    }
+    if (browser_download_url !== `${repo}/releases/download/${tag}/${name}`) {
+      throw new Error(`${label} installer has an invalid URL`);
+    }
+    return new URL(browser_download_url);
+  }
+
+  return {
+    silicon: download("silicon"),
+    intel: download("intel"),
+    windows: download("windows"),
+    linux: download("linux"),
+  };
+}

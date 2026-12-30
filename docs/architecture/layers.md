@@ -3,8 +3,11 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T11:00:12Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T11:17:33Z" }
 sources:
+  - id: issue-171
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/171
+    title: Move the adapters that need Tauri to their own crate
   - id: issue-170
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/170
     title: Move the Rust presentation code that needs no Tauri to its own crate
@@ -29,7 +32,7 @@ There are four layers. Dependencies point inward only, except at the composition
 | Domain | The rules and the [Value objects](../domain/value-objects.md). No input or output. | Rust | Nothing |
 | Infrastructure | Implementations of the ports except screen events: GitHub, the credential store, OS notifications, the tray, files. Also reads message catalogs. | Rust | Application, Domain |
 
-Separate Rust crates enforce the boundaries at compile time. The domain crate depends on no Tauri, network, async runtime, or file library.
+Separate Rust crates enforce the boundaries at compile time. The infrastructure layer spans two crates. One holds adapters that need no Tauri, and the other holds adapters that need a Tauri app handle.[^issue-171] The domain crate depends on no Tauri, network, async runtime, or file library.
 
 Sync and notification live in Rust because they must run while the panel is closed. The screens (TypeScript) only display.
 
@@ -39,13 +42,14 @@ Sync and notification live in Rust because they must run while the panel is clos
 |---|---|---|
 | `grn-domain` | `src-tauri/crates/domain` | Only `thiserror` and `url` |
 | `grn-application` | `src-tauri/crates/application` | `grn-domain`, `async-trait`, `thiserror`. No async runtime. |
-| `grn-infrastructure` | `src-tauri/crates/infrastructure` | `grn-domain`, `grn-application` and any libraries the adapters need, including Tauri |
+| `grn-infrastructure` | `src-tauri/crates/infrastructure` | `grn-domain`, `grn-application` and any libraries the adapters need. No Tauri. |
+| `grn-desktop` | `src-tauri/crates/desktop` | `grn-domain`, `grn-application`, `grn-infrastructure` and the libraries its adapters need, including Tauri |
 | `grn-presentation` | `src-tauri/crates/presentation` | `grn-domain`, `grn-application`, `serde`, `tokio`, `async-trait`, `tracing`. No Tauri. |
 | `git-review-notifier` | `src-tauri` | All other crates. It contains the Rust presentation code that needs Tauri, and the composition root. |
 
 Ports are async traits in `grn_application::ports`. The clock is the only synchronous port.
 
-Adapters that need Tauri receive an app handle and live in `grn-infrastructure`, with one exception. The screen events adapter needs an app handle and the screen's transfer types, so it lives in the root crate, in `src-tauri/src/ipc/`, and takes the transfer types from `grn-presentation`. Presentation code in `src-tauri/src` builds the tray icon, its menu and the windows and handles their events. Presentation code that needs no Tauri type lives in `grn-presentation`: the transfer types, the session state holder, and the sync and login loops.[^issue-170]
+Adapters that need Tauri receive an app handle and live in `grn-desktop`, with one exception. The screen events adapter needs an app handle and the screen's transfer types, so it lives in the root crate, in `src-tauri/src/ipc/`, and takes the transfer types from `grn-presentation`. Presentation code in `src-tauri/src` builds the tray icon, its menu and the windows and handles their events. Presentation code that needs no Tauri type lives in `grn-presentation`: the transfer types, the session state holder, and the sync and login loops.[^issue-170]
 
 Neither `grn-domain` nor `grn-application` uses `serde`. The Rust transfer types for the screen live in `src-tauri/crates/presentation/src/ipc/`. `ts-rs` generates their TypeScript definitions in `src/ipc/generated/`. Transfer types for files and GitHub live in the adapter module that uses them.
 
@@ -56,7 +60,8 @@ src-tauri/
   crates/
     domain/          domain layer
     application/     application layer
-    infrastructure/  infrastructure layer
+    infrastructure/  infrastructure layer, adapters that need no Tauri
+    desktop/         infrastructure layer, adapters that need Tauri
     presentation/    Rust presentation code that needs no Tauri
       src/
         ipc/         screen transfer types
@@ -86,7 +91,7 @@ A module has one job. These rules keep it that way.
 - The domain layer has one module per rule: [Attention rules](../domain/attention.md), [Merge readiness](../domain/merge-readiness.md), [Activity events](../domain/activity-events.md), [Grouping](../domain/grouping.md), and notification batching. Each specification document maps to one module.
 - A rule is implemented in one place. The panel display and the settings preview call the same grouping function. TypeScript holds no copy of a rule.
 - The application layer has one procedure per row of the table below. A procedure never serves two triggers.
-- The infrastructure layer has one module per port, with two exceptions. The screen events adapter lives in the presentation layer. The Rust catalog reader, `grn_infrastructure::messages`, implements no port.
+- The infrastructure layer has one module per port, with three exceptions. The screen events adapter lives in the presentation layer. The Rust catalog reader, `grn_infrastructure::messages`, implements no port. Two modules share the notifier port. `grn_infrastructure::notifier::text` builds the two lines of a notification, and `grn_desktop::notifier` sends them.[^issue-171]
 - No module is named "common" or "utils". A module is named for its job.
 
 # Application procedures
@@ -188,3 +193,4 @@ In any layer, a test can state a property that a rule or pure function must sati
 [^design-session]: User decisions from the design session
 [^issue-159]: Content security policy and a narrower capability for the screens, issue #159
 [^issue-170]: Move the Rust presentation code that needs no Tauri to its own crate, issue #170
+[^issue-171]: Move the adapters that need Tauri to their own crate, issue #171

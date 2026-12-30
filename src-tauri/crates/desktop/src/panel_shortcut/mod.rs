@@ -1,9 +1,9 @@
 mod hotkey;
 
-use crate::os::Os;
 use async_trait::async_trait;
 use grn_application::{errors::ShortcutError, ports::PanelShortcut};
 use grn_domain::settings::Shortcut;
+use grn_infrastructure::os::Os;
 use std::sync::Mutex;
 use tauri_plugin_global_shortcut::{Error, GlobalShortcutExt, Shortcut as HotKey, ShortcutState};
 use tokio::sync::mpsc::Sender;

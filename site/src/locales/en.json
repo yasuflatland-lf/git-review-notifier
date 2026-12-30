@@ -1,0 +1,113 @@
+{
+  "language": "English",
+  "name": "git-review-notifier",
+  "description": "See which GitHub pull requests need your attention. Group reviews across repositories by project on macOS, Windows, and Linux.",
+  "nav": {
+    "notifications": "Notifications",
+    "grouping": "Grouping",
+    "install": "Install",
+    "repo": "View the GitHub repository"
+  },
+  "hero": {
+    "headline": ["Get PR notifications", "by project."],
+    "intro": "Bring pull requests from different GitHub repositories together in one place, grouped by project.",
+    "how": "How it works",
+    "panel": "The macOS panel shows six pull requests that need your attention, grouped review requests, approved PRs, and failed checks."
+  },
+  "downloads": {
+    "title": "Download",
+    "silicon": { "os": "Mac", "variant": "Apple silicon" },
+    "intel": { "os": "Mac", "variant": "Intel" },
+    "windows": { "os": "Windows", "variant": "x64 · EXE" },
+    "linux": { "os": "Linux", "variant": "x64 · AppImage" }
+  },
+  "demo": {
+    "title": "Know what to do next",
+    "intro": [
+      "It’s easy to lose your place when you review PRs across repositories.",
+      "See what needs your attention next for each project."
+    ],
+    "choose": "Choose a step",
+    "steps": [
+      {
+        "action": "Get a request",
+        "heading": "New review request",
+        "message": "From sora · acme/platform #903",
+        "detail": "The 3 next to the bell means three pull requests need your attention."
+      },
+      {
+        "action": "Review",
+        "heading": "Review submitted",
+        "message": "One reply and one merge left.",
+        "detail": "You’ve submitted your review. Two pull requests still need your attention."
+      },
+      {
+        "action": "Reply",
+        "heading": "Reply sent",
+        "message": "One PR is ready to merge.",
+        "detail": "You’ve replied to the last comment on your PR. The count drops to 1."
+      },
+      {
+        "action": "Merge",
+        "heading": "You’re all caught up",
+        "message": "The number next to the bell is gone.",
+        "detail": "You’ve merged the last PR on GitHub. The number disappears because no PRs need your attention."
+      }
+    ]
+  },
+  "grouping": {
+    "title": "Group PRs by project",
+    "intro": [
+      "A single ticket in a tool like Linear can involve work across several repositories.",
+      "Group the related pull requests so you can track them together."
+    ],
+    "forYou": {
+      "title": "For you",
+      "body": "In For you, review requests with the same ticket ID appear together across repositories. Each category has its own groups."
+    },
+    "byRepository": {
+      "title": "See each repository within a project",
+      "body": "Switch to By repository to separate PRs by repository, even when they share a ticket ID."
+    },
+    "settings": {
+      "title": "Set up grouping",
+      "body": "Open Grouping in Settings and add a pattern for your PR titles. You can use any prefix before the ticket number."
+    },
+    "pattern": "Example patterns",
+    "label": "Review",
+    "hint": "Select a number to highlight its explanation. Select a group name to show or hide its pull requests.",
+    "examples": [
+      {
+        "key": "PLA-482",
+        "pattern": "PLA-{id} {n}/{total}",
+        "repo": "",
+        "items": [
+          ["3/3", "Add a resend button", "acme/web #134"],
+          ["2/3", "Add a resend API", "acme/api #813"],
+          ["1/3", "Share the resend logic", "acme/platform #901"]
+        ]
+      },
+      {
+        "key": "OPS-17",
+        "pattern": "OPS-{id}",
+        "repo": "acme/web",
+        "items": [
+          ["", "Rotate the signing key", "acme/web #77"],
+          ["", "Add key management", "acme/web #76"]
+        ]
+      }
+    ]
+  },
+  "install": {
+    "title": "Get started with {name}",
+    "body": [
+      "Download the app for your operating system.",
+      "Once you’ve installed it, sign in to GitHub from the app."
+    ],
+    "other": "See other formats on GitHub",
+    "warning": "Your system may show a warning the first time you open the app because it’s unsigned.",
+    "guide": "Read the installation guide"
+  },
+  "copyright": "© 2027 SENN Project",
+  "license": "MIT license"
+}
