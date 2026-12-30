@@ -1,7 +1,8 @@
 # git-review-notifier
 
-[![Check](https://github.com/yasuflatland-lf/git-review-notifier/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/yasuflatland-lf/git-review-notifier/actions/workflows/check.yml)
-[![Build](https://github.com/yasuflatland-lf/git-review-notifier/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/yasuflatland-lf/git-review-notifier/actions/workflows/build.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/yasuflatland-lf/git-review-notifier/check.yml?branch=main&label=CI&logo=github)](https://github.com/yasuflatland-lf/git-review-notifier/actions/workflows/check.yml)
+[![build](https://img.shields.io/github/actions/workflow/status/yasuflatland-lf/git-review-notifier/build.yml?branch=main&label=build&logo=github)](https://github.com/yasuflatland-lf/git-review-notifier/actions/workflows/build.yml)
+[![coverage](https://img.shields.io/codecov/c/github/yasuflatland-lf/git-review-notifier/main?label=coverage&logo=codecov)](https://codecov.io/gh/yasuflatland-lf/git-review-notifier)
 
 The number in your tray is how many GitHub pull requests are waiting for you. No number means you have nothing to do.
 
