@@ -1,21 +1,24 @@
 ---
 type: Engineering Standard
 title: Manual checks
-description: How to check the app on macOS, Windows, and Linux before each release and record the results.
-tags: [engineering, testing, release, platform]
+description: How to check the app by hand on macOS, Windows, and Linux and record the results.
+tags: [engineering, testing, platform]
 status: draft
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T17:00:07Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-30T01:29:31Z" }
 sources:
   - id: issue-37
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/37
     title: "[37/37] Manual checks on three operating systems"
+  - id: optional-checks
+    resource: Session with the user (2026-12-30)
+    title: User decision that a release does not need the manual checks
 ---
 
-Before each release, a person runs these checks on macOS, Windows, and Linux. An agent prepares the checklist and pull request and enters only what a person reports. Each result names the OS version the tester used.[^issue-37]
+A person can run these checks on macOS, Windows, and Linux at any time. A release does not need them.[^optional-checks] An agent prepares the checklist and pull request and enters only what a person reports. Each result names the OS version the tester used.[^issue-37]
 
 # Preparation
 
-- Install matching bundles from one [Build workflow](ci.md) run (Apple silicon or Intel on macOS, x86_64 on Windows and Linux). For a release, use the Release workflow's draft release bundles or its manual dry run artifacts.
+- Install matching bundles from one [Build workflow](ci.md) run (Apple silicon or Intel on macOS, x86_64 on Windows and Linux). To check a version before it is published, use the Release workflow's draft release bundles or its manual dry run artifacts.
 - The bundles are not signed. On macOS, copy the app to Applications and run `xattr -dr com.apple.quarantine /Applications/git-review-notifier.app`. On Windows, if SmartScreen blocks the installer, choose "More info", then "Run anyway". On Linux, make the AppImage executable before starting it (designer's call).
 - Include a Linux Wayland session. Note the desktop, session type, tray extension if any (especially on GNOME), and notification server. Check [Platform constraints](../architecture/platform-constraints.md) when comparing desktops.
 - Have an input method and screen reader ready. Allow notifications and turn off Focus or Do Not Disturb.
@@ -125,3 +128,4 @@ Record OS limitations in [Platform constraints](../architecture/platform-constra
 For each confirmed behavior, state what worked and on which OS versions in the owning document. Where a capability is unavailable, apply the fallback in that row, document it and open a follow-up issue if code must change. Remove each row once all affected platforms have a confirmed result or an applied fallback. Leave code signing, notarization and the product name in Open questions.[^issue-37]
 
 [^issue-37]: Manual checks on three operating systems, issue #37
+[^optional-checks]: User decision that a release does not need the manual checks
