@@ -42,16 +42,18 @@ const selectedColors = {
 
 export function ActionBadge({ line }: Props) {
   const t = useT();
-  const { action, reviewRequestTarget, unansweredComments } = line;
-  const kind = reviewRequestTarget === "team" ? "teamRequest" : action;
+  const { activity } = line;
+  const kind =
+    activity.kind === "reviewRequested" && activity.from === "team" ? "teamRequest" : activity.kind;
+  const count = activity.kind === "replied" ? activity.unansweredComments : 0;
   const Icon = icons[kind];
   return (
     <Badge
-      variant={action === "reviewRequested" ? "plain" : "pill"}
-      className={cn("min-w-0", colors[kind], selectedColors[action])}
+      variant={activity.kind === "reviewRequested" ? "plain" : "pill"}
+      className={cn("min-w-0", colors[kind], selectedColors[activity.kind])}
     >
       <Icon aria-hidden />
-      {t(labels[kind], { count: unansweredComments })}
+      {t(labels[kind], { count })}
     </Badge>
   );
 }

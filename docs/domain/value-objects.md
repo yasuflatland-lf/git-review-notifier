@@ -156,7 +156,7 @@ Group and order returns a `DisplayTree` for the [Panel](../ui/panel.md).
 | `Collapsed` | Whether the section or group is collapsed |
 | `NewActivity` | Whether an event arrived since the panel was last closed |
 | `ViewerAuthored` | Whether the viewer wrote the pull request |
-| `ActorLine` | One `Actor` or every approver on an approval line, each with its name as `MarkedText`, `Action`, the review request target when there is one, the number of unanswered comments and an excerpt for a reply, `Timestamp`, `OpenTarget` |
+| `ActorLine` | One of four activities with a `Timestamp` and an `OpenTarget`. Review requested: the `Actor` and the `ReviewRequestTarget`. Replied: the `Actor`, the number of unanswered comments (1 or more) and an excerpt when there is one. Changes requested: the `Actor`. Approved: one or more approvers. Each actor's name is a `MarkedText`. |
 | `StatusLine` | `MergeReadiness` and the `OpenTarget` for the status |
 | `MarkedText` | Text and the ranges the query matched in it, used for titles, references and actor names. Each range lies on character boundaries and is not empty. The ranges are in ascending order and neither overlap nor touch (designer's call). |
 | `Emphasis` | Normal, quiet, or dimmed |
