@@ -3,6 +3,10 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/yasuflatland-lf/git-review-notifier/check.yml?branch=main&label=CI&logo=github)](https://github.com/yasuflatland-lf/git-review-notifier/actions/workflows/check.yml)
 [![build](https://img.shields.io/github/actions/workflow/status/yasuflatland-lf/git-review-notifier/build.yml?branch=main&label=build&logo=github)](https://github.com/yasuflatland-lf/git-review-notifier/actions/workflows/build.yml)
 [![coverage](https://img.shields.io/codecov/c/github/yasuflatland-lf/git-review-notifier/main?label=coverage&logo=codecov)](https://codecov.io/gh/yasuflatland-lf/git-review-notifier)
+[![renovate](https://img.shields.io/badge/renovate-enabled-brightgreen?logo=renovate&logoColor=white)](https://github.com/yasuflatland-lf/git-review-notifier/issues/78)
+[![downloads@all](https://img.shields.io/github/downloads/yasuflatland-lf/git-review-notifier/total?label=downloads@all&logo=github)](https://github.com/yasuflatland-lf/git-review-notifier/releases)
+[![downloads@latest](https://img.shields.io/github/downloads/yasuflatland-lf/git-review-notifier/latest/total?logo=github)](https://github.com/yasuflatland-lf/git-review-notifier/releases/latest)
+[![release](https://img.shields.io/github/v/release/yasuflatland-lf/git-review-notifier?logo=github)](https://github.com/yasuflatland-lf/git-review-notifier/releases/latest)
 
 The number in your tray is how many GitHub pull requests are waiting for you. No number means you have nothing to do.
 
