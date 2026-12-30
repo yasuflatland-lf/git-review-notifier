@@ -243,7 +243,7 @@ test("Enter acts on the selection even with focus on tabs, headings or footer bu
     url,
     "https://github.com/acme/api/pull/1398",
   ]);
-  expect(client.openedSettingsPages).toEqual([]);
+  expect(client.settingsOpened).toBe(0);
 });
 
 test("opening and closing search, no matches, view shortcuts and protected collapse state", async () => {
@@ -352,7 +352,7 @@ test("footer clicks, Ctrl and Command shortcuts, and printable Option characters
     key("Escape");
   }
   expect(refresh).toHaveBeenCalledTimes(3);
-  expect(client.openedSettingsPages).toHaveLength(3);
+  expect(client.settingsOpened).toBe(3);
   key("ø", { altKey: true });
   expect(input().value).toBe("ø");
 });

@@ -356,6 +356,22 @@ fn only_the_latest_opinion_per_reviewer_applies_regardless_of_input_order() {
 }
 
 #[test]
+fn same_time_opinions_do_not_depend_on_input_order() {
+    let approval = opinion("a", 5, Approve);
+    let change = opinion("a", 5, ChangesRequested);
+    let bots = KnownBots::default();
+    let check = |opinions| {
+        let pr = mine().with_reviews(vec![], opinions);
+        let entries = unanswered_activity(&pr, &viewer(), &bots);
+        assert!(standing_approvals(&pr, &bots).is_empty());
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].change_request, Some(&change));
+    };
+    check(vec![change.clone(), approval.clone()]);
+    check(vec![approval, change.clone()]);
+}
+
+#[test]
 fn badge_counts_each_counted_request_once() {
     assert_eq!(count([]).count(), 0);
     let rows = [

@@ -1,5 +1,7 @@
 use grn_application::{
-    build_display, log_out, login, panel_seen,
+    build_display,
+    errors::StoreError,
+    log_out, login, panel_seen,
     ports::{Ports, ScreenEvents},
     session::{LoginState, Session, SyncOutcome},
     settings, sync,
@@ -200,22 +202,25 @@ impl AppState {
         self.trigger(Trigger::Refresh);
     }
 
-    pub async fn log_out(&self) {
+    pub async fn log_out(&self) -> Result<(), StoreError> {
         let mut session = self.session.lock().await;
+        log_out::log_out(&self.ports, &mut session).await?;
         self.login_attempt.send_replace(());
-        log_out::log_out(&self.ports, &mut session).await;
         self.reset_schedule();
+        Ok(())
     }
 
     // Capture what the viewer saw before a running sync can finish.
     pub fn panel_closed(self: &Arc<Self>) -> impl Future<Output = ()> + use<> {
         let closed_at = self.ports.clock.now();
         let mut last = self.screens.last.lock().unwrap();
-        let dismiss = matches!(
-            last.access,
-            PanelAccess::Login(LoginState::Done | LoginState::Failed(_))
-        );
-        let update = (dismiss && last.account.is_some()).then(|| {
+        let seen: Option<LoginState> = match &last.access {
+            PanelAccess::Login(login @ (LoginState::Done | LoginState::Failed(_))) => {
+                Some(login.clone())
+            }
+            _ => None,
+        };
+        let update = (seen.is_some() && last.account.is_some()).then(|| {
             last.access = PanelAccess::LoggedIn;
             last.clone()
         });
@@ -225,7 +230,7 @@ impl AppState {
                 state.screens.events.panel_changed(&panel).await;
             }
             let mut session = state.session.lock().await;
-            if dismiss && matches!(session.login, LoginState::Done | LoginState::Failed(_)) {
+            if seen.as_ref() == Some(&session.login) {
                 login::cancel_login(&state.ports, &mut session).await;
             }
             panel_seen::record_panel_seen(&state.ports, &mut session, closed_at).await;
