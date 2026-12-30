@@ -446,6 +446,25 @@ fn shared_approval_line_and_status_targets() {
 }
 
 #[test]
+fn a_pull_request_listed_twice_does_not_panic() {
+    let request = pr("api", 1, "P-1 x", 1);
+    build(&DisplayInput {
+        items: &[item(&request, Review, true), item(&request, Review, true)],
+        viewer: &Viewer::new(Account::new(host(), Login::new("me").unwrap())),
+        bots: &KnownBots::default(),
+        patterns: &[PatternRule::new(
+            PatternKind::FillInTemplate,
+            "P-{id}".into(),
+            true,
+        )],
+        muted: &MutedRepositories::default(),
+        collapse: &CollapseState::default(),
+        view: ForYou,
+        query: &SearchQuery::parse(""),
+    });
+}
+
+#[test]
 fn groups_are_local_to_sections_and_search_preserves_membership() {
     let a = pr("a", 1, "P-1 1/2  Café", 10);
     let b = pr("b", 2, "P-1 2/2 Other", 30);

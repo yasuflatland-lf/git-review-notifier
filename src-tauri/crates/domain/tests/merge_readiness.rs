@@ -188,6 +188,13 @@ fn evaluates_merge_readiness_in_specification_order() {
             waiting(vec![Draft]),
         ),
         (
+            "draft merge state without the draft flag",
+            MergeInputs::new(Mergeable, MergeState::Draft, None, CheckRollup::None),
+            false,
+            None,
+            waiting(vec![Draft]),
+        ),
+        (
             "draft overrides unstable",
             MergeInputs::new(Mergeable, Unstable, approved, Passing),
             true,
