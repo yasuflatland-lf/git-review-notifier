@@ -1,0 +1,34 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { expect, test, vi } from "vitest";
+import { CollapsibleHeading } from "./CollapsibleHeading";
+
+test("draws both variants in reading order", () => {
+  for (const [variant, level] of [
+    ["section", 2],
+    ["group", 3],
+  ] as const) {
+    const onToggle = vi.fn();
+    const { unmount } = render(
+      <CollapsibleHeading
+        variant={variant}
+        label="Label"
+        beforeCount="Before"
+        count={7}
+        afterCount="After"
+        collapsed
+        selected
+        onToggle={onToggle}
+      >
+        Hidden
+      </CollapsibleHeading>,
+    );
+    const heading = screen.getByRole("heading", { level });
+    const button = within(heading).getByRole("button", { name: "Label Before 7 After" });
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(button.hasAttribute("data-selected")).toBe(true);
+    fireEvent.click(button);
+    expect(onToggle).toHaveBeenCalledOnce();
+    expect(screen.queryByText("Hidden")).toBeNull();
+    unmount();
+  }
+});

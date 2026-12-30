@@ -56,13 +56,11 @@ function Sidebar({
         return (
           <Button
             key={page.id}
-            size="sm"
-            variant={current ? "primary" : "ghost"}
+            variant="nav"
             aria-current={current ? "page" : undefined}
-            className="min-h-34 justify-start gap-8 rounded-8 text-13 data-[variant=ghost]:text-row-primary-text data-[variant=primary]:font-semibold data-[variant=primary]:inset-ring-1 data-[variant=primary]:inset-ring-row-selection-ring"
             onClick={() => onSelect(page)}
           >
-            <page.icon aria-hidden className={current ? undefined : "text-row-secondary-text"} />
+            <page.icon aria-hidden />
             {t(page.title)}
           </Button>
         );
