@@ -50,7 +50,7 @@ const { draft, release, upload } = workflows.release.jobs as Record<
 >;
 const archive = step(release.steps, "archive");
 
-test("only the release draft and upload jobs can write to the repository", () => {
+test("only release draft, release upload and Pages deploy have write permissions", () => {
   const writers: string[] = [];
   for (const [name, workflow] of Object.entries(workflows)) {
     expect(workflow.permissions, name).toEqual({ contents: "read" });
@@ -63,7 +63,13 @@ test("only the release draft and upload jobs can write to the repository", () =>
       }
     }
   }
-  expect(writers.sort()).toEqual(["release/draft", "release/upload"]);
+  expect(writers.sort()).toEqual(["pages/deploy", "release/draft", "release/upload"]);
+  expect(workflows.release.jobs.draft.permissions).toEqual({ contents: "write" });
+  expect(workflows.release.jobs.upload.permissions).toEqual({ contents: "write" });
+  expect(workflows.pages.jobs.deploy.permissions).toEqual({
+    pages: "write",
+    "id-token": "write",
+  });
 });
 
 test("release builds receive no GitHub token", () => {
