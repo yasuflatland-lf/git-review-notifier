@@ -75,31 +75,59 @@ pub async fn run(
     }
 }
 
-#[test]
-fn tick_decisions() {
-    use Trigger::*;
-    let tick = |ms, online| Tick {
-        now: Timestamp::new(ms),
-        online,
-    };
-    let due = NextRun::At(Timestamp::new(1000));
-    let idle = NextRun::WhenLoggedIn;
-    for (previous, current, next, expected) in [
-        (None, tick(1000, true), due, Some(Timer)),
-        (None, tick(999, true), due, None),
-        (
-            Some(tick(0, false)),
-            tick(1000, true),
-            due,
-            Some(NetworkBack),
-        ),
-        (Some(tick(0, true)), tick(1000, false), idle, None),
-        (Some(tick(0, true)), tick(10000, true), idle, None),
-        (Some(tick(0, true)), tick(10001, true), idle, Some(Wake)),
-        (Some(tick(10001, false)), tick(0, false), due, Some(Wake)),
-        (Some(tick(1000, false)), tick(0, false), due, None),
-    ] {
-        assert_eq!(current.trigger(previous, next), expected);
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use proptest::{prelude::*, sample::select};
+
+    fn times() -> impl Strategy<Value = (i64, i64, i64)> {
+        (-30_000i64..=30_000).prop_flat_map(|now| {
+            let at_offset = move |offset: i64| (now + offset).clamp(-30_000, 30_000);
+            let previous = prop_oneof![
+                1 => -30_000i64..=30_000,
+                3 => select(vec![0, -9999, 9999, -10_000, 10_000, -10_001, 10_001]).prop_map(at_offset),
+            ];
+            let due = prop_oneof![
+                1 => -30_000i64..=30_000,
+                3 => select(vec![-1, 0, 1]).prop_map(at_offset),
+            ];
+            (Just(now), previous, due)
+        })
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig {
+            cases: 256,
+            failure_persistence: None,
+            ..ProptestConfig::default()
+        })]
+
+        #[test]
+        fn a_tick_produces_the_first_matching_trigger(
+            (now, last, due) in times(),
+            online in any::<bool>(),
+            was_online in any::<bool>(),
+            has_previous in any::<bool>(),
+            scheduled in any::<bool>(),
+        ) {
+            let current = Tick { now: Timestamp::new(now), online };
+            let previous = has_previous.then_some(Tick {
+                now: Timestamp::new(last),
+                online: was_online,
+            });
+            let next = if scheduled {
+                NextRun::At(Timestamp::new(due))
+            } else {
+                NextRun::WhenLoggedIn
+            };
+            let expected = match () {
+                _ if has_previous && (now - last).abs() > 10_000 => Some(Trigger::Wake),
+                _ if has_previous && !was_online && online => Some(Trigger::NetworkBack),
+                _ if scheduled && now >= due => Some(Trigger::Timer),
+                _ => None,
+            };
+            prop_assert_eq!(current.trigger(previous, next), expected);
+        }
     }
 }
 

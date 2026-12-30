@@ -50,6 +50,41 @@ impl PatternRule {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("invalid pattern at index {index}")]
+pub struct PatternError {
+    pub index: usize,
+    #[source]
+    pub error: TemplateError,
+}
+
+/// A pattern list the viewer may save: every enabled rule has a template that parses.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PatternList {
+    rules: Vec<PatternRule>,
+}
+
+impl PatternList {
+    /// Fails on the first enabled rule, from the top, whose template is rejected.
+    pub fn new(rules: Vec<PatternRule>) -> Result<Self, PatternError> {
+        for (index, rule) in rules.iter().enumerate() {
+            if rule.enabled() {
+                rule.parse()
+                    .map_err(|error| PatternError { index, error })?;
+            }
+        }
+        Ok(Self { rules })
+    }
+
+    pub fn rules(&self) -> &[PatternRule] {
+        &self.rules
+    }
+
+    pub fn into_rules(self) -> Vec<PatternRule> {
+        self.rules
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct GroupKey {
     name: String,

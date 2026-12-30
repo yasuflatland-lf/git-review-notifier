@@ -1,8 +1,8 @@
 use crate::{
     access_token::delete_credentials,
     credentials::{Credentials, LoginMethod, LoginPoll, SecretToken, TokenScope},
-    errors::{AuthError, StoreError},
-    ports::Ports,
+    errors::StoreError,
+    ports::{CheckTokenError, PollLoginError, Ports, StartLoginError},
     session::{LoginCode, LoginFailure, LoginState, PendingLogin, Session},
 };
 use grn_domain::{
@@ -57,7 +57,7 @@ pub async fn poll_login(ports: &Ports, session: &mut Session) -> LoginStep {
         return request_code(ports, session, scope).await;
     }
     match ports.authentication.poll_device_login(code).await {
-        Ok(LoginPoll::Pending) | Err(AuthError::Offline | AuthError::Unavailable) => {
+        Ok(LoginPoll::Pending) | Err(PollLoginError::Offline | PollLoginError::Unavailable) => {
             LoginStep::PollAgainAfter(code.interval)
         }
         Ok(LoginPoll::SlowDown) => {
@@ -70,8 +70,11 @@ pub async fn poll_login(ports: &Ports, session: &mut Session) -> LoginStep {
                 Err(error) => fail_login(ports, session, error).await,
             }
         }
-        Err(AuthError::Expired) => request_code(ports, session, scope).await,
-        Err(error) => fail_login(ports, session, error.into()).await,
+        Err(PollLoginError::Expired) => request_code(ports, session, scope).await,
+        Err(PollLoginError::Denied) => fail_login(ports, session, LoginFailure::Denied).await,
+        Err(PollLoginError::NotConfigured) => {
+            fail_login(ports, session, LoginFailure::NotConfigured).await
+        }
     }
 }
 
@@ -174,13 +177,22 @@ fn store_failure(step: &'static str) -> impl FnOnce(StoreError) -> LoginFailure 
     }
 }
 
-impl From<AuthError> for LoginFailure {
-    fn from(error: AuthError) -> Self {
+impl From<StartLoginError> for LoginFailure {
+    fn from(error: StartLoginError) -> Self {
         match error {
-            AuthError::NotConfigured => Self::NotConfigured,
-            AuthError::Offline => Self::Offline,
-            AuthError::Unavailable => Self::Unavailable,
-            AuthError::Denied | AuthError::Revoked | AuthError::Expired => Self::Denied,
+            StartLoginError::NotConfigured => Self::NotConfigured,
+            StartLoginError::Offline => Self::Offline,
+            StartLoginError::Unavailable => Self::Unavailable,
+        }
+    }
+}
+
+impl From<CheckTokenError> for LoginFailure {
+    fn from(error: CheckTokenError) -> Self {
+        match error {
+            CheckTokenError::Revoked => Self::Denied,
+            CheckTokenError::Offline => Self::Offline,
+            CheckTokenError::Unavailable => Self::Unavailable,
         }
     }
 }

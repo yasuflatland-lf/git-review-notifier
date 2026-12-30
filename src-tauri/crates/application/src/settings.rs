@@ -1,6 +1,7 @@
 use crate::{
-    build_display,
+    build_display::publish,
     errors::{ShortcutError, SystemError},
+    locale::current_locale,
     ports::Ports,
     session::Session,
     view_state::SettingsState,
@@ -14,18 +15,34 @@ pub async fn settings_state(ports: &Ports, session: &Session) -> Option<Settings
     Some(SettingsState {
         account: session.account.clone()?,
         settings: session.settings.clone()?,
-        locale: build_display::current_locale(ports, session).await,
+        locale: current_locale(ports, session).await,
         scope: session.scope,
         shipped_locales: session.shipped_locales.clone(),
     })
 }
 
+/// Applies the change, saves the settings and publishes the panel and the tray.
+pub(crate) async fn change_panel_settings(
+    ports: &Ports,
+    session: &mut Session,
+    change: impl FnOnce(&mut Settings),
+) {
+    if let Some(settings) = &mut session.settings {
+        change(settings);
+        if let Err(error) = ports.settings_store.save(settings).await {
+            eprintln!("Failed to save settings: {error}");
+        }
+    }
+    publish(ports, session).await;
+}
+
+/// `change_panel_settings`, then publishes the settings state to the settings window.
 pub(crate) async fn change_settings(
     ports: &Ports,
     session: &mut Session,
     change: impl FnOnce(&mut Settings),
 ) {
-    build_display::update_settings(ports, session, change).await;
+    change_panel_settings(ports, session, change).await;
     if let Some(state) = settings_state(ports, session).await {
         ports.screen_events.settings_changed(&state).await;
     }

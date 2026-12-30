@@ -1,14 +1,18 @@
 use crate::{
     attention::{self, Action, Attention, AttentionCategory, ReviewRequestTarget},
     error::ValueError,
-    grouping::{Group, GroupKey, PatternRule, Sequence, TitleMatch, apply_patterns},
+    grouping::{
+        Group, GroupKey, PatternRule, PreviewGroup, Sequence, TitleMatch, apply_patterns,
+        sequence_order,
+    },
     identity::{Actor, PullRequestRef, RepositoryName, Viewer},
-    merge_readiness::{Blocker, MergeReadiness},
+    merge_readiness::MergeReadiness,
     open_target::OpenTarget,
     pull_request::PullRequestSnapshot,
     search::{SearchQuery, SearchableFields, match_fields},
     settings::{CollapseKey, CollapseState, KnownBots, MutedRepositories, View},
     time::Timestamp,
+    tracking::TrackedPullRequests,
 };
 use std::{cmp::Reverse, collections::BTreeMap, ops::Range};
 
@@ -368,10 +372,7 @@ pub fn build(input: &DisplayInput<'_>) -> DisplayTree {
             let SectionKey::Repository(repo) = section.key() else {
                 unreachable!("repository view has only repository sections")
             };
-            (
-                Reverse((*counted, *newest)),
-                (repo.owner().to_lowercase(), repo.name().to_lowercase()),
-            )
+            (Reverse((*counted, *newest)), repo.alphabetical_key())
         });
     }
     let sections: Vec<_> = shown.into_iter().map(|(_, _, section)| section).collect();
@@ -416,16 +417,17 @@ fn form_batches<'a>(input: &DisplayInput<'_>, items: Vec<&'a DisplayItem<'a>>) -
     groups
         .into_iter()
         .map(|(key, members)| Batch {
-            heading: (members.len() >= 2).then(|| {
-                let repo = members[0].0.pull_request.reference().repository();
-                let shared = input.view == View::ForYou
-                    && members
-                        .iter()
-                        .all(|(item, _)| item.pull_request.reference().repository() == repo);
-                GroupHeading {
-                    key,
-                    shared_repository: shared.then(|| repo.clone()),
-                }
+            heading: (members.len() >= 2).then(|| GroupHeading {
+                key,
+                shared_repository: if input.view == View::ForYou {
+                    shared_repository(
+                        members
+                            .iter()
+                            .map(|(item, _)| item.pull_request.reference()),
+                    )
+                } else {
+                    None
+                },
             }),
             members,
         })
@@ -510,12 +512,10 @@ fn build_entry(
         return (order, Entry::Row(Box::new(rows.remove(0).row)));
     };
 
-    rows.sort_by_key(|visible| {
-        (
-            Reverse(visible.row.sequence().map(|sequence| sequence.position())),
-            Reverse(visible.time),
-            visible.item.pull_request.reference(),
-        )
+    rows.sort_by(|a, b| {
+        sequence_order(a.row.sequence(), b.row.sequence())
+            .then_with(|| b.time.cmp(&a.time))
+            .then_with(|| a.row.pull_request().cmp(b.row.pull_request()))
     });
     let members = rows.into_iter().map(|visible| visible.row).collect();
     let group = if input.query.is_empty() {
@@ -539,6 +539,88 @@ fn is_collapsed(input: &DisplayInput<'_>, key: &CollapseKey) -> bool {
     input.query.is_empty() && input.collapse.keys().contains(key)
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PreviewRows {
+    pub key: GroupKey,
+    /// Set when every member is in the same repository.
+    pub shared_repository: Option<RepositoryName>,
+    pub rows: Vec<Row>,
+}
+
+/// Keeps members in group order, skipping those absent from the tracked snapshot
+/// or whose matched range does not fit the snapshot title.
+/// With no snapshot the rows are empty.
+pub fn preview_rows(
+    group: &PreviewGroup,
+    tracked: &TrackedPullRequests,
+    muted: &MutedRepositories,
+) -> PreviewRows {
+    let rows = group
+        .members
+        .iter()
+        .filter_map(|member| {
+            let snapshot = tracked.snapshot()?;
+            let reference = &member.pull_request;
+            let request = snapshot.pull_requests().get(reference)?;
+            let title =
+                MarkedText::new(request.title().into(), vec![member.matched.clone()]).ok()?;
+            Some(
+                Row::new(
+                    reference.clone(),
+                    title,
+                    reference_text(reference, true, vec![], vec![]),
+                    Emphasis::Normal,
+                    tracked.has_new_activity(reference),
+                    muted.contains(reference),
+                    request.target().clone(),
+                )
+                .with_viewer_authored(attention::viewer_is_author(request, snapshot.viewer()))
+                .with_sequence(member.sequence),
+            )
+        })
+        .collect();
+    PreviewRows {
+        key: group.key.clone(),
+        shared_repository: shared_repository(
+            group.members.iter().map(|member| &member.pull_request),
+        ),
+        rows,
+    }
+}
+
+/// The repository all references share, or nothing.
+fn shared_repository<'a>(
+    mut references: impl Iterator<Item = &'a PullRequestRef>,
+) -> Option<RepositoryName> {
+    let repository = references.next()?.repository();
+    references
+        .all(|reference| reference.repository() == repository)
+        .then(|| repository.clone())
+}
+
+/// "owner/name #12" when `with_repository`, "#12" otherwise, with the marks shifted into place.
+fn reference_text(
+    reference: &PullRequestRef,
+    with_repository: bool,
+    mut repository: Vec<Range<usize>>,
+    number: Vec<Range<usize>>,
+) -> MarkedText {
+    let text = format!("#{}", reference.number());
+    if !with_repository {
+        return MarkedText {
+            text,
+            ranges: number,
+        };
+    }
+    let name = reference.repository().full_name();
+    let offset = name.len() + 1;
+    repository.extend(number.into_iter().map(|r| offset + r.start..offset + r.end));
+    MarkedText {
+        text: format!("{name} {text}"),
+        ranges: repository,
+    }
+}
+
 fn build_row(
     input: &DisplayInput<'_>,
     item: &DisplayItem<'_>,
@@ -548,7 +630,7 @@ fn build_row(
     let pr = item.pull_request;
     let reference = pr.reference();
     let repo = reference.repository();
-    let repository = format!("{}/{}", repo.owner(), repo.name());
+    let repository = repo.full_name();
     let number = format!("#{}", reference.number());
     let category = item.attention.category();
     let mut lines = actor_lines(input, pr, category);
@@ -575,25 +657,7 @@ fn build_row(
     }
 
     let for_you = input.view == View::ForYou;
-    let reference_text = if for_you {
-        let offset = repository.len() + 1;
-        let mut ranges = matches.repository;
-        ranges.extend(
-            matches
-                .number
-                .into_iter()
-                .map(|r| offset + r.start..offset + r.end),
-        );
-        MarkedText {
-            text: format!("{repository} {number}"),
-            ranges,
-        }
-    } else {
-        MarkedText {
-            text: number,
-            ranges: matches.number,
-        }
-    };
+    let reference_text = reference_text(reference, for_you, matches.repository, matches.number);
     let mut title = MarkedText {
         text: pr.title().into(),
         ranges: matches.title,
@@ -761,15 +825,6 @@ fn actor_lines(
 }
 
 fn status_line(item: &DisplayItem<'_>) -> StatusLine {
-    let failed_check = match item.readiness {
-        MergeReadiness::Blocked(blockers) => {
-            blockers.items().iter().find_map(|blocker| match blocker {
-                Blocker::FailedChecks(checks) => checks.items().first(),
-                _ => None,
-            })
-        }
-        _ => None,
-    };
-    let target = failed_check.map_or(item.pull_request.target(), |check| check.target());
+    let target = item.readiness.open_target(item.pull_request);
     StatusLine::new(item.readiness.clone(), target.clone())
 }
