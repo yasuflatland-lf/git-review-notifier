@@ -3,7 +3,7 @@ use crate::{
     error::ValueError,
     grouping::{Group, GroupKey, PatternRule, Sequence, TitleMatch, apply_patterns},
     identity::{Actor, PullRequestRef, RepositoryName, Viewer},
-    merge_readiness::{Blocker, MergeReadiness},
+    merge_readiness::MergeReadiness,
     open_target::OpenTarget,
     pull_request::PullRequestSnapshot,
     search::{SearchQuery, SearchableFields, match_fields},
@@ -326,6 +326,7 @@ impl StatusLine {
     }
 }
 
+#[derive(Clone)]
 pub struct DisplayItem<'a> {
     pub pull_request: &'a PullRequestSnapshot,
     pub attention: Attention,
@@ -334,7 +335,7 @@ pub struct DisplayItem<'a> {
 }
 
 pub struct DisplayInput<'a> {
-    pub items: &'a [DisplayItem<'a>],
+    pub items: &'a BTreeMap<&'a PullRequestRef, DisplayItem<'a>>,
     pub viewer: &'a Viewer,
     pub bots: &'a KnownBots,
     pub patterns: &'a [PatternRule],
@@ -346,7 +347,7 @@ pub struct DisplayInput<'a> {
 
 pub fn build(input: &DisplayInput<'_>) -> DisplayTree {
     let mut sections = BTreeMap::new();
-    for item in input.items {
+    for item in input.items.values() {
         let key = match input.view {
             View::ForYou => SectionKey::Category(item.attention.category()),
             View::ByRepository => {
@@ -760,15 +761,6 @@ fn actor_lines(
 }
 
 fn status_line(item: &DisplayItem<'_>) -> StatusLine {
-    let failed_check = match item.readiness {
-        MergeReadiness::Blocked(blockers) => {
-            blockers.items().iter().find_map(|blocker| match blocker {
-                Blocker::FailedChecks(checks) => checks.items().first(),
-                _ => None,
-            })
-        }
-        _ => None,
-    };
-    let target = failed_check.map_or(item.pull_request.target(), |check| check.target());
+    let target = item.readiness.open_target(item.pull_request);
     StatusLine::new(item.readiness.clone(), target.clone())
 }
