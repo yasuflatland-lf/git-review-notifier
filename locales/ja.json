@@ -97,13 +97,9 @@
   "settings.grouping.unmatched": {
     "other": "{count}件は合いませんでした"
   },
-  "settings.grouping.on": "有効",
-  "settings.grouping.off": "無効",
   "settings.grouping.delete": "削除",
   "settings.grouping.deleted": "パターンを削除しました",
   "settings.grouping.undo": "元に戻す",
-  "settings.grouping.move_up": "上へ",
-  "settings.grouping.move_down": "下へ",
   "settings.muted.description": "オンにしたリポジトリは通知せず、件数にも入れません。PR は一覧に残ります。",
   "settings.muted.switch": "通知しない",
   "settings.muted.search.placeholder": "リポジトリを検索",

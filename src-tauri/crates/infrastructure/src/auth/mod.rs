@@ -1,8 +1,9 @@
-pub mod endpoints;
+mod endpoints;
 
 #[cfg(test)]
 mod tests;
 
+use crate::http_failure::{HttpFailure, classify};
 use async_trait::async_trait;
 use grn_application::{
     credentials::{
@@ -76,17 +77,14 @@ async fn send(request: RequestBuilder) -> Result<Response, AuthError> {
         .header(header::ACCEPT, "application/json")
         .send()
         .await
-        .map_err(|error| {
-            if error.is_builder() || error.is_redirect() {
-                AuthError::Unavailable
-            } else {
-                AuthError::Offline
-            }
+        .map_err(|error| match classify(&error) {
+            HttpFailure::Offline => AuthError::Offline,
+            HttpFailure::Unavailable => AuthError::Unavailable,
         })
 }
 
 async fn decode<T: DeserializeOwned>(response: Response) -> Result<T, AuthError> {
-    let bytes = response.bytes().await.map_err(|_| AuthError::Offline)?;
+    let bytes = response.bytes().await.map_err(|_| AuthError::Unavailable)?;
     serde_json::from_slice(&bytes).map_err(|_| AuthError::Unavailable)
 }
 

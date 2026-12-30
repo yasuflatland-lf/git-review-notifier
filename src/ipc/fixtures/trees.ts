@@ -80,7 +80,6 @@ export function createTrees(now: number) {
       action,
       actors: logins.map((login) => ({
         login,
-        kind: "human",
         avatarUrl: `https://github.com/${login}.png`,
         name: marked(login),
       })),
@@ -134,12 +133,9 @@ export function createTrees(now: number) {
   };
   const blocked = row(platform, 882, "Add audit log export");
   blocked.actorLines = [line(blocked.url, 25, "approved", "sora")];
-  const checks = ["unit-test", "lint"].map((name) => ({
-    name,
-    url: `${blocked.url}/checks?check_run=${name}`,
-  }));
+  const checks = [{ name: "unit-test" }, { name: "lint" }];
   blocked.statusLine = {
-    url: checks[0].url,
+    url: `${blocked.url}/checks?check_run=unit-test`,
     readiness: { kind: "blocked", blockers: [{ kind: "failedChecks", checks }] },
   };
   const waiting = row(api, 1410, "Tighten rate limit");
