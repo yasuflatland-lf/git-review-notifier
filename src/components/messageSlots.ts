@@ -10,7 +10,7 @@ export function messageSlots(template: string, slots: Record<string, ReactNode>)
 export function joinWith<T>(items: readonly T[], join: (first: T, next: T) => T): T | null {
   if (items.length === 0) return null;
   const [first, ...rest] = items;
-  return rest.reduce(join, first);
+  return rest.reduce((acc, next) => join(acc, next), first);
 }
 
 export function joinMessages(template: string, items: readonly ReactNode[]): ReactNode {
