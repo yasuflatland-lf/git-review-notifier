@@ -68,3 +68,6 @@ pub(crate) async fn handle_clicks(
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
