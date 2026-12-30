@@ -16,9 +16,7 @@ pub fn evaluate(
     let state = inputs.merge_state();
     if conflict == ConflictState::Unknown || state == MergeState::Unknown {
         return previous.cloned().unwrap_or_else(|| {
-            MergeReadiness::Waiting(WaitReasons {
-                items: vec![WaitReason::Computing],
-            })
+            MergeReadiness::Waiting(WaitReasons::single(WaitReason::Computing))
         });
     }
 
@@ -139,6 +137,13 @@ pub struct WaitReasons {
 }
 
 impl WaitReasons {
+    /// One reason. Cannot fail.
+    pub fn single(reason: WaitReason) -> Self {
+        Self {
+            items: vec![reason],
+        }
+    }
+
     pub fn new(items: Vec<WaitReason>) -> Result<Self, ValueError> {
         if items.is_empty() {
             return Err(ValueError::EmptyWaitReasons);

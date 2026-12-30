@@ -51,6 +51,12 @@ fn waiting(items: Vec<WaitReason>) -> MergeReadiness {
 }
 
 #[test]
+fn single_wait_reason() {
+    let reasons = WaitReasons::single(WaitReason::Computing);
+    assert_eq!(reasons.items(), &[WaitReason::Computing]);
+}
+
+#[test]
 fn evaluates_merge_readiness_in_specification_order() {
     use Blocker::{BehindBase, Conflict};
     use CheckRollup::{Failing, Passing, Pending};
