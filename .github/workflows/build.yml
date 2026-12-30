@@ -2,14 +2,59 @@ name: Build
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  schedule:
+    - cron: "23 3 * * 1"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-24.04
+    outputs:
+      build: ${{ steps.detect.outputs.build }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Detect OS-dependent changes
+        id: detect
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [[ "$EVENT_NAME" != pull_request ]]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          files=$(git diff --name-only --no-renames HEAD^1 HEAD)
+          build=false
+          while IFS= read -r file; do
+            case "$file" in
+              src-tauri/src/*|src-tauri/crates/infrastructure/*|src-tauri/capabilities/*|\
+              src-tauri/icons/*|locales/*|.github/*|\
+              src-tauri/Cargo.toml|src-tauri/Cargo.lock|src-tauri/.cargo/config.toml|\
+              src-tauri/tauri.conf.json|src-tauri/build.rs|\
+              package.json|pnpm-lock.yaml|rust-toolchain.toml)
+                printf '%s\n' "$file"
+                build=true
+                ;;
+            esac
+          done <<< "$files"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -42,3 +87,22 @@ jobs:
           args: --target ${{ matrix.target }}
           uploadUpdaterJson: false
           uploadWorkflowArtifacts: true
+
+  result:
+    name: Build result
+    needs: [changes, build]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Report the build result
+        shell: bash
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          BUILD_WANTED: ${{ needs.changes.outputs.build }}
+          BUILD_RESULT: ${{ needs.build.result }}
+        run: |
+          case "$CHANGES_RESULT:$BUILD_WANTED:$BUILD_RESULT" in
+            success:true:success|success:false:skipped) exit 0 ;;
+          esac
+          echo "::error::CHANGES_RESULT=$CHANGES_RESULT BUILD_WANTED=$BUILD_WANTED BUILD_RESULT=$BUILD_RESULT"
+          exit 1

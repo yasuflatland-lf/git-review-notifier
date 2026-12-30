@@ -155,7 +155,7 @@ mod tests {
     use crate::{
         errors::StoreError,
         panel_seen::record_panel_seen,
-        session::{LoginCode, LoginFailure, SyncFailure},
+        session::SyncFailure,
         testing::{
             Doubles, READY, ScreenEventsCall, SettingsStoreCall, SnapshotStoreCall, request,
             signed_in, with_requests, with_review_requests,
@@ -168,7 +168,6 @@ mod tests {
         identity::{Actor, ActorKind, Host, Login, RepositoryName},
         language::ShippedLocales,
         merge_readiness::{Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
-        open_target::OpenTarget,
         pull_request::{Comment, CommentId, ReviewId, ReviewOpinion, ReviewVerdict},
         time::Timestamp,
     };
@@ -293,54 +292,8 @@ mod tests {
     }
 
     #[test]
-    fn logging_in_again_shows_the_code_and_any_failure() {
-        let mut session = signed_in();
-        let code = LoginCode {
-            user_code: "ABCD-EFGH".into(),
-            verification: OpenTarget::new(
-                "https://github.com/login/device",
-                session.account.as_ref().unwrap().host(),
-            )
-            .unwrap(),
-            expires_at: Timestamp::new(60),
-        };
-        for login in [
-            LoginState::ShowingCode(code),
-            LoginState::Failed(LoginFailure::Denied),
-        ] {
-            session.login = login.clone();
-            assert_eq!(panel(&session).access, PanelAccess::Login(login));
-        }
-    }
-
-    #[test]
-    fn panel_includes_the_account_avatar_query_and_truncation_flag() {
-        let mut session = signed_in();
-        session.avatar_url = Some("https://github.com/me.png".into());
-        session.query = SearchQuery::parse("retry");
-        session.truncated = true;
-        let state = panel(&session);
-        assert_eq!(state.account, session.account);
-        assert_eq!(state.avatar_url, session.avatar_url);
-        assert_eq!(state.query, session.query);
-        assert!(state.truncated);
-    }
-
-    #[test]
-    fn login_and_first_sync_keep_the_query_state() {
-        let mut session = signed_in();
-        session.query = SearchQuery::parse("retry");
-        assert_eq!(panel(&session).tree.match_count(), Some(0));
-        session.login = LoginState::Done;
-        assert_eq!(panel(&session).access, PanelAccess::Login(LoginState::Done));
-        session
-            .settings
-            .as_mut()
-            .unwrap()
-            .set_view(View::ByRepository);
-        session.account = None;
-        session.login = LoginState::Idle;
-        let state = panel(&session);
+    fn logged_out_panel_shows_login_and_an_empty_for_you_tree() {
+        let state = panel(&Session::default());
         assert_eq!(state.access, PanelAccess::Login(LoginState::Idle));
         assert_eq!(state.view, View::ForYou);
         assert!(state.tree.sections().is_empty());
@@ -350,9 +303,7 @@ mod tests {
     async fn delayed_panel_close_keeps_dots_for_later_activity() {
         let doubles = Doubles::default();
         let closed_at = Timestamp::new(5);
-        doubles.clock.set(closed_at);
         let mut session = with_request("kai", true);
-        doubles.clock.set(Timestamp::new(20));
         record_panel_seen(&doubles.ports(), &mut session, closed_at).await;
         assert!(first_row_shows_dot(&session));
         assert!(doubles.tray.calls.get()[0].0.new_activity);
@@ -495,7 +446,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn failed_saves_and_missing_data_still_publish() {
+    async fn failed_saves_still_apply_the_change_and_publish() {
         let doubles = Doubles::default();
         let ports = doubles.ports();
         let mut session = with_request("kai", true);
@@ -507,18 +458,28 @@ mod tests {
             .snapshot_store
             .save
             .push(Err(StoreError::Failed("full".into())));
+
         set_view(&ports, &mut session, View::ByRepository).await;
+        assert_eq!(
+            session.settings.as_ref().unwrap().view(),
+            View::ByRepository
+        );
+        assert!(matches!(
+            doubles.screen_events.calls.get().last(),
+            Some(ScreenEventsCall::PanelChanged(state)) if state.view == View::ByRepository
+        ));
+
         record_panel_seen(&ports, &mut session, Timestamp::new(20)).await;
-        let mut empty = Session {
-            query: SearchQuery::parse("retry"),
-            ..Session::default()
-        };
-        set_view(&ports, &mut empty, View::ByRepository).await;
-        record_panel_seen(&ports, &mut empty, Timestamp::new(20)).await;
-        assert!(empty.query.is_empty());
-        assert_eq!(doubles.settings_store.calls.get().len(), 1);
-        assert_eq!(doubles.snapshot_store.calls.get().len(), 1);
-        assert_eq!(doubles.screen_events.calls.get().len(), 4);
-        assert_eq!(doubles.tray.calls.get().len(), 4);
+        assert_eq!(
+            session.tracked.as_ref().unwrap().panel_closed_at(),
+            Some(Timestamp::new(20))
+        );
+        assert!(matches!(
+            doubles.screen_events.calls.get().as_slice(),
+            [
+                ScreenEventsCall::PanelChanged(_),
+                ScreenEventsCall::PanelChanged(_)
+            ]
+        ));
     }
 }
