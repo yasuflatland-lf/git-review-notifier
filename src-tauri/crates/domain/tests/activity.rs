@@ -1,4 +1,5 @@
-mod strategies;
+use crate::fixtures::*;
+use crate::strategies;
 
 use grn_domain::{
     activity::{
@@ -11,14 +12,12 @@ use grn_domain::{
         AttentionCategory::{self, Approved as ApprovedCategory, Respond, Review, TeamRequest},
         Counted, Muted, MutedRepositories,
     },
-    identity::{
-        Account, Actor, ActorKind, Host, KnownBots, Login, PullRequestRef, RepositoryName, Viewer,
-    },
-    merge_readiness::{Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
+    identity::{Actor, KnownBots, Viewer},
+    merge_readiness::{Blocker, WaitReason},
     open_target::OpenTarget,
     pull_request::{
-        CheckRollup, Comment, CommentId, ConflictState, FailedCheck, FailedChecks, MergeInputs,
-        MergeState, PullRequestSnapshot, ReviewId, ReviewOpinion, ReviewVerdict, Snapshot,
+        CommentId, FailedCheck, FailedChecks, PullRequestSnapshot, ReviewId, ReviewVerdict,
+        Snapshot,
     },
     time::Timestamp,
     tracking::TrackedPullRequests,
@@ -27,78 +26,6 @@ use proptest::prelude::*;
 use std::collections::BTreeMap;
 
 const NOW: i64 = 400_000;
-
-fn host() -> Host {
-    Host::new("github.com").unwrap()
-}
-
-fn login(name: &str) -> Login {
-    Login::new(name).unwrap()
-}
-
-fn actor(name: &str) -> Actor {
-    let kind = if name.ends_with("-bot") {
-        ActorKind::Bot
-    } else {
-        ActorKind::Human
-    };
-    Actor::new(login(name), kind, format!("https://github.com/{name}.png"))
-}
-
-fn target(path: &str) -> OpenTarget {
-    OpenTarget::new(&format!("https://github.com/acme/{path}"), &host()).unwrap()
-}
-
-fn repo(name: &str) -> RepositoryName {
-    RepositoryName::new("acme".into(), name.into()).unwrap()
-}
-
-fn pr(name: &str, author: &str) -> PullRequestSnapshot {
-    PullRequestSnapshot::new(
-        PullRequestRef::new(host(), repo(name), 1).unwrap(),
-        format!("Update {name}"),
-        target(&format!("{name}/pull/1")),
-        actor(author),
-        false,
-        Timestamp::new(42),
-        MergeInputs::new(
-            ConflictState::Mergeable,
-            MergeState::Clean,
-            None,
-            CheckRollup::None,
-        ),
-    )
-}
-
-fn comment(name: &str, id: &str, time: i64) -> Comment {
-    Comment::new(
-        CommentId::new(id.into()),
-        actor(name),
-        Timestamp::new(time),
-        String::new(),
-        target(id),
-    )
-}
-
-fn review(name: &str, id: &str, verdict: ReviewVerdict) -> ReviewOpinion {
-    ReviewOpinion::new(
-        ReviewId::new(id.into()),
-        actor(name),
-        verdict,
-        Timestamp::new(20),
-        target(name),
-    )
-}
-
-fn ready() -> MergeReadiness {
-    MergeReadiness::Ready {
-        non_required_check_failed: false,
-    }
-}
-
-fn blocked(items: Vec<Blocker>) -> MergeReadiness {
-    MergeReadiness::Blocked(Blockers::new(items).unwrap())
-}
 
 fn item(pr: &PullRequestSnapshot, category: Option<AttentionCategory>) -> Evaluated<'_> {
     let muted = pr.reference().repository().name() == "quiet";
@@ -112,7 +39,7 @@ fn item(pr: &PullRequestSnapshot, category: Option<AttentionCategory>) -> Evalua
             )
             .unwrap()
         }),
-        readiness: ready(),
+        readiness: READY,
     }
 }
 
@@ -123,9 +50,9 @@ fn sync(previous: Option<(&[Evaluated<'_>], i64)>, current: &[Evaluated<'_>]) ->
             fetched_at: Timestamp::new(time),
         }),
         current,
-        &Viewer::new(Account::new(host(), login("me"))),
-        &KnownBots::new(vec![(login("on-bot"), true), (login("off-bot"), false)]).unwrap(),
-        &MutedRepositories::new(vec![(host(), repo("quiet"))]).unwrap(),
+        &viewer("me"),
+        &KnownBots::new(vec![(login("on[bot]"), true), (login("off[bot]"), false)]).unwrap(),
+        &MutedRepositories::new(vec![(host(), repository("quiet"))]).unwrap(),
         Timestamp::new(NOW),
     )
 }
@@ -147,7 +74,7 @@ fn event(
     )
 }
 
-fn request(pr: &PullRequestSnapshot) -> ActivityEvent {
+fn review_request_event(pr: &PullRequestSnapshot) -> ActivityEvent {
     event(
         pr,
         ReviewRequested,
@@ -161,17 +88,17 @@ fn request(pr: &PullRequestSnapshot) -> ActivityEvent {
 fn review_requests_and_silent_categories() {
     for (author, before, after, emits) in [
         ("ken", None, Review, true),
-        ("off-bot", Some(TeamRequest), Review, true),
+        ("off[bot]", Some(TeamRequest), Review, true),
         ("me", None, Review, false),
         ("ken", Some(Review), Review, false),
         ("ken", None, TeamRequest, false),
     ] {
-        let pull = pr("app", author);
+        let pull = pull_request("app", 1, author, "Update app", 42);
         let old = before.map(|c| item(&pull, Some(c)));
         let result = sync(Some((old.as_slice(), NOW)), &[item(&pull, Some(after))]);
         assert_eq!(
             result.events(),
-            emits.then(|| request(&pull)).as_slice(),
+            emits.then(|| review_request_event(&pull)).as_slice(),
             "{author} {before:?} {after:?}"
         );
     }
@@ -179,7 +106,7 @@ fn review_requests_and_silent_categories() {
 
 #[test]
 fn comments_and_reviews_on_the_viewers_pull_request() {
-    let pull = pr("app", "me");
+    let pull = pull_request("app", 1, "me", "Update app", 42);
     let old = pull.clone().with_seen_ids(
         [CommentId::new("seen".into())].into(),
         [ReviewId::new("review-old".into())].into(),
@@ -187,28 +114,31 @@ fn comments_and_reviews_on_the_viewers_pull_request() {
     let current = pull
         .clone()
         .with_comments(
-            vec![comment("ken", "last", 30), comment("ken", "seen", 40)],
             vec![
-                comment("sora", "other", 15),
-                comment("ken", "first", 10),
-                comment("ken", "latest", 35),
+                comment("last", "ken", 30, ""),
+                comment("seen", "ken", 40, ""),
+            ],
+            vec![
+                comment("other", "sora", 15, ""),
+                comment("first", "ken", 10, ""),
+                comment("latest", "ken", 35, ""),
             ],
         )
         .with_reviews(
             vec![],
             vec![
-                review("ken", "review-ken", ReviewVerdict::ChangesRequested),
-                review("mika", "review-mika", ReviewVerdict::ChangesRequested),
-                review("sora", "review-sora", ReviewVerdict::Approved),
-                review("old", "review-old", ReviewVerdict::Approved),
+                opinion("review-ken", "ken", 20, ReviewVerdict::ChangesRequested),
+                opinion("review-mika", "mika", 20, ReviewVerdict::ChangesRequested),
+                opinion("review-sora", "sora", 20, ReviewVerdict::Approved),
+                opinion("review-old", "old", 20, ReviewVerdict::Approved),
             ],
         );
     let readiness = blocked(vec![Blocker::Conflict]);
     let expected = [
         (Replied(3), "ken", target("first"), 10),
         (Replied(1), "sora", target("other"), 15),
-        (ChangesRequested(3), "ken", target("ken"), 20),
-        (ChangesRequested(0), "mika", target("mika"), 20),
+        (ChangesRequested(3), "ken", target("review-ken"), 20),
+        (ChangesRequested(0), "mika", target("review-mika"), 20),
         (
             Approved(readiness.clone()),
             "sora",
@@ -240,19 +170,22 @@ fn comments_and_reviews_on_the_viewers_pull_request() {
 
 #[test]
 fn another_review_from_the_same_reviewer_is_new() {
-    let pull = pr("app", "me");
-    let first = review("ken", "R1", ReviewVerdict::Approved);
+    let pull = pull_request("app", 1, "me", "Update app", 42);
+    let first = opinion("R1", "ken", 20, ReviewVerdict::Approved);
     let old = pull
         .clone()
         .with_seen_ids(Default::default(), [first.id().clone()].into())
         .with_reviews(vec![], vec![first]);
-    let current = pull.with_reviews(vec![], vec![review("ken", "R2", ReviewVerdict::Approved)]);
+    let current = pull.with_reviews(
+        vec![],
+        vec![opinion("R2", "ken", 20, ReviewVerdict::Approved)],
+    );
     let result = sync(Some((&[item(&old, None)], NOW)), &[item(&current, None)]);
     assert_eq!(
         result.events(),
         [event(
             &current,
-            Approved(ready()),
+            Approved(READY),
             Some(actor("ken")),
             current.target().clone(),
             20
@@ -262,8 +195,9 @@ fn another_review_from_the_same_reviewer_is_new() {
 
 #[test]
 fn comment_fetched_after_panel_close_shows_new_activity() {
-    let pull = pr("app", "me").with_comments(vec![], vec![comment("ken", "reply", NOW - 2)]);
-    let account = Account::new(host(), login("me"));
+    let pull = pull_request("app", 1, "me", "Update app", 42)
+        .with_comments(vec![], vec![comment("reply", "ken", NOW - 2, "")]);
+    let account = account("me");
     let mut tracked = TrackedPullRequests::new(account.clone());
     tracked.record_panel_closed(Timestamp::new(NOW - 1));
 
@@ -284,16 +218,16 @@ fn comment_fetched_after_panel_close_shows_new_activity() {
 fn actor_filtering_on_new_pull_requests() {
     for (author, name, emits) in [
         ("me", "me", false),
-        ("me", "new-bot", false),
-        ("me", "off-bot", false),
-        ("me", "on-bot", true),
+        ("me", "new[bot]", false),
+        ("me", "off[bot]", false),
+        ("me", "on[bot]", true),
         ("other", "ken", false),
     ] {
-        let pull = pr("app", author)
-            .with_comments(vec![], vec![comment(name, "reply", 10)])
+        let pull = pull_request("app", 1, author, "Update app", 42)
+            .with_comments(vec![], vec![comment("reply", name, 10, "")])
             .with_reviews(
                 vec![],
-                vec![review(name, "review-id", ReviewVerdict::Approved)],
+                vec![opinion("review-id", name, 20, ReviewVerdict::Approved)],
             );
         let result = sync(Some((&[], NOW)), &[item(&pull, None)]);
         let expected = if emits {
@@ -301,7 +235,7 @@ fn actor_filtering_on_new_pull_requests() {
                 event(&pull, Replied(1), Some(actor(name)), target("reply"), 10),
                 event(
                     &pull,
-                    Approved(ready()),
+                    Approved(READY),
                     Some(actor(name)),
                     pull.target().clone(),
                     20,
@@ -317,29 +251,28 @@ fn actor_filtering_on_new_pull_requests() {
 #[test]
 fn readiness_changes_while_approved() {
     use Blocker::{BehindBase, Conflict};
-    let pull = pr("app", "me");
+    let pull = pull_request("app", 1, "me", "Update app", 42);
     let checks = |name: &str| {
         let items = [name, "second"].map(|n| FailedCheck::new(n.into(), target(n)).unwrap());
         Blocker::FailedChecks(FailedChecks::new(items.into()).unwrap())
     };
-    let waiting =
-        MergeReadiness::Waiting(WaitReasons::new(vec![WaitReason::ChecksRunning]).unwrap());
+    let waiting = waiting(vec![WaitReason::ChecksRunning]);
     let link = pull.target().clone();
     for (before, after, expected) in [
         (
             blocked(vec![Conflict]),
-            ready(),
+            READY,
             Some((BecameMergeable, link.clone())),
         ),
         (
             waiting.clone(),
-            ready(),
+            READY,
             Some((BecameMergeable, link.clone())),
         ),
-        (ready(), ready(), None),
-        (ready(), waiting.clone(), None),
+        (READY, READY, None),
+        (READY, waiting.clone(), None),
         (
-            ready(),
+            READY,
             blocked(vec![Conflict, BehindBase]),
             Some((BecameBlocked(Conflict), link.clone())),
         ),
@@ -390,13 +323,13 @@ fn readiness_changes_while_approved() {
 
 #[test]
 fn absence_and_event_times() {
-    let quiet = pr("quiet", "ken");
-    let app = pr("app", "sora");
-    let mine = pr("mine", "me")
-        .with_comments(vec![], vec![comment("ken", "reply", 10)])
+    let quiet = pull_request("quiet", 1, "ken", "Update quiet", 42);
+    let app = pull_request("app", 1, "sora", "Update app", 42);
+    let mine = pull_request("mine", 1, "me", "Update mine", 42)
+        .with_comments(vec![], vec![comment("reply", "ken", 10, "")])
         .with_reviews(
             vec![],
-            vec![review("ken", "review-ken", ReviewVerdict::Approved)],
+            vec![opinion("review-ken", "ken", 20, ReviewVerdict::Approved)],
         );
     let current = [
         item(&quiet, Some(Review)),
@@ -432,7 +365,13 @@ fn absence_and_event_times() {
     }
     for fetched in [100_001, NOW + 1] {
         let result = sync(
-            Some((&[item(&pr("other", "ken"), Some(Review))], fetched)),
+            Some((
+                &[item(
+                    &pull_request("other", 1, "ken", "Update other", 42),
+                    Some(Review),
+                )],
+                fetched,
+            )),
             &current,
         );
         assert_eq!(result.summary(), None);
@@ -443,13 +382,13 @@ fn absence_and_event_times() {
                 event(&mine, Replied(1), Some(actor("ken")), target("reply"), 10),
                 event(
                     &mine,
-                    Approved(ready()),
+                    Approved(READY),
                     Some(actor("ken")),
                     mine.target().clone(),
                     20
                 ),
-                request(&quiet),
-                request(&app),
+                review_request_event(&quiet),
+                review_request_event(&app),
             ]
         );
     }
@@ -458,8 +397,8 @@ fn absence_and_event_times() {
 fn absence_snapshots() -> impl Strategy<Value = (Snapshot, Snapshot)> {
     // A readiness change needs a standing approval across both syncs.
     let approved = strategies::timestamp().prop_map(|time| {
-        let approval = review("ken", "approval", ReviewVerdict::Approved);
-        let pull = pr("api", "mika")
+        let approval = opinion("approval", "ken", 20, ReviewVerdict::Approved);
+        let pull = pull_request("api", 1, "mika", "Update api", 42)
             .with_seen_ids(Default::default(), [approval.id().clone()].into())
             .with_reviews(vec![], vec![approval]);
         Snapshot::new(time, strategies::viewer(), vec![pull]).unwrap()
