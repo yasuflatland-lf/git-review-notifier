@@ -76,9 +76,7 @@ export function PatternList({ patterns, onAdd }: Props) {
               <ToggleRow
                 beforeName={
                   <Button
-                    variant="ghost"
-                    size="icon"
-                    className="touch-none cursor-grab active:cursor-grabbing"
+                    variant="handle"
                     aria-label={t("settings.grouping.drag")}
                     aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
                     onClick={(event) => {
@@ -96,10 +94,8 @@ export function PatternList({ patterns, onAdd }: Props) {
                 }
                 name={
                   <Button
-                    variant="ghost"
-                    size="sm"
+                    variant="row"
                     ref={active ? current : undefined}
-                    className="w-full justify-start p-0 -outline-offset-2 font-mono text-13 text-row-primary-text"
                     onClick={(event) => {
                       event.currentTarget.focus();
                       select(row.id);

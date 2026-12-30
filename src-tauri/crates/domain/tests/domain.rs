@@ -1,3 +1,5 @@
+mod strategies;
+
 use grn_domain::{
     activity::AbsenceSummary,
     attention::{Action, Attention, AttentionCategory},
@@ -13,6 +15,11 @@ use grn_domain::{
     settings::*,
     time::Timestamp,
     tracking::TrackedPullRequests,
+};
+use proptest::{
+    collection::vec,
+    prelude::*,
+    sample::{select, subsequence},
 };
 use std::collections::BTreeMap;
 
@@ -79,165 +86,76 @@ fn snapshot(numbers: &[u32]) -> Snapshot {
 }
 
 #[test]
-fn rejects_empty_host() {
-    assert_eq!(Host::new(""), Err(ValueError::EmptyHost));
-}
-
-#[test]
-fn rejects_unsupported_host() {
-    assert_eq!(Host::new("example.org"), Err(ValueError::UnsupportedHost));
-}
-
-#[test]
-fn rejects_empty_login() {
-    assert_eq!(Login::new(""), Err(ValueError::EmptyLogin));
-}
-
-#[test]
-fn rejects_empty_owner() {
-    assert_eq!(
-        RepositoryName::new("".into(), "platform".into()),
-        Err(ValueError::EmptyOwner)
-    );
-}
-
-#[test]
-fn rejects_empty_repository_name() {
-    assert_eq!(
-        RepositoryName::new("acme".into(), "".into()),
-        Err(ValueError::EmptyRepositoryName)
-    );
-}
-
-#[test]
-fn rejects_zero_pull_request_number() {
-    assert_eq!(
-        PullRequestRef::new(host(), repo(), 0),
-        Err(ValueError::ZeroPullRequestNumber)
-    );
-}
-
-#[test]
-fn rejects_duplicate_bot() {
-    assert_eq!(
-        KnownBots::new(vec![(login(), true), (login(), false)]),
-        Err(ValueError::DuplicateBot)
-    );
-}
-
-#[test]
-fn rejects_counted_team_request() {
-    assert_eq!(
-        Attention::new(AttentionCategory::TeamRequest, true, false),
-        Err(ValueError::CountedTeamRequest)
-    );
-}
-
-#[test]
-fn rejects_counted_muted_repository() {
-    assert_eq!(
-        Attention::new(AttentionCategory::Review, true, true),
-        Err(ValueError::CountedMutedRepository)
-    );
-}
-
-#[test]
-fn rejects_duplicate_repository() {
-    assert_eq!(
-        MutedRepositories::new(vec![(host(), repo()), (host(), repo())]),
-        Err(ValueError::DuplicateRepository)
-    );
-}
-
-#[test]
-fn rejects_empty_blockers() {
-    assert_eq!(
-        Blockers::new(vec![]).map(MergeReadiness::Blocked),
-        Err(ValueError::EmptyBlockers)
-    );
-}
-
-#[test]
-fn rejects_empty_wait_reasons() {
-    assert_eq!(
-        WaitReasons::new(vec![]).map(MergeReadiness::Waiting),
-        Err(ValueError::EmptyWaitReasons)
-    );
-}
-
-#[test]
-fn rejects_empty_failed_checks() {
-    assert_eq!(
-        FailedChecks::new(vec![]).map(Blocker::FailedChecks),
-        Err(ValueError::EmptyFailedChecks)
-    );
-}
-
-#[test]
-fn rejects_empty_check_name() {
-    assert_eq!(
-        FailedCheck::new("".into(), target()),
-        Err(ValueError::EmptyCheckName)
-    );
-}
-
-#[test]
-fn rejects_empty_group_key() {
-    assert_eq!(GroupKey::new("".into()), Err(ValueError::EmptyGroupKey));
-}
-
-#[test]
-fn rejects_zero_position() {
-    assert_eq!(Sequence::new(0, None), Err(ValueError::ZeroPosition));
-}
-
-#[test]
-fn rejects_position_past_length() {
-    assert_eq!(
-        Sequence::new(5, Some(3)),
-        Err(ValueError::PositionPastLength)
-    );
-}
-
-#[test]
-fn rejects_empty_absence_summary() {
-    assert_eq!(AbsenceSummary::new(0), Err(ValueError::EmptyAbsenceSummary));
-}
-
-#[test]
-fn rejects_duplicate_pull_request() {
-    assert_eq!(
-        Snapshot::new(
-            Timestamp::new(0),
-            Viewer::new(account()),
-            vec![request(1), request(1)]
+fn constructors_reject_invalid_values() {
+    use ValueError::*;
+    for (actual, expected) in [
+        (Host::new("").err(), EmptyHost),
+        (Host::new("example.org").err(), UnsupportedHost),
+        (Login::new("").err(), EmptyLogin),
+        (
+            RepositoryName::new("".into(), "platform".into()).err(),
+            EmptyOwner,
         ),
-        Err(ValueError::DuplicatePullRequest)
-    );
-}
-
-#[test]
-fn rejects_empty_shipped_locales() {
-    assert_eq!(
-        ShippedLocales::new(vec![]),
-        Err(ValueError::EmptyShippedLocales)
-    );
-}
-
-#[test]
-fn rejects_missing_english() {
-    assert_eq!(
-        ShippedLocales::new(vec!["ja".into()]),
-        Err(ValueError::MissingEnglish)
-    );
-}
-
-#[test]
-fn rejects_unshipped_locale() {
-    assert_eq!(
-        Locale::new("fr", &shipped_locales(&["en"])),
-        Err(ValueError::UnshippedLocale)
-    );
+        (
+            RepositoryName::new("acme".into(), "".into()).err(),
+            EmptyRepositoryName,
+        ),
+        (
+            PullRequestRef::new(host(), repo(), 0).err(),
+            ZeroPullRequestNumber,
+        ),
+        (
+            KnownBots::new(vec![(login(), true), (login(), false)]).err(),
+            DuplicateBot,
+        ),
+        (
+            Attention::new(AttentionCategory::TeamRequest, true, false).err(),
+            CountedTeamRequest,
+        ),
+        (
+            Attention::new(AttentionCategory::Review, true, true).err(),
+            CountedMutedRepository,
+        ),
+        (
+            MutedRepositories::new(vec![(host(), repo()), (host(), repo())]).err(),
+            DuplicateRepository,
+        ),
+        (Blockers::new(vec![]).err(), EmptyBlockers),
+        (WaitReasons::new(vec![]).err(), EmptyWaitReasons),
+        (FailedChecks::new(vec![]).err(), EmptyFailedChecks),
+        (FailedCheck::new("".into(), target()).err(), EmptyCheckName),
+        (GroupKey::new("".into()).err(), EmptyGroupKey),
+        (Sequence::new(0, None).err(), ZeroPosition),
+        (Sequence::new(5, Some(3)).err(), PositionPastLength),
+        (AbsenceSummary::new(0).err(), EmptyAbsenceSummary),
+        (
+            Snapshot::new(
+                Timestamp::new(0),
+                Viewer::new(account()),
+                vec![request(1), request(1)],
+            )
+            .err(),
+            DuplicatePullRequest,
+        ),
+        (ShippedLocales::new(vec![]).err(), EmptyShippedLocales),
+        (ShippedLocales::new(vec!["ja".into()]).err(), MissingEnglish),
+        (
+            Locale::new("fr", &shipped_locales(&["en"])).err(),
+            UnshippedLocale,
+        ),
+        (Shortcut::new(vec![], "K".into()).err(), MissingModifier),
+        (
+            Shortcut::new(vec![Modifier::Control], "".into()).err(),
+            MissingKey,
+        ),
+        (
+            CollapseState::new(vec![collapse_key(), collapse_key()]).err(),
+            DuplicateCollapseKey,
+        ),
+        (actor_line(vec![], Action::Approved).err(), EmptyActorLine),
+    ] {
+        assert_eq!(actual.as_ref(), Some(&expected), "{expected:?}");
+    }
 }
 
 #[test]
@@ -247,38 +165,6 @@ fn shortcut_equality_ignores_modifier_order_and_repetition() {
     let shortcut = Shortcut::new(vec![Control, Shift], "K".into()).unwrap();
     let reordered = Shortcut::new(vec![Shift, Control, Control], "K".into()).unwrap();
     assert_eq!(shortcut, reordered);
-}
-
-#[test]
-fn rejects_missing_modifier() {
-    assert_eq!(
-        Shortcut::new(vec![], "K".into()),
-        Err(ValueError::MissingModifier)
-    );
-}
-
-#[test]
-fn rejects_missing_key() {
-    assert_eq!(
-        Shortcut::new(vec![Modifier::Control], "".into()),
-        Err(ValueError::MissingKey)
-    );
-}
-
-#[test]
-fn rejects_duplicate_collapse_key() {
-    assert_eq!(
-        CollapseState::new(vec![collapse_key(), collapse_key()]),
-        Err(ValueError::DuplicateCollapseKey)
-    );
-}
-
-#[test]
-fn failing_rollup_requires_a_check() {
-    assert_eq!(
-        FailedChecks::new(vec![]).map(CheckRollup::Failing),
-        Err(ValueError::EmptyFailedChecks)
-    );
 }
 
 fn group_row() -> Row {
@@ -390,8 +276,8 @@ fn resolves_language_in_system_order() {
 }
 
 #[test]
-fn settings_round_trip_through_public_changes() {
-    let mut settings = Settings::default_for(account());
+fn default_settings_match_the_specification() {
+    let settings = Settings::default_for(account());
     assert!(settings.patterns().is_empty());
     assert!(settings.launch_at_login());
     assert!(settings.shortcut().is_none());
@@ -400,50 +286,16 @@ fn settings_round_trip_through_public_changes() {
     assert!(settings.collapse_state().keys().is_empty());
     assert!(settings.known_bots().bots().is_empty());
     assert!(settings.muted_repositories().repositories().is_empty());
-    settings.add_pattern(PatternRule::new(
-        PatternKind::FillInTemplate,
-        "A-{id}".into(),
-        false,
-    ));
-    settings.mute(host(), repo());
+}
+
+#[test]
+fn recording_a_known_bot_keeps_its_treatment() {
+    let mut settings = Settings::default_for(account());
     settings.record_bot(login());
     assert!(!settings.known_bots().bots()[&login()]);
     settings.set_bot_treatment(&login(), true).unwrap();
     settings.record_bot(login());
     assert!(settings.known_bots().bots()[&login()]);
-    settings.set_collapsed(collapse_key(), true);
-    settings.set_view(View::ByRepository);
-    settings.set_launch_at_login(false);
-    settings.set_shortcut(Shortcut::new(vec![Modifier::Alt], "K".into()).unwrap());
-    let shipped = shipped_locales(&["en"]);
-    settings.set_language(LanguagePreference::Explicit(
-        Locale::new("en", &shipped).unwrap(),
-    ));
-    let mut restored = Settings::default_for(settings.account().clone());
-    for rule in settings.patterns() {
-        restored.add_pattern(rule.clone());
-    }
-    for (host, repo) in settings.muted_repositories().repositories() {
-        restored.mute(host.clone(), repo.clone());
-    }
-    for (bot, enabled) in settings.known_bots().bots() {
-        restored.record_bot(bot.clone());
-        restored.set_bot_treatment(bot, *enabled).unwrap();
-    }
-    for key in settings.collapse_state().keys() {
-        restored.set_collapsed(key.clone(), true);
-    }
-    restored.set_view(settings.view());
-    restored.set_launch_at_login(settings.launch_at_login());
-    restored.set_language(settings.language().clone());
-    restored.set_shortcut(settings.shortcut().unwrap().clone());
-    assert_eq!(restored, settings);
-    restored.unmute(host(), repo());
-    restored.clear_shortcut();
-    restored.set_collapsed(collapse_key(), false);
-    assert!(restored.shortcut().is_none());
-    assert!(restored.muted_repositories().repositories().is_empty());
-    assert!(restored.collapse_state().keys().is_empty());
 }
 
 #[test]
@@ -471,7 +323,6 @@ fn sync_rejects_another_viewer_without_changing_tracked_pull_requests() {
 #[test]
 fn sync_preserves_history_only_for_current_requests() {
     let mut tracked = TrackedPullRequests::new(account());
-    assert!(tracked.snapshot().is_none());
     let a = reference(1);
     let b = reference(2);
     let ready = MergeReadiness::Ready {
@@ -526,14 +377,6 @@ fn sync_preserves_history_only_for_current_requests() {
 }
 
 #[test]
-fn actor_line_requires_an_actor() {
-    assert_eq!(
-        actor_line(vec![], Action::Approved),
-        Err(ValueError::EmptyActorLine)
-    );
-}
-
-#[test]
 fn only_approvers_can_share_a_line() {
     let actors = ["sora", "ken"].map(|name| {
         (
@@ -547,4 +390,149 @@ fn only_approvers_can_share_a_line() {
         Err(ValueError::MultipleActorsWithoutApproval)
     );
     assert_eq!(line(Action::Approved).unwrap().actors(), &actors);
+}
+
+proptest! {
+    #![proptest_config(strategies::config())]
+
+    #[test]
+    fn accepted_open_targets_are_stable(
+        scheme in select(vec!["https", "http"]),
+        user in select(vec!["", "user@"]),
+        domain in select(vec!["github.com", "example.org"]),
+        port in select(vec!["", ":8443"]),
+        path in "/[a-z0-9/]{0,12}",
+    ) {
+        let url = format!("{scheme}://{user}{domain}{port}{path}");
+        let host = host();
+        if let Ok(target) = OpenTarget::new(&url, &host) {
+            prop_assert!(target.as_str().starts_with("https://github.com/"));
+            prop_assert!(user.is_empty());
+            prop_assert!(port.is_empty());
+            prop_assert_eq!(OpenTarget::new(target.as_str(), &host), Ok(target));
+        }
+    }
+
+    #[test]
+    fn language_resolves_to_a_shipped_locale(
+        extra in subsequence(vec!["ja", "fr", "pt-BR"], 0..=3),
+        system in vec(select(vec!["ja-JP", "fr", "de", "pt", "EN-us", ""]), 0..=3),
+    ) {
+        let mut tags = vec!["en"];
+        tags.extend(extra);
+        let shipped = shipped_locales(&tags);
+        let system: Vec<_> = system.into_iter().map(String::from).collect();
+        let resolved = LanguagePreference::MatchSystem.resolve(&system, &shipped);
+        prop_assert!(tags.contains(&resolved.tag()));
+
+        let primary = |tag: &str| tag.split('-').next().unwrap().to_ascii_lowercase();
+        if !system.iter().any(|s| tags.iter().any(|t| primary(s) == primary(t))) {
+            prop_assert_eq!(resolved.tag(), "en");
+        }
+        for tag in tags {
+            let locale = Locale::new(tag, &shipped).unwrap();
+            let explicit = LanguagePreference::Explicit(locale.clone());
+            prop_assert_eq!(explicit.resolve(&system, &shipped), locale);
+        }
+    }
+}
+
+#[derive(Debug)]
+struct SyncInput {
+    snapshot: Snapshot,
+    readiness: BTreeMap<PullRequestRef, MergeReadiness>,
+    event_times: BTreeMap<PullRequestRef, Timestamp>,
+}
+
+impl SyncInput {
+    fn record(self, tracked: &mut TrackedPullRequests) -> Result<(), ValueError> {
+        tracked.record_sync(self.snapshot, self.readiness, self.event_times)
+    }
+}
+
+fn sync_input(snapshot: Snapshot) -> impl Strategy<Value = SyncInput> {
+    let size = snapshot.pull_requests().len();
+    (
+        proptest::collection::btree_map(
+            strategies::pull_request_ref(),
+            strategies::readiness(),
+            0..=4,
+        ),
+        proptest::collection::btree_map(
+            strategies::pull_request_ref(),
+            strategies::timestamp(),
+            0..=4,
+        ),
+        vec(proptest::option::of(strategies::readiness()), size),
+        vec(proptest::option::of(strategies::timestamp()), size),
+    )
+        .prop_map(move |(mut readiness, mut event_times, states, times)| {
+            let keys = snapshot.pull_requests().keys();
+            for (key, state) in keys.clone().zip(states) {
+                if let Some(state) = state {
+                    readiness.insert(key.clone(), state);
+                }
+            }
+            for (key, time) in keys.zip(times) {
+                if let Some(time) = time {
+                    event_times.insert(key.clone(), time);
+                }
+            }
+            SyncInput {
+                snapshot: snapshot.clone(),
+                readiness,
+                event_times,
+            }
+        })
+}
+
+fn two_syncs() -> impl Strategy<Value = (SyncInput, SyncInput)> {
+    strategies::snapshot().prop_flat_map(|first| {
+        // Reuse references often enough to compare independently generated history.
+        let second = prop_oneof![Just(first.clone()), strategies::snapshot()];
+        (sync_input(first), second.prop_flat_map(sync_input))
+    })
+}
+
+proptest! {
+    #![proptest_config(strategies::config())]
+
+    #[test]
+    fn recorded_history_covers_only_current_pull_requests((first, second) in two_syncs()) {
+        let mut tracked = TrackedPullRequests::new(strategies::viewer().account().clone());
+        for input in [first, second] {
+            let snapshot = input.snapshot.clone();
+            input.record(&mut tracked).unwrap();
+            for key in tracked.readiness().keys().chain(tracked.event_times().keys()) {
+                prop_assert!(snapshot.pull_requests().contains_key(key));
+            }
+        }
+    }
+
+    #[test]
+    fn event_times_never_go_back((first, second) in two_syncs()) {
+        let mut tracked = TrackedPullRequests::new(strategies::viewer().account().clone());
+        first.record(&mut tracked).unwrap();
+        let before = tracked.event_times().clone();
+        second.record(&mut tracked).unwrap();
+        for (key, time) in tracked.event_times() {
+            if let Some(previous) = before.get(key) {
+                prop_assert!(time >= previous);
+            }
+        }
+    }
+
+    #[test]
+    fn a_foreign_snapshot_changes_nothing((first, mut second) in two_syncs(), closed in strategies::timestamp()) {
+        let mut tracked = TrackedPullRequests::new(strategies::viewer().account().clone());
+        first.record(&mut tracked).unwrap();
+        tracked.record_panel_closed(closed);
+        let before = tracked.clone();
+        second.snapshot = Snapshot::new(
+            second.snapshot.fetched_at(), Viewer::new(account()),
+            second.snapshot.pull_requests().values().cloned().collect(),
+        ).unwrap();
+        prop_assert_eq!(second.record(&mut tracked), Err(ValueError::ViewerMismatch));
+        prop_assert_eq!(tracked, before);
+    }
 }

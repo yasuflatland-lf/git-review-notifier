@@ -326,6 +326,7 @@ impl StatusLine {
     }
 }
 
+#[derive(Clone)]
 pub struct DisplayItem<'a> {
     pub pull_request: &'a PullRequestSnapshot,
     pub attention: Attention,
@@ -334,7 +335,7 @@ pub struct DisplayItem<'a> {
 }
 
 pub struct DisplayInput<'a> {
-    pub items: &'a [DisplayItem<'a>],
+    pub items: &'a BTreeMap<&'a PullRequestRef, DisplayItem<'a>>,
     pub viewer: &'a Viewer,
     pub bots: &'a KnownBots,
     pub patterns: &'a [PatternRule],
@@ -346,7 +347,7 @@ pub struct DisplayInput<'a> {
 
 pub fn build(input: &DisplayInput<'_>) -> DisplayTree {
     let mut sections = BTreeMap::new();
-    for item in input.items {
+    for item in input.items.values() {
         let key = match input.view {
             View::ForYou => SectionKey::Category(item.attention.category()),
             View::ByRepository => {
