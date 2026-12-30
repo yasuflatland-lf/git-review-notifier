@@ -5,6 +5,9 @@ description: The parts the screens are built from, design tokens, and accessibil
 tags: [ui, components, design-tokens, accessibility]
 generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T07:17:51Z" }
 sources:
+  - id: issue-175
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/175
+    title: "Settings: say when log out fails"
   - id: issue-7
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/7
     title: Design tokens, Tailwind theme, and shadcn/ui parts
@@ -50,6 +53,7 @@ The screens are assembled from a small set of shared components. The same look a
 | `PatternField` | An input field that shows slots as chips | Pattern text, validation result | Settings |
 | `PatternPreview` | The preview result | The result | Settings |
 | `SettingsRow` | A settings row with a name, an optional second line, an optional icon, and a control[^issue-131] | Name, second line, icon, control, variant | `ToggleRow`, `SelectRow`, the shortcut row, and the account page |
+| `RowFailure` | A line under a settings row that says why its control had no effect[^issue-175] | Text | The shortcut row and the account page |
 | `Card` | A bordered group of rows with a divider between them | Rows | Every settings page |
 | `Caption` | Explanatory text at 11 in secondary text | Text, element, weight | Settings, the login screen, and the panel |
 | `ToggleRow` | A name, an optional second line, and a switch | Name, second line, value, optional switch label | Settings |
@@ -159,3 +163,4 @@ These are acceptance criteria.
 [^issue-7]: Design tokens, Tailwind theme, and shadcn/ui parts
 [^issue-131]: Shared settings row, card, and caption, issue #131
 [^issue-133]: One collapsible heading and selection read from the ancestor, issue #133
+[^issue-175]: Settings: say when log out fails, issue #175

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
+import { RowFailure } from "@/components/RowFailure";
 import { SettingsPage } from "@/components/SettingsPage";
 import { SettingsRow } from "@/components/SettingsRow";
 import { useT } from "@/i18n";
@@ -29,19 +30,29 @@ export function AccountPage({ state }: PageProps) {
   const client = useIpc();
   const t = useT();
   const avatarUrl = useAvatarUrl();
+  const [logOutFailed, setLogOutFailed] = useState(false);
   const { login, host } = state.account;
   const privateIncluded = state.scope === "privateIncluded";
+
+  function logOut() {
+    setLogOutFailed(false);
+    client.logOut().catch(() => setLogOutFailed(true));
+  }
+
   return (
     <SettingsPage title={t("settings.page.account")}>
       <Card>
-        <SettingsRow
-          variant="account"
-          before={<Avatar url={avatarUrl} login={login} />}
-          label={login}
-          description={host}
-        >
-          <Button onClick={() => client.logOut()}>{t("settings.account.log_out")}</Button>
-        </SettingsRow>
+        <div>
+          <SettingsRow
+            variant="account"
+            before={<Avatar url={avatarUrl} login={login} />}
+            label={login}
+            description={host}
+          >
+            <Button onClick={logOut}>{t("settings.account.log_out")}</Button>
+          </SettingsRow>
+          {logOutFailed && <RowFailure>{t("settings.account.log_out_failed")}</RowFailure>}
+        </div>
         <SettingsRow
           label={t("settings.account.permission")}
           description={t(privateIncluded ? "settings.account.private" : "settings.account.public")}

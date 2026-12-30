@@ -2,6 +2,7 @@ import { Globe } from "lucide-react";
 import { type KeyboardEvent, useId, useRef, useState } from "react";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
+import { RowFailure } from "@/components/RowFailure";
 import { SelectRow } from "@/components/SelectRow";
 import { SettingsPage } from "@/components/SettingsPage";
 import { SettingsRow } from "@/components/SettingsRow";
@@ -10,6 +11,7 @@ import { languages, useT } from "@/i18n";
 import type { ModifierDto } from "@/ipc/generated/ModifierDto";
 import type { ShortcutDto } from "@/ipc/generated/ShortcutDto";
 import { useIpc } from "@/ipc/IpcProvider";
+import { currentPlatform, type Platform } from "@/lib/platform";
 import type { PageProps } from "./pages";
 
 export function GeneralPage({ state }: PageProps) {
@@ -66,8 +68,8 @@ const punctuation: Record<string, string> = {
   Slash: "/",
 };
 
-function formatShortcut({ modifiers, key }: ShortcutDto) {
-  const mac = /Macintosh|Mac OS X/.test(navigator.userAgent);
+function formatShortcut({ modifiers, key }: ShortcutDto, platform: Platform): string {
+  const mac = platform === "macos";
   const labels = mac
     ? { control: "⌃", alt: "⌥", shift: "⇧", meta: "⌘" }
     : { control: "Ctrl", alt: "Alt", shift: "Shift", meta: "Win" };
@@ -121,7 +123,9 @@ function ShortcutRow({ shortcut }: { shortcut: ShortcutDto | null }) {
     }
   }
 
-  const current = shortcut ? formatShortcut(shortcut) : t("settings.general.not_set");
+  const current = shortcut
+    ? formatShortcut(shortcut, currentPlatform())
+    : t("settings.general.not_set");
 
   return (
     <div>
@@ -140,11 +144,7 @@ function ShortcutRow({ shortcut }: { shortcut: ShortcutDto | null }) {
           {recording ? t("settings.general.record") : current}
         </Button>
       </SettingsRow>
-      {failure && (
-        <p role="alert" className="px-13 pb-3 text-right text-11 text-status-line-blocked-text">
-          {t(`settings.general.${failure}`)}
-        </p>
-      )}
+      {failure && <RowFailure>{t(`settings.general.${failure}`)}</RowFailure>}
     </div>
   );
 }
