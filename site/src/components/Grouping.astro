@@ -16,7 +16,7 @@ const settings = { ...grouping.settings, id: "group-settings", number: 3 };
     {grouping.intro[0]}<br />{grouping.intro[1]}
   </p>
   <div class="group-inner mt-action">
-    <div class="group-copy">
+    <div class="group-copy bg-surface">
       {[forYou, byRepository, settings].map(({ id, number, title, body }) => (
         <div class="topic">
           <a class="topic-card" id={id} href={`#example-${id}`} aria-labelledby={`${id}-title`}>
@@ -104,13 +104,21 @@ const settings = { ...grouping.settings, id: "group-settings", number: 3 };
     gap: 64px;
     align-items: center;
   }
+  .group-copy,
+  .group-list {
+    border-radius: 8px;
+  }
+  .group-copy {
+    padding: var(--spacing-copy);
+    color: #222;
+  }
   .group-copy h3 {
     font-size: 18px;
     line-height: 1.5;
   }
   .topic + .topic {
     margin-top: var(--spacing-label);
-    border-top: 1px solid #e4e1e7;
+    border-top: 1px solid #d5d1da;
     padding-top: var(--spacing-label);
   }
   .topic-card,
@@ -119,18 +127,27 @@ const settings = { ...grouping.settings, id: "group-settings", number: 3 };
   }
   .topic-card {
     display: block;
-    padding: var(--spacing-copy) var(--spacing-action);
+    padding: var(--spacing-copy) var(--spacing-label);
     border-radius: var(--spacing-label);
     text-decoration: none;
   }
   @media (hover: hover) {
     .topic-card:hover {
-      background: var(--color-surface);
+      background: white;
     }
   }
   .topic-card:is(:target, [aria-current]) {
-    background: #f7f2fb;
+    background: var(--color-lavender);
     outline-offset: 0;
+  }
+  @media (forced-colors: active) {
+    .topic-card:is(:target, [aria-current]):not(:focus-visible) {
+      outline: 2px dashed Highlight;
+    }
+  }
+  .topic :global(.topic-number),
+  .patterns h4 {
+    color: #41156a;
   }
   .topic :global(.topic-number) {
     margin-top: 2.5px;
@@ -179,9 +196,6 @@ const settings = { ...grouping.settings, id: "group-settings", number: 3 };
     display: grid;
     gap: var(--spacing-label);
   }
-  .patterns h4 {
-    color: var(--color-brand);
-  }
   .patterns code {
     display: flex;
     align-items: center;
@@ -197,7 +211,6 @@ const settings = { ...grouping.settings, id: "group-settings", number: 3 };
   .group-list {
     --row-pad: var(--spacing-copy);
     padding: var(--spacing-action);
-    border-radius: 8px;
   }
   .group-list h3 {
     font-size: 14px;
@@ -281,17 +294,18 @@ const settings = { ...grouping.settings, id: "group-settings", number: 3 };
     color: #555;
     margin-top: var(--spacing-label);
   }
+  .topic-card:is(:target, [aria-current]) .patterns b {
+    background: white;
+  }
   @media (max-width: 1000px) {
     .group-inner {
       gap: var(--spacing-action);
-    }
-    .topic-card {
-      padding-inline: var(--spacing-copy);
     }
     .patterns code {
       gap: 8px;
       font-size: 13px;
     }
+    .group-copy,
     .group-list {
       padding: 16px;
     }
