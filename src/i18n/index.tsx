@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext, useMemo } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useMemo } from "react";
 import { createTranslator } from "./messages";
 
 export {
@@ -15,6 +15,9 @@ const TranslationContext = createContext(createTranslator("en"));
 
 export function I18nProvider({ tag, children }: { tag: string; children: ReactNode }) {
   const translate = useMemo(() => createTranslator(tag), [tag]);
+  useEffect(() => {
+    document.documentElement.lang = tag;
+  }, [tag]);
   return <TranslationContext.Provider value={translate}>{children}</TranslationContext.Provider>;
 }
 
