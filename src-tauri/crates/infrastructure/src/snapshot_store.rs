@@ -2,16 +2,14 @@ use crate::account_file::{self, Invalid, Unreadable};
 use async_trait::async_trait;
 use grn_application::{errors::StoreError, ports::SnapshotStore};
 use grn_domain::{
-    attention::ReviewRequestTarget,
     error::ValueError,
     identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
-    merge_readiness::{
-        Blocker, Blockers, FailedCheck, FailedChecks, MergeReadiness, WaitReason, WaitReasons,
-    },
+    merge_readiness::{Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
     open_target::OpenTarget,
     pull_request::{
-        CheckRollup, Comment, CommentId, ConflictState, DiscussionCounts, MergeInputs, MergeState,
-        PullRequestSnapshot, ReviewDecision, ReviewId, ReviewOpinion, ReviewVerdict, Snapshot,
+        CheckRollup, Comment, CommentId, ConflictState, DiscussionCounts, FailedCheck,
+        FailedChecks, MergeInputs, MergeState, PullRequestSnapshot, ReviewDecision, ReviewId,
+        ReviewOpinion, ReviewRequestTarget, ReviewVerdict, Snapshot,
     },
     time::Timestamp,
     tracking::TrackedPullRequests,

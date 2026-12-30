@@ -4,18 +4,21 @@ use grn_domain::{
     attention::{
         Attention,
         AttentionCategory::{Approved, Respond, Review, TeamRequest},
-        ReviewRequestTarget::{Me, Team},
-        classify, count, standing_approvals, unanswered_activity,
+        Counted, Muted, MutedRepositories, classify, count, standing_approvals,
+        unanswered_activity,
     },
-    identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
+    identity::{
+        Account, Actor, ActorKind, Host, KnownBots, Login, PullRequestRef, RepositoryName, Viewer,
+    },
     merge_readiness::{Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
     open_target::OpenTarget,
     pull_request::{
         CheckRollup, Comment, CommentId, ConflictState, MergeInputs, MergeState,
-        PullRequestSnapshot, ReviewId, ReviewOpinion, ReviewVerdict,
+        PullRequestSnapshot, ReviewId, ReviewOpinion,
+        ReviewRequestTarget::{Me, Team},
+        ReviewVerdict,
         ReviewVerdict::{Approved as Approve, ChangesRequested},
     },
-    settings::{KnownBots, MutedRepositories},
     time::Timestamp,
 };
 use proptest::prelude::*;
@@ -378,13 +381,13 @@ fn same_time_opinions_do_not_depend_on_input_order() {
 fn badge_counts_each_counted_request_once() {
     assert_eq!(count([]).count(), 0);
     let rows = [
-        Attention::new(Respond, true, false).unwrap(),
-        Attention::new(Respond, true, false).unwrap(),
-        Attention::new(Review, true, false).unwrap(),
-        Attention::new(Approved, true, false).unwrap(),
-        Attention::new(Approved, false, false).unwrap(),
-        Attention::new(Review, false, true).unwrap(),
-        Attention::new(TeamRequest, false, false).unwrap(),
+        Attention::new(Respond, Counted::Yes, Muted::No).unwrap(),
+        Attention::new(Respond, Counted::Yes, Muted::No).unwrap(),
+        Attention::new(Review, Counted::Yes, Muted::No).unwrap(),
+        Attention::new(Approved, Counted::Yes, Muted::No).unwrap(),
+        Attention::new(Approved, Counted::No, Muted::No).unwrap(),
+        Attention::new(Review, Counted::No, Muted::Yes).unwrap(),
+        Attention::new(TeamRequest, Counted::No, Muted::No).unwrap(),
     ];
     assert_eq!(count(&rows).count(), 4);
 }

@@ -3,8 +3,8 @@ use crate::{
     sync_loop, tray,
 };
 use grn_application::{
-    build_display,
     errors::StoreError,
+    locale,
     ports::{Ports, Tray},
     session::Session,
     view_state::TrayState,
@@ -109,7 +109,7 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         clock: Arc::new(SystemClock),
     };
     let (session, saved) = async_runtime::block_on(restore(&ports, messages.shipped()));
-    let locale = async_runtime::block_on(build_display::current_locale(&ports, &session));
+    let locale = async_runtime::block_on(locale::current_locale(&ports, &session));
     ports.tray = Arc::new(LocalizedTray {
         app: app.clone(),
         messages: messages.clone(),

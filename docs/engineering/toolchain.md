@@ -58,7 +58,7 @@ The designer proposed these and the user approved them.[^design-session]
 | Purpose | Choice |
 |---|---|
 | Package manager | pnpm |
-| Type generation from Rust to TypeScript | `ts-rs` |
+| Type generation from Rust to TypeScript | `ts-rs` is a development dependency. It generates the TypeScript types when the tests run. |
 | OS credential store | The `keyring` crate |
 | Message catalog reader | Two small readers written in this repository, one in TypeScript and one in Rust. TypeScript uses `Intl.PluralRules` and Rust uses the `intl_pluralrules` crate to select the plural category. |
 | HTTP client | `reqwest` |

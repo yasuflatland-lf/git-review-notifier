@@ -1,4 +1,5 @@
 use crate::error::ValueError;
+use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Host(String);
@@ -168,5 +169,43 @@ impl Actor {
 
     pub fn avatar_url(&self) -> &str {
         &self.avatar_url
+    }
+}
+
+#[derive(Clone, Default, Debug, PartialEq, Eq)]
+pub struct KnownBots {
+    bots: BTreeMap<Login, bool>,
+}
+
+impl KnownBots {
+    pub fn new(entries: Vec<(Login, bool)>) -> Result<Self, ValueError> {
+        let mut bots = BTreeMap::new();
+        for (login, treated_as_human) in entries {
+            if bots.insert(login, treated_as_human).is_some() {
+                return Err(ValueError::DuplicateBot);
+            }
+        }
+        Ok(Self { bots })
+    }
+
+    /// True for a human, and for a bot the viewer treats like a human.
+    pub fn treats_as_human(&self, actor: &Actor) -> bool {
+        actor.kind() == ActorKind::Human || self.bots.get(actor.login()) == Some(&true)
+    }
+
+    pub fn bots(&self) -> &BTreeMap<Login, bool> {
+        &self.bots
+    }
+
+    /// Adds the login as a bot that is not treated like a human. A login already known keeps its treatment.
+    pub fn with_seen(mut self, login: Login) -> Self {
+        self.bots.entry(login).or_insert(false);
+        self
+    }
+
+    /// Returns `None` when the login is not a known bot.
+    pub fn with_treatment(mut self, login: &Login, treated_as_human: bool) -> Option<Self> {
+        *self.bots.get_mut(login)? = treated_as_human;
+        Some(self)
     }
 }

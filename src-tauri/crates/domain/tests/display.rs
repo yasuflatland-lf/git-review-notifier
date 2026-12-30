@@ -4,28 +4,27 @@ use grn_domain::{
     attention::{
         Action, Attention,
         AttentionCategory::{self, *},
-        ReviewRequestTarget::{Me, Team},
+        Counted, Muted, MutedRepositories,
     },
     display::{
-        DisplayInput, DisplayItem, DisplayTree,
-        Emphasis::*,
-        Entry, Row,
-        SectionKey::{Category, Repository},
-        build, preview_rows,
+        DisplayInput, DisplayItem, DisplayTree, Emphasis::*, Entry, Row, build, preview_rows,
     },
     grouping::{GroupKey, PatternKind, PatternRule, PreviewGroup, PreviewMember, Sequence},
-    identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
-    merge_readiness::{
-        Blocker, Blockers, FailedCheck, FailedChecks, MergeReadiness, WaitReason, WaitReasons,
+    identity::{
+        Account, Actor, ActorKind, Host, KnownBots, Login, PullRequestRef, RepositoryName, Viewer,
     },
+    merge_readiness::{Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
     open_target::OpenTarget,
     pull_request::{
-        CheckRollup, Comment, CommentId, ConflictState, MergeInputs, MergeState,
-        PullRequestSnapshot, ReviewId, ReviewOpinion, ReviewVerdict, Snapshot,
+        CheckRollup, Comment, CommentId, ConflictState, FailedCheck, FailedChecks, MergeInputs,
+        MergeState, PullRequestSnapshot, ReviewId, ReviewOpinion,
+        ReviewRequestTarget::{Me, Team},
+        ReviewVerdict, Snapshot,
     },
     search::SearchQuery,
+    section::SectionKey::{Category, Repository},
     settings::{
-        CollapseKey, CollapseState, KnownBots, MutedRepositories,
+        CollapseKey, CollapseState,
         View::{self, *},
     },
     time::Timestamp,
@@ -88,7 +87,7 @@ const READY: MergeReadiness = MergeReadiness::Ready {
 fn item(pr: &PullRequestSnapshot, category: AttentionCategory, counted: bool) -> DisplayItem<'_> {
     DisplayItem {
         pull_request: pr,
-        attention: Attention::new(category, counted, false).unwrap(),
+        attention: Attention::new(category, Counted::from(counted), Muted::No).unwrap(),
         readiness: &READY,
         has_new_activity: false,
     }

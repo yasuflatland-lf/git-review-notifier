@@ -14,7 +14,9 @@ mod snapshot_store;
 mod system_languages;
 mod tray;
 
-pub use authentication::Authentication;
+pub use authentication::{
+    Authentication, CheckTokenError, PollLoginError, RenewError, StartLoginError,
+};
 pub use browser::Browser;
 pub use clock::Clock;
 pub use credential_store::CredentialStore;

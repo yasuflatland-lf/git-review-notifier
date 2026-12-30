@@ -2,16 +2,13 @@ use crate::account_file::{self, Invalid, Unreadable};
 use async_trait::async_trait;
 use grn_application::{errors::StoreError, ports::SettingsStore};
 use grn_domain::{
-    attention::AttentionCategory,
-    display::SectionKey,
+    attention::{AttentionCategory, MutedRepositories},
     error::ValueError,
     grouping::{GroupKey, PatternKind, PatternRule},
-    identity::{Account, Host, Login, RepositoryName},
+    identity::{Account, Host, KnownBots, Login, RepositoryName},
     language::{LanguagePreference, Locale, ShippedLocales},
-    settings::{
-        CollapseKey, CollapseState, KnownBots, Modifier, MutedRepositories, Settings,
-        SettingsParts, Shortcut, View,
-    },
+    section::SectionKey,
+    settings::{CollapseKey, CollapseState, Modifier, Settings, SettingsParts, Shortcut, View},
 };
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;

@@ -176,11 +176,9 @@ fn blocker_text(blocker: &Blocker, locale: &Locale, messages: &Messages) -> Stri
         Blocker::Conflict => messages.text(locale, "status.blocker.conflict", &[]),
         Blocker::BehindBase => messages.text(locale, "status.blocker.behind_base", &[]),
         Blocker::FailedChecks(checks) => {
-            const LIMIT: usize = 3;
-            let checks = checks.items();
-            let mut names = checks
+            let (named, more) = checks.listed();
+            let mut names = named
                 .iter()
-                .take(LIMIT)
                 .map(|check| check.name().to_owned())
                 .reduce(|first, next| {
                     messages.text(
@@ -190,14 +188,11 @@ fn blocker_text(blocker: &Blocker, locale: &Locale, messages: &Messages) -> Stri
                     )
                 })
                 .unwrap_or_default();
-            if checks.len() > LIMIT {
+            if more > 0 {
                 names = messages.text(
                     locale,
                     "status.more_checks",
-                    &[
-                        ("names", Text(&names)),
-                        ("count", Number((checks.len() - LIMIT) as u64)),
-                    ],
+                    &[("names", Text(&names)), ("count", Number(u64::from(more)))],
                 );
             }
             messages.text(

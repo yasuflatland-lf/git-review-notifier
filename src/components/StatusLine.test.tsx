@@ -2,7 +2,6 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import * as fc from "fast-check";
 import { describe, expect, test, vi } from "vitest";
 import { createTranslator, I18nProvider } from "@/i18n";
-import type { FailedCheckDto } from "@/ipc/generated/FailedCheckDto";
 import type { MergeReadinessDto } from "@/ipc/generated/MergeReadinessDto";
 import en from "../../locales/en.json";
 import ja from "../../locales/ja.json";
@@ -38,17 +37,16 @@ const namePart = fc.oneof(
   fc.string({ unit: "grapheme", minLength: 1 }),
   fc.constantFrom("{", "}", "$", "{first}", "{next}", "{names}", "{count}", "$&"),
 );
-const failedCheck = fc.record({
-  name: fc.array(namePart, { minLength: 1 }).map((parts) => parts.join("")),
-  url: fc.string({ unit: "binary" }),
+const checkName = fc.array(namePart, { minLength: 1 }).map((parts) => parts.join(""));
+const failedChecks = fc.record({
+  kind: fc.constant("failedChecks" as const),
+  names: fc.array(checkName, { minLength: 1, maxLength: 3 }),
+  more: fc.integer({ min: 0, max: 7 }),
 });
 const blocker = fc.oneof(
   fc.constant({ kind: "conflict" } as const),
   fc.constant({ kind: "behindBase" } as const),
-  fc.record({
-    kind: fc.constant("failedChecks" as const),
-    checks: fc.array(failedCheck, { minLength: 1, maxLength: 8 }),
-  }),
+  failedChecks,
 );
 
 describe.each(["en", "ja"])("StatusLine in %s", (tag) => {
@@ -71,12 +69,8 @@ describe.each(["en", "ja"])("StatusLine in %s", (tag) => {
     return t("status.join", { first, next });
   }
 
-  function failedChecksText(checks: FailedCheckDto[]) {
-    const names = checks
-      .slice(0, 3)
-      .map((check) => check.name)
-      .reduce((first, next) => t("status.check_names", { first, next }));
-    const count = checks.length - 3;
+  function failedChecksText(checkNames: string[], count: number) {
+    const names = checkNames.reduce((first, next) => t("status.check_names", { first, next }));
     return t("status.blocker.failed_checks", {
       names: count > 0 ? t("status.more_checks", { names, count }) : names,
     });
@@ -94,7 +88,7 @@ describe.each(["en", "ja"])("StatusLine in %s", (tag) => {
     return fc.assert(
       fc.property(distinct, (blockers) => {
         const texts = blockers.map((item) => {
-          if (item.kind === "failedChecks") return failedChecksText(item.checks);
+          if (item.kind === "failedChecks") return failedChecksText(item.names, item.more);
           return t(
             item.kind === "conflict" ? "status.blocker.conflict" : "status.blocker.behind_base",
           );
@@ -123,13 +117,10 @@ describe.each(["en", "ja"])("StatusLine in %s", (tag) => {
     );
   });
 
-  test("names up to three failed checks and counts the rest", () => {
+  test("joins the supplied check names and shows only a positive remaining count", () => {
     return fc.assert(
-      fc.property(fc.array(failedCheck, { minLength: 1, maxLength: 10 }), (checks) => {
-        check(
-          { kind: "blocked", blockers: [{ kind: "failedChecks", checks }] },
-          failedChecksText(checks),
-        );
+      fc.property(failedChecks, (item) => {
+        check({ kind: "blocked", blockers: [item] }, failedChecksText(item.names, item.more));
       }),
       { numRuns: 50 },
     );
