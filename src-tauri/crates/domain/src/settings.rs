@@ -143,7 +143,48 @@ pub struct Settings {
     shortcut: Option<Shortcut>,
 }
 
+/// Every field of `Settings`. Building it names each field, so a new field cannot be left out.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SettingsParts {
+    pub account: Account,
+    pub patterns: Vec<PatternRule>,
+    pub muted_repositories: MutedRepositories,
+    pub known_bots: KnownBots,
+    pub language: LanguagePreference,
+    pub view: View,
+    pub collapse_state: CollapseState,
+    pub launch_at_login: bool,
+    pub shortcut: Option<Shortcut>,
+}
+
 impl Settings {
+    /// Rebuilds saved settings. The parts are value objects and already hold their invariants.
+    /// Patterns are taken as saved, enabled or not, parseable or not.
+    pub fn restore(parts: SettingsParts) -> Self {
+        let SettingsParts {
+            account,
+            patterns,
+            muted_repositories,
+            known_bots,
+            language,
+            view,
+            collapse_state,
+            launch_at_login,
+            shortcut,
+        } = parts;
+        Self {
+            account,
+            patterns,
+            muted_repositories,
+            known_bots,
+            language,
+            view,
+            collapse_state,
+            launch_at_login,
+            shortcut,
+        }
+    }
+
     pub fn default_for(account: Account) -> Self {
         Self {
             account,
