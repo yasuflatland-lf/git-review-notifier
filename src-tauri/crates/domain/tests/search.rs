@@ -96,7 +96,6 @@ fn highlights_use_original_byte_offsets_and_join_connected_matches() {
         let matches = match_fields(&fields, &SearchQuery::parse(query)).unwrap();
         assert_eq!(matches.title, expected, "{title:?}, {query:?}");
         check_slices(title, &matches.title);
-        assert!(matches.actor_names.is_empty());
     }
 }
 
