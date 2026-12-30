@@ -3,7 +3,7 @@ type: Reference
 title: Platform constraints
 description: What Tauri and each OS can and cannot do, as confirmed in official documentation.
 tags: [architecture, tauri, platform, linux, windows, macos]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T16:00:32Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T04:21:55Z" }
 sources:
   - id: tauri-tray
     resource: https://v2.tauri.app/learn/system-tray/
@@ -115,7 +115,7 @@ Only macOS 27.2.1 was tested. Notification Center accepted notifications with al
 | Opening a URL in the default browser | A plugin exists for it, and a permission can limit which URLs it opens.[^tauri-opener] |
 | OS language preferences | The app uses the `sys-locale` crate to read preferred languages in order on macOS, Windows, and Linux.[^sys-locale] On Linux, the crate checks the `LANGUAGE`, `LC_ALL`, `LC_MESSAGES`, and `LANG` environment variables in that order.[^sys-locale-unix] |
 
-The permission for opening URLs is limited to https URLs on the account's host.
+The screens have no permission to open URLs (designer's call). Rust opens a URL through the plugin only after [`OpenTarget`](../domain/value-objects.md) accepts it.
 
 [^tauri-tray]: Tauri v2, System Tray
 [^tauri-tray-api]: tauri crate, TrayIcon

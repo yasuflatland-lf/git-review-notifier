@@ -1,0 +1,523 @@
+use crate::{
+    attention::Muted,
+    error::ValueError,
+    grouping::{GroupKey, Sequence},
+    identity::{Actor, PullRequestRef, RepositoryName},
+    marked_text::MarkedText,
+    merge_readiness::MergeReadiness,
+    open_target::OpenTarget,
+    pull_request::ReviewRequestTarget,
+    section::SectionKey,
+    time::Timestamp,
+};
+use std::collections::BTreeSet;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Collapsed {
+    Yes,
+    No,
+}
+
+impl From<bool> for Collapsed {
+    fn from(value: bool) -> Self {
+        if value { Self::Yes } else { Self::No }
+    }
+}
+
+impl Collapsed {
+    pub fn is_yes(self) -> bool {
+        self == Self::Yes
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NewActivity {
+    Yes,
+    No,
+}
+
+impl From<bool> for NewActivity {
+    fn from(value: bool) -> Self {
+        if value { Self::Yes } else { Self::No }
+    }
+}
+
+impl NewActivity {
+    pub fn is_yes(self) -> bool {
+        self == Self::Yes
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ViewerAuthored {
+    Yes,
+    No,
+}
+
+impl From<bool> for ViewerAuthored {
+    fn from(value: bool) -> Self {
+        if value { Self::Yes } else { Self::No }
+    }
+}
+
+impl ViewerAuthored {
+    pub fn is_yes(self) -> bool {
+        self == Self::Yes
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DisplayTree {
+    sections: Vec<Section>,
+    match_count: Option<u32>,
+}
+
+impl DisplayTree {
+    pub fn new(sections: Vec<Section>, match_count: Option<u32>) -> Self {
+        Self {
+            sections,
+            match_count,
+        }
+    }
+
+    pub fn sections(&self) -> &[Section] {
+        &self.sections
+    }
+
+    pub fn match_count(&self) -> Option<u32> {
+        self.match_count
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Section {
+    key: SectionKey,
+    count: u32,
+    muted: Muted,
+    collapsed: Collapsed,
+    entries: Vec<Entry>,
+}
+
+impl Section {
+    pub fn new(
+        key: SectionKey,
+        count: u32,
+        muted: Muted,
+        collapsed: Collapsed,
+        entries: Vec<Entry>,
+    ) -> Self {
+        Self {
+            key,
+            count,
+            muted,
+            collapsed,
+            entries,
+        }
+    }
+
+    pub fn key(&self) -> &SectionKey {
+        &self.key
+    }
+
+    pub fn count(&self) -> u32 {
+        self.count
+    }
+
+    pub fn muted(&self) -> bool {
+        self.muted.is_yes()
+    }
+
+    pub fn collapsed(&self) -> bool {
+        self.collapsed.is_yes()
+    }
+
+    pub fn entries(&self) -> &[Entry] {
+        &self.entries
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Group {
+    key: GroupKey,
+    shared_repository: Option<RepositoryName>,
+    rows: Vec<Row>,
+    collapsed: Collapsed,
+}
+
+fn check_unique_pull_requests(rows: &[Row]) -> Result<(), ValueError> {
+    let references: BTreeSet<_> = rows.iter().map(Row::pull_request).collect();
+    if references.len() != rows.len() {
+        return Err(ValueError::DuplicatePullRequest);
+    }
+    Ok(())
+}
+
+impl Group {
+    pub fn new(
+        key: GroupKey,
+        shared_repository: Option<RepositoryName>,
+        rows: Vec<Row>,
+        collapsed: Collapsed,
+    ) -> Result<Self, ValueError> {
+        if rows.len() < 2 {
+            return Err(ValueError::GroupTooSmall);
+        }
+        check_unique_pull_requests(&rows)?;
+        Ok(Self {
+            key,
+            shared_repository,
+            rows,
+            collapsed,
+        })
+    }
+
+    pub(crate) fn filtered(
+        key: GroupKey,
+        shared_repository: Option<RepositoryName>,
+        rows: Vec<Row>,
+    ) -> Result<Self, ValueError> {
+        if rows.is_empty() {
+            return Err(ValueError::GroupTooSmall);
+        }
+        check_unique_pull_requests(&rows)?;
+        Ok(Self {
+            key,
+            shared_repository,
+            rows,
+            collapsed: Collapsed::No,
+        })
+    }
+
+    pub fn key(&self) -> &GroupKey {
+        &self.key
+    }
+
+    pub fn shared_repository(&self) -> Option<&RepositoryName> {
+        self.shared_repository.as_ref()
+    }
+
+    pub fn rows(&self) -> &[Row] {
+        &self.rows
+    }
+
+    pub fn collapsed(&self) -> bool {
+        self.collapsed.is_yes()
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Entry {
+    Row(Box<Row>),
+    Group(Group),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Emphasis {
+    Normal,
+    Quiet,
+    Dimmed,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Row {
+    pull_request: PullRequestRef,
+    title: MarkedText,
+    reference: MarkedText,
+    emphasis: Emphasis,
+    new_activity: NewActivity,
+    muted: Muted,
+    target: OpenTarget,
+    viewer_authored: ViewerAuthored,
+    sequence: Option<Sequence>,
+    actor_lines: Vec<ActorLine>,
+    status_line: Option<StatusLine>,
+}
+
+impl Row {
+    pub fn new(
+        pull_request: PullRequestRef,
+        title: MarkedText,
+        reference: MarkedText,
+        emphasis: Emphasis,
+        new_activity: NewActivity,
+        muted: Muted,
+        target: OpenTarget,
+    ) -> Self {
+        Self {
+            pull_request,
+            title,
+            reference,
+            emphasis,
+            new_activity,
+            muted,
+            target,
+            viewer_authored: ViewerAuthored::No,
+            sequence: Default::default(),
+            actor_lines: Default::default(),
+            status_line: Default::default(),
+        }
+    }
+
+    pub fn with_viewer_authored(self, viewer_authored: ViewerAuthored) -> Self {
+        Self {
+            viewer_authored,
+            ..self
+        }
+    }
+
+    pub fn viewer_authored(&self) -> bool {
+        self.viewer_authored.is_yes()
+    }
+
+    pub fn activity_time(&self) -> Option<Timestamp> {
+        self.actor_lines.iter().map(ActorLine::time).max()
+    }
+
+    pub fn with_sequence(self, sequence: Option<Sequence>) -> Self {
+        Self { sequence, ..self }
+    }
+
+    pub fn with_actor_lines(self, actor_lines: Vec<ActorLine>) -> Self {
+        Self {
+            actor_lines,
+            ..self
+        }
+    }
+
+    pub fn with_status_line(self, status_line: Option<StatusLine>) -> Self {
+        Self {
+            status_line,
+            ..self
+        }
+    }
+
+    pub fn pull_request(&self) -> &PullRequestRef {
+        &self.pull_request
+    }
+
+    pub fn title(&self) -> &MarkedText {
+        &self.title
+    }
+
+    pub fn reference(&self) -> &MarkedText {
+        &self.reference
+    }
+
+    pub fn emphasis(&self) -> Emphasis {
+        self.emphasis
+    }
+
+    pub fn new_activity(&self) -> bool {
+        self.new_activity.is_yes()
+    }
+
+    pub fn muted(&self) -> bool {
+        self.muted.is_yes()
+    }
+
+    pub fn target(&self) -> &OpenTarget {
+        &self.target
+    }
+
+    pub fn sequence(&self) -> Option<Sequence> {
+        self.sequence
+    }
+
+    pub fn actor_lines(&self) -> &[ActorLine] {
+        &self.actor_lines
+    }
+
+    pub fn status_line(&self) -> Option<&StatusLine> {
+        self.status_line.as_ref()
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ActorLine {
+    activity: ActorActivity,
+    time: Timestamp,
+    target: OpenTarget,
+}
+
+/// What one actor line says. Read it from `ActorLine::activity`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ActorActivity {
+    ReviewRequested {
+        by: (Actor, MarkedText),
+        from: ReviewRequestTarget,
+    },
+    Replied {
+        by: (Actor, MarkedText),
+        unanswered_comments: u32,
+        excerpt: Option<String>,
+    },
+    ChangesRequested {
+        by: (Actor, MarkedText),
+    },
+    Approved {
+        by: Vec<(Actor, MarkedText)>,
+    },
+}
+
+impl ActorLine {
+    fn plain_name(actor: Actor) -> (Actor, MarkedText) {
+        let name = MarkedText::plain(actor.login().as_str().into());
+        (actor, name)
+    }
+
+    pub fn review_requested(
+        by: Actor,
+        from: ReviewRequestTarget,
+        time: Timestamp,
+        target: OpenTarget,
+    ) -> Self {
+        Self {
+            activity: ActorActivity::ReviewRequested {
+                by: Self::plain_name(by),
+                from,
+            },
+            time,
+            target,
+        }
+    }
+
+    pub fn replied(
+        by: Actor,
+        unanswered_comments: u32,
+        excerpt: Option<String>,
+        time: Timestamp,
+        target: OpenTarget,
+    ) -> Result<Self, ValueError> {
+        if unanswered_comments == 0 {
+            return Err(ValueError::NoUnansweredComments);
+        }
+        Ok(Self {
+            activity: ActorActivity::Replied {
+                by: Self::plain_name(by),
+                unanswered_comments,
+                excerpt: excerpt.filter(|text| !text.is_empty()),
+            },
+            time,
+            target,
+        })
+    }
+
+    pub fn changes_requested(by: Actor, time: Timestamp, target: OpenTarget) -> Self {
+        Self {
+            activity: ActorActivity::ChangesRequested {
+                by: Self::plain_name(by),
+            },
+            time,
+            target,
+        }
+    }
+
+    pub fn approved(
+        approvers: Vec<Actor>,
+        time: Timestamp,
+        target: OpenTarget,
+    ) -> Result<Self, ValueError> {
+        if approvers.is_empty() {
+            return Err(ValueError::EmptyActorLine);
+        }
+        Ok(Self {
+            activity: ActorActivity::Approved {
+                by: approvers.into_iter().map(Self::plain_name).collect(),
+            },
+            time,
+            target,
+        })
+    }
+
+    pub fn activity(&self) -> &ActorActivity {
+        &self.activity
+    }
+
+    /// Every actor on the line, in order. One entry unless the line is an approval.
+    pub fn actors(&self) -> &[(Actor, MarkedText)] {
+        match &self.activity {
+            ActorActivity::ReviewRequested { by, .. }
+            | ActorActivity::Replied { by, .. }
+            | ActorActivity::ChangesRequested { by } => std::slice::from_ref(by),
+            ActorActivity::Approved { by } => by,
+        }
+    }
+
+    /// Replaces each actor's name, in order. `names` has one entry per actor.
+    pub(crate) fn with_names(self, names: Vec<MarkedText>) -> Self {
+        let mut line = self;
+        let actors = match &mut line.activity {
+            ActorActivity::ReviewRequested { by, .. }
+            | ActorActivity::Replied { by, .. }
+            | ActorActivity::ChangesRequested { by } => std::slice::from_mut(by),
+            ActorActivity::Approved { by } => by.as_mut_slice(),
+        };
+        for ((_, name), replacement) in actors.iter_mut().zip(names) {
+            *name = replacement;
+        }
+        line
+    }
+
+    pub fn time(&self) -> Timestamp {
+        self.time
+    }
+
+    pub fn target(&self) -> &OpenTarget {
+        &self.target
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StatusLine {
+    readiness: MergeReadiness,
+    target: OpenTarget,
+}
+
+impl StatusLine {
+    pub fn new(readiness: MergeReadiness, target: OpenTarget) -> Self {
+        Self { readiness, target }
+    }
+
+    pub fn readiness(&self) -> &MergeReadiness {
+        &self.readiness
+    }
+
+    pub fn target(&self) -> &OpenTarget {
+        &self.target
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PreviewRows {
+    pub key: GroupKey,
+    /// Set when every member is in the same repository.
+    pub shared_repository: Option<RepositoryName>,
+    pub rows: Vec<Row>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::identity::Host;
+
+    #[test]
+    fn filtered_group_rejects_duplicate_pull_requests() {
+        let host = Host::new("github.com").unwrap();
+        let repository = RepositoryName::new("acme".into(), "api".into()).unwrap();
+        let target = OpenTarget::new("https://github.com/acme/api/pull/1", &host).unwrap();
+        let row = Row::new(
+            PullRequestRef::new(host, repository, 1).unwrap(),
+            MarkedText::new("Title".into(), vec![]).unwrap(),
+            MarkedText::new("#1".into(), vec![]).unwrap(),
+            Emphasis::Normal,
+            NewActivity::No,
+            Muted::No,
+            target,
+        );
+        let key = GroupKey::new("A1".into()).unwrap();
+        assert_eq!(
+            Group::filtered(key, None, vec![row.clone(), row]),
+            Err(ValueError::DuplicatePullRequest)
+        );
+    }
+}

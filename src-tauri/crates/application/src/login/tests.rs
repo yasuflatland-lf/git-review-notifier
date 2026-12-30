@@ -2,7 +2,7 @@ use super::LoginStep::{Finished, PollAgainAfter};
 use super::*;
 use crate::{
     credentials::{DeviceLogin, TokenOwner},
-    session::{SyncFailure, SyncStatus},
+    session::{LoginCode, LoginState, SyncFailure, SyncStatus},
     testing::{
         AuthenticationCall, CredentialStoreCall, Doubles, ScreenEventsCall, SettingsStoreCall,
         SnapshotStoreCall,
@@ -16,6 +16,7 @@ use grn_domain::{
     display::Entry,
     identity::Login,
     language::{LanguagePreference, Locale, ShippedLocales},
+    search::SearchQuery,
     section::SectionKey,
     settings::View,
     time::Timestamp,
@@ -23,7 +24,7 @@ use grn_domain::{
 };
 
 async fn start_login(ports: &Ports, session: &mut Session, scope: AccessScope) {
-    let host = login_host(session);
+    let host = session.host();
     let code = request_code(ports, &host, scope).await;
     show_code(ports, session, scope, code).await;
 }
@@ -55,11 +56,28 @@ fn owner(scope: TokenScope) -> TokenOwner {
 }
 
 fn panels(d: &Doubles) -> Vec<PanelState> {
+    panel_states(screen_calls(d))
+}
+
+fn panels_after_login(d: &Doubles) -> Vec<PanelState> {
+    let mut calls = screen_calls(d);
+    assert!(matches!(
+        calls.pop(),
+        Some(ScreenEventsCall::SettingsChanged(_))
+    ));
+    panel_states(calls)
+}
+
+fn screen_calls(d: &Doubles) -> Vec<ScreenEventsCall> {
     let calls = d.screen_events.calls.get();
     let debug = format!("{calls:?}");
     for secret in ["access-secret", "refresh-secret"] {
         assert!(!debug.contains(secret));
     }
+    calls
+}
+
+fn panel_states(calls: Vec<ScreenEventsCall>) -> Vec<PanelState> {
     calls
         .into_iter()
         .map(|call| match call {
@@ -70,26 +88,23 @@ fn panels(d: &Doubles) -> Vec<PanelState> {
 }
 
 async fn start(d: &Doubles) -> Session {
-    let mut session = Session::default();
+    let mut session = crate::testing::logged_out();
     d.authentication.start_device_login.push(Ok(device_login()));
     start_login(&d.ports(), &mut session, AccessScope::PublicOnly).await;
     session
 }
 
 fn signed_in() -> Session {
-    Session {
-        account: Some(account()),
-        settings: Some(Settings::default_for(account())),
-        tracked: Some(TrackedPullRequests::new(account())),
-        truncated: true,
-        query: SearchQuery::parse("review"),
-        sync: SyncStatus {
-            failure: Some(SyncFailure::LoginExpired),
-            last_success: Some(Timestamp::new(10)),
-            ..SyncStatus::default()
-        },
-        ..Session::default()
-    }
+    let mut session = crate::testing::signed_in_for(
+        account(),
+        ShippedLocales::new(vec!["en".into(), "fr".into()]).unwrap(),
+    );
+    let current = session.signed_in_mut().unwrap();
+    current.set_truncated(true);
+    current.set_query(SearchQuery::parse("review"));
+    current.sync_mut().failure = Some(SyncFailure::LoginExpired);
+    current.sync_mut().last_success = Some(Timestamp::new(10));
+    session
 }
 
 #[tokio::test]
@@ -129,11 +144,19 @@ async fn device_login_checks_the_grant_and_saves_the_account_and_defaults() {
             SettingsStoreCall::Save(Box::new(settings.clone()))
         ]
     );
-    assert_eq!(session.settings, Some(settings));
-    assert_eq!(session.scope, scope);
-    assert_eq!(session.login, LoginState::Done);
-    assert!(session.pending_login.is_none());
-    let states = panels(&d);
+    assert_eq!(d.login_item.calls.get(), [settings.launch_at_login()]);
+    assert_eq!(d.panel_shortcut.calls.get(), [settings.shortcut().cloned()]);
+    assert!(matches!(d.screen_events.calls.get().as_slice(),
+        [ScreenEventsCall::PanelChanged(_), ScreenEventsCall::PanelChanged(_), ScreenEventsCall::SettingsChanged(state)] if state.settings == settings
+    ));
+    assert_eq!(
+        session.signed_in().map(|s| s.settings().clone()),
+        Some(settings)
+    );
+    assert_eq!(session.signed_in().unwrap().scope(), scope);
+    assert_eq!(session.login_state(), LoginState::Done);
+    assert!(session.pending_login().is_none());
+    let states = panels_after_login(&d);
     assert_eq!(states.len(), 2);
     assert_eq!(
         states[0].access,
@@ -151,7 +174,13 @@ async fn device_login_checks_the_grant_and_saves_the_account_and_defaults() {
 async fn slow_down_accumulates_and_pending_or_outages_keep_the_interval() {
     let d = Doubles::default();
     let mut session = start(&d).await;
-    assert_eq!(session.scope, AccessScope::PrivateIncluded);
+    assert_eq!(
+        begin_token_login(&session, credentials().access_token)
+            .credentials
+            .scope,
+        AccessScope::PrivateIncluded
+    );
+    assert!(session.signed_in().is_none());
     for (response, seconds) in [
         (Ok(LoginPoll::SlowDown), 10),
         (Ok(LoginPoll::SlowDown), 15),
@@ -165,8 +194,8 @@ async fn slow_down_accumulates_and_pending_or_outages_keep_the_interval() {
             PollAgainAfter(Duration::from_secs(seconds))
         );
         assert_eq!(
-            session.pending_login.as_ref().unwrap().code,
-            DeviceLogin {
+            session.pending_login().unwrap().code(),
+            &DeviceLogin {
                 interval: Duration::from_secs(seconds),
                 ..device_login()
             }
@@ -180,7 +209,13 @@ async fn expiry_restarts_with_the_original_scope_and_new_interval() {
     for local in [true, false] {
         let d = Doubles::default();
         let mut session = start(&d).await;
-        assert_eq!(session.scope, AccessScope::PrivateIncluded);
+        assert_eq!(
+            begin_token_login(&session, credentials().access_token)
+                .credentials
+                .scope,
+            AccessScope::PrivateIncluded
+        );
+        assert!(session.signed_in().is_none());
         if local {
             d.clock.set(device_login().expires_at);
         } else {
@@ -199,14 +234,16 @@ async fn expiry_restarts_with_the_original_scope_and_new_interval() {
             poll_login(&d.ports(), &mut session).await,
             PollAgainAfter(next.interval)
         );
-        assert_eq!(session.scope, AccessScope::PrivateIncluded);
         assert_eq!(
-            session.pending_login,
-            Some(PendingLogin {
-                code: next.clone(),
-                scope: AccessScope::PublicOnly,
-            })
+            begin_token_login(&session, credentials().access_token)
+                .credentials
+                .scope,
+            AccessScope::PrivateIncluded
         );
+        assert!(session.signed_in().is_none());
+        let pending = session.pending_login().unwrap();
+        assert_eq!(pending.code(), &next);
+        assert_eq!(pending.scope(), AccessScope::PublicOnly);
         let calls = d.authentication.calls.get();
         assert_eq!(calls.len(), if local { 2 } else { 3 });
         assert_eq!(
@@ -230,31 +267,40 @@ async fn cancelled_or_denied_login_keeps_the_granted_scope() {
         let mut session = signed_in();
         d.authentication.start_device_login.push(Ok(device_login()));
         start_login(&d.ports(), &mut session, AccessScope::PublicOnly).await;
-        assert_eq!(session.scope, AccessScope::PrivateIncluded);
         assert_eq!(
-            session.pending_login.as_ref().unwrap().scope,
+            session.signed_in().unwrap().scope(),
+            AccessScope::PrivateIncluded
+        );
+        assert_eq!(
+            session.pending_login().unwrap().scope(),
             AccessScope::PublicOnly
         );
 
         if cancel {
             cancel_login(&d.ports(), &mut session).await;
-            assert_eq!(session.login, LoginState::Idle);
+            assert_eq!(session.login_state(), LoginState::Idle);
         } else {
             d.authentication
                 .poll_device_login
                 .push(Err(PollLoginError::Denied));
             assert_eq!(poll_login(&d.ports(), &mut session).await, Finished);
-            assert_eq!(session.login, LoginState::Failed(LoginFailure::Denied));
+            assert_eq!(
+                session.login_state(),
+                LoginState::Failed(LoginFailure::Denied)
+            );
         }
-        assert_eq!(session.scope, AccessScope::PrivateIncluded);
-        assert_eq!(session.pending_login, None);
+        assert_eq!(
+            session.signed_in().unwrap().scope(),
+            AccessScope::PrivateIncluded
+        );
+        assert_eq!(session.pending_login(), None);
     }
 }
 
 #[tokio::test]
 async fn failed_start_and_failed_restart_publish_the_failure() {
     let d = Doubles::default();
-    let mut session = Session::default();
+    let mut session = crate::testing::logged_out();
     d.authentication
         .start_device_login
         .push(Err(StartLoginError::NotConfigured));
@@ -278,12 +324,15 @@ async fn failed_start_and_failed_restart_publish_the_failure() {
 #[tokio::test]
 async fn unavailable_device_login_reports_unavailable() {
     let d = Doubles::default();
-    let mut session = Session::default();
+    let mut session = crate::testing::logged_out();
     d.authentication
         .start_device_login
         .push(Err(StartLoginError::Unavailable));
     start_login(&d.ports(), &mut session, AccessScope::PublicOnly).await;
-    assert_eq!(session.login, LoginState::Failed(LoginFailure::Unavailable));
+    assert_eq!(
+        session.login_state(),
+        LoginState::Failed(LoginFailure::Unavailable)
+    );
 }
 
 #[tokio::test]
@@ -323,7 +372,7 @@ async fn device_completion_reports_missing_scope_or_failed_save() {
             .save
             .push(Err(StoreError::Failed("locked".into())));
         assert_eq!(poll_login(&d.ports(), &mut session).await, Finished);
-        assert_eq!(session.account, None);
+        assert_eq!(session.signed_in().map(|s| s.account().clone()), None);
         assert_eq!(
             panels(&d)[1].access,
             PanelAccess::Login(LoginState::Failed(failure))
@@ -343,7 +392,7 @@ async fn device_completion_reports_missing_scope_or_failed_save() {
 async fn pasted_token_is_checked_once_and_saved_with_either_granted_scope() {
     for scope in [AccessScope::PrivateIncluded, AccessScope::PublicOnly] {
         let d = Doubles::default();
-        let mut session = Session::default();
+        let mut session = crate::testing::logged_out();
         d.authentication
             .check_token
             .push(Ok(owner(TokenScope::Granted(scope))));
@@ -371,8 +420,11 @@ async fn pasted_token_is_checked_once_and_saved_with_either_granted_scope() {
                 }
             )]
         );
-        assert_eq!(session.scope, scope);
-        assert_eq!(panels(&d)[0].access, PanelAccess::Login(LoginState::Done));
+        assert_eq!(session.signed_in().unwrap().scope(), scope);
+        assert_eq!(
+            panels_after_login(&d)[0].access,
+            PanelAccess::Login(LoginState::Done)
+        );
     }
 }
 
@@ -396,8 +448,8 @@ async fn only_a_successful_pasted_token_clears_a_pending_login() {
     login_with_token(&d.ports(), &mut session, credentials().access_token)
         .await
         .unwrap();
-    assert_eq!(session.login, LoginState::Done);
-    assert_eq!(session.pending_login, None);
+    assert_eq!(session.login_state(), LoginState::Done);
+    assert_eq!(session.pending_login(), None);
     assert_eq!(poll_login(&d.ports(), &mut session).await, Finished);
 }
 
@@ -452,7 +504,7 @@ async fn failed_account_switch_keeps_the_previous_session_and_stored_credentials
             .unwrap();
         d.authentication.check_token.push(Ok(TokenOwner {
             login: other.login().clone(),
-            ..owner(TokenScope::Granted(session.scope))
+            ..owner(TokenScope::Granted(session.signed_in().unwrap().scope()))
         }));
         let error = StoreError::Failed("disk full".into());
         match step {
@@ -491,7 +543,7 @@ async fn account_switch_uses_defaults_even_when_saving_them_fails() {
     let other = Account::new(account().host().clone(), Login::new("alex").unwrap());
     d.authentication.check_token.push(Ok(TokenOwner {
         login: other.login().clone(),
-        ..owner(TokenScope::Granted(session.scope))
+        ..owner(TokenScope::Granted(session.signed_in().unwrap().scope()))
     }));
     d.settings_store
         .save
@@ -501,28 +553,35 @@ async fn account_switch_uses_defaults_even_when_saving_them_fails() {
         login_with_token(&d.ports(), &mut session, credentials().access_token).await,
         Ok(())
     );
-    assert_eq!(session.account, Some(other.clone()));
-    assert_eq!(session.settings, Some(Settings::default_for(other)));
+    assert_eq!(
+        session.signed_in().map(|s| s.account().clone()),
+        Some(other.clone())
+    );
+    assert_eq!(
+        session.signed_in().map(|s| s.settings().clone()),
+        Some(Settings::default_for(other))
+    );
 }
 
 #[tokio::test]
 async fn same_account_keeps_tracking_and_loads_the_saved_view_and_language() {
     let d = Doubles::default();
     let mut session = signed_in();
-    session.shipped_locales = ShippedLocales::new(vec!["en".into(), "fr".into()]).unwrap();
+    let before = session.signed_in().unwrap().clone();
     let mut settings = Settings::default_for(account());
     settings.set_view(View::ByRepository);
     settings.set_language(LanguagePreference::Explicit(
-        Locale::new("fr", &session.shipped_locales).unwrap(),
+        Locale::new("fr", session.shipped_locales()).unwrap(),
     ));
     d.settings_store.load.push(Ok(Some(settings.clone())));
     d.authentication
         .check_token
-        .push(Ok(owner(TokenScope::Granted(session.scope))));
+        .push(Ok(owner(TokenScope::Granted(before.scope()))));
     login_with_token(&d.ports(), &mut session, credentials().access_token)
         .await
         .unwrap();
-    assert_eq!(session.settings, Some(settings));
+    let current = session.signed_in().unwrap();
+    assert_eq!(current.settings(), &settings);
     assert_eq!(
         d.settings_store.calls.get(),
         [SettingsStoreCall::Load(account())]
@@ -532,14 +591,14 @@ async fn same_account_keeps_tracking_and_loads_the_saved_view_and_language() {
         [CredentialStoreCall::Save(_, _)]
     ));
     assert!(d.snapshot_store.calls.get().is_empty());
-    assert_eq!(session.tracked, signed_in().tracked);
-    assert_eq!(session.sync.failure, None);
-    assert_eq!(session.sync.last_success, signed_in().sync.last_success);
-    let panel = &panels(&d)[0];
+    assert_eq!(current.tracked(), before.tracked());
+    assert_eq!(current.sync().failure, None);
+    assert_eq!(current.sync().last_success, before.sync().last_success);
+    let panel = &panels_after_login(&d)[0];
     assert_eq!(panel.locale.tag(), "fr");
     assert_eq!(panel.view, View::ByRepository);
     assert!(panel.truncated);
-    assert_eq!(panel.query, signed_in().query);
+    assert_eq!(&panel.query, before.query());
 }
 
 #[tokio::test]
@@ -549,14 +608,15 @@ async fn switching_accounts_drops_previous_tracking_and_sync_state() {
     let other = Login::new("alex").unwrap();
     d.authentication.check_token.push(Ok(TokenOwner {
         login: other.clone(),
-        ..owner(TokenScope::Granted(session.scope))
+        ..owner(TokenScope::Granted(session.signed_in().unwrap().scope()))
     }));
     login_with_token(&d.ports(), &mut session, credentials().access_token)
         .await
         .unwrap();
+    let current = session.signed_in().unwrap();
     assert_eq!(
-        session.account,
-        Some(Account::new(account().host().clone(), other))
+        current.account(),
+        &Account::new(account().host().clone(), other)
     );
     assert_eq!(
         d.credential_store.calls.get().last(),
@@ -566,10 +626,13 @@ async fn switching_accounts_drops_previous_tracking_and_sync_state() {
         d.snapshot_store.calls.get(),
         [SnapshotStoreCall::Delete(account())]
     );
-    assert_eq!(session.tracked, None);
-    assert!(!session.truncated);
-    assert_eq!(session.query, Session::default().query);
-    assert_eq!(session.sync, SyncStatus::default());
+    assert_eq!(
+        current.tracked(),
+        &TrackedPullRequests::new(current.account().clone())
+    );
+    assert!(!current.truncated());
+    assert_eq!(current.query(), &SearchQuery::empty());
+    assert_eq!(current.sync(), &SyncStatus::default());
 }
 
 #[tokio::test]
@@ -577,14 +640,18 @@ async fn cancel_returns_to_idle_and_stops_polling() {
     let d = Doubles::default();
     let mut session = start(&d).await;
     cancel_login(&d.ports(), &mut session).await;
-    assert_eq!(session.login, LoginState::Idle);
+    assert_eq!(session.login_state(), LoginState::Idle);
     assert_eq!(poll_login(&d.ports(), &mut session).await, Finished);
     assert_eq!(d.clock.calls.get(), []);
     assert_eq!(d.authentication.calls.get().len(), 1);
     assert_eq!(panels(&d).len(), 2);
     assert_eq!(panels(&d)[1].access, PanelAccess::Login(LoginState::Idle));
     let mut session = signed_in();
-    session.login = LoginState::Done;
+    session.complete_login(
+        Settings::default_for(account()),
+        AccessScope::PrivateIncluded,
+        None,
+    );
     cancel_login(&d.ports(), &mut session).await;
     assert_eq!(panels(&d)[2].access, PanelAccess::LoggedIn);
 }
@@ -601,7 +668,7 @@ async fn switching_accounts_retries_the_deletion_of_previous_tokens() {
         .unwrap();
     d.authentication.check_token.push(Ok(TokenOwner {
         login: Login::new("alex").unwrap(),
-        ..owner(TokenScope::Granted(session.scope))
+        ..owner(TokenScope::Granted(session.signed_in().unwrap().scope()))
     }));
     d.credential_store
         .delete
@@ -626,7 +693,7 @@ async fn switching_accounts_succeeds_when_deleting_previous_tokens_fails_three_t
         .unwrap();
     d.authentication.check_token.push(Ok(TokenOwner {
         login: other.login().clone(),
-        ..owner(TokenScope::Granted(session.scope))
+        ..owner(TokenScope::Granted(session.signed_in().unwrap().scope()))
     }));
     for _ in 0..3 {
         d.credential_store
@@ -638,7 +705,10 @@ async fn switching_accounts_succeeds_when_deleting_previous_tokens_fails_three_t
         login_with_token(&ports, &mut session, credentials().access_token).await,
         Ok(())
     );
-    assert_eq!(session.account, Some(other.clone()));
+    assert_eq!(
+        session.signed_in().map(|s| s.account().clone()),
+        Some(other.clone())
+    );
     assert!(ports.credential_store.load(&other).await.unwrap().is_some());
     assert_eq!(
         d.credential_store
@@ -656,7 +726,10 @@ async fn a_failed_login_as_the_same_account_keeps_the_stored_tokens() {
     let d = Doubles::default();
     let ports = d.ports();
     let mut session = signed_in();
-    session.scope = AccessScope::PrivateIncluded;
+    session
+        .signed_in_mut()
+        .unwrap()
+        .set_scope(AccessScope::PrivateIncluded);
     ports
         .credential_store
         .save(&account(), &credentials())
@@ -672,7 +745,7 @@ async fn a_failed_login_as_the_same_account_keeps_the_stored_tokens() {
     let stored = ports.credential_store.load(&account()).await.unwrap();
     match result {
         Err(_) => assert_eq!(stored, Some(credentials())),
-        Ok(()) => assert_eq!(session.scope, stored.unwrap().scope),
+        Ok(()) => assert_eq!(session.signed_in().unwrap().scope(), stored.unwrap().scope),
     }
 }
 
@@ -690,7 +763,10 @@ async fn a_failed_first_login_saves_no_settings() {
         .save
         .push(Err(StoreError::Failed("locked".into())));
     assert_eq!(poll_login(&d.ports(), &mut session).await, Finished);
-    assert_eq!(session.login, LoginState::Failed(LoginFailure::Unavailable));
+    assert_eq!(
+        session.login_state(),
+        LoginState::Failed(LoginFailure::Unavailable)
+    );
     assert!(
         !d.settings_store
             .calls
@@ -736,8 +812,8 @@ async fn a_grant_for_a_cancelled_login_is_discarded() {
         finish_poll(&d.ports(), &mut session, &request, response).await,
         Finished
     );
-    assert!(session.account.is_none());
-    assert_eq!(session.login, LoginState::Idle);
+    assert!(session.signed_in().is_none());
+    assert_eq!(session.login_state(), LoginState::Idle);
     assert!(d.settings_store.calls.get().is_empty());
     assert!(d.credential_store.calls.get().is_empty());
     assert!(d.snapshot_store.calls.get().is_empty());
@@ -749,20 +825,19 @@ async fn a_response_for_a_replaced_code_is_discarded() {
     let d = Doubles::default();
     let mut session = start(&d).await;
     let request = begin_poll(&session).unwrap();
-    let replacement = PendingLogin {
-        code: DeviceLogin {
-            device_code: SecretToken::new("replacement".into()),
-            ..device_login()
-        },
-        scope: request.scope,
+    let replacement = DeviceLogin {
+        device_code: SecretToken::new("replacement".into()),
+        ..device_login()
     };
-    session.pending_login = Some(replacement.clone());
+    session.show_code(replacement.clone(), request.scope);
     let before = panels(&d);
     assert_eq!(
         finish_poll(&d.ports(), &mut session, &request, PollResponse::SlowDown).await,
         Finished
     );
-    assert_eq!(session.pending_login, Some(replacement));
+    let pending = session.pending_login().unwrap();
+    assert_eq!(pending.code(), &replacement);
+    assert_eq!(pending.scope(), request.scope);
     assert_eq!(panels(&d), before);
 }
 

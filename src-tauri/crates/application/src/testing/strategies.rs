@@ -57,7 +57,7 @@ pub(crate) fn session() -> impl Strategy<Value = Session> {
                 })
                 .collect();
             let mut session = with_requests(requests, READY, event);
-            let settings = session.settings.as_mut().unwrap();
+            let settings = session.signed_in_mut().unwrap().settings_mut();
             for repo in muted {
                 settings.mute(settings.account().host().clone(), repo);
             }
