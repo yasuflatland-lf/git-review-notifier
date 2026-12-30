@@ -2,17 +2,17 @@
 
 use grn_domain::{
     activity::Evaluated,
-    attention::{ReviewRequestTarget, classify},
-    identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
-    merge_readiness::{
-        Blocker, Blockers, FailedCheck, FailedChecks, MergeReadiness, WaitReason, WaitReasons,
+    attention::{MutedRepositories, classify},
+    identity::{
+        Account, Actor, ActorKind, Host, KnownBots, Login, PullRequestRef, RepositoryName, Viewer,
     },
+    merge_readiness::{Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
     open_target::OpenTarget,
     pull_request::{
-        CheckRollup, Comment, CommentId, ConflictState, MergeInputs, MergeState,
-        PullRequestSnapshot, ReviewId, ReviewOpinion, ReviewVerdict, Snapshot,
+        CheckRollup, Comment, CommentId, ConflictState, FailedCheck, FailedChecks, MergeInputs,
+        MergeState, PullRequestSnapshot, ReviewId, ReviewOpinion, ReviewRequestTarget,
+        ReviewVerdict, Snapshot,
     },
-    settings::{KnownBots, MutedRepositories},
     time::Timestamp,
 };
 use proptest::{

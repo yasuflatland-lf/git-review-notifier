@@ -1,11 +1,11 @@
 use std::collections::BTreeMap;
 
 use crate::{
+    attention::MutedRepositories,
     display::MarkedText,
     identity::{Host, RepositoryName},
     pull_request::Snapshot,
     search::{self, SearchQuery},
-    settings::MutedRepositories,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -4,18 +4,20 @@ use grn_domain::{
     attention::{
         Attention,
         AttentionCategory::{Approved, Respond, Review, TeamRequest},
-        ReviewRequestTarget::{Me, Team},
-        classify, count, standing_approvals, unanswered_activity,
+        MutedRepositories, classify, count, standing_approvals, unanswered_activity,
     },
-    identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
+    identity::{
+        Account, Actor, ActorKind, Host, KnownBots, Login, PullRequestRef, RepositoryName, Viewer,
+    },
     merge_readiness::{Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
     open_target::OpenTarget,
     pull_request::{
         CheckRollup, Comment, CommentId, ConflictState, MergeInputs, MergeState,
-        PullRequestSnapshot, ReviewId, ReviewOpinion, ReviewVerdict,
+        PullRequestSnapshot, ReviewId, ReviewOpinion,
+        ReviewRequestTarget::{Me, Team},
+        ReviewVerdict,
         ReviewVerdict::{Approved as Approve, ChangesRequested},
     },
-    settings::{KnownBots, MutedRepositories},
     time::Timestamp,
 };
 use proptest::prelude::*;

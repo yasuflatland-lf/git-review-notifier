@@ -12,3 +12,70 @@ pub async fn record_panel_seen(ports: &Ports, session: &mut Session, closed_at: 
     }
     publish(ports, session).await;
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        errors::StoreError,
+        testing::{
+            Doubles, ScreenEventsCall, SnapshotStoreCall, first_row_shows_dot, with_request,
+        },
+    };
+
+    #[tokio::test]
+    async fn delayed_panel_close_keeps_dots_for_later_activity() {
+        let doubles = Doubles::default();
+        let closed_at = Timestamp::new(5);
+        let mut session = with_request("kai", true);
+        record_panel_seen(&doubles.ports(), &mut session, closed_at).await;
+        assert!(first_row_shows_dot(&session));
+        assert!(doubles.tray.calls.get()[0].0.new_activity);
+    }
+
+    #[tokio::test]
+    async fn closing_saves_the_time_and_clears_search_and_both_dots() {
+        let doubles = Doubles::default();
+        let closed_at = Timestamp::new(20);
+        let mut session = with_request("kai", true);
+        session.query = SearchQuery::parse("retry");
+        assert!(first_row_shows_dot(&session));
+        record_panel_seen(&doubles.ports(), &mut session, closed_at).await;
+        assert!(session.query.is_empty());
+        let calls = doubles.screen_events.calls.get();
+        let Some(ScreenEventsCall::PanelChanged(state)) = calls.last() else {
+            panic!("Expected a panel update");
+        };
+        assert!(state.query.is_empty());
+        assert_eq!(state.tree.match_count(), None);
+        assert!(!first_row_shows_dot(&session));
+        assert!(!doubles.tray.calls.get()[0].0.new_activity);
+        let saved = session.tracked.unwrap();
+        assert_eq!(saved.panel_closed_at(), Some(closed_at));
+        assert_eq!(
+            doubles.snapshot_store.calls.get(),
+            [SnapshotStoreCall::Save(Box::new(saved))]
+        );
+    }
+
+    #[tokio::test]
+    async fn failed_save_still_records_the_panel_close_and_publishes() {
+        let doubles = Doubles::default();
+        let ports = doubles.ports();
+        let mut session = with_request("kai", true);
+        doubles
+            .snapshot_store
+            .save
+            .push(Err(StoreError::Failed("full".into())));
+
+        record_panel_seen(&ports, &mut session, Timestamp::new(20)).await;
+        assert_eq!(
+            session.tracked.as_ref().unwrap().panel_closed_at(),
+            Some(Timestamp::new(20))
+        );
+        assert!(matches!(
+            doubles.screen_events.calls.get().as_slice(),
+            [ScreenEventsCall::PanelChanged(_)]
+        ));
+    }
+}
