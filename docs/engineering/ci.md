@@ -3,7 +3,7 @@ type: Engineering Standard
 title: CI
 description: GitHub Actions runs checks, builds the app, manages releases and publishes the site.
 tags: [engineering, ci, github-actions, build, release, sonarqube]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T11:04:43Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T11:33:35Z" }
 sources:
   - id: issue-3
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/3
@@ -35,6 +35,9 @@ sources:
   - id: issue-267
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/267
     title: Site publication and installer checks, issue #267
+  - id: pages-api
+    resource: GitHub REST API (2026-12-30)
+    title: Pages site and environments of the repository
   - id: release-event
     resource: https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#release
     title: GitHub Docs, Release events
@@ -151,7 +154,7 @@ A manual run is always a dry run that builds all four targets and saves the bund
 
 # Pages
 
-Set the Pages source to GitHub Actions. Allow the `github-pages` environment to deploy from `main` and published version tags.[^issue-267] Use `v*` for the tag rule (designer's call). A release event runs on the tag ref.[^release-event] The expected URL is https://yasuflatland-lf.github.io/git-review-notifier/ unless Pages reports a custom domain.[^issue-267] The [settings and URL](../product/open-questions.md#github-pages) still need confirmation.
+The Pages publishing source is GitHub Actions.[^issue-267] [^pages-api] The `github-pages` environment allows deployments from the `main` branch and from tags matching `v*` (designer's call).[^pages-api] A release event runs on the tag ref.[^release-event] Pages reports https://yasuflatland-lf.github.io/git-review-notifier/ as the site URL and lists no custom domain.[^pages-api]
 
 Pages skips drafts, prereleases and manual runs outside `main`.[^issue-267] Each of these runs gets its own concurrency group so it cannot replace a waiting run (designer's call). The `pages` group runs one workflow at a time through deployment.[^issue-267] A new run can replace the waiting run but cannot cancel the active run.[^concurrency]
 
@@ -202,6 +205,7 @@ The ruleset matches a check by its reported job name. A pull request that adds, 
 [^sonar-quality-gates]: SonarQube Cloud documentation, Introduction to quality gates
 [^tauri-github-pipeline]: Tauri v2, GitHub pipeline
 [^issue-267]: Site publication and installer checks, issue #267
+[^pages-api]: Pages site and environments of the repository
 [^release-event]: GitHub Docs, Release events
 [^concurrency]: GitHub Docs, Control workflow concurrency
 [^pages-workflow]: GitHub Docs, Using custom workflows with GitHub Pages
