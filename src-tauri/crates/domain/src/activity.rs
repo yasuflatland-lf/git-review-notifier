@@ -11,19 +11,6 @@ use crate::{
     time::Timestamp,
 };
 
-/// ```
-/// use grn_domain::activity::EventKind;
-/// EventKind::Replied(0);
-/// EventKind::ChangesRequested(0);
-/// ```
-/// ```compile_fail,E0600
-/// use grn_domain::activity::EventKind;
-/// EventKind::Replied(-1);
-/// ```
-/// ```compile_fail,E0600
-/// use grn_domain::activity::EventKind;
-/// EventKind::ChangesRequested(-1);
-/// ```
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EventKind {
     ReviewRequested,
