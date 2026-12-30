@@ -315,7 +315,7 @@ async fn timer_uses_the_restored_account_and_the_clock_port() {
     let (d, first, _pending) = setup();
     first.login_with_token(token()).await.unwrap();
     let (session, _) = restore(&d.ports(), Session::default().shipped_locales).await;
-    let locale = build_display::current_locale(&d.ports(), &session).await;
+    let locale = locale::current_locale(&d.ports(), &session).await;
     let (state, runs) = AppState::new(d.ports(), session, &locale);
     d.pull_request_source.fetch.push(Ok(fetched(0, vec![])));
     d.pull_request_source

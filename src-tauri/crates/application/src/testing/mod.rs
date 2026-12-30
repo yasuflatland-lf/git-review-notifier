@@ -93,7 +93,10 @@ impl Doubles {
 #[cfg(test)]
 mod sessions;
 #[cfg(test)]
-pub(crate) use sessions::{READY, request, signed_in, with_requests, with_review_requests};
+pub(crate) use sessions::{
+    READY, first_row_shows_dot, panel, repository, request, signed_in, with_request, with_requests,
+    with_review_requests,
+};
 
 #[cfg(test)]
 pub(crate) mod fixtures;
