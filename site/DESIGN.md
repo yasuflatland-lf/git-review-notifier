@@ -24,7 +24,7 @@ The three explanations and pattern examples sit on a panel in the hero's gray (`
 
 Use #222 for topic headings and body text, #41156a for the pattern heading and unselected numbers, and #d5d1da for dividers (designer's call).
 
-On hover, unselected topics turn white while the selected topic stays lavender (`--color-lavender`, #f0e2f7) with white key chips (designer's call). In forced colors, a dashed outline marks the selected topic until it receives the solid keyboard focus outline.
+On hover, unselected topics turn white while the selected topic stays lavender (`--color-lavender`, #f0e2f7) with white key chips (designer's call). In forced colors, a dashed outline marks the selected topic. While that topic has keyboard focus, the solid focus outline replaces the dashed outline.
 
 ## Spacing
 
@@ -36,7 +36,7 @@ Keep the 60px corner radius on all primary actions. Separate the three grouping 
 | Download label to icon | 13px | 13px |
 | Download button side padding | 21px | 21px |
 | Grouping section top and bottom | 89px | 55px |
-| Grouping explanation panel padding | 21px above 1000px, 16px otherwise | 16px |
+| Grouping explanation panel padding | 21px above 1000px, 13px otherwise | 13px |
 | Grouping divider to highlight edge | 13px | 13px |
 | Grouping highlight top and bottom padding | 21px | 21px |
 | Grouping highlight side padding | 13px | 13px |
