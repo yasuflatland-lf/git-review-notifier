@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/Button";
 import { I18nProvider, useT } from "@/i18n";
-import type { SettingsPageDto } from "@/ipc/generated/SettingsPageDto";
 import type { SettingsStateDto } from "@/ipc/generated/SettingsStateDto";
 import { useIpc } from "@/ipc/IpcProvider";
 import { PatternsProvider } from "./grouping/PatternsProvider";
 import { observe } from "./observe";
-import { pages } from "./pages";
+import { pages, type SettingsPageId } from "./pages";
 
-export function Settings({ initialPage = "grouping" }: { initialPage?: SettingsPageDto }) {
+export function Settings({ initialPage = "grouping" }: { initialPage?: SettingsPageId }) {
   const client = useIpc();
   const [state, setState] = useState<SettingsStateDto>();
   const [page, setPage] = useState(() => pages.find(({ id }) => id === initialPage) ?? pages[0]);
@@ -43,7 +42,7 @@ function Sidebar({
   selected,
   onSelect,
 }: {
-  selected: SettingsPageDto;
+  selected: SettingsPageId;
   onSelect: (page: (typeof pages)[number]) => void;
 }) {
   const t = useT();

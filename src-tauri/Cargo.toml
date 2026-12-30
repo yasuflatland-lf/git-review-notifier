@@ -49,6 +49,7 @@ publish.workspace = true
 
 [lib]
 name = "git_review_notifier_lib"
+doctest = false
 
 [build-dependencies]
 tauri-build.workspace = true

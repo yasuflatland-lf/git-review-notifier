@@ -166,38 +166,6 @@ impl Settings {
         self.patterns.push(rule);
     }
 
-    pub fn edit_pattern(&mut self, index: usize, text: String) -> Option<()> {
-        let rule = self.patterns.get_mut(index)?;
-        *rule = PatternRule::new(rule.kind(), text, rule.enabled());
-        Some(())
-    }
-
-    pub fn set_pattern_enabled(&mut self, index: usize, enabled: bool) -> Option<()> {
-        let rule = self.patterns.get_mut(index)?;
-        *rule = PatternRule::new(rule.kind(), rule.text().into(), enabled);
-        Some(())
-    }
-
-    pub fn move_pattern(&mut self, from: usize, to: usize) -> Option<()> {
-        self.patterns.get(to)?;
-        let rule = self.remove_pattern(from)?;
-        self.patterns.insert(to, rule);
-        Some(())
-    }
-
-    pub fn remove_pattern(&mut self, index: usize) -> Option<PatternRule> {
-        self.patterns.get(index)?;
-        Some(self.patterns.remove(index))
-    }
-
-    pub fn restore_pattern(&mut self, index: usize, rule: PatternRule) -> Option<()> {
-        if index > self.patterns.len() {
-            return None;
-        }
-        self.patterns.insert(index, rule);
-        Some(())
-    }
-
     pub fn mute(&mut self, host: Host, repository: RepositoryName) {
         self.muted_repositories
             .repositories
