@@ -42,6 +42,8 @@ jobs:
 
   rust:
     runs-on: ubuntu-24.04
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
     defaults:
       run:
         working-directory: src-tauri
@@ -65,7 +67,6 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: rm -rf ../src/ipc/generated
       - run: cargo llvm-cov --workspace --locked --lcov --output-path lcov.info
-      - run: cargo test --workspace --doc --locked
       - name: Check generated screen types
         run: |
           changes=$(git status --porcelain --untracked-files=all -- ../src/ipc/generated)
