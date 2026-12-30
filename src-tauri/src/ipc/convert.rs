@@ -17,7 +17,7 @@ use grn_domain::{
     grouping::{Group, GroupKey, PatternKind, PatternRule, Sequence, Slot, TemplateError},
     identity::{Account, Actor, PullRequestRef, RepositoryName},
     language::{LanguagePreference, Locale, ShippedLocales},
-    merge_readiness::{Blocker, FailedCheck, MergeReadiness, WaitReason},
+    merge_readiness::{Blocker, MergeReadiness, WaitReason},
     settings::{AccessScope, CollapseKey, Modifier, Shortcut, View},
 };
 
@@ -264,14 +264,6 @@ impl From<&StatusLine> for StatusLineDto {
     }
 }
 
-impl From<&FailedCheck> for FailedCheckDto {
-    fn from(value: &FailedCheck) -> Self {
-        Self {
-            name: value.name().into(),
-        }
-    }
-}
-
 impl From<&PatternRule> for PatternRuleDto {
     fn from(value: &PatternRule) -> Self {
         Self {
@@ -443,9 +435,13 @@ impl From<&Blocker> for BlockerDto {
     fn from(value: &Blocker) -> Self {
         match value {
             Blocker::Conflict => Self::Conflict,
-            Blocker::FailedChecks(checks) => Self::FailedChecks {
-                checks: checks.items().iter().map(Into::into).collect(),
-            },
+            Blocker::FailedChecks(checks) => {
+                let (named, more) = checks.listed();
+                Self::FailedChecks {
+                    names: named.iter().map(|check| check.name().to_owned()).collect(),
+                    more,
+                }
+            }
             Blocker::BehindBase => Self::BehindBase,
         }
     }

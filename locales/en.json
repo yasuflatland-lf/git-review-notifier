@@ -134,6 +134,7 @@
   "settings.general.clash": "Another app is using this shortcut.",
   "settings.general.unsupported": "The shortcut does not work on this system.",
   "settings.account.log_out": "Log out",
+  "settings.account.log_out_failed": "Couldn't log out. You're still logged in.",
   "settings.account.permission": "Permission",
   "settings.account.private": "Private repositories included",
   "settings.account.public": "Public repositories only",

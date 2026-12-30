@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { Avatar } from "@/components/Avatar";
 import { Button } from "@/components/Button";
+import { Card } from "@/components/Card";
+import { RowFailure } from "@/components/RowFailure";
 import { SettingsPage } from "@/components/SettingsPage";
+import { SettingsRow } from "@/components/SettingsRow";
 import { useT } from "@/i18n";
 import { useIpc } from "@/ipc/IpcProvider";
-import { Card } from "./Card";
 import { observe } from "./observe";
 import type { PageProps } from "./pages";
 
@@ -28,32 +30,39 @@ export function AccountPage({ state }: PageProps) {
   const client = useIpc();
   const t = useT();
   const avatarUrl = useAvatarUrl();
+  const [logOutFailed, setLogOutFailed] = useState(false);
   const { login, host } = state.account;
   const privateIncluded = state.scope === "privateIncluded";
+
+  function logOut() {
+    setLogOutFailed(false);
+    client.logOut().catch(() => setLogOutFailed(true));
+  }
+
   return (
     <SettingsPage title={t("settings.page.account")}>
       <Card>
-        <div className="flex min-h-55 items-center gap-13 px-13 py-5">
-          <Avatar url={avatarUrl} login={login} />
-          <div className="min-w-1 flex-1">
-            <div className="truncate text-15 font-semibold">{login}</div>
-            <div className="truncate text-11 text-row-secondary-text">{host}</div>
-          </div>
-          <Button onClick={() => client.logOut()}>{t("settings.account.log_out")}</Button>
+        <div>
+          <SettingsRow
+            variant="account"
+            before={<Avatar url={avatarUrl} login={login} />}
+            label={login}
+            description={host}
+          >
+            <Button onClick={logOut}>{t("settings.account.log_out")}</Button>
+          </SettingsRow>
+          {logOutFailed && <RowFailure>{t("settings.account.log_out_failed")}</RowFailure>}
         </div>
-        <div className="flex min-h-55 items-center gap-13 px-13 py-5">
-          <div className="flex-1">
-            <div className="font-medium">{t("settings.account.permission")}</div>
-            <div className="text-11 text-row-secondary-text">
-              {t(privateIncluded ? "settings.account.private" : "settings.account.public")}
-            </div>
-          </div>
+        <SettingsRow
+          label={t("settings.account.permission")}
+          description={t(privateIncluded ? "settings.account.private" : "settings.account.public")}
+        >
           <Button
             onClick={() => client.startLogin(privateIncluded ? "publicOnly" : "privateIncluded")}
           >
             {t("settings.account.log_in_again")}
           </Button>
-        </div>
+        </SettingsRow>
       </Card>
     </SettingsPage>
   );

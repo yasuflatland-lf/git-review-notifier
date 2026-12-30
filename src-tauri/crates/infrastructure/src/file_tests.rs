@@ -25,6 +25,8 @@ use serde_json::{Value, json};
 use std::{collections::BTreeMap, fs, path::Path};
 use tempfile::tempdir;
 
+mod round_trip;
+
 fn host() -> Host {
     Host::new("github.com").unwrap()
 }
@@ -430,17 +432,6 @@ async fn unreadable_files_are_ignored_but_write_and_delete_errors_propagate() {
         Err(StoreError::Failed(message)) if !message.is_empty()
     ));
     assert_eq!(fs::read_dir(dir).unwrap().count(), 1);
-}
-
-#[tokio::test]
-async fn panel_close_before_first_sync_round_trips() {
-    let temp = tempdir().unwrap();
-    let store = FileSnapshotStore::new(temp.path().into());
-    let a = account("a");
-    let mut tracked = TrackedPullRequests::new(a.clone());
-    tracked.record_panel_closed(Timestamp::new(23));
-    store.save(&tracked).await.unwrap();
-    assert_eq!(store.load(&a).await.unwrap(), Some(tracked));
 }
 
 #[tokio::test]
