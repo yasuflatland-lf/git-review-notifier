@@ -21,33 +21,25 @@ fn timestamp(time: SystemTime) -> Timestamp {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::prelude::*;
     use std::time::Duration;
 
-    #[test]
-    fn epoch_is_zero() {
-        assert_eq!(timestamp(UNIX_EPOCH).millis(), 0);
-    }
+    proptest! {
+        #![proptest_config(crate::proptest_config::config(256))]
 
-    #[test]
-    fn converts_utc_seconds_to_milliseconds() {
-        let start_of_2000 = UNIX_EPOCH + Duration::from_secs(946_684_800);
-        assert_eq!(timestamp(start_of_2000).millis(), 946_684_800_000);
-    }
-
-    #[test]
-    fn truncates_sub_millisecond_precision() {
-        assert_eq!(
-            timestamp(UNIX_EPOCH + Duration::from_micros(1_999)).millis(),
-            1
-        );
-    }
-
-    #[test]
-    fn times_before_the_epoch_are_negative() {
-        assert_eq!(
-            timestamp(UNIX_EPOCH - Duration::from_millis(42)).millis(),
-            -42
-        );
+        #[test]
+        fn timestamp_is_whole_milliseconds_from_the_epoch(
+            seconds in 0u64..10_000 * 365 * 24 * 60 * 60,
+            nanos in 0u32..1_000_000_000,
+        ) {
+            let d = Duration::new(seconds, nanos);
+            let millis = d.as_millis() as i64;
+            prop_assert_eq!(timestamp(UNIX_EPOCH + d).millis(), millis);
+            // On Windows, SystemTime cannot represent dates before 1601.
+            if let Some(before) = UNIX_EPOCH.checked_sub(d) {
+                prop_assert_eq!(timestamp(before).millis(), -millis);
+            }
+        }
     }
 
     #[test]
