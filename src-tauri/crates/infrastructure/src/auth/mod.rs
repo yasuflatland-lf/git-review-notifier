@@ -1,4 +1,4 @@
-pub mod endpoints;
+mod endpoints;
 
 #[cfg(test)]
 mod tests;

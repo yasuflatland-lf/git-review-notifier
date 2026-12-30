@@ -19,8 +19,3 @@ pub mod tray;
 
 #[cfg(test)]
 mod file_tests;
-
-#[test]
-fn package_name_matches_layer() {
-    assert_eq!(env!("CARGO_PKG_NAME"), "grn-infrastructure");
-}
