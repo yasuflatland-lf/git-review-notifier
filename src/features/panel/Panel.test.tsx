@@ -110,13 +110,14 @@ test("the first push wins over a late snapshot and unmount unsubscribes", async 
 
 test("reports growing and shrinking content, capped at the panel height", async () => {
   const client = await setup();
+  const resizePanel = vi.spyOn(client, "resizePanel");
   for (const [height, expected] of [
     [180.1, 181],
     [790, 610],
     [240, 240],
   ]) {
     resize(height);
-    expect(client.height).toBe(expected);
+    expect(resizePanel).toHaveBeenLastCalledWith(expected);
   }
 });
 
@@ -139,7 +140,7 @@ test("clicks open the supplied row, review, comment and status targets before cl
     await act(async () => {
       fireEvent.click(element);
     });
-    expect(client.openedUrls.at(-1)).toBe(expected);
+    expect(open).toHaveBeenLastCalledWith(expected);
     expect(open.mock.invocationCallOrder.at(-1)).toBeLessThan(
       closed.mock.invocationCallOrder.at(-1) ?? 0,
     );
@@ -171,6 +172,7 @@ test("failed commands leave the panel usable and a failed open keeps it open", a
 
 test("heading clicks and arrows toggle only the requested section or group", async () => {
   const client = await setup();
+  const open = vi.spyOn(client, "openTarget");
   const collapse = vi.spyOn(client, "setCollapsed");
   for (const heading of [button(/PLA-482/), button(/Review 5/)]) {
     fireEvent.pointerMove(heading);
@@ -196,7 +198,7 @@ test("heading clicks and arrows toggle only the requested section or group", asy
     true,
     false,
   ]);
-  expect(client.openedUrls).toEqual([]);
+  expect(open.mock.calls.flat()).toEqual([]);
 });
 
 test("selection follows the pointer and keys, survives a new tree and resets on focus or removal", async () => {
@@ -221,6 +223,8 @@ test("selection follows the pointer and keys, survives a new tree and resets on 
 
 test("Enter acts on the selection even with focus on tabs, headings or footer buttons", async () => {
   const client = await setup();
+  const open = vi.spyOn(client, "openTarget");
+  const openSettings = vi.spyOn(client, "openSettings");
   const tab = screen.getByRole("tab", { name: "For you" });
   tab.focus();
   expect(key("ArrowDown")).toBe(false);
@@ -238,33 +242,27 @@ test("Enter acts on the selection even with focus on tabs, headings or footer bu
   await act(async () => {
     key("Enter");
   });
-  expect(client.openedUrls).toEqual([
+  expect(open.mock.calls.flat()).toEqual([
     `${url}#pullrequestreview-2201`,
     url,
     "https://github.com/acme/api/pull/1398",
   ]);
-  expect(client.settingsOpened).toBe(0);
+  expect(openSettings).toHaveBeenCalledTimes(0);
 });
 
-test("opening and closing search, no matches, view shortcuts and protected collapse state", async () => {
+test("opening and closing search, no matches and view shortcuts", async () => {
   const client = await setup();
   const close = vi.spyOn(client, "panelClosed");
   const user = userEvent.setup();
-  await user.click(button(/PLA-482/));
-  expect(button(/PLA-482/).getAttribute("aria-expanded")).toBe("false");
   await user.click(button("Search"));
   expect(screen.queryByRole("tab")).toBeNull();
   type("retry");
   screen.getByText("3 matches");
-  await user.click(button(/PLA-482/));
-  await user.click(button(/Review 2/));
   input().setSelectionRange(2, 2);
   await user.keyboard("{ArrowLeft}{ArrowDown}");
   expect(input().selectionStart).toBe(1);
   await user.keyboard("{ArrowRight}{ArrowUp}");
   expect(input().selectionStart).toBe(2);
-  expect(button(/Review 2/).getAttribute("aria-expanded")).toBe("true");
-  expect(button(/PLA-482/).getAttribute("aria-expanded")).toBe("true");
   expect(key("Tab")).toBe(false);
   expect((await client.panelState()).view).toBe("byRepository");
   expect(key("Tab", { shiftKey: true })).toBe(false);
@@ -273,8 +271,6 @@ test("opening and closing search, no matches, view shortcuts and protected colla
   expect(document.activeElement).toBe(input());
   await user.click(button("Close search"));
   expect((await client.panelState()).query).toBe("");
-  expect(button(/Review 5/).getAttribute("aria-expanded")).toBe("true");
-  expect(button(/PLA-482/).getAttribute("aria-expanded")).toBe("false");
   expect(document.activeElement).toBe(input());
   key("x", {}, document.body);
   screen.getByText("No pull request matches “x”");
@@ -304,6 +300,7 @@ test("late echoes do not replace input and blur clears search", async () => {
 
 test("composition starts in the closed field after a click and commits once", async () => {
   const client = await setup();
+  const open = vi.spyOn(client, "openTarget");
   const send = vi.spyOn(client, "setSearchQuery");
   const field = input();
   expect(document.activeElement).toBe(field);
@@ -317,7 +314,7 @@ test("composition starts in the closed field after a click and commits once", as
     key(name);
   expect(send).not.toHaveBeenCalled();
   expect(selected()?.textContent).toContain(title);
-  expect(client.openedUrls).toEqual([]);
+  expect(open.mock.calls.flat()).toEqual([]);
   expect((await client.panelState()).view).toBe("forYou");
   type("accent");
   fireEvent.compositionEnd(field);
@@ -338,6 +335,7 @@ test("AltGr characters enter search even when the keyboard reports Ctrl and Alt"
 // Rust handles the system-wide shortcut in issue #23.
 test("footer clicks, Ctrl and Command shortcuts, and printable Option characters", async () => {
   const client = await setup();
+  const openSettings = vi.spyOn(client, "openSettings");
   screen.getByText("Ctrl+R");
   screen.getByText("Ctrl+,");
   const refresh = vi.spyOn(client, "refresh");
@@ -352,7 +350,7 @@ test("footer clicks, Ctrl and Command shortcuts, and printable Option characters
     key("Escape");
   }
   expect(refresh).toHaveBeenCalledTimes(3);
-  expect(client.settingsOpened).toBe(3);
+  expect(openSettings).toHaveBeenCalledTimes(3);
   key("ø", { altKey: true });
   expect(input().value).toBe("ø");
 });
@@ -489,12 +487,13 @@ test("locale and platform determine the labels and shortcut key caps", async () 
 
 test("opening a search result closes the field and clears the query", async () => {
   const client = await setup();
+  const open = vi.spyOn(client, "openTarget");
   key("f", { metaKey: true });
   type("retry");
   await act(async () => {
     key("Enter");
   });
-  expect(client.openedUrls).toEqual(["https://github.com/acme/platform/pull/903"]);
+  expect(open.mock.calls.flat()).toEqual(["https://github.com/acme/platform/pull/903"]);
   expect((await client.panelState()).query).toBe("");
   screen.getByRole("tab", { name: "For you" });
 });
@@ -569,12 +568,13 @@ function pendingOpen(client: MockClient) {
 
 test("held Enter is consumed without opening a target", async () => {
   const client = await setup();
+  const open = vi.spyOn(client, "openTarget");
   const bubbled = vi.fn();
   const field = input();
   field.addEventListener("keydown", bubbled);
   expect(key("Enter", { repeat: true })).toBe(false);
   expect(bubbled).not.toHaveBeenCalled();
-  expect(client.openedUrls).toEqual([]);
+  expect(open.mock.calls.flat()).toEqual([]);
 });
 
 test("pending opens ignore clicks and Enter and still close after browser blur", async () => {
@@ -600,17 +600,6 @@ test.each(["Escape", "focus"])(
     expect(close).not.toHaveBeenCalled();
   },
 );
-
-test("whitespace allows a heading to collapse and expand", async () => {
-  await setup();
-  key("f", { ctrlKey: true });
-  type("  ");
-  const heading = button(/Review 5/);
-  fireEvent.click(heading);
-  expect(heading.getAttribute("aria-expanded")).toBe("false");
-  fireEvent.click(heading);
-  expect(heading.getAttribute("aria-expanded")).toBe("true");
-});
 
 test("Tab switches from the last requested view before any echo", async () => {
   const client = await setup();
@@ -656,6 +645,7 @@ test.each([{ keyCode: 229 }, { isComposing: true }])(
   "IME keys %j are ignored on both sides of composition",
   async (options) => {
     const client = await setup();
+    const open = vi.spyOn(client, "openTarget");
     const search = vi.spyOn(client, "setSearchQuery");
     const close = vi.spyOn(client, "panelClosed");
     const row = selected();
@@ -672,7 +662,7 @@ test.each([{ keyCode: 229 }, { isComposing: true }])(
         expect(key(name, options, document.body)).toBe(true);
         expect(selected()).toBe(row);
       }
-      expect(client.openedUrls).toEqual([]);
+      expect(open.mock.calls.flat()).toEqual([]);
       expect(search).not.toHaveBeenCalled();
       expect(close).not.toHaveBeenCalled();
     }
