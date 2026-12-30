@@ -1,18 +1,10 @@
-use crate::{
-    ipc::screen_events::TauriScreenEvents, shell::ShellActions, shell_actions, state::AppState,
-    sync_loop, tray,
-};
+use crate::{ipc::screen_events::TauriScreenEvents, shell::ShellActions, shell_actions, tray};
 use grn_application::{
-    errors::StoreError,
     locale,
     ports::{Ports, Tray},
-    session::{Session, SignedIn},
     view_state::TrayState,
 };
-use grn_domain::{
-    language::{Locale, ShippedLocales},
-    settings::{AccessScope, Settings},
-};
+use grn_domain::language::Locale;
 use grn_infrastructure::{
     auth::GitHubAuth, browser::SystemBrowser, clock::SystemClock,
     credential_store::KeyringCredentialStore, github::GitHubSource, login_item::OsLoginItem,
@@ -20,6 +12,7 @@ use grn_infrastructure::{
     settings_store::FileSettingsStore, snapshot_store::FileSnapshotStore,
     system_languages::OsLanguages, tray::TauriTray,
 };
+use grn_presentation::{restore::restore, state::AppState, sync_loop};
 use std::{sync::Arc, time::Duration};
 use tauri::{AppHandle, Manager, async_runtime};
 use tokio::sync::{Mutex, mpsc};
@@ -43,33 +36,6 @@ impl Tray for LocalizedTray {
             }
         }
     }
-}
-
-fn loaded<T>(item: &str, result: Result<Option<T>, StoreError>) -> Option<T> {
-    result.unwrap_or_else(|error| {
-        tracing::warn!(%error, item, "Could not restore saved data");
-        None
-    })
-}
-
-pub async fn restore(ports: &Ports, shipped_locales: ShippedLocales) -> (Session, bool) {
-    let Some(account) = loaded("account", ports.settings_store.load_current_account().await) else {
-        return (Session::new(shipped_locales), false);
-    };
-    let settings = loaded("settings", ports.settings_store.load(&account).await);
-    let saved = settings.is_some();
-    let tracked = loaded("snapshot", ports.snapshot_store.load(&account).await);
-    let scope = loaded("credentials", ports.credential_store.load(&account).await)
-        .map_or(AccessScope::PrivateIncluded, |credentials| {
-            credentials.scope
-        });
-    let settings = settings.unwrap_or_else(|| Settings::default_for(account));
-    let mut signed_in = SignedIn::new(settings, tracked, scope, None);
-    signed_in.sync_mut().last_success = signed_in
-        .tracked()
-        .snapshot()
-        .map(|snapshot| snapshot.fetched_at());
-    (Session::restored(shipped_locales, signed_in), saved)
 }
 
 pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
@@ -130,6 +96,3 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     });
     Ok(())
 }
-
-#[cfg(test)]
-mod tests;

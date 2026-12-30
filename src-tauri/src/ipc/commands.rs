@@ -1,12 +1,10 @@
-use super::dto::*;
-
-use crate::state::AppState;
 use grn_application::{
     build_display, change_language, collapse, credentials::SecretToken, list_repositories,
     mute_repository, open_target, preview_pattern, settings, switch_view, sync_schedule::Trigger,
     update_patterns,
 };
 use grn_domain::identity::Login;
+use grn_presentation::{ipc::dto::*, state::AppState};
 use std::sync::Arc;
 use tauri::State;
 

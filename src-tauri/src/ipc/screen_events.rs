@@ -1,8 +1,8 @@
-use super::dto::{PanelStateDto, SettingsStateDto};
 use grn_application::{
     ports::ScreenEvents,
     view_state::{PanelState, SettingsState},
 };
+use grn_presentation::ipc::dto::{PanelStateDto, SettingsStateDto};
 use tauri::{AppHandle, Emitter, Runtime};
 
 pub(crate) struct TauriScreenEvents<R: Runtime = tauri::Wry>(AppHandle<R>);
