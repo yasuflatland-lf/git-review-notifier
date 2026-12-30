@@ -460,7 +460,9 @@ test("the login slot owns typing and Tab, while Escape closes the panel", async 
 });
 
 test("locale and platform determine the labels and shortcut key caps", async () => {
-  vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue(
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)",
+  );
   const client = await setup();
   screen.getByText("⌘R");
   screen.getByText("⌘,");

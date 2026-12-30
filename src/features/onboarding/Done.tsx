@@ -1,5 +1,6 @@
 import { useT } from "@/i18n";
 import type { AccountDto } from "@/ipc/generated/AccountDto";
+import { currentPlatform } from "@/lib/platform";
 
 export function Done({ account }: { account: AccountDto | null }) {
   const t = useT();
@@ -11,7 +12,7 @@ export function Done({ account }: { account: AccountDto | null }) {
         </p>
       )}
       <p>{t("login.organization")}</p>
-      {navigator.userAgent.includes("Linux") && <p>{t("login.linux_tray")}</p>}
+      {currentPlatform() === "linux" && <p>{t("login.linux_tray")}</p>}
     </>
   );
 }
