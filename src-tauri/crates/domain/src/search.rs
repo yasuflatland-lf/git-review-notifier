@@ -7,6 +7,11 @@ pub struct SearchQuery {
 }
 
 impl SearchQuery {
+    /// The query that filters nothing. Equal to `SearchQuery::parse("")`.
+    pub fn empty() -> Self {
+        Self { words: Vec::new() }
+    }
+
     pub fn parse(text: &str) -> Self {
         Self {
             words: text.split_whitespace().map(str::to_lowercase).collect(),
@@ -112,5 +117,15 @@ impl Matcher {
 
     fn found_every_word(&self) -> bool {
         self.found.iter().all(|&seen| seen)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SearchQuery;
+
+    #[test]
+    fn empty_equals_parsing_nothing() {
+        assert_eq!(SearchQuery::empty(), SearchQuery::parse(""));
     }
 }

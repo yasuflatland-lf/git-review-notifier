@@ -11,7 +11,7 @@ use grn_domain::{
 };
 
 #[cfg(any(all(unix, not(target_os = "macos")), test))]
-pub(super) fn escape_markup(body: &str) -> String {
+pub fn escape_markup(body: &str) -> String {
     body.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
