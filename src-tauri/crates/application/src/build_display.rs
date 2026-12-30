@@ -6,18 +6,19 @@ use crate::{
 use grn_domain::{
     attention,
     display::{self, DisplayInput, DisplayItem, DisplayTree},
-    identity::Viewer,
+    identity::{PullRequestRef, Viewer},
     language::{LanguagePreference, Locale},
     search::SearchQuery,
     settings::{CollapseKey, Settings, View},
 };
+use std::collections::BTreeMap;
 
-fn classified(session: &Session) -> Vec<DisplayItem<'_>> {
+fn classified(session: &Session) -> BTreeMap<&PullRequestRef, DisplayItem<'_>> {
     let (Some(settings), Some(tracked)) = (&session.settings, &session.tracked) else {
-        return Vec::new();
+        return BTreeMap::new();
     };
     let Some(snapshot) = tracked.snapshot() else {
-        return Vec::new();
+        return BTreeMap::new();
     };
     snapshot
         .pull_requests()
@@ -31,12 +32,15 @@ fn classified(session: &Session) -> Vec<DisplayItem<'_>> {
                 settings.muted_repositories(),
                 readiness,
             )?;
-            Some(DisplayItem {
-                pull_request,
-                attention,
-                readiness,
-                has_new_activity: tracked.has_new_activity(reference),
-            })
+            Some((
+                reference,
+                DisplayItem {
+                    pull_request,
+                    attention,
+                    readiness,
+                    has_new_activity: tracked.has_new_activity(reference),
+                },
+            ))
         })
         .collect()
 }
@@ -84,7 +88,7 @@ pub fn tray_state(session: &Session) -> TrayState {
         })
     });
     TrayState {
-        badge: attention::count(classified(session).iter().map(|item| &item.attention)),
+        badge: attention::count(classified(session).values().map(|item| &item.attention)),
         new_activity,
         cannot_fetch: session.sync.failure.is_some() || session.account.is_none(),
     }
