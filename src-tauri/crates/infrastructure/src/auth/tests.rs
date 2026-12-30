@@ -1,5 +1,6 @@
 use super::*;
 use AccessScope::{PrivateIncluded, PublicOnly};
+use proptest::{collection::vec, prelude::*, sample::select};
 use serde_json::{Value, json};
 use wiremock::{
     Mock, MockServer, ResponseTemplate,
@@ -254,6 +255,45 @@ async fn check(response: ResponseTemplate) -> Result<TokenOwner, AuthError> {
     let result = auth.check_token(&host(), &secret("pasted")).await;
     once(&server).await;
     result
+}
+
+proptest! {
+    #![proptest_config(crate::proptest_config::config(256))]
+
+    #[test]
+    fn scope_is_read_from_whole_comma_separated_names(
+        names in vec(
+            (
+                select(vec![
+                    "repo",
+                    "public_repo",
+                    "repo:status",
+                    "repo_deployment",
+                    "public_repo:x",
+                    "gist",
+                    "user",
+                    "",
+                ]),
+                0usize..=2,
+                0usize..=2,
+            ),
+            0..=6,
+        ),
+    ) {
+        let joined = names
+            .iter()
+            .map(|&(name, left, right)| format!("{}{name}{}", " ".repeat(left), " ".repeat(right)))
+            .collect::<Vec<_>>()
+            .join(",");
+        let expected = if names.iter().any(|&(name, _, _)| name == "repo") {
+            Some(PrivateIncluded)
+        } else if names.iter().any(|&(name, _, _)| name == "public_repo") {
+            Some(PublicOnly)
+        } else {
+            None
+        };
+        prop_assert_eq!(access_scope(&joined), expected);
+    }
 }
 
 #[tokio::test]
