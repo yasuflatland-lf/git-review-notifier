@@ -1,4 +1,4 @@
-use crate::account_file::{self, Invalid};
+use crate::account_file::{self, Invalid, Unreadable};
 use async_trait::async_trait;
 use grn_application::{errors::StoreError, ports::SnapshotStore};
 use grn_domain::{
@@ -46,7 +46,13 @@ impl SnapshotStore for FileSnapshotStore {
         .await
     }
     async fn load(&self, account: &Account) -> Result<Option<TrackedPullRequests>, StoreError> {
-        account_file::load(self.path(account), Some(account), Tracking::restore).await
+        account_file::load(
+            self.path(account),
+            Some(account),
+            Unreadable::Ignore,
+            Tracking::restore,
+        )
+        .await
     }
     async fn delete(&self, account: &Account) -> Result<(), StoreError> {
         account_file::delete(self.path(account)).await
