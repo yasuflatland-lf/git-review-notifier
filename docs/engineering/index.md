@@ -1,7 +1,7 @@
 # Engineering
 
 * [Toolchain](toolchain.md) - The languages, frameworks, lint and test tools, and how coverage is measured.
-* [CI](ci.md) - The checks, the builds for three operating systems, and the release run in GitHub Actions.
+* [CI](ci.md) - The checks, the builds for three operating systems, and the release run in GitHub Actions, and SonarQube Cloud checks code quality.
 * [Releases](releases.md) - How to publish a version, and the format and rules of its release notes.
 * [Manual checks](manual-checks.md) - How to check the app by hand on macOS, Windows, and Linux and record the results.
 * [Dependency updates](dependency-updates.md) - The rules Renovate follows when it updates dependencies.

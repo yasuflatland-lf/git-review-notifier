@@ -1,7 +1,7 @@
 ---
 type: Engineering Standard
 title: CI
-description: The checks, the builds for three operating systems, and the release run in GitHub Actions.
+description: The checks, the builds for three operating systems, and the release run in GitHub Actions, and SonarQube Cloud checks code quality.
 tags: [engineering, ci, github-actions, build, release, sonarqube]
 generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T01:56:26Z" }
 sources:
@@ -48,11 +48,11 @@ The upload steps run when the repository secret `CODECOV_TOKEN` is available.[^i
 
 Codecov owns coverage, and SonarQube Cloud owns code quality and the quality gate.[^code-quality-decision]
 
-SonarQube Cloud analyzes the TypeScript and Rust code with Automatic Analysis, which reads the code from the repository. A push to the default branch or a pull request branch starts an analysis. Automatic Analysis does not support coverage.[^sonar-automatic-analysis]
+SonarQube Cloud analyzes the TypeScript and Rust code with Automatic Analysis, which reads the code from the repository.[^code-quality-decision] A push to the default branch or a pull request branch starts an analysis. Automatic Analysis does not support coverage.[^sonar-automatic-analysis]
 
-Keep scan jobs out of all workflows. A CI scan fails while Automatic Analysis is on.[^sonar-automatic-analysis] Do not set `SONAR_TOKEN` or add `sonar-project.properties` or `.sonarcloud.properties`.
+Keep scan jobs out of all workflows.[^code-quality-decision] A CI scan fails while Automatic Analysis is on.[^sonar-automatic-analysis] Do not set `SONAR_TOKEN` or add `sonar-project.properties` or `.sonarcloud.properties`.
 
-The repository owner sets the source file exclusions in the SonarQube Cloud project under Administration > General Settings > Analysis Scope > Files. They are not kept in the repository, because `.sonarcloud.properties` does not allow wildcards[^sonar-automatic-analysis] and the tests sit next to the code they test. Tests are excluded because their repeated code would count as duplication. The settings must match this table.
+The repository owner sets the source file exclusions in the SonarQube Cloud project under Administration > General Settings > Analysis Scope > Files.[^code-quality-decision] They are not kept in the repository, because `.sonarcloud.properties` does not allow wildcards[^sonar-automatic-analysis] and the tests sit next to the code they test. Tests are excluded because their repeated code would count as duplication. The settings must match this table.[^code-quality-decision]
 
 | Exclusion | Reason |
 |---|---|

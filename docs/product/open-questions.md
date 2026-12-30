@@ -3,7 +3,7 @@ type: Open Questions
 title: Open questions
 description: Facts to confirm at the start of implementation and decisions not yet made.
 tags: [product, risk]
-generated: { by: "claude-code/claude-sonnet-5-6", at: "2026-12-30T00:57:36Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T02:07:55Z" }
 ---
 
 This document lists what the specification states without confirmation and what nobody has decided yet. When an item is settled, write the result into the document it belongs to and delete the row here.
@@ -24,6 +24,7 @@ This document lists what the specification states without confirmation and what 
 |---|---|
 | OAuth endpoints on GitHub Enterprise | Unconfirmed. Out of scope for the first version; confirm when support is added. |
 | Whether a team's name can be read with the `repo` scope alone | Unconfirmed. The first version does not read team data, so nothing depends on the answer. |
+| How the SonarQube Cloud quality gate treats a project with no coverage data and which gate this project uses | Unconfirmed. SonarQube Cloud receives no coverage data, and nobody has seen an analysis of this project yet. Use the first analysis to answer both questions and record the gate in [Code quality](../engineering/ci.md#code-quality). |
 
 # Not yet decided
 
