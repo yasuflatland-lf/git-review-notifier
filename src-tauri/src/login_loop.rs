@@ -6,11 +6,10 @@ use grn_application::{
 };
 use grn_domain::settings::AccessScope;
 use std::{sync::Arc, time::Duration};
-use tokio::sync::watch;
 
 impl AppState {
     pub async fn start_login(self: &Arc<Self>, scope: AccessScope) {
-        self.login_attempt.send_replace(());
+        let attempt = self.login_attempt.advance();
         let host = {
             let session = self.session.lock().await;
             login::login_host(&session)
@@ -18,26 +17,21 @@ impl AppState {
         let code = login::request_code(&self.ports, &host, scope).await;
 
         let mut session = self.session.lock().await;
-        // Another start may have installed a poller while we waited.
-        self.login_attempt.send_replace(());
+        if !self.login_attempt.is_current(attempt) {
+            return;
+        }
         login::show_code(&self.ports, &mut session, scope, code).await;
         if let Some(pending) = &session.pending_login {
-            tokio::spawn(
-                self.clone()
-                    .poll(self.login_attempt.subscribe(), pending.code.interval),
-            );
+            tokio::spawn(self.clone().poll(attempt, pending.code.interval));
         }
     }
 
-    async fn poll(self: Arc<Self>, mut cancelled: watch::Receiver<()>, mut delay: Duration) {
+    async fn poll(self: Arc<Self>, attempt: u64, mut delay: Duration) {
         loop {
-            tokio::select! {
-                _ = cancelled.changed() => return,
-                _ = tokio::time::sleep(delay) => {}
-            }
+            tokio::time::sleep(delay).await;
             let request = {
                 let session = self.session.lock().await;
-                if cancelled.has_changed().unwrap_or(true) {
+                if !self.login_attempt.is_current(attempt) {
                     return;
                 }
                 let Some(request) = login::begin_poll(&session) else {
@@ -48,7 +42,7 @@ impl AppState {
             let response = login::poll(&self.ports, &request).await;
 
             let mut session = self.session.lock().await;
-            if cancelled.has_changed().unwrap_or(true) {
+            if !self.login_attempt.is_current(attempt) {
                 return;
             }
             match login::finish_poll(&self.ports, &mut session, &request, response).await {
@@ -64,7 +58,7 @@ impl AppState {
     }
 
     pub async fn cancel_login(&self) {
-        self.login_attempt.send_replace(());
+        self.login_attempt.advance();
         let mut session = self.session.lock().await;
         login::cancel_login(&self.ports, &mut session).await;
     }
@@ -78,7 +72,7 @@ impl AppState {
 
         let mut session = self.session.lock().await;
         login::finish_token_login(&self.ports, &mut session, check, owner).await?;
-        self.login_attempt.send_replace(());
+        self.login_attempt.advance();
         self.logged_in();
         Ok(())
     }
