@@ -101,8 +101,13 @@ fn tree(items: &[DisplayItem<'_>], view: View, query: &str) -> DisplayTree {
         CollapseKey::Group(Category(Review), GroupKey::new("P-1".into()).unwrap()),
     ])
     .unwrap();
+    let items = items
+        .iter()
+        .cloned()
+        .map(|item| (item.pull_request.reference(), item))
+        .collect();
     build(&DisplayInput {
-        items,
+        items: &items,
         viewer: &Viewer::new(Account::new(host(), Login::new("me").unwrap())),
         bots: &KnownBots::new(vec![(Login::new("ci[bot]").unwrap(), true)]).unwrap(),
         patterns: &patterns,

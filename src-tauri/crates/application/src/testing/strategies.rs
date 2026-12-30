@@ -1,0 +1,93 @@
+use super::{READY, request, with_requests};
+use crate::session::Session;
+use grn_domain::{
+    attention::ReviewRequestTarget,
+    grouping::{PatternKind, PatternRule},
+    identity::RepositoryName,
+    settings::View,
+};
+use proptest::{collection::vec, prelude::*, sample::select};
+
+pub(crate) fn config() -> ProptestConfig {
+    ProptestConfig {
+        cases: 256,
+        failure_persistence: None,
+        ..ProptestConfig::default()
+    }
+}
+
+pub(crate) fn repository() -> impl Strategy<Value = RepositoryName> {
+    (
+        select(vec!["acme", "Acme", "beta"]),
+        select(vec!["api", "API", "web"]),
+    )
+        .prop_map(|(owner, name)| RepositoryName::new(owner.into(), name.into()).unwrap())
+}
+
+pub(crate) fn session() -> impl Strategy<Value = Session> {
+    let pull_request = (
+        repository(),
+        select(vec!["me", "kai"]),
+        select(vec![
+            "Fix retry",
+            "OPS-1 first",
+            "OPS-1 second",
+            "Add cache",
+        ]),
+        any::<bool>(),
+    );
+    (
+        vec(pull_request, 0..=6),
+        any::<bool>(),
+        vec(repository(), 0..=2),
+        select(vec![View::ForYou, View::ByRepository]),
+        select(vec![None, Some(false), Some(true)]),
+    )
+        .prop_map(|(requests, event, muted, view, pattern)| {
+            let requests = requests
+                .into_iter()
+                .enumerate()
+                .map(|(i, (repo, author, title, review))| {
+                    let pr = request(repo, u32::try_from(i + 1).unwrap(), author, title);
+                    if review {
+                        pr.with_reviews(vec![ReviewRequestTarget::Me], vec![])
+                    } else {
+                        pr
+                    }
+                })
+                .collect();
+            let mut session = with_requests(requests, READY, event);
+            let settings = session.settings.as_mut().unwrap();
+            for repo in muted {
+                settings.mute(settings.account().host().clone(), repo);
+            }
+            settings.set_view(view);
+            if let Some(enabled) = pattern {
+                settings.add_pattern(PatternRule::new(
+                    PatternKind::FillInTemplate,
+                    "OPS-{id}".into(),
+                    enabled,
+                ));
+            }
+            session
+        })
+}
+
+pub(crate) fn query() -> impl Strategy<Value = String> {
+    select(vec!["", "api", "ACME we", "fix", "zzz"]).prop_map(String::from)
+}
+
+pub(crate) fn pattern_rules() -> impl Strategy<Value = Vec<PatternRule>> {
+    let source = select(vec![
+        "Fix-{id}",
+        "[{id}] {n}/{total}",
+        "{id}",
+        "",
+        "{bad}",
+        "P-{id}{id}",
+    ]);
+    let rule = (source, any::<bool>()).prop_map(|(text, enabled)| {
+        PatternRule::new(PatternKind::FillInTemplate, text.into(), enabled)
+    });
+    vec(rule, 0..=5)
+}
