@@ -4,13 +4,15 @@ use grn_application::{
     ports::{Ports, Tray},
     view_state::TrayState,
 };
+use grn_desktop::{
+    browser::SystemBrowser, login_item::OsLoginItem, notifier::OsNotifier,
+    panel_shortcut::GlobalPanelShortcut, tray::TauriTray,
+};
 use grn_domain::language::Locale;
 use grn_infrastructure::{
-    auth::GitHubAuth, browser::SystemBrowser, clock::SystemClock,
-    credential_store::KeyringCredentialStore, github::GitHubSource, login_item::OsLoginItem,
-    messages::Messages, notifier::OsNotifier, os::Os, panel_shortcut::GlobalPanelShortcut,
-    settings_store::FileSettingsStore, snapshot_store::FileSnapshotStore,
-    system_languages::OsLanguages, tray::TauriTray,
+    auth::GitHubAuth, clock::SystemClock, credential_store::KeyringCredentialStore,
+    github::GitHubSource, messages::Messages, os::Os, settings_store::FileSettingsStore,
+    snapshot_store::FileSnapshotStore, system_languages::OsLanguages,
 };
 use grn_presentation::{restore::restore, state::AppState, sync_loop};
 use std::{sync::Arc, time::Duration};

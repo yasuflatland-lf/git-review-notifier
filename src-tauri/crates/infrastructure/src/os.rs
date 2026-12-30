@@ -1,5 +1,3 @@
-use tauri::utils::platform::Target;
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Os {
     MacOs,
@@ -10,10 +8,12 @@ pub enum Os {
 impl Os {
     /// The operating system this binary was built for. Anything that is neither macOS nor Windows is `Linux`.
     pub fn current() -> Self {
-        match Target::current() {
-            Target::MacOS => Self::MacOs,
-            Target::Windows => Self::Windows,
-            _ => Self::Linux,
+        if cfg!(target_os = "macos") {
+            Self::MacOs
+        } else if cfg!(target_os = "windows") {
+            Self::Windows
+        } else {
+            Self::Linux
         }
     }
 }

@@ -40,7 +40,7 @@ jobs:
           build=false
           while IFS= read -r file; do
             case "$file" in
-              src-tauri/src/*|src-tauri/crates/infrastructure/*|src-tauri/capabilities/*|\
+              src-tauri/src/*|src-tauri/crates/infrastructure/*|src-tauri/crates/desktop/*|src-tauri/capabilities/*|\
               src-tauri/icons/*|locales/*|.github/*|\
               src-tauri/Cargo.toml|src-tauri/Cargo.lock|src-tauri/.cargo/config.toml|\
               src-tauri/tauri.conf.json|src-tauri/build.rs|\
