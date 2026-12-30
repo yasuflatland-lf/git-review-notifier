@@ -210,10 +210,11 @@ fn settings_keys_preserve_their_scope() {
 #[test]
 fn repository_and_preview_use_utf16_offsets() {
     let entry = RepositoryEntry {
+        host: host(),
         repository: RepositoryName::new("🚀".into(), "api".into()).unwrap(),
         open_pull_requests: 2,
         muted: true,
-        matched: std::iter::once(5..8).collect(),
+        name: MarkedText::new("🚀/api".into(), std::iter::once(5..8).collect()).unwrap(),
     };
     assert_eq!(
         json!(RepositoryEntryDto::from(entry))["name"],

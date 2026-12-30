@@ -368,10 +368,7 @@ pub fn build(input: &DisplayInput<'_>) -> DisplayTree {
             let SectionKey::Repository(repo) = section.key() else {
                 unreachable!("repository view has only repository sections")
             };
-            (
-                Reverse((*counted, *newest)),
-                (repo.owner().to_lowercase(), repo.name().to_lowercase()),
-            )
+            (Reverse((*counted, *newest)), repo.alphabetical_key())
         });
     }
     let sections: Vec<_> = shown.into_iter().map(|(_, _, section)| section).collect();
@@ -548,7 +545,7 @@ fn build_row(
     let pr = item.pull_request;
     let reference = pr.reference();
     let repo = reference.repository();
-    let repository = format!("{}/{}", repo.owner(), repo.name());
+    let repository = repo.full_name();
     let number = format!("#{}", reference.number());
     let category = item.attention.category();
     let mut lines = actor_lines(input, pr, category);
