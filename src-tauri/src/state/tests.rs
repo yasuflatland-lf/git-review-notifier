@@ -8,7 +8,7 @@ use grn_application::{
     errors::{SourceError, StoreError},
     fetched::Fetched,
     mute_repository, preview_pattern,
-    session::SyncFailure,
+    session::{LoginState, SyncFailure},
     testing::{Doubles, ScreenEventsCall},
     view_state::PanelAccess,
 };
@@ -21,7 +21,7 @@ use grn_domain::{
         CheckRollup, ConflictState, MergeInputs, MergeState, PullRequestSnapshot,
         ReviewRequestTarget, Snapshot,
     },
-    settings::AccessScope,
+    settings::{AccessScope, Settings},
     time::Timestamp,
 };
 use std::time::Duration;
@@ -83,6 +83,23 @@ fn token() -> SecretToken {
 }
 
 #[tokio::test]
+async fn one_sync_publishes_two_panel_states_and_one_settings_state() {
+    let (d, state, mut runs) = setup();
+    state.login_with_token(token()).await.unwrap();
+    let before = d.screen_events.calls.get().len();
+    d.pull_request_source.fetch.push(Ok(fetched(0, vec![])));
+    state.run_sync(runs.try_recv().unwrap()).await;
+    assert!(matches!(
+        &d.screen_events.calls.get()[before..],
+        [
+            ScreenEventsCall::PanelChanged(_),
+            ScreenEventsCall::PanelChanged(_),
+            ScreenEventsCall::SettingsChanged(_)
+        ]
+    ));
+}
+
+#[tokio::test]
 async fn login_sync_notify_close_change_settings_restore_and_log_out() {
     let (d, state, mut runs) = setup();
     state.trigger(Trigger::Timer);
@@ -125,13 +142,13 @@ async fn login_sync_notify_close_change_settings_restore_and_log_out() {
     let panel = state.panel().await;
     assert_eq!(panel.access, PanelAccess::LoggedIn);
     assert_eq!(panel.tree.sections().len(), 1);
+    assert_eq!(state.panel().await, panel);
     {
         let mut session = state.session.lock().await;
         assert_eq!(
             session.tracked.as_ref().unwrap().panel_closed_at(),
             Some(Timestamp::new(60_000))
         );
-        assert_eq!(state.panel().await, panel);
         let source = "OPS-{id}";
         let preview = PatternPreviewDto::from(&preview_pattern::preview(&session, source));
         let json = serde_json::json!(preview);
@@ -231,8 +248,8 @@ async fn failed_logout_keeps_the_account_schedule_and_login_attempt() {
     d.pull_request_source.fetch.push(Ok(fetched(0, vec![])));
     state.run_sync(runs.try_recv().unwrap()).await;
     let next_run = state.next_run();
-    let generation = state.schedule.lock().unwrap().generation;
-    let attempt = state.login_attempt.subscribe();
+    let generation = state.sync.generation();
+    let attempt = state.login_attempt.current();
     let error = StoreError::Failed("locked".into());
     for _ in 0..3 {
         d.credential_store.delete.push(Err(error.clone()));
@@ -241,8 +258,8 @@ async fn failed_logout_keeps_the_account_schedule_and_login_attempt() {
     assert_eq!(state.log_out().await, Err(error));
     assert_eq!(state.panel().await.account, Some(account()));
     assert_eq!(state.next_run(), next_run);
-    assert_eq!(state.schedule.lock().unwrap().generation, generation);
-    assert!(!attempt.has_changed().unwrap());
+    assert_eq!(state.sync.generation(), generation);
+    assert_eq!(state.login_attempt.current(), attempt);
 }
 
 fn granted() -> LoginPoll {
@@ -367,6 +384,72 @@ async fn a_sync_that_panics_does_not_stop_later_syncs() {
 }
 
 #[derive(Default)]
+struct GatedAuthentication {
+    started: tokio::sync::Notify,
+    release: tokio::sync::Notify,
+}
+
+#[async_trait::async_trait]
+impl grn_application::ports::Authentication for GatedAuthentication {
+    async fn start_device_login(
+        &self,
+        _: &Host,
+        _: AccessScope,
+    ) -> Result<DeviceLogin, grn_application::ports::StartLoginError> {
+        unreachable!()
+    }
+
+    async fn poll_device_login(
+        &self,
+        _: &DeviceLogin,
+    ) -> Result<LoginPoll, grn_application::ports::PollLoginError> {
+        unreachable!()
+    }
+
+    async fn check_token(
+        &self,
+        _: &Host,
+        _: &SecretToken,
+    ) -> Result<TokenOwner, grn_application::ports::CheckTokenError> {
+        self.started.notify_one();
+        self.release.notified().await;
+        Ok(TokenOwner {
+            login: account().login().clone(),
+            avatar_url: String::new(),
+            scope: TokenScope::Granted(AccessScope::PublicOnly),
+        })
+    }
+
+    async fn renew(
+        &self,
+        _: &Host,
+        _: &Credentials,
+    ) -> Result<Credentials, grn_application::ports::RenewError> {
+        unreachable!()
+    }
+}
+
+#[tokio::test]
+async fn the_session_is_free_while_a_token_is_checked() {
+    use tokio::time::timeout;
+
+    let (_, mut state, _) = setup();
+    let auth = Arc::new(GatedAuthentication::default());
+    Arc::get_mut(&mut state).unwrap().ports.authentication = auth.clone();
+    let worker = state.clone();
+    let task = tokio::spawn(async move { worker.login_with_token(token()).await });
+    let limit = Duration::from_secs(1);
+    timeout(limit, auth.started.notified()).await.unwrap();
+    let session = timeout(limit, state.session.lock()).await.unwrap();
+    assert!(session.account.is_none());
+    drop(session);
+    let panel = timeout(limit, state.panel()).await.unwrap();
+    assert_eq!(panel.access, PanelAccess::Login(LoginState::Idle));
+    auth.release.notify_one();
+    assert_eq!(task.await.unwrap(), Ok(()));
+}
+
+#[derive(Default)]
 struct GatedSource {
     started: tokio::sync::Notify,
     release: tokio::sync::Notify,
@@ -454,14 +537,14 @@ async fn a_fetch_that_ends_after_logout_is_discarded() {
         .await
         .unwrap()
         .unwrap();
-    let generation = state.schedule.lock().unwrap().generation;
+    let generation = state.sync.generation();
     let calls = doubles.snapshot_store.calls.get();
     source.release.notify_one();
     task.await.unwrap();
 
     assert_eq!(state.panel().await.account, None);
     assert_eq!(state.next_run(), NextRun::WhenLoggedIn);
-    assert_eq!(state.schedule.lock().unwrap().generation, generation);
+    assert_eq!(state.sync.generation(), generation);
     assert!(doubles.notifier.calls.get().is_empty());
     assert_eq!(doubles.snapshot_store.calls.get(), calls);
 }
@@ -486,7 +569,7 @@ async fn a_fetch_that_ends_after_an_account_change_is_discarded() {
         .await
         .unwrap()
         .unwrap();
-    let generation = state.schedule.lock().unwrap().generation;
+    let generation = state.sync.generation();
     source.release.notify_one();
     task.await.unwrap();
 
@@ -494,7 +577,7 @@ async fn a_fetch_that_ends_after_an_account_change_is_discarded() {
     assert_eq!(session.account, Some(other));
     assert!(session.tracked.is_none());
     assert!(doubles.notifier.calls.get().is_empty());
-    assert_eq!(state.schedule.lock().unwrap().generation, generation);
+    assert_eq!(state.sync.generation(), generation);
     assert_eq!(runs.try_recv().unwrap(), generation);
     assert!(runs.try_recv().is_err());
 }
@@ -559,23 +642,6 @@ async fn close_on_a_failed_login_preserves_a_login_completed_afterwards() {
 }
 
 #[tokio::test]
-async fn close_dismisses_the_published_login_while_session_is_busy() {
-    let (d, state, _) = setup();
-    state.login_with_token(token()).await.unwrap();
-    let guard = state.session.lock().await;
-    let close = tokio::spawn(state.panel_closed());
-    yield_now().await;
-    let panel = state.panel().await;
-    assert_eq!(panel.access, PanelAccess::LoggedIn);
-    assert_eq!(
-        d.screen_events.calls.get().last(),
-        Some(&ScreenEventsCall::PanelChanged(panel))
-    );
-    drop(guard);
-    close.await.unwrap();
-}
-
-#[tokio::test]
 async fn sync_recovers_scope_after_restore_could_not_read_credentials() {
     let (d, state, _) = setup();
     state.login_with_token(token()).await.unwrap();
@@ -588,7 +654,7 @@ async fn sync_recovers_scope_after_restore_could_not_read_credentials() {
     let request = sync::begin(&state.ports, &mut session).await.unwrap();
     let response = sync::fetch(&state.ports, &request).await;
     assert_eq!(
-        sync::finish(&state.ports, &mut session, request, response).await,
+        sync::finish(&state.ports, &mut session, request, response, |_, _| None).await,
         Some(SyncOutcome::Succeeded)
     );
     assert_eq!(session.scope, AccessScope::PublicOnly);
