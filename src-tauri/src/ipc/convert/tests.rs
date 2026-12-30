@@ -47,10 +47,8 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
         ActorKind::Human,
         "avatar".into(),
     );
-    let line = ActorLine::new(
-        vec![(actor, marked("ken"))],
-        Action::Replied,
-        Some(ReviewRequestTarget::Team),
+    let line = ActorLine::replied(
+        actor,
         2,
         Some("excerpt".into()),
         Timestamp::new(1234567890123),
@@ -97,15 +95,16 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
                 "url": url,
                 "sequence": {"position": 2, "length": 3},
                 "actorLines": [{
-                    "actors": [{
-                        "login": "ken",
-                        "avatarUrl": "avatar",
-                        "name": {"text": "ken", "ranges": []}
-                    }],
-                    "action": "replied",
-                    "reviewRequestTarget": "team",
-                    "unansweredComments": 2,
-                    "excerpt": "excerpt",
+                    "activity": {
+                        "kind": "replied",
+                        "by": {
+                            "login": "ken",
+                            "avatarUrl": "avatar",
+                            "name": {"text": "ken", "ranges": []}
+                        },
+                        "unansweredComments": 2,
+                        "excerpt": "excerpt"
+                    },
                     "time": 1234567890123_i64,
                     "url": url
                 }],
@@ -488,22 +487,6 @@ fn every_variant_keeps_its_tag() {
     }
 
     for value in [
-        Action::ReviewRequested,
-        Action::Replied,
-        Action::ChangesRequested,
-        Action::Approved,
-    ] {
-        match value {
-            Action::ReviewRequested
-            | Action::Replied
-            | Action::ChangesRequested
-            | Action::Approved => {}
-        }
-        let expected = tag(&value);
-        assert_eq!(json!(ActionDto::from(&value)), expected);
-    }
-
-    for value in [
         AttentionCategory::Respond,
         AttentionCategory::Review,
         AttentionCategory::Approved,
@@ -571,6 +554,31 @@ fn every_variant_keeps_its_tag() {
         }
         let expected = tag(&value);
         assert_eq!(json!(SlotDto::from(value)), expected);
+    }
+
+    let actor = Actor::new(
+        Login::new("ken").unwrap(),
+        ActorKind::Human,
+        "avatar".into(),
+    );
+    let time = Timestamp::new(1);
+    for line in [
+        ActorLine::review_requested(actor.clone(), ReviewRequestTarget::Team, time, target()),
+        ActorLine::replied(actor.clone(), 1, None, time, target()).unwrap(),
+        ActorLine::changes_requested(actor.clone(), time, target()),
+        ActorLine::approved(vec![actor], time, target()).unwrap(),
+    ] {
+        match line.activity() {
+            ActorActivity::ReviewRequested { .. }
+            | ActorActivity::Replied { .. }
+            | ActorActivity::ChangesRequested { .. }
+            | ActorActivity::Approved { .. } => {}
+        }
+        let expected = tag(line.activity());
+        assert_eq!(
+            json!(ActorLineDto::from(&line))["activity"]["kind"],
+            expected
+        );
     }
 
     for value in [
