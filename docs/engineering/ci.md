@@ -3,11 +3,14 @@ type: Engineering Standard
 title: CI
 description: The checks, the builds for three operating systems, and the release run in GitHub Actions, and SonarQube Cloud checks code quality.
 tags: [engineering, ci, github-actions, build, release, sonarqube]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T11:03:20Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-30T11:48:24Z" }
 sources:
   - id: issue-266
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/266
     title: Build both product pages and test them on pull requests
+  - id: issue-288
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/288
+    title: Show a 404 page for missing site addresses
   - id: issue-3
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/3
     title: Check workflow
@@ -59,7 +62,7 @@ The check workflow runs separate Linux jobs for TypeScript, Rust, and specificat
 
 The upload steps run when the repository secret `CODECOV_TOKEN` is available.[^issue-3] They also run on pull requests from forks, which receive no repository secrets and upload without the token (designer's call).
 
-The TypeScript job installs dependencies in `site/` with its frozen lockfile and runs Biome, type checks and Node tests. It builds both languages under `/git-review-notifier/` with the committed release fixture. Playwright tests the build in headless Chromium and blocks requests outside the local preview. The job publishes no site.[^issue-266]
+The TypeScript job installs dependencies in `site/` with its frozen lockfile and runs Biome, type checks and Node tests. It builds both languages under `/git-review-notifier/` with the committed release fixture. Playwright tests the build in headless Chromium and blocks requests outside the local preview.[^issue-266] It also opens missing addresses and checks the 404 page.[^issue-288] The job publishes no site.[^issue-266]
 
 # Code quality
 
@@ -179,3 +182,4 @@ The ruleset matches a check by its reported job name. A pull request that adds, 
 [^sonar-quality-gates]: SonarQube Cloud documentation, Introduction to quality gates
 [^tauri-github-pipeline]: Tauri v2, GitHub pipeline
 [^issue-266]: Build both product pages and test them on pull requests, issue #266
+[^issue-288]: Show a 404 page for missing site addresses, issue #288

@@ -1,0 +1,34 @@
+---
+import Arrow from "../components/Arrow.astro";
+import SiteLayout from "../components/SiteLayout.astro";
+import { catalogs } from "../locales";
+import copy from "../locales/not-found.json";
+import { repo, sitePath } from "../paths";
+
+const rows = [
+  { label: copy.links.product, href: sitePath("en/"), arrow: "next" },
+  { label: copy.links.download, href: sitePath("en/#download"), arrow: "next" },
+  { label: copy.links.repo, href: repo, arrow: "external" },
+] as const;
+---
+<SiteLayout lang="en" title={`${copy.title} | ${catalogs.en.name}`} description={copy.body} fill>
+  <div class="desktop grid place-items-center px-4 py-action md:py-[55px]">
+    <div class="not-found-panel w-full max-w-[456px] rounded-[13px] bg-white/95 p-copy pb-label shadow-[0_12px_28px_#23123935] md:p-action md:pb-copy">
+      <div class="flex items-start justify-between">
+        <img src={sitePath("review-bell.svg")} alt="" class="size-[55px]" />
+        <span class="rounded-full bg-[#e8e8e8] px-label text-[13px] font-bold text-[#555]">{copy.status}</span>
+      </div>
+      <h1 class="mt-label text-[22px] font-bold leading-normal md:text-[28px]">{copy.title}</h1>
+      <p class="mt-label">{copy.body}</p>
+      <ul class="mt-copy">
+        {rows.map(({ label, href, arrow }) => (
+          <li class="border-t border-[#e4e1e7]">
+            <a class="-mx-label flex items-center justify-between rounded-lg p-label font-bold text-brand no-underline hover:bg-lavender" href={href}>
+              {label}<Arrow direction={arrow} />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </div>
+</SiteLayout>
