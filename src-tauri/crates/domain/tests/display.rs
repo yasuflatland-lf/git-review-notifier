@@ -1,3 +1,5 @@
+mod strategies;
+
 use grn_domain::{
     attention::{
         Action, Attention,
@@ -9,9 +11,9 @@ use grn_domain::{
         Emphasis::*,
         Entry, Row,
         SectionKey::{Category, Repository},
-        build,
+        build, preview_rows,
     },
-    grouping::{GroupKey, PatternKind, PatternRule},
+    grouping::{GroupKey, PatternKind, PatternRule, PreviewGroup, PreviewMember, Sequence},
     identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
     merge_readiness::{
         Blocker, Blockers, FailedCheck, FailedChecks, MergeReadiness, WaitReason, WaitReasons,
@@ -19,7 +21,7 @@ use grn_domain::{
     open_target::OpenTarget,
     pull_request::{
         CheckRollup, Comment, CommentId, ConflictState, MergeInputs, MergeState,
-        PullRequestSnapshot, ReviewId, ReviewOpinion, ReviewVerdict,
+        PullRequestSnapshot, ReviewId, ReviewOpinion, ReviewVerdict, Snapshot,
     },
     search::SearchQuery,
     settings::{
@@ -27,7 +29,10 @@ use grn_domain::{
         View::{self, *},
     },
     time::Timestamp,
+    tracking::TrackedPullRequests,
 };
+use proptest::prelude::*;
+use std::collections::BTreeMap;
 
 fn host() -> Host {
     Host::new("github.com").unwrap()
@@ -133,6 +138,83 @@ fn order(tree: &DisplayTree) -> Vec<Vec<u32>> {
         .iter()
         .map(|e| rows(e).iter().map(|r| r.pull_request().number()).collect())
         .collect()
+}
+
+#[test]
+fn preview_rows_reuse_the_panel_row_rules() {
+    let first = pr("silent", 12, "Fix P-7 2/2", 10);
+    let second = pr("silent", 11, "P-7 1/2 Add tests", 11);
+    let mine = pr("mine", 3, "P-7 0/2 Draft", 12);
+    let missing = pr("silent", 4, "P-7 1/2 Gone", 9);
+    let account = Account::new(host(), Login::new("me").unwrap());
+    let mut tracked = TrackedPullRequests::new(account.clone());
+    let muted = MutedRepositories::new(vec![(host(), repo("silent"))]).unwrap();
+    let member = |request: &PullRequestSnapshot, position: Option<u32>, matched| PreviewMember {
+        pull_request: request.reference().clone(),
+        sequence: position.map(|n| Sequence::new(n, Some(2)).unwrap()),
+        matched,
+    };
+    let mut group = PreviewGroup {
+        key: GroupKey::new("P-7".into()).unwrap(),
+        members: vec![
+            member(&first, Some(2), 4..11),
+            member(&missing, Some(1), 0..7),
+            member(&second, Some(1), 0..7),
+        ],
+    };
+    assert!(preview_rows(&group, &tracked, &muted).rows.is_empty());
+
+    let snapshot = Snapshot::new(
+        Timestamp::new(20),
+        Viewer::new(account),
+        vec![first.clone(), second.clone(), mine.clone()],
+    )
+    .unwrap();
+    tracked
+        .record_sync(
+            snapshot,
+            BTreeMap::new(),
+            BTreeMap::from([(second.reference().clone(), Timestamp::new(20))]),
+        )
+        .unwrap();
+
+    let preview = preview_rows(&group, &tracked, &muted);
+    assert_eq!(preview.key, group.key);
+    assert_eq!(preview.shared_repository, Some(repo("silent")));
+    assert_eq!(preview.rows.len(), 2);
+
+    group.members.push(member(&mine, None, 0..7));
+    let mixed = preview_rows(&group, &tracked, &muted);
+    assert_eq!(mixed.shared_repository, None);
+    assert_eq!(mixed.rows.len(), 3);
+    assert_eq!(mixed.rows[..2], preview.rows);
+    for (row, (request, reference, matched, sequence, new_activity, muted, authored)) in
+        mixed.rows.iter().zip([
+            (&first, "org/silent #12", 4..11, Some(2), false, true, false),
+            (&second, "org/silent #11", 0..7, Some(1), true, true, false),
+            (&mine, "org/mine #3", 0..7, None, false, false, true),
+        ])
+    {
+        assert_eq!(row.pull_request(), request.reference());
+        assert_eq!(row.reference().text(), reference);
+        assert!(row.reference().ranges().is_empty());
+        assert_eq!(row.title().text(), request.title());
+        assert_eq!(row.title().ranges(), [matched]);
+        assert_eq!(row.emphasis(), Normal);
+        assert_eq!(row.new_activity(), new_activity);
+        assert_eq!(row.muted(), muted);
+        assert_eq!(row.viewer_authored(), authored);
+        assert_eq!(row.target(), request.target());
+        assert_eq!(
+            row.sequence(),
+            sequence.map(|n| Sequence::new(n, Some(2)).unwrap())
+        );
+        assert!(row.actor_lines().is_empty());
+        assert!(row.status_line().is_none());
+    }
+
+    group.members = vec![member(&first, Some(2), 4..12)];
+    assert!(preview_rows(&group, &tracked, &muted).rows.is_empty());
 }
 
 #[test]
@@ -640,5 +722,104 @@ fn approval_times_override_update_times_only_when_present() {
         let fallback = &rows(&result.sections()[0].entries()[1])[0];
         assert!(fallback.actor_lines().is_empty());
         assert_eq!(fallback.activity_time(), None);
+    }
+}
+
+#[derive(Debug)]
+struct DisplayCase {
+    snapshot: Snapshot,
+    readiness: Vec<MergeReadiness>,
+    bots: KnownBots,
+    muted: MutedRepositories,
+    patterns: Vec<PatternRule>,
+    view: View,
+}
+
+fn display_case() -> impl Strategy<Value = DisplayCase> {
+    (
+        strategies::snapshot(),
+        proptest::collection::vec(strategies::readiness(), 4),
+        strategies::known_bots(),
+        strategies::muted(),
+        any::<bool>(),
+        proptest::sample::select(vec![ForYou, ByRepository]),
+    )
+        .prop_map(|(snapshot, readiness, bots, muted, enabled, view)| {
+            let patterns = enabled
+                .then(|| PatternRule::new(PatternKind::FillInTemplate, "P-{id}".into(), true));
+            DisplayCase {
+                snapshot,
+                readiness,
+                bots,
+                muted,
+                patterns: patterns.into_iter().collect(),
+                view,
+            }
+        })
+}
+
+impl DisplayCase {
+    fn build(&self, query: &str) -> (Vec<&PullRequestRef>, DisplayTree) {
+        let evaluated =
+            strategies::evaluated(&self.snapshot, &self.bots, &self.muted, &self.readiness);
+        let items: BTreeMap<_, _> = evaluated
+            .iter()
+            .filter_map(|item| {
+                let pr = item.pull_request;
+                Some((
+                    pr.reference(),
+                    DisplayItem {
+                        pull_request: pr,
+                        attention: item.attention.clone()?,
+                        readiness: &item.readiness,
+                        has_new_activity: false,
+                    },
+                ))
+            })
+            .collect();
+        let tree = build(&DisplayInput {
+            items: &items,
+            viewer: self.snapshot.viewer(),
+            bots: &self.bots,
+            patterns: &self.patterns,
+            muted: &self.muted,
+            collapse: &CollapseState::default(),
+            view: self.view,
+            query: &SearchQuery::parse(query),
+        });
+        (items.keys().copied().collect(), tree)
+    }
+}
+
+fn row_references(tree: &DisplayTree) -> Vec<&PullRequestRef> {
+    tree.sections()
+        .iter()
+        .flat_map(|section| section.entries())
+        .flat_map(rows)
+        .map(Row::pull_request)
+        .collect()
+}
+
+proptest! {
+    #![proptest_config(strategies::config())]
+
+    #[test]
+    fn without_a_query_every_pull_request_appears_once(case in display_case()) {
+        let (input, tree) = case.build("");
+        let mut shown = row_references(&tree);
+        shown.sort();
+        prop_assert_eq!(shown, input);
+        prop_assert_eq!(tree.match_count(), None);
+    }
+
+    #[test]
+    fn the_match_count_is_the_number_of_rows(
+        case in display_case(),
+        query in prop_oneof![strategies::word(), strategies::word().prop_filter("short word", |s| s.chars().count() == 1)],
+    ) {
+        let (input, tree) = case.build(&query);
+        let shown = row_references(&tree);
+        prop_assert_eq!(tree.match_count(), Some(shown.len() as u32));
+        prop_assert!(shown.iter().all(|reference| input.contains(reference)));
     }
 }

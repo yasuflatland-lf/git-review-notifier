@@ -1,10 +1,11 @@
 import { useLayoutEffect, useRef } from "react";
+import { Caption } from "@/components/Caption";
+import { Card } from "@/components/Card";
 import { PatternField } from "@/components/PatternField";
 import { PatternPreview } from "@/components/PatternPreview";
 import { SettingsPage } from "@/components/SettingsPage";
 import { useT } from "@/i18n";
 import { useIpc } from "@/ipc/IpcProvider";
-import { Card } from "../Card";
 import type { PageProps } from "../pages";
 import { PatternList } from "./PatternList";
 import { usePatterns } from "./usePatterns";
@@ -45,8 +46,10 @@ export function GroupingPage({ state }: PageProps) {
       />
       {selected && (
         <>
-          <div className="space-y-5 text-11 text-row-secondary-text">
-            <h3 className="font-medium">{t("settings.grouping.selected")}</h3>
+          <div className="space-y-5">
+            <Caption as="h3" weight="medium">
+              {t("settings.grouping.selected")}
+            </Caption>
             <PatternField
               ref={input}
               source={selected.source}
@@ -59,12 +62,12 @@ export function GroupingPage({ state }: PageProps) {
               errorKey={error}
               onChange={patterns.edit}
             />
-            <p>{t("settings.grouping.hint")}</p>
+            <Caption>{t("settings.grouping.hint")}</Caption>
           </div>
           <div className="space-y-5">
-            <h3 className="text-11 font-medium text-row-secondary-text">
+            <Caption as="h3" weight="medium">
               {t("settings.grouping.preview")}
-            </h3>
+            </Caption>
             {result && (
               <Card>
                 <PatternPreview
