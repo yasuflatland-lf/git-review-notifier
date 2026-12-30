@@ -770,6 +770,18 @@ fn converted(node: Value, detail: Value) -> PullRequestSnapshot {
 }
 
 #[test]
+fn unknown_reviewer_type_is_ignored() {
+    let mut node = fixture("summaries")["data"]["nodes"][0].take();
+    let baseline = converted(node.clone(), fixture("comments"));
+    node["reviewRequests"]["nodes"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"requestedReviewer": {"__typename": "NewKind"}}));
+    let pr = converted(node, fixture("comments"));
+    assert_eq!(pr.review_requests(), baseline.review_requests());
+}
+
+#[test]
 fn maps_review_states() {
     for (state, expected) in [
         ("APPROVED", Some(ReviewVerdict::Approved)),
@@ -846,6 +858,22 @@ fn maps_merge_inputs() {
             expected
         );
     }
+}
+
+#[test]
+fn unknown_check_type_is_skipped() {
+    let mut detail = fixture("more");
+    let rollup = &mut detail["data"]["node"]["commits"]["nodes"][0]["commit"]["statusCheckRollup"];
+    rollup["contexts"]["nodes"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"__typename": "NewKind"}));
+    let pr = converted(fixture("summaries")["data"]["nodes"][1].take(), detail);
+    let CheckRollup::Failing(checks) = pr.merge_inputs().check_rollup() else {
+        panic!()
+    };
+    let names: Vec<_> = checks.items().iter().map(|check| check.name()).collect();
+    assert_eq!(names, ["lint"]);
 }
 
 #[test]
