@@ -1,8 +1,8 @@
 use crate::session::Session;
 use grn_domain::{
+    attention::MutedRepositories,
     display::{self, PreviewRows},
     grouping::{self, PatternPreview, PatternTemplate, Slot, TemplateError},
-    settings::MutedRepositories,
     tracking::TrackedPullRequests,
 };
 

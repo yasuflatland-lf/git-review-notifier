@@ -3,7 +3,7 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T06:48:36Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T08:39:19Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -42,7 +42,9 @@ The domain layer wraps strings, numbers, and booleans in types that carry meanin
 | `Action` | Review requested, replied, changes requested, approved | One to one with the action badges on screen |
 | `ReviewRequestTarget` | The viewer, or a team | A team carries no name in the first version. [GitHub integration](../architecture/github-integration.md) explains why. |
 | `AttentionCategory` | Reply or fix, review, approved, team request | Defined in [Attention rules](attention.md) |
-| `Attention` | `AttentionCategory`, counted or not | A team request is never counted, and neither is a pull request in a muted repository |
+| `Attention` | `AttentionCategory` and `Counted` | A team request is never counted, and neither is a pull request in a muted repository |
+| `Counted` | Counted toward the badge, or not | |
+| `Muted` | The repository is muted, or not | |
 | `BadgeCount` | An integer, 0 or more | Built from the number of counted pull requests |
 | `MutedRepositories` | A set of `RepositoryName` with its `Host` | No repository appears twice |
 
@@ -67,7 +69,7 @@ The domain layer wraps strings, numbers, and booleans in types that carry meanin
 | `PatternList` | An ordered list of `PatternRule` | No enabled rule has a rejected template |
 | `GroupKey` | A group name | Not empty |
 | `Sequence` | Position, and length when present | Position is 1 or more. With a length, position does not exceed it. |
-| `Group` | A `GroupKey` and its ordered pull requests | Holds two or more pull requests, each appearing once (designer's call). Search can leave one visible. |
+| `Group` | A `GroupKey` and its ordered pull requests | Holds two or more pull requests, each appearing once (designer's call). A group left by search holds one or more pull requests, each appearing once. |
 
 A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` can be created. That pull request goes to the end of its group as one with no sequence.
 
@@ -84,7 +86,7 @@ A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` c
 | `EventKind` | Review requested, replied (number of new comments), changes requested (number of new comments), approved (`MergeReadiness` at that moment), became mergeable, or became blocked (the `Blocker`) | A comment count is 0 or more |
 | `ActivityEvent` | `EventKind`, `PullRequestRef`, pull request title, actor when there is one, `OpenTarget`, `Timestamp` | None |
 | `OpenTarget` | A URL for the browser | An https URL on the same host as the `Host` |
-| `Notification` | A `NotificationContent`, a `NotificationIcon` and a `NotificationTarget` | None |
+| `Notification` | A `NotificationContent` and a `NotificationTarget`. The `NotificationIcon` is derived from the content. | Review requests and the absence summary open the panel. The other three open an `OpenTarget`. Pull request activity has at least one action. |
 | `NotificationContent` | One of the five cases below | None |
 | `NotificationIcon` | Approved, mergeable, reply, or pull request | None |
 | `NotificationTarget` | An `OpenTarget` or the panel | None |
@@ -146,11 +148,14 @@ Group and order returns a `DisplayTree` for the [Panel](../ui/panel.md).
 | Type | Contents |
 |---|---|
 | `DisplayTree` | Ordered sections and the match count when a query is set |
-| `Section` | `SectionKey`, count, muted flag, whether it is collapsed and ordered entries |
+| `Section` | `SectionKey`, count, `Muted`, `Collapsed` and ordered entries |
 | `SectionKey` | An `AttentionCategory` or a `RepositoryName` |
 | `Entry` | A `Row` or a `Group` |
-| `Group` | `GroupKey`, ordered rows, collapse state and an optional shared `RepositoryName`. Only the "For you" view includes the repository name, and only when all members share it before filtering. |
-| `Row` | `PullRequestRef`, reference text as `MarkedText` (`#number` preceded by the repository name only in the "For you" view), title as `MarkedText`, `Sequence` when present, `Emphasis`, new-activity flag, muted flag, whether the viewer is the author, `OpenTarget`, actor lines and a status line when approved |
+| `Group` | `GroupKey`, ordered rows, `Collapsed` and an optional shared `RepositoryName`. Only the "For you" view includes the repository name, and only when all members share it before filtering. |
+| `Row` | `PullRequestRef`, reference text as `MarkedText` (`#number` preceded by the repository name only in the "For you" view), title as `MarkedText`, `Sequence` when present, `Emphasis`, `NewActivity`, `Muted`, `ViewerAuthored`, `OpenTarget`, actor lines and a status line when approved |
+| `Collapsed` | Whether the section or group is collapsed |
+| `NewActivity` | Whether an event arrived since the panel was last closed |
+| `ViewerAuthored` | Whether the viewer wrote the pull request |
 | `ActorLine` | One `Actor` or every approver on an approval line, each with its name as `MarkedText`, `Action`, the review request target when there is one, the number of unanswered comments and an excerpt for a reply, `Timestamp`, `OpenTarget` |
 | `StatusLine` | `MergeReadiness` and the `OpenTarget` for the status |
 | `MarkedText` | Text and the ranges the query matched in it, used for titles, references and actor names |

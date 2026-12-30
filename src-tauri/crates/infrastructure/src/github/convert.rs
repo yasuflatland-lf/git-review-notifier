@@ -1,12 +1,11 @@
 use super::response::{self, Context, Reviewer, Summary};
 use grn_domain::{
-    attention::ReviewRequestTarget,
     identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName},
-    merge_readiness::{FailedCheck, FailedChecks},
     open_target::OpenTarget,
     pull_request::{
-        CheckRollup, Comment, CommentId, ConflictState, DiscussionCounts, MergeInputs, MergeState,
-        PullRequestSnapshot, ReviewDecision, ReviewId, ReviewOpinion, ReviewVerdict,
+        CheckRollup, Comment, CommentId, ConflictState, DiscussionCounts, FailedCheck,
+        FailedChecks, MergeInputs, MergeState, PullRequestSnapshot, ReviewDecision, ReviewId,
+        ReviewOpinion, ReviewRequestTarget, ReviewVerdict,
     },
     time::Timestamp,
 };

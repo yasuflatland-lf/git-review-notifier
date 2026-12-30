@@ -1,9 +1,9 @@
 use crate::{
+    attention::MutedRepositories,
     error::ValueError,
     identity::{Account, PullRequestRef},
     merge_readiness::MergeReadiness,
     pull_request::Snapshot,
-    settings::MutedRepositories,
     time::Timestamp,
 };
 use std::collections::BTreeMap;

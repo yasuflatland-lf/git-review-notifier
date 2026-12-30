@@ -1,13 +1,12 @@
 use std::{collections::BTreeMap, mem::discriminant};
 
 use crate::{
-    attention::{self, Attention, AttentionCategory},
+    attention::{self, Attention, AttentionCategory, MutedRepositories},
     error::ValueError,
-    identity::{Actor, Login, PullRequestRef, Viewer},
+    identity::{Actor, KnownBots, Login, PullRequestRef, Viewer},
     merge_readiness::{Blocker, MergeReadiness},
     open_target::OpenTarget,
     pull_request::{Comment, PullRequestSnapshot, ReviewVerdict},
-    settings::{KnownBots, MutedRepositories},
     time::Timestamp,
 };
 
@@ -129,11 +128,49 @@ pub struct Previous<'a> {
     pub fetched_at: Timestamp,
 }
 
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct Derivation {
-    pub events: Vec<ActivityEvent>,
-    pub summary: Option<AbsenceSummary>,
-    pub event_times: BTreeMap<PullRequestRef, Timestamp>,
+    events: Vec<ActivityEvent>,
+    summary: Option<AbsenceSummary>,
+    event_times: BTreeMap<PullRequestRef, Timestamp>,
+}
+
+impl Derivation {
+    fn normal(
+        events: Vec<ActivityEvent>,
+        event_times: BTreeMap<PullRequestRef, Timestamp>,
+    ) -> Self {
+        Self {
+            events,
+            summary: None,
+            event_times,
+        }
+    }
+
+    fn absence(count: u32, event_times: BTreeMap<PullRequestRef, Timestamp>) -> Self {
+        Self {
+            events: Vec::new(),
+            summary: AbsenceSummary::new(count).ok(),
+            event_times,
+        }
+    }
+
+    /// Empty whenever `summary` is present, and on a first sync.
+    pub fn events(&self) -> &[ActivityEvent] {
+        &self.events
+    }
+
+    pub fn summary(&self) -> Option<&AbsenceSummary> {
+        self.summary.as_ref()
+    }
+
+    pub fn event_times(&self) -> &BTreeMap<PullRequestRef, Timestamp> {
+        &self.event_times
+    }
+
+    pub fn into_event_times(self) -> BTreeMap<PullRequestRef, Timestamp> {
+        self.event_times
+    }
 }
 
 const ABSENCE_THRESHOLD_MILLIS: i64 = 5 * 60 * 1_000;
@@ -152,10 +189,7 @@ pub fn derive(
             .iter()
             .filter(|item| item.attention.as_ref().is_some_and(Attention::counted))
             .count();
-        return Derivation {
-            summary: AbsenceSummary::new(counted as u32).ok(),
-            ..Default::default()
-        };
+        return Derivation::absence(counted as u32, BTreeMap::new());
     };
 
     let by_ref: BTreeMap<_, _> = previous
@@ -193,20 +227,14 @@ pub fn derive(
     for event in &events {
         event_times.insert(event.reference.clone(), now);
     }
-    let mut summary = None;
     if now.millis().saturating_sub(previous.fetched_at.millis()) >= ABSENCE_THRESHOLD_MILLIS {
         let count = events
             .iter()
             .filter(|event| !muted.contains(event.reference()))
             .count();
-        summary = AbsenceSummary::new(count as u32).ok();
-        events.clear();
+        return Derivation::absence(count as u32, event_times);
     }
-    Derivation {
-        events,
-        summary,
-        event_times,
-    }
+    Derivation::normal(events, event_times)
 }
 
 struct Replies<'a> {

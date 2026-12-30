@@ -2,8 +2,8 @@ mod strategies;
 
 use grn_domain::{
     activity::AbsenceSummary,
-    attention::{Action, Attention, AttentionCategory},
-    display::{ActorLine, Emphasis, MarkedText, Row, SectionKey},
+    attention::{Action, Attention, AttentionCategory, Counted, Muted, MutedRepositories},
+    display::{ActorLine, Collapsed, Emphasis, Group, MarkedText, NewActivity, Row},
     error::ValueError,
     grouping::*,
     identity::*,
@@ -12,6 +12,7 @@ use grn_domain::{
     open_target::OpenTarget,
     pull_request::*,
     search::SearchQuery,
+    section::SectionKey,
     settings::*,
     time::Timestamp,
     tracking::TrackedPullRequests,
@@ -116,11 +117,11 @@ fn constructors_reject_invalid_values() {
             DuplicateBot,
         ),
         (
-            Attention::new(AttentionCategory::TeamRequest, true, false).err(),
+            Attention::new(AttentionCategory::TeamRequest, Counted::Yes, Muted::No).err(),
             CountedTeamRequest,
         ),
         (
-            Attention::new(AttentionCategory::Review, true, true).err(),
+            Attention::new(AttentionCategory::Review, Counted::Yes, Muted::Yes).err(),
             CountedMutedRepository,
         ),
         (
@@ -166,6 +167,44 @@ fn constructors_reject_invalid_values() {
 }
 
 #[test]
+fn adding_twice_keeps_one_entry() {
+    let muted = MutedRepositories::default()
+        .with(host(), repo())
+        .with(host(), repo());
+    let collapsed = CollapseState::default()
+        .with(collapse_key())
+        .with(collapse_key());
+
+    assert_eq!(
+        muted,
+        MutedRepositories::new(vec![(host(), repo())]).unwrap()
+    );
+    assert_eq!(collapsed, CollapseState::new(vec![collapse_key()]).unwrap());
+}
+
+#[test]
+fn removing_an_absent_entry_preserves_the_value() {
+    let muted = MutedRepositories::default().with(host(), repo());
+    let other = RepositoryName::new("acme".into(), "other".into()).unwrap();
+    let collapsed = CollapseState::default().with(collapse_key());
+    let other_key = CollapseKey::Section(SectionKey::Repository(other.clone()));
+
+    assert_eq!(muted.clone().without(&host(), &other), muted);
+    assert_eq!(collapsed.clone().without(&other_key), collapsed);
+}
+
+#[test]
+fn with_seen_keeps_an_existing_treatment() {
+    let bots = KnownBots::new(vec![(login(), true)]).unwrap();
+    assert_eq!(bots.clone().with_seen(login()), bots);
+}
+
+#[test]
+fn with_treatment_returns_none_for_an_unknown_login() {
+    assert_eq!(KnownBots::default().with_treatment(&login(), true), None);
+}
+
+#[test]
 fn shortcut_equality_ignores_modifier_order_and_repetition() {
     use Modifier::{Control, Shift};
 
@@ -181,8 +220,8 @@ fn group_row() -> Row {
         text.clone(),
         text,
         Emphasis::Normal,
-        false,
-        false,
+        NewActivity::No,
+        Muted::No,
         target(),
     )
 }
@@ -192,7 +231,7 @@ fn group_rejects_duplicate_pull_requests() {
     let key = GroupKey::new("A1".into()).unwrap();
     let row = group_row();
     assert_eq!(
-        Group::new(key, None, vec![row.clone(), row], false),
+        Group::new(key, None, vec![row.clone(), row], Collapsed::No),
         Err(ValueError::DuplicatePullRequest)
     );
 }
@@ -202,7 +241,7 @@ fn group_requires_two_rows() {
     let key = GroupKey::new("A1".into()).unwrap();
     for rows in [vec![], vec![group_row()]] {
         assert_eq!(
-            Group::new(key.clone(), None, rows, false),
+            Group::new(key.clone(), None, rows, Collapsed::No),
             Err(ValueError::GroupTooSmall)
         );
     }

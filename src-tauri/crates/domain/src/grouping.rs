@@ -1,14 +1,10 @@
 use std::{
     cmp::Ordering,
-    collections::{BTreeSet, HashMap, HashSet},
+    collections::{HashMap, HashSet},
     ops::Range,
 };
 
-use crate::{
-    display::Row,
-    error::ValueError,
-    identity::{PullRequestRef, RepositoryName},
-};
+use crate::{error::ValueError, identity::PullRequestRef};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PatternKind {
@@ -156,69 +152,6 @@ impl Sequence {
 /// Orders positions largest first, with missing sequences last.
 pub fn sequence_order(left: Option<Sequence>, right: Option<Sequence>) -> Ordering {
     right.map(|s| s.position).cmp(&left.map(|s| s.position))
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Group {
-    key: GroupKey,
-    shared_repository: Option<RepositoryName>,
-    rows: Vec<Row>,
-    collapsed: bool,
-}
-
-impl Group {
-    pub fn new(
-        key: GroupKey,
-        shared_repository: Option<RepositoryName>,
-        rows: Vec<Row>,
-        collapsed: bool,
-    ) -> Result<Self, ValueError> {
-        if rows.len() < 2 {
-            return Err(ValueError::GroupTooSmall);
-        }
-        let references: BTreeSet<_> = rows.iter().map(Row::pull_request).collect();
-        if references.len() != rows.len() {
-            return Err(ValueError::DuplicatePullRequest);
-        }
-        Ok(Self {
-            key,
-            shared_repository,
-            rows,
-            collapsed,
-        })
-    }
-
-    pub(crate) fn filtered(
-        key: GroupKey,
-        shared_repository: Option<RepositoryName>,
-        rows: Vec<Row>,
-    ) -> Result<Self, ValueError> {
-        if rows.is_empty() {
-            return Err(ValueError::GroupTooSmall);
-        }
-        Ok(Self {
-            key,
-            shared_repository,
-            rows,
-            collapsed: false,
-        })
-    }
-
-    pub fn key(&self) -> &GroupKey {
-        &self.key
-    }
-
-    pub fn shared_repository(&self) -> Option<&RepositoryName> {
-        self.shared_repository.as_ref()
-    }
-
-    pub fn rows(&self) -> &[Row] {
-        &self.rows
-    }
-
-    pub fn collapsed(&self) -> bool {
-        self.collapsed
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

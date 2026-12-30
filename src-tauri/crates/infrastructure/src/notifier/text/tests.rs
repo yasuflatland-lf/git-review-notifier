@@ -3,23 +3,18 @@ use grn_domain::{
     activity::AbsenceSummary,
     grouping::GroupKey,
     identity::{ActorKind, Host, Login, PullRequestRef, RepositoryName},
-    merge_readiness::{Blockers, FailedCheck, FailedChecks, WaitReasons},
-    notification::{NotificationIcon, NotificationTarget},
+    merge_readiness::{Blockers, WaitReasons},
     open_target::OpenTarget,
+    pull_request::{FailedCheck, FailedChecks},
 };
 use proptest::prelude::*;
 
 #[track_caller]
 fn check(content: NotificationContent, en: (&str, &str)) {
-    let notification = Notification::new(
-        content,
-        NotificationIcon::PullRequest,
-        NotificationTarget::Panel,
-    );
     let messages = Messages::load();
     let locale = Locale::new("en", &messages.shipped()).unwrap();
     assert_eq!(
-        render(&notification, &locale, &messages),
+        render(&content, &locale, &messages),
         (en.0.into(), en.1.into())
     );
 }
@@ -391,16 +386,11 @@ proptest! {
 
     #[test]
     fn every_shipped_language_fills_both_lines(content in content()) {
-        let notification = Notification::new(
-            content,
-            NotificationIcon::PullRequest,
-            NotificationTarget::Panel,
-        );
         let messages = Messages::load();
         let shipped = messages.shipped();
         for tag in shipped.tags() {
             let locale = Locale::new(tag, &shipped).unwrap();
-            let (first, second) = render(&notification, &locale, &messages);
+            let (first, second) = render(&content, &locale, &messages);
             prop_assert!(!first.is_empty(), "{} has an empty first line", tag);
             for line in [first, second] {
                 prop_assert!(!line.contains(['{', '}']), "{}: {}", tag, line);

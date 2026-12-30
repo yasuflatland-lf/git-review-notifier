@@ -13,9 +13,10 @@ use crate::{
 };
 use grn_domain::{
     attention::AttentionCategory,
-    display::{Entry, SectionKey},
+    display::Entry,
     identity::Login,
     language::{LanguagePreference, Locale, ShippedLocales},
+    section::SectionKey,
     settings::View,
     time::Timestamp,
     tracking::TrackedPullRequests,
