@@ -27,16 +27,8 @@ function Alert({
   );
 }
 
-function AlertTitle({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="alert-title" className={cn("font-medium", className)} {...props} />;
-}
-
 function AlertDescription({ className, ...props }: React.ComponentProps<"div">) {
   return <div data-slot="alert-description" className={cn("flex-1", className)} {...props} />;
 }
 
-function AlertAction({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="alert-action" className={cn("ml-auto", className)} {...props} />;
-}
-
-export { Alert, AlertAction, AlertDescription, AlertTitle };
+export { Alert, AlertDescription };

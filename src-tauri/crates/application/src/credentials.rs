@@ -66,3 +66,19 @@ pub enum TokenScope {
     /// The required scope that the token lacks.
     Missing(AccessScope),
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::testing::fixtures::{credentials, device_login};
+
+    #[test]
+    fn debug_redacts_access_refresh_and_device_tokens() {
+        let credentials = credentials();
+        let login = device_login();
+        assert_eq!(credentials.access_token.expose(), "access-secret");
+        let debug = format!("{:?} {credentials:?} {login:?}", credentials.access_token);
+        for secret in ["access-secret", "refresh-secret", "device-secret"] {
+            assert!(!debug.contains(secret));
+        }
+    }
+}
