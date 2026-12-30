@@ -9,7 +9,7 @@ use grn_domain::{
     attention::{
         Attention,
         AttentionCategory::{self, Approved as ApprovedCategory, Respond, Review, TeamRequest},
-        MutedRepositories,
+        Counted, Muted, MutedRepositories,
     },
     identity::{
         Account, Actor, ActorKind, Host, KnownBots, Login, PullRequestRef, RepositoryName, Viewer,
@@ -104,7 +104,14 @@ fn item(pr: &PullRequestSnapshot, category: Option<AttentionCategory>) -> Evalua
     let muted = pr.reference().repository().name() == "quiet";
     Evaluated {
         pull_request: pr,
-        attention: category.map(|c| Attention::new(c, !muted && c != TeamRequest, muted).unwrap()),
+        attention: category.map(|c| {
+            Attention::new(
+                c,
+                Counted::from(!muted && c != TeamRequest),
+                Muted::from(muted),
+            )
+            .unwrap()
+        }),
         readiness: ready(),
     }
 }
