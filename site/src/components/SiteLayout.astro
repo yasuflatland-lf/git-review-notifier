@@ -37,7 +37,7 @@ const nameClass = [Astro.slots.has("nav") && "max-[375px]:sr-only", "max-[410px]
         </a>
         <nav class="flex items-center gap-label text-[13px] md:gap-copy lg:gap-action">
           <slot name="nav" />
-          <a class="grid size-10 shrink-0 place-items-center rounded-full border border-brand bg-white text-brand hover:bg-lavender" href={repo} aria-label={copy.nav.repo}>
+          <a class="grid size-10 shrink-0 place-items-center rounded-full bg-white text-brand hover:bg-lavender" href={repo} aria-label={copy.nav.repo}>
             <BrandIcon icon={github} />
           </a>
         </nav>
