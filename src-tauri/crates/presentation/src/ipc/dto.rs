@@ -98,7 +98,7 @@ pub struct PanelStateDto {
     pub account: Option<AccountDto>,
     pub avatar_url: Option<String>,
     pub view: ViewDto,
-    /// The normalized query can differ from the text the viewer typed. The screen keeps its own input value.
+    /// The normalized query can differ from the text the viewer typed. The screen keeps its own input value. Scratch change for CI.
     pub query: String,
     pub tree: DisplayTreeDto,
     pub sync: SyncStatusDto,
