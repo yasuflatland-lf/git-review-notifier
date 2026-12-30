@@ -2,6 +2,7 @@
 // https://github.com/lucide-icons/lucide/blob/main/icons/git-pull-request.svg
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
@@ -11,6 +12,7 @@ const directory = new URL("../../src-tauri/icons/tray/", import.meta.url);
 mkdirSync(directory, { recursive: true });
 
 function renderMac() {
+  const tauri = createRequire(import.meta.url).resolve("@tauri-apps/cli/tauri.js");
   const cwd = new URL("../../", import.meta.url);
   const source = readFileSync(new URL("docs/ui/assets/review-bell.svg", cwd), "utf8");
   const temp = mkdtempSync(join(tmpdir(), "tray-icons-"));
@@ -22,7 +24,7 @@ function renderMac() {
       const input = join(temp, `${name}.svg`);
       const output = join(temp, name);
       writeFileSync(input, svg);
-      execFileSync("pnpm", ["tauri", "icon", input, "-o", output, "--png", "44"], { cwd });
+      execFileSync(process.execPath, [tauri, "icon", input, "-o", output, "--png", "44"], { cwd });
       copyFileSync(join(output, "44x44.png"), new URL(`${name}.png`, directory));
     }
   } finally {
