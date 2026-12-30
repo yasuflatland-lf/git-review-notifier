@@ -110,8 +110,8 @@ impl AppState {
 
     pub async fn startup(&self, saved: bool) {
         let session = self.session.lock().await;
-        if saved && let Some(settings) = &session.settings {
-            settings::apply_to_system(&self.ports, settings).await;
+        if saved && let Some(signed_in) = session.signed_in() {
+            settings::apply_to_system(&self.ports, signed_in.settings()).await;
         }
         build_display::publish(&self.ports, &session).await;
     }
