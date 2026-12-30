@@ -1,7 +1,11 @@
+mod strategies;
+
 use grn_domain::{
     grouping::*,
     identity::{Host, PullRequestRef, RepositoryName},
 };
+use proptest::prelude::*;
+use std::ops::Range;
 
 fn key(name: &str) -> GroupKey {
     GroupKey::new(name.into()).unwrap()
@@ -176,6 +180,29 @@ fn invalid_numbers_keep_the_match() {
 }
 
 #[test]
+fn pattern_lists_reject_the_first_enabled_rejected_template() {
+    let rule = |source: &str, enabled| {
+        PatternRule::new(PatternKind::FillInTemplate, source.into(), enabled)
+    };
+    assert_eq!(
+        PatternList::new(vec![
+            rule("", false),
+            rule("Fix-{id}", true),
+            rule("{id}", true)
+        ]),
+        Err(PatternError {
+            index: 2,
+            error: TemplateError::NothingBeforeId,
+        })
+    );
+
+    let rules = vec![rule("{bad}", false), rule("Fix-{id}", true)];
+    let list = PatternList::new(rules.clone()).unwrap();
+    assert_eq!(list.rules(), rules);
+    assert_eq!(list.into_rules(), rules);
+}
+
+#[test]
 fn first_enabled_valid_match_wins() {
     let rule = |source: &str, enabled| {
         PatternRule::new(PatternKind::FillInTemplate, source.into(), enabled)
@@ -284,4 +311,201 @@ fn preview_keeps_input_order_for_equal_positions_and_missing_sequences() {
         .map(|member| member.pull_request.number())
         .collect();
     assert_eq!(numbers, [2, 5, 1, 4, 6, 3]);
+}
+
+#[derive(Clone, Debug)]
+enum Piece {
+    Literal(char),
+    Id,
+    N,
+    Total,
+}
+
+fn template() -> impl Strategy<Value = Vec<Piece>> {
+    let piece = prop_oneof![
+        5 => prop::sample::select(vec!['A', 'b', '-', '/', ' ', 'é']).prop_map(Piece::Literal),
+        2 => Just(Piece::Id),
+        1 => Just(Piece::N),
+        1 => Just(Piece::Total),
+    ];
+    prop::collection::vec(piece, 1..=6)
+}
+
+fn title() -> impl Strategy<Value = String> {
+    r"[Ab/ \té0129-]{0,14}"
+}
+
+fn render(pieces: &[Piece]) -> String {
+    let mut source = String::new();
+    for piece in pieces {
+        match piece {
+            Piece::Literal(c) => source.push(*c),
+            Piece::Id => source.push_str("{id}"),
+            Piece::N => source.push_str("{n}"),
+            Piece::Total => source.push_str("{total}"),
+        }
+    }
+    source
+}
+
+fn parsed_template() -> impl Strategy<Value = (Vec<Piece>, PatternTemplate)> {
+    template().prop_filter_map("parsable template", |pieces| {
+        let parsed = PatternTemplate::parse(&render(&pieces)).ok()?;
+        Some((pieces, parsed))
+    })
+}
+
+// Random titles rarely match longer templates, so we shape half the titles
+// after the template. All titles use the alphabet and 14-character limit of title().
+fn comparison_title(pieces: &[Piece]) -> impl Strategy<Value = String> + use<> {
+    let mut pattern = String::from(r"[Ab/ \té0129-]?");
+    for piece in pieces {
+        match piece {
+            Piece::Literal(' ') => pattern.push_str(r"[ \t]{1,2}"),
+            Piece::Literal(c) => pattern.push(*c),
+            _ => pattern.push_str("[0129]{1,2}"),
+        }
+    }
+    pattern.push_str(r"[Ab/ \té0129-]?");
+    prop_oneof![title(), prop::string::string_regex(&pattern).unwrap()]
+}
+
+type ReferenceMatch = (Range<usize>, String, Option<(u32, Option<u32>)>);
+
+fn reference_match(pieces: &[Piece], title: &str) -> Option<ReferenceMatch> {
+    #[derive(Clone, Copy, Default)]
+    struct Captures<'a> {
+        id_end: usize,
+        n: Option<&'a str>,
+        total: Option<&'a str>,
+    }
+
+    fn search<'a>(
+        pieces: &[Piece],
+        title: &'a str,
+        at: usize,
+        captures: Captures<'a>,
+    ) -> Option<(usize, Captures<'a>)> {
+        let Some((piece, rest)) = pieces.split_first() else {
+            return Some((at, captures));
+        };
+        let accepts: fn(char) -> bool = match piece {
+            Piece::Literal(' ') => char::is_whitespace,
+            Piece::Literal(c) => {
+                title[at..].strip_prefix(*c)?;
+                return search(rest, title, at + c.len_utf8(), captures);
+            }
+            _ => |c| c.is_ascii_digit(),
+        };
+        let run = title[at..].split(|c| !accepts(c)).next().unwrap();
+        run.char_indices().rev().find_map(|(offset, c)| {
+            let end = at + offset + c.len_utf8();
+            let mut next = captures;
+            match piece {
+                Piece::Id => next.id_end = end,
+                Piece::N => next.n = Some(&title[at..end]),
+                Piece::Total => next.total = Some(&title[at..end]),
+                Piece::Literal(_) => {}
+            }
+            search(rest, title, end, next)
+        })
+    }
+
+    title.char_indices().find_map(|(start, _)| {
+        let (end, captures) = search(pieces, title, start, Captures::default())?;
+        let name = title[start..captures.id_end].to_owned();
+        let order = captures.n.and_then(|digits| {
+            let position = digits.parse::<u32>().ok()?;
+            let length = captures.total.map(str::parse::<u32>).transpose().ok()?;
+            (position >= 1 && length.is_none_or(|limit| position <= limit))
+                .then_some((position, length))
+        });
+        Some((start..end, name, order))
+    })
+}
+
+proptest! {
+    #![proptest_config(strategies::config())]
+
+    #[test]
+    fn matching_agrees_with_the_reference(
+        (pieces, parsed, input) in parsed_template().prop_flat_map(|(pieces, parsed)| {
+            let inputs = comparison_title(&pieces);
+            (Just(pieces), Just(parsed), inputs)
+        }),
+    ) {
+        let expected = reference_match(&pieces, &input);
+        let actual = parsed.match_title(&input).map(|found| {
+            let order = found.sequence.map(|s| (s.position(), s.length()));
+            (found.matched, found.key.name().to_owned(), order)
+        });
+        prop_assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn a_filled_template_matches(
+        (pieces, parsed) in parsed_template().prop_filter("no adjacent slots", |(pieces, _)| {
+            pieces.windows(2).all(|pair| pair.iter().any(|p| matches!(p, Piece::Literal(_))))
+        }),
+        id in "[0-9]{1,3}",
+        n in "[0-9]{1,3}",
+        total in "[0-9]{1,3}",
+    ) {
+        let mut input = String::new();
+        let mut id_end = 0;
+        let mut position = None;
+        let mut length = None;
+        for piece in pieces {
+            match piece {
+                Piece::Literal(c) => input.push(c),
+                Piece::Id => {
+                    input.push_str(&id);
+                    id_end = input.len();
+                }
+                Piece::N => {
+                    input.push_str(&n);
+                    position = Some(n.parse().unwrap());
+                }
+                Piece::Total => {
+                    input.push_str(&total);
+                    length = Some(total.parse().unwrap());
+                }
+            }
+        }
+        let expected = position.and_then(|p| Sequence::new(p, length).ok());
+        let found = parsed.match_title(&input).unwrap();
+        prop_assert_eq!(found.matched, 0..input.len());
+        prop_assert_eq!(found.key.name(), &input[..id_end]);
+        prop_assert_eq!(found.sequence, expected);
+    }
+
+    #[test]
+    fn parsing_and_slots_never_panic(
+        source in prop_oneof![
+            "[A {}idné]{0,12}",
+            r"[A é]{1,3}\{id\}[A {}idné]{0,2}(\{n\})?",
+        ],
+        input in title(),
+    ) {
+        for (slot, range) in PatternTemplate::slots(&source) {
+            let expected = match slot {
+                Slot::Id => "{id}",
+                Slot::N => "{n}",
+                Slot::Total => "{total}",
+            };
+            prop_assert_eq!(&source[range], expected);
+        }
+        if let Ok(parsed) = PatternTemplate::parse(&source) {
+            let _ = parsed.match_title(&input);
+        }
+    }
+
+    #[test]
+    fn sequence_accepts_exactly_valid_positions(
+        position in 0u32..=5,
+        length in prop::option::of(0u32..=5),
+    ) {
+        let valid = position >= 1 && length.is_none_or(|limit| position <= limit);
+        prop_assert_eq!(Sequence::new(position, length).is_ok(), valid);
+    }
 }

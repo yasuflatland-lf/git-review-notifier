@@ -3,7 +3,7 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:40:16Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T06:18:10Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -98,6 +98,8 @@ A module has one job. These rules keep it that way.
 | Log out | Settings | Deletes the tokens and the snapshot |
 | Read and change settings | Settings | Reads and writes general settings and bot handling |
 
+A procedure that waits for the network runs in three steps. It reads what it needs from the session, releases the session while it waits, then applies the result only if the session still belongs to the same account.
+
 When a notification's target is the panel, the composition root has the Rust presentation code show the panel.
 
 # Ports
@@ -155,5 +157,7 @@ No screen or setting is built for these in the first version. The preparation is
 | Application | Tests with the ports replaced by test implementations and the clock fixed |
 | Infrastructure | Tests that read saved GitHub responses. No real network calls. |
 | Presentation (TypeScript) | Tests that pass display data to a component and check what it draws and how it reacts |
+
+In any layer, a test can state a property that a rule or pure function must satisfy for every input. The test can generate inputs or list every input in a finite set. A property can replace example rows only if it states the whole rule. Keep rows that mirror a table in a rule document. Property tests follow the same limits as other tests in their layer, including a fixed clock and no real network calls.
 
 [^design-session]: User decisions from the design session

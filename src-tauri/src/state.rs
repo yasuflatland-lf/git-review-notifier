@@ -35,19 +35,9 @@ impl ScreenEvents for Screens {
     }
 }
 
-// Clear the snapshot before unlocking the session, even if the sync is cancelled.
-struct SyncSettings<'a>(&'a Mutex<Option<SettingsState>>);
-
-impl Drop for SyncSettings<'_> {
-    fn drop(&mut self) {
-        *self.0.lock().unwrap() = None;
-    }
-}
-
 pub struct AppState {
     pub ports: Ports,
     pub session: AsyncMutex<Session>,
-    sync_settings: Mutex<Option<SettingsState>>,
     screens: Arc<Screens>,
     schedule: Mutex<Schedule>,
     runs: mpsc::UnboundedSender<u64>,
@@ -75,7 +65,6 @@ impl AppState {
             Arc::new(Self {
                 ports,
                 session: AsyncMutex::new(session),
-                sync_settings: Mutex::new(None),
                 screens,
                 schedule: Mutex::new(schedule),
                 runs,
@@ -94,15 +83,7 @@ impl AppState {
     }
 
     pub async fn settings_state(&self) -> Option<SettingsState> {
-        let session = match self.session.try_lock() {
-            Ok(session) => session,
-            Err(_) => {
-                if let Some(settings) = self.sync_settings.lock().unwrap().clone() {
-                    return Some(settings);
-                }
-                self.session.lock().await
-            }
-        };
+        let session = self.session.lock().await;
         settings::settings_state(&self.ports, &session).await
     }
 
@@ -133,19 +114,28 @@ impl AppState {
     }
 
     pub async fn run_sync(&self, generation: u64) {
+        let request = {
+            let mut session = self.session.lock().await;
+            if generation != self.schedule.lock().unwrap().generation {
+                return;
+            }
+            let Some(request) = sync::begin(&self.ports, &mut session).await else {
+                self.reset_schedule();
+                return;
+            };
+            request
+        };
+
+        let response = sync::fetch(&self.ports, &request).await;
+
         let mut session = self.session.lock().await;
-        // Login or logout may have replaced the schedule while we waited.
         if generation != self.schedule.lock().unwrap().generation {
             return;
         }
-        if session.account.is_none() {
+        let Some(outcome) = sync::finish(&self.ports, &mut session, request, response).await else {
             self.reset_schedule();
             return;
-        }
-        let snapshot = settings::settings_state(&self.ports, &session).await;
-        *self.sync_settings.lock().unwrap() = snapshot;
-        let _clear_settings = SyncSettings(&self.sync_settings);
-        let outcome = sync::sync(&self.ports, &mut session).await;
+        };
         if let SyncOutcome::Failed(failure) = &outcome {
             tracing::warn!(?failure, "Sync failed");
         }
@@ -214,11 +204,13 @@ impl AppState {
     pub fn panel_closed(self: &Arc<Self>) -> impl Future<Output = ()> + use<> {
         let closed_at = self.ports.clock.now();
         let mut last = self.screens.last.lock().unwrap();
-        let dismiss = matches!(
-            last.access,
-            PanelAccess::Login(LoginState::Done | LoginState::Failed(_))
-        );
-        let update = (dismiss && last.account.is_some()).then(|| {
+        let seen: Option<LoginState> = match &last.access {
+            PanelAccess::Login(login @ (LoginState::Done | LoginState::Failed(_))) => {
+                Some(login.clone())
+            }
+            _ => None,
+        };
+        let update = (seen.is_some() && last.account.is_some()).then(|| {
             last.access = PanelAccess::LoggedIn;
             last.clone()
         });
@@ -228,7 +220,7 @@ impl AppState {
                 state.screens.events.panel_changed(&panel).await;
             }
             let mut session = state.session.lock().await;
-            if dismiss && matches!(session.login, LoginState::Done | LoginState::Failed(_)) {
+            if seen.as_ref() == Some(&session.login) {
                 login::cancel_login(&state.ports, &mut session).await;
             }
             panel_seen::record_panel_seen(&state.ports, &mut session, closed_at).await;
