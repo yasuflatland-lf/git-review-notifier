@@ -1,4 +1,4 @@
-mod strategies;
+use crate::strategies;
 
 use std::ops::Range;
 
@@ -113,14 +113,12 @@ struct SearchCase {
 }
 
 fn search_case() -> impl Strategy<Value = SearchCase> {
-    use strategies::{text, word};
-
     (
-        text(),
-        text(),
-        text(),
-        vec(text(), 0..=2),
-        vec(word(), 0..=3),
+        strategies::text(),
+        strategies::text(),
+        strategies::text(),
+        vec(strategies::text(), 0..=2),
+        vec(strategies::word(), 0..=3),
     )
         .prop_map(|(title, repository, number, actors, words)| SearchCase {
             title,

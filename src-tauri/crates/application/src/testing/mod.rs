@@ -94,8 +94,8 @@ impl Doubles {
 mod sessions;
 #[cfg(test)]
 pub(crate) use sessions::{
-    READY, first_row_shows_dot, panel, repository, request, signed_in, with_request, with_requests,
-    with_review_requests,
+    READY, english, first_row_shows_dot, logged_out, panel, repository, request, signed_in,
+    signed_in_for, signed_in_with_locales, with_request, with_requests, with_review_requests,
 };
 
 #[cfg(test)]
