@@ -6,6 +6,7 @@ use async_trait::async_trait;
 use grn_application::{ports::Tray, view_state::TrayState};
 use grn_domain::language::Locale;
 use std::sync::Arc;
+use tauri::image::Image;
 
 pub struct TauriTray {
     app: tauri::AppHandle,
@@ -22,24 +23,89 @@ impl TauriTray {
 #[async_trait]
 impl Tray for TauriTray {
     async fn show(&self, state: &TrayState, locale: &Locale) {
-        let Some(icon) = self.app.tray_by_id(TRAY_ID) else {
+        let Some(mut icon) = self.app.tray_by_id(TRAY_ID) else {
             eprintln!("Missing main tray icon");
             return;
         };
-        let appearance = appearance(state, self.os);
-        let tooltip = appearance.tooltip.map(|(key, count)| {
-            self.messages
-                .text(locale, key, &[("count", MessageArg::Number(count.into()))])
-        });
-        let update = image(&appearance.image, self.os).and_then(|image| icon.set_icon(Some(image)));
-        for (part, result) in [
-            ("image", update),
-            ("title", icon.set_title(appearance.title)),
-            ("tooltip", icon.set_tooltip(tooltip)),
-        ] {
-            if let Err(error) = result {
-                eprintln!("Could not update tray {part}: {error}");
-            }
+        show(&mut icon, state, self.os, &self.messages, locale);
+    }
+}
+
+trait TrayIcon {
+    fn set_icon(&mut self, image: Image<'static>) -> tauri::Result<()>;
+    fn set_title(&mut self, title: Option<String>) -> tauri::Result<()>;
+    fn set_tooltip(&mut self, tooltip: Option<String>) -> tauri::Result<()>;
+}
+
+impl TrayIcon for tauri::tray::TrayIcon {
+    fn set_icon(&mut self, image: Image<'static>) -> tauri::Result<()> {
+        tauri::tray::TrayIcon::set_icon(self, Some(image))
+    }
+
+    fn set_title(&mut self, title: Option<String>) -> tauri::Result<()> {
+        tauri::tray::TrayIcon::set_title(self, title)
+    }
+
+    fn set_tooltip(&mut self, tooltip: Option<String>) -> tauri::Result<()> {
+        tauri::tray::TrayIcon::set_tooltip(self, tooltip)
+    }
+}
+
+fn show(icon: &mut impl TrayIcon, state: &TrayState, os: Os, messages: &Messages, locale: &Locale) {
+    let appearance = appearance(state, os);
+    let tooltip = appearance.tooltip.map(|(key, count)| {
+        messages.text(locale, key, &[("count", MessageArg::Number(count.into()))])
+    });
+    let update = image(&appearance.image, os).and_then(|image| icon.set_icon(image));
+    for (part, result) in [
+        ("image", update),
+        ("title", icon.set_title(appearance.title)),
+        ("tooltip", icon.set_tooltip(tooltip)),
+    ] {
+        if let Err(error) = result {
+            eprintln!("Could not update tray {part}: {error}");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use grn_domain::attention::BadgeCount;
+
+    #[derive(Default)]
+    struct FakeIcon {
+        titles: Vec<Option<String>>,
+    }
+
+    impl TrayIcon for FakeIcon {
+        fn set_icon(&mut self, _: Image<'static>) -> tauri::Result<()> {
+            Ok(())
+        }
+
+        fn set_title(&mut self, title: Option<String>) -> tauri::Result<()> {
+            self.titles.push(title);
+            Ok(())
+        }
+
+        fn set_tooltip(&mut self, _: Option<String>) -> tauri::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn macos_badge_clears_the_previous_title() {
+        let messages = Messages::load();
+        let locale = Locale::new("en", &messages.shipped()).unwrap();
+        let mut icon = FakeIcon::default();
+        for new_activity in [false, true] {
+            let state = TrayState {
+                badge: BadgeCount::new(5),
+                new_activity,
+                cannot_fetch: false,
+            };
+            show(&mut icon, &state, Os::MacOs, &messages, &locale);
+        }
+        assert_eq!(icon.titles, [Some("5".into()), None]);
     }
 }
