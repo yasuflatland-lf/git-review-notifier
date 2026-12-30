@@ -11,7 +11,6 @@ import type { PatternPreviewDto } from "./generated/PatternPreviewDto";
 import type { PatternRuleDto } from "./generated/PatternRuleDto";
 import type { RepositoryNameDto } from "./generated/RepositoryNameDto";
 import type { SectionKeyDto } from "./generated/SectionKeyDto";
-import type { SettingsPageDto } from "./generated/SettingsPageDto";
 import type { SettingsStateDto } from "./generated/SettingsStateDto";
 import type { ShortcutDto } from "./generated/ShortcutDto";
 import type { ShortcutErrorDto } from "./generated/ShortcutErrorDto";
@@ -38,7 +37,7 @@ export class MockClient implements IpcClient {
   private readonly panelListeners = new Set<(state: PanelStateDto) => void>();
   private readonly settingsListeners = new Set<(state: SettingsStateDto) => void>();
   readonly openedUrls: string[] = [];
-  readonly openedSettingsPages: (SettingsPageDto | undefined)[] = [];
+  settingsOpened = 0;
   height?: number;
   private requestedScope?: AccessScopeDto;
 
@@ -170,8 +169,8 @@ export class MockClient implements IpcClient {
     this.height = height;
   }
 
-  async openSettings(page?: SettingsPageDto) {
-    this.openedSettingsPages.push(page);
+  async openSettings() {
+    this.settingsOpened += 1;
   }
 
   private *sections() {
