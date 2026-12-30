@@ -255,6 +255,26 @@ test("Grouping shows and saves the new account's patterns after an account chang
   expect(save).toHaveBeenCalledWith([{ ...pattern, enabled: false }]);
 });
 
+test("a failed log out says so until the next attempt", async () => {
+  const { user, client } = mount("account");
+  const logOut = vi
+    .spyOn(client, "logOut")
+    .mockRejectedValueOnce({ kind: "systemFailed" })
+    .mockResolvedValueOnce(undefined);
+  const { account } = await client.settingsState();
+  const name = t("settings.account.log_out");
+  const button = await screen.findByRole("button", { name });
+  expect(screen.queryByRole("alert")).toBeNull();
+
+  await user.click(button);
+  expect((await screen.findByRole("alert")).textContent).toBe(t("settings.account.log_out_failed"));
+  screen.getByText(account.login);
+
+  await user.click(screen.getByRole("button", { name }));
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(logOut).toHaveBeenCalledTimes(2);
+});
+
 test("a public-only account can request private repositories", async () => {
   const client = new MockClient();
   vi.spyOn(client, "settingsState").mockResolvedValue({
