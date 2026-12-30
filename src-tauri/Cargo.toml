@@ -9,6 +9,7 @@ license = "MIT"
 publish = false
 
 [workspace.dependencies]
+proptest = "1.12.0"
 notify-rust = "4.19.1"
 reqwest = { version = "0.13.5", features = ["form", "json"] }
 serde = { version = "1.0.230", features = ["derive"] }
@@ -79,6 +80,7 @@ objc2-app-kit = { workspace = true, features = [
 ] }
 
 [dev-dependencies]
+proptest.workspace = true
 grn-application = { workspace = true, features = ["test-support"] }
 tokio = { workspace = true, features = ["test-util"] }
 serde_json.workspace = true
