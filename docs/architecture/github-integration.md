@@ -3,7 +3,7 @@ type: Integration
 title: GitHub integration
 description: The fields fetched, authentication, token storage, and what to swap when another host is added.
 tags: [architecture, github, graphql, auth, oauth]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:43:03Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T04:48:53Z" }
 sources:
   - id: gh-commits
     resource: https://docs.github.com/en/graphql/reference/commits
@@ -14,6 +14,9 @@ sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
+  - id: log-out-failure
+    resource: Session with the user (2026-12-30)
+    title: Session with the user (2026-12-30)
   - id: gh-graphql-pulls
     resource: https://docs.github.com/en/graphql/reference/pulls
     title: GitHub GraphQL API reference, Pulls
@@ -127,6 +130,12 @@ Tokens are kept in the OS credential store. They are never written to the settin
 
 The app uses the service name `git-review-notifier` and keeps one entry per host and login (designer's call).
 
+The app tries to delete tokens up to three times (designer's call). If the deletion at Log out still fails, the viewer stays logged in and Log out reports a failure.[^log-out-failure]
+
+If the deletion of the previous account's tokens still fails after a login as a different account, the login completes and the app logs a warning (designer's call).
+
+A login that fails leaves the stored tokens and the current account as they were (designer's call).
+
 # Adding another host
 
 Supporting GitHub Enterprise means replacing the code that derives these from the host.[^design-session]
@@ -138,6 +147,7 @@ Supporting GitHub Enterprise means replacing the code that derives these from th
 | Host accepted for open targets | `github.com` | That hostname |
 
 [^design-session]: User decisions from the design session
+[^log-out-failure]: Session with the user (2026-12-30)
 [^gh-graphql-pulls]: GitHub GraphQL API reference, Pulls
 [^gh-oauth-authorizing]: GitHub Docs, Authorizing OAuth apps
 [^gh-oauth-scopes]: GitHub Docs, Scopes for OAuth apps

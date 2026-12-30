@@ -11,7 +11,7 @@ use grn_domain::{
     language::Locale, notification::Notification, open_target::OpenTarget, settings::Shortcut,
     time::Timestamp,
 };
-use std::{sync::Mutex, time::Duration};
+use std::sync::Mutex;
 
 #[derive(Default)]
 pub struct FakeNotifier {
@@ -75,7 +75,6 @@ impl Browser for FakeBrowser {
 
 #[derive(Default)]
 pub struct FakeSystemLanguages {
-    pub calls: Calls<()>,
     languages: Mutex<Vec<String>>,
 }
 
@@ -88,7 +87,6 @@ impl FakeSystemLanguages {
 #[async_trait]
 impl SystemLanguages for FakeSystemLanguages {
     async fn preferred(&self) -> Vec<String> {
-        self.calls.record(());
         self.languages.lock().unwrap().clone()
     }
 }
@@ -128,26 +126,16 @@ pub struct FixedClock {
 
 impl Default for FixedClock {
     fn default() -> Self {
-        Self::new(Timestamp::new(0))
+        Self {
+            time: Mutex::new(Timestamp::new(0)),
+            calls: Calls::default(),
+        }
     }
 }
 
 impl FixedClock {
-    pub fn new(time: Timestamp) -> Self {
-        Self {
-            time: Mutex::new(time),
-            calls: Calls::default(),
-        }
-    }
-
     pub fn set(&self, time: Timestamp) {
         *self.time.lock().unwrap() = time;
-    }
-
-    pub fn advance(&self, duration: Duration) {
-        let mut time = self.time.lock().unwrap();
-        let millis = i64::try_from(duration.as_millis()).unwrap();
-        *time = Timestamp::new(time.millis().checked_add(millis).unwrap());
     }
 }
 
