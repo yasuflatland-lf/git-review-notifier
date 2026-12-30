@@ -357,6 +357,8 @@ test("a pending edit hides chips whose text shifted", async () => {
   preview.mockReturnValueOnce(pendingPreview().promise);
   await change(`x${plaSource}`);
   expect(screen.queryByText("{id}")).toBeNull();
+  // A stale range would cover this shifted text.
+  expect(screen.queryByText("-{id")).toBeNull();
 });
 
 test("deleting the selected last row selects and focuses the previous row", async () => {
