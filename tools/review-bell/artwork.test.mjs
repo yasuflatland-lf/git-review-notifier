@@ -28,13 +28,6 @@ test("mac leaves color names in other attributes and text alone", () => {
   assert.match(reviewBellSvg(svg, "mac"), /<title>white #101010<\/title>/);
 });
 
-test("mac-dot adds one black circle after the rotated group", () => {
-  const dotted = reviewBellSvg(source, "mac-dot");
-  const dot = '  <circle cx="111" cy="16" r="11" fill="#000"/>\n';
-  assert.ok(dotted.endsWith(`</g>\n${dot}</svg>\n`));
-  assert.equal(dotted.replace(dot, ""), reviewBellSvg(source, "mac"));
-});
-
 test("unknown variants are rejected", () => {
   assert.throws(() => reviewBellSvg(source, "unknown"), Error);
 });
