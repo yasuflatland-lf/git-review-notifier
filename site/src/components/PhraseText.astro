@@ -1,0 +1,10 @@
+---
+interface Props {
+  text: string;
+}
+
+const { text } = Astro.props;
+// Keep each clause together unless it exceeds the available line width.
+const phrases = text.split(/(?<=[、。！？])/u);
+---
+{phrases.map((phrase) => <span class="inline-block max-w-full align-top text-balance">{phrase}</span>)}

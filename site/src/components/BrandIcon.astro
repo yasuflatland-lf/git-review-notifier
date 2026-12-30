@@ -1,0 +1,10 @@
+---
+interface Props {
+  icon: { width: number; height: number; svgPathData: string };
+}
+const { icon } = Astro.props;
+---
+<svg class="size-6 shrink-0" aria-hidden="true" viewBox={`0 0 ${icon.width} ${icon.height}`} fill="currentColor">
+  <metadata>Font Awesome Free by Fonticons, Inc. https://fontawesome.com/ | CC BY 4.0 https://creativecommons.org/licenses/by/4.0/</metadata>
+  <path d={icon.svgPathData} />
+</svg>

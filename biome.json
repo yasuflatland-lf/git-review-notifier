@@ -8,6 +8,7 @@
       "!!.claude",
       "!!.superpowers",
       "!!dist",
+      "!!site",
       "!!coverage",
       "!!src-tauri/target",
       "!!src-tauri/gen",

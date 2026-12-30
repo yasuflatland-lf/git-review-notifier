@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 660" preserveAspectRatio="xMidYMid slice">
+<defs>
+<linearGradient id="sky" x2=".7" y2="1"><stop stop-color="#ded6f5"/><stop offset=".48" stop-color="#f8e7f4"/><stop offset="1" stop-color="#9796c8"/></linearGradient>
+<linearGradient id="silk" x1=".2" y1=".35" x2=".8" y2=".86"><stop stop-color="#ada4db"/><stop offset=".4" stop-color="#f5dff3"/><stop offset=".65" stop-color="#e3c5ee"/><stop offset="1" stop-color="#8371b2"/></linearGradient>
+<linearGradient id="edge" x1="0" y1=".4" x2=".8" y2=".8"><stop stop-color="#ece3f7"/><stop offset=".44" stop-color="#bda8dc"/><stop offset=".77" stop-color="#8576bd"/><stop offset="1" stop-color="#67569d"/></linearGradient>
+<linearGradient id="glow" x1=".5" y1=".3" x2=".5" y2="1"><stop stop-color="#f9e5f8"/><stop offset=".34" stop-color="#cfb9e6"/><stop offset="1" stop-color="#8893cd"/></linearGradient>
+</defs><path fill="url(#sky)" d="M0 0H800V660H0Z"/>
+<path fill="url(#silk)" d="M-40 304C260 563 454 -78 864 75V700H-40Z"/>
+<path fill="url(#edge)" d="M-40 294C282 544 507 230 864 168V700H-40Z"/>
+<path fill="url(#glow)" d="M-40 580C176 354 362 703 864 227V700H-40Z"/>
+<path fill="url(#silk)" d="M-50 540C178 781 619 379 862 478V700H-50Z"/>
+<path fill="url(#edge)" d="M-40 595C164 759 636 483 854 493V690H-40Z"/>
+</svg>
