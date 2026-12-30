@@ -24,6 +24,10 @@ git-review-notifier is a desktop tray app for macOS, Windows, and Linux. It watc
   <img src="docs/screenshots/panel-dark.png" width="49%" alt="The same panel in dark mode, with one pull request to fix, two groups of review requests, and approved pull requests that show why they cannot merge yet">
 </p>
 
+<img src="docs/screenshots/notifications.png" width="520" alt="The menu bar bell shows 4 above notifications for a review request, a reply, an approval, and a pull request that became ready to merge">
+
+This illustration shows sample notifications. Your operating system draws them, so their appearance varies by system.
+
 ## Why use it
 
 - The count covers only the pull requests where you act next. It drops after you reply, push, review, or merge on GitHub, so you never mark anything as read in the app.
