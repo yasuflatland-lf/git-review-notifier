@@ -268,7 +268,7 @@ mod tests {
     #[test]
     fn start_login_opens_the_panel_only_from_settings() {
         use crate::shell::ShellActions;
-        use grn_application::{errors::AuthError, session::Session, testing::Doubles};
+        use grn_application::{ports::StartLoginError, session::Session, testing::Doubles};
         use grn_domain::language::Locale;
         use std::sync::{
             Arc,
@@ -297,7 +297,7 @@ mod tests {
             doubles
                 .authentication
                 .start_device_login
-                .push(Err(AuthError::NotConfigured));
+                .push(Err(StartLoginError::NotConfigured));
         }
         let session = Session::default();
         let locale = Locale::new("en", &session.shipped_locales).unwrap();
@@ -327,7 +327,7 @@ mod tests {
     fn accepts_client_calls() {
         use grn_application::{
             credentials::{TokenOwner, TokenScope},
-            errors::AuthError,
+            ports::StartLoginError,
             session::Session,
             testing::Doubles,
         };
@@ -344,7 +344,7 @@ mod tests {
         doubles
             .authentication
             .start_device_login
-            .push(Err(AuthError::NotConfigured));
+            .push(Err(StartLoginError::NotConfigured));
         doubles.authentication.check_token.push(Ok(TokenOwner {
             login: Login::new("me").unwrap(),
             avatar_url: String::new(),

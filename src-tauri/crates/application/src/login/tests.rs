@@ -131,8 +131,8 @@ async fn slow_down_accumulates_and_pending_or_outages_keep_the_interval() {
         (Ok(LoginPoll::SlowDown), 10),
         (Ok(LoginPoll::SlowDown), 15),
         (Ok(LoginPoll::Pending), 15),
-        (Err(AuthError::Offline), 15),
-        (Err(AuthError::Unavailable), 15),
+        (Err(PollLoginError::Offline), 15),
+        (Err(PollLoginError::Unavailable), 15),
     ] {
         d.authentication.poll_device_login.push(response);
         assert_eq!(
@@ -161,7 +161,7 @@ async fn expiry_restarts_with_the_original_scope_and_new_interval() {
         } else {
             d.authentication
                 .poll_device_login
-                .push(Err(AuthError::Expired));
+                .push(Err(PollLoginError::Expired));
         }
         let next = DeviceLogin {
             user_code: "NEXT-CODE".into(),
@@ -217,7 +217,7 @@ async fn cancelled_or_denied_login_keeps_the_granted_scope() {
         } else {
             d.authentication
                 .poll_device_login
-                .push(Err(AuthError::Denied));
+                .push(Err(PollLoginError::Denied));
             assert_eq!(poll_login(&d.ports(), &mut session).await, Finished);
             assert_eq!(session.login, LoginState::Failed(LoginFailure::Denied));
         }
@@ -232,7 +232,7 @@ async fn failed_start_and_failed_restart_publish_the_failure() {
     let mut session = Session::default();
     d.authentication
         .start_device_login
-        .push(Err(AuthError::NotConfigured));
+        .push(Err(StartLoginError::NotConfigured));
     start_login(&d.ports(), &mut session, AccessScope::PublicOnly).await;
     assert_eq!(
         panels(&d)[0].access,
@@ -242,7 +242,7 @@ async fn failed_start_and_failed_restart_publish_the_failure() {
     d.clock.set(device_login().expires_at);
     d.authentication
         .start_device_login
-        .push(Err(AuthError::Offline));
+        .push(Err(StartLoginError::Offline));
     assert_eq!(poll_login(&d.ports(), &mut session).await, Finished);
     assert_eq!(
         panels(&d)[2].access,
@@ -251,11 +251,21 @@ async fn failed_start_and_failed_restart_publish_the_failure() {
 }
 
 #[tokio::test]
+async fn unavailable_device_login_reports_unavailable() {
+    let d = Doubles::default();
+    let mut session = Session::default();
+    d.authentication
+        .start_device_login
+        .push(Err(StartLoginError::Unavailable));
+    start_login(&d.ports(), &mut session, AccessScope::PublicOnly).await;
+    assert_eq!(session.login, LoginState::Failed(LoginFailure::Unavailable));
+}
+
+#[tokio::test]
 async fn terminal_poll_errors_end_login() {
     for (error, failure) in [
-        (AuthError::Denied, LoginFailure::Denied),
-        (AuthError::Revoked, LoginFailure::Denied),
-        (AuthError::NotConfigured, LoginFailure::NotConfigured),
+        (PollLoginError::Denied, LoginFailure::Denied),
+        (PollLoginError::NotConfigured, LoginFailure::NotConfigured),
     ] {
         let d = Doubles::default();
         let mut session = start(&d).await;
@@ -346,7 +356,9 @@ async fn only_a_successful_pasted_token_clears_a_pending_login() {
     let d = Doubles::default();
     let mut session = start(&d).await;
     let before = session.clone();
-    d.authentication.check_token.push(Err(AuthError::Revoked));
+    d.authentication
+        .check_token
+        .push(Err(CheckTokenError::Revoked));
     assert_eq!(
         login_with_token(&d.ports(), &mut session, credentials().access_token).await,
         Err(LoginFailure::Denied)
@@ -372,7 +384,9 @@ async fn rejected_or_insufficient_token_leaves_the_session_and_stores_alone() {
             Ok(owner(TokenScope::Missing(scope))),
             LoginFailure::MissingScope(scope),
         ),
-        (Err(AuthError::Revoked), LoginFailure::Denied),
+        (Err(CheckTokenError::Revoked), LoginFailure::Denied),
+        (Err(CheckTokenError::Offline), LoginFailure::Offline),
+        (Err(CheckTokenError::Unavailable), LoginFailure::Unavailable),
     ] {
         let d = Doubles::default();
         let mut session = signed_in();
