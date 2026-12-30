@@ -1,8 +1,6 @@
 use crate::{
-    attention::ReviewRequestTarget,
     error::ValueError,
     identity::{Actor, PullRequestRef, Viewer},
-    merge_readiness::FailedChecks,
     open_target::OpenTarget,
     time::Timestamp,
 };
@@ -36,6 +34,12 @@ impl CommentId {
     pub fn value(&self) -> &str {
         &self.value
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReviewRequestTarget {
+    Me,
+    Team,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -162,6 +166,62 @@ pub enum ReviewDecision {
     Approved,
     ChangesRequested,
     ReviewRequired,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FailedCheck {
+    name: String,
+    target: OpenTarget,
+}
+
+impl FailedCheck {
+    pub fn new(name: String, target: OpenTarget) -> Result<Self, ValueError> {
+        if name.is_empty() {
+            return Err(ValueError::EmptyCheckName);
+        }
+        Ok(Self { name, target })
+    }
+
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub fn target(&self) -> &OpenTarget {
+        &self.target
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FailedChecks {
+    items: Vec<FailedCheck>,
+}
+
+const LISTED_CHECK_LIMIT: usize = 3;
+
+impl FailedChecks {
+    pub fn new(items: Vec<FailedCheck>) -> Result<Self, ValueError> {
+        if items.is_empty() {
+            return Err(ValueError::EmptyFailedChecks);
+        }
+        Ok(Self { items })
+    }
+
+    pub fn items(&self) -> &[FailedCheck] {
+        &self.items
+    }
+
+    /// The checks a status line names, the first three at most, and how many others failed.
+    pub fn listed(&self) -> (&[FailedCheck], u32) {
+        let (named, others) = self
+            .items
+            .split_at(self.items.len().min(LISTED_CHECK_LIMIT));
+        (named, others.len() as u32)
+    }
+
+    /// The check a failed-checks blocker opens.
+    pub fn first(&self) -> &FailedCheck {
+        &self.items[0]
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

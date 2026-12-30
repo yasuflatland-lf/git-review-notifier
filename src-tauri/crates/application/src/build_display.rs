@@ -5,12 +5,12 @@ use crate::{
     view_state::{PanelAccess, PanelState, TrayState},
 };
 use grn_domain::{
-    attention,
+    attention::{self, MutedRepositories},
     display::{self, DisplayInput, DisplayItem, DisplayTree},
     identity::{PullRequestRef, Viewer},
     language::Locale,
     search::SearchQuery,
-    settings::{MutedRepositories, Settings, View},
+    settings::{Settings, View},
 };
 use std::collections::BTreeMap;
 

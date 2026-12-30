@@ -3,9 +3,10 @@ use grn_domain::{
     activity::AbsenceSummary,
     grouping::GroupKey,
     identity::{ActorKind, Host, Login, PullRequestRef, RepositoryName},
-    merge_readiness::{Blockers, FailedCheck, FailedChecks, WaitReasons},
+    merge_readiness::{Blockers, WaitReasons},
     notification::{NotificationIcon, NotificationTarget},
     open_target::OpenTarget,
+    pull_request::{FailedCheck, FailedChecks},
 };
 use proptest::prelude::*;
 

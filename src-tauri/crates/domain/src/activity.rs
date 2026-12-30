@@ -1,13 +1,12 @@
 use std::{collections::BTreeMap, mem::discriminant};
 
 use crate::{
-    attention::{self, Attention, AttentionCategory},
+    attention::{self, Attention, AttentionCategory, MutedRepositories},
     error::ValueError,
-    identity::{Actor, Login, PullRequestRef, Viewer},
+    identity::{Actor, KnownBots, Login, PullRequestRef, Viewer},
     merge_readiness::{Blocker, MergeReadiness},
     open_target::OpenTarget,
     pull_request::{Comment, PullRequestSnapshot, ReviewVerdict},
-    settings::{KnownBots, MutedRepositories},
     time::Timestamp,
 };
 

@@ -1,13 +1,13 @@
 use crate::{build_display::panel_state, session::Session, view_state::PanelState};
 use grn_domain::{
-    attention::ReviewRequestTarget,
     display::Entry,
     identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
     language::Locale,
     merge_readiness::MergeReadiness,
     open_target::OpenTarget,
     pull_request::{
-        CheckRollup, ConflictState, MergeInputs, MergeState, PullRequestSnapshot, Snapshot,
+        CheckRollup, ConflictState, MergeInputs, MergeState, PullRequestSnapshot,
+        ReviewRequestTarget, Snapshot,
     },
     settings::Settings,
     time::Timestamp,

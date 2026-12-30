@@ -1,5 +1,9 @@
 use super::*;
-use grn_domain::settings::{CollapseState, KnownBots, MutedRepositories, SettingsParts};
+use grn_domain::{
+    attention::MutedRepositories,
+    identity::KnownBots,
+    settings::{CollapseState, SettingsParts},
+};
 use proptest::{
     collection::{btree_map, btree_set, vec},
     option::of,

@@ -1,11 +1,51 @@
 use crate::{
     error::ValueError,
-    identity::{Actor, Login, Viewer},
+    identity::{Actor, Host, KnownBots, Login, PullRequestRef, RepositoryName, Viewer},
     merge_readiness::MergeReadiness,
-    pull_request::{Comment, PullRequestSnapshot, ReviewOpinion, ReviewVerdict},
-    settings::{KnownBots, MutedRepositories},
+    pull_request::{
+        Comment, PullRequestSnapshot, ReviewOpinion, ReviewRequestTarget, ReviewVerdict,
+    },
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Clone, Default, Debug, PartialEq, Eq)]
+pub struct MutedRepositories {
+    repositories: BTreeSet<(Host, RepositoryName)>,
+}
+
+impl MutedRepositories {
+    pub fn new(entries: Vec<(Host, RepositoryName)>) -> Result<Self, ValueError> {
+        let mut repositories = BTreeSet::new();
+        for entry in entries {
+            if !repositories.insert(entry) {
+                return Err(ValueError::DuplicateRepository);
+            }
+        }
+        Ok(Self { repositories })
+    }
+
+    pub fn contains(&self, reference: &PullRequestRef) -> bool {
+        self.repositories
+            .contains(&(reference.host().clone(), reference.repository().clone()))
+    }
+
+    pub fn repositories(&self) -> &BTreeSet<(Host, RepositoryName)> {
+        &self.repositories
+    }
+
+    /// Returns the set with the repository added. A repository already in the set stays once.
+    pub fn with(mut self, host: Host, repository: RepositoryName) -> Self {
+        self.repositories.insert((host, repository));
+        self
+    }
+
+    /// Returns the set without the repository.
+    pub fn without(mut self, host: &Host, repository: &RepositoryName) -> Self {
+        self.repositories
+            .remove(&(host.clone(), repository.clone()));
+        self
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
@@ -13,12 +53,6 @@ pub enum Action {
     Replied,
     ChangesRequested,
     Approved,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ReviewRequestTarget {
-    Me,
-    Team,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
