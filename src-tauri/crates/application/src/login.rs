@@ -5,11 +5,11 @@ use crate::{
     },
     errors::StoreError,
     ports::{CheckTokenError, PollLoginError, Ports, StartLoginError},
-    session::{LoginCode, LoginFailure, LoginState, PendingLogin, Session},
+    session::{LoginFailure, Session, SignedIn},
+    settings,
 };
 use grn_domain::{
     identity::{Account, Host},
-    search::SearchQuery,
     settings::{AccessScope, Settings},
 };
 use std::time::Duration;
@@ -18,15 +18,6 @@ use std::time::Duration;
 pub enum LoginStep {
     PollAgainAfter(Duration),
     Finished,
-}
-
-/// The host a login talks to: the account's host, or github.com while logged out.
-pub fn login_host(session: &Session) -> Host {
-    session
-        .account
-        .as_ref()
-        .map(|account| account.host().clone())
-        .unwrap_or_else(|| Host::new("github.com").expect("github.com is supported"))
 }
 
 pub async fn request_code(
@@ -46,8 +37,7 @@ pub async fn show_code(
     match code {
         Ok(code) => {
             let interval = code.interval;
-            session.login = LoginState::ShowingCode(LoginCode::from(&code));
-            session.pending_login = Some(PendingLogin { code, scope });
+            session.show_code(code, scope);
             crate::build_display::publish(ports, session).await;
             LoginStep::PollAgainAfter(interval)
         }
@@ -76,11 +66,11 @@ pub enum PollResponse {
 }
 
 pub fn begin_poll(session: &Session) -> Option<PollRequest> {
-    let pending = session.pending_login.as_ref()?;
+    let pending = session.pending_login()?;
     Some(PollRequest {
-        host: login_host(session),
-        code: pending.code.clone(),
-        scope: pending.scope,
+        host: session.host(),
+        code: pending.code().clone(),
+        scope: pending.scope(),
     })
 }
 
@@ -116,18 +106,18 @@ pub async fn finish_poll(
     request: &PollRequest,
     response: PollResponse,
 ) -> LoginStep {
-    let Some(pending) = &mut session.pending_login else {
+    let Some(pending) = session.pending_login_mut() else {
         return LoginStep::Finished;
     };
-    if pending.code.device_code != request.code.device_code {
+    if pending.code().device_code != request.code.device_code {
         return LoginStep::Finished;
     }
     match response {
         PollResponse::NewCode(code) => show_code(ports, session, request.scope, code).await,
-        PollResponse::Waiting => LoginStep::PollAgainAfter(pending.code.interval),
+        PollResponse::Waiting => LoginStep::PollAgainAfter(pending.code().interval),
         PollResponse::SlowDown => {
-            pending.code.interval += Duration::from_secs(5);
-            LoginStep::PollAgainAfter(pending.code.interval)
+            pending.slow_down(Duration::from_secs(5));
+            LoginStep::PollAgainAfter(pending.code().interval)
         }
         PollResponse::Granted { credentials, owner } => {
             let owner = match owner {
@@ -144,15 +134,13 @@ pub async fn finish_poll(
 }
 
 async fn fail_login(ports: &Ports, session: &mut Session, failure: LoginFailure) -> LoginStep {
-    session.login = LoginState::Failed(failure);
-    session.pending_login = None;
+    session.fail_login(failure);
     crate::build_display::publish(ports, session).await;
     LoginStep::Finished
 }
 
 pub async fn cancel_login(ports: &Ports, session: &mut Session) {
-    session.login = LoginState::Idle;
-    session.pending_login = None;
+    session.cancel_login();
     crate::build_display::publish(ports, session).await;
 }
 
@@ -164,12 +152,14 @@ pub struct TokenCheck {
 
 pub fn begin_token_login(session: &Session, token: SecretToken) -> TokenCheck {
     TokenCheck {
-        host: login_host(session),
+        host: session.host(),
         credentials: Credentials {
             access_token: token,
             refresh_token: None,
             expires_at: None,
-            scope: session.scope,
+            scope: session
+                .signed_in()
+                .map_or(AccessScope::PrivateIncluded, SignedIn::scope),
             method: LoginMethod::PastedToken,
         },
     }
@@ -215,7 +205,8 @@ async fn complete_login(
         .save(&account, &credentials)
         .await
         .map_err(store_failure("save credentials"))?;
-    let account_changed = session.account.as_ref() != Some(&account);
+    let previous = session.signed_in().map(SignedIn::account);
+    let account_changed = previous != Some(&account);
     if account_changed && let Err(error) = store.save_current_account(Some(&account)).await {
         if let Err(error) = delete_credentials(ports, &account).await {
             eprintln!("delete new credentials: {error}");
@@ -227,28 +218,20 @@ async fn complete_login(
         eprintln!("save default settings: {error}");
     }
 
-    if account_changed {
-        if let Some(previous) = &session.account {
-            if let Err(error) = delete_credentials(ports, previous).await {
-                eprintln!("warning: could not delete previous credentials: {error}");
-            }
-            if let Err(error) = ports.snapshot_store.delete(previous).await {
-                eprintln!("delete previous snapshot: {error}");
-            }
+    if account_changed && let Some(previous) = previous {
+        if let Err(error) = delete_credentials(ports, previous).await {
+            eprintln!("warning: could not delete previous credentials: {error}");
         }
-        session.tracked = None;
-        session.truncated = false;
-        session.query = SearchQuery::parse("");
-        session.sync = Default::default();
+        if let Err(error) = ports.snapshot_store.delete(previous).await {
+            eprintln!("delete previous snapshot: {error}");
+        }
     }
-    session.account = Some(account);
-    session.avatar_url = Some(owner.avatar_url);
-    session.scope = credentials.scope;
-    session.settings = Some(settings);
-    session.login = LoginState::Done;
-    session.pending_login = None;
-    session.sync.failure = None;
+    session.complete_login(settings, credentials.scope, Some(owner.avatar_url));
     crate::build_display::publish(ports, session).await;
+    if let Some(signed_in) = session.signed_in() {
+        settings::apply_to_system(ports, signed_in.settings()).await;
+    }
+    settings::publish(ports, session).await;
     Ok(())
 }
 

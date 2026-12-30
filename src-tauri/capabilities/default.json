@@ -1,13 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Core permissions for the panel and settings",
+  "description": "Lets the panel and settings screens listen for state events",
   "windows": ["panel", "settings"],
-  "permissions": [
-    "core:default",
-    {
-      "identifier": "opener:allow-open-url",
-      "allow": [{ "url": "https://github.com/*" }]
-    }
-  ]
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
 }

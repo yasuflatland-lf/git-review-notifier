@@ -3,18 +3,21 @@ use crate::{
     build_display::publish,
     errors::SourceError,
     fetched::Fetched,
-    locale::current_locale,
+    locale::resolve_locale,
     ports::Ports,
-    session::{Session, SyncFailure, SyncOutcome, SyncPhase},
+    session::{Session, SignedIn, SyncFailure, SyncOutcome, SyncPhase},
+    settings,
 };
 use grn_domain::{
     activity::{self, Evaluated, Previous},
     attention, grouping,
     identity::Account,
+    language::ShippedLocales,
     merge_readiness::{self, MergeReadiness},
     notification::{self, Notification},
     pull_request::{PullRequestSnapshot, Snapshot},
     settings::{AccessScope, Settings},
+    time::Timestamp,
     tracking::TrackedPullRequests,
 };
 
@@ -34,29 +37,17 @@ pub struct SyncResponse {
 }
 
 pub async fn begin(ports: &Ports, session: &mut Session) -> Option<SyncRequest> {
-    let account = session.account.clone()?;
-    if session
-        .tracked
-        .as_ref()
-        .is_some_and(|tracked| tracked.account() != &account)
-    {
-        session.tracked = None;
-    }
-    let previous = session
-        .tracked
-        .as_ref()
-        .and_then(TrackedPullRequests::snapshot);
-    session.sync.phase = if previous.is_some() {
+    let previous = session.snapshot().cloned();
+    let signed_in = session.signed_in_mut()?;
+    let account = signed_in.account().clone();
+    signed_in.sync_mut().phase = if previous.is_some() {
         SyncPhase::Syncing
     } else {
         SyncPhase::FirstSync
     };
     publish(ports, session).await;
 
-    Some(SyncRequest {
-        account,
-        previous: previous.cloned(),
-    })
+    Some(SyncRequest { account, previous })
 }
 
 pub async fn fetch(ports: &Ports, request: &SyncRequest) -> SyncResponse {
@@ -101,35 +92,46 @@ pub async fn finish(
     session: &mut Session,
     request: SyncRequest,
     response: SyncResponse,
+    record: impl FnOnce(&SyncOutcome, Timestamp) -> Option<SyncFailure> + Send,
 ) -> Option<SyncOutcome> {
     let account = request.account;
-    if session.account.as_ref() != Some(&account) {
+    let shipped = session.shipped_locales().clone();
+    let signed_in = session.signed_in_mut()?;
+    if signed_in.account() != &account {
         return None;
     }
     if let Some(granted) = response.granted {
-        session.scope = granted;
+        signed_in.set_scope(granted);
     }
     let outcome = match response.result {
         Ok(fetched) if fetched.snapshot.viewer().account() != &account => {
             SyncOutcome::Failed(SyncFailure::GitHubFailing)
         }
         Ok(fetched) => {
-            apply(ports, session, account, fetched).await;
+            apply(ports, signed_in, &shipped, fetched).await;
             SyncOutcome::Succeeded
         }
         Err(failure) => SyncOutcome::Failed(failure),
     };
-    session.sync.phase = SyncPhase::Idle;
+    signed_in.sync_mut().failure = record(&outcome, ports.clock.now());
+    signed_in.sync_mut().phase = SyncPhase::Idle;
     publish(ports, session).await;
+    if outcome == SyncOutcome::Succeeded {
+        settings::publish(ports, session).await;
+    }
     Some(outcome)
 }
 
-async fn apply(ports: &Ports, session: &mut Session, account: Account, fetched: Fetched) {
+async fn apply(
+    ports: &Ports,
+    signed_in: &mut SignedIn,
+    shipped: &ShippedLocales,
+    fetched: Fetched,
+) {
     let now = ports.clock.now();
     let snapshot = fetched.snapshot;
-    let mut defaults = Settings::default_for(account.clone());
-    let settings = session.settings.as_mut().unwrap_or(&mut defaults);
-    let tracked = session.tracked.as_ref();
+    let settings = signed_in.settings();
+    let tracked = signed_in.tracked();
     let current: Vec<_> = snapshot
         .pull_requests()
         .iter()
@@ -137,17 +139,18 @@ async fn apply(ports: &Ports, session: &mut Session, account: Account, fetched: 
             let readiness = merge_readiness::evaluate(
                 pr.merge_inputs(),
                 pr.draft(),
-                tracked.and_then(|tracked| tracked.readiness().get(reference)),
+                tracked.readiness().get(reference),
             );
             classify(pr, &snapshot, settings, readiness)
         })
         .collect();
-    let added_bot = settings.record_bots(&snapshot);
+    let added_bot = signed_in.settings_mut().record_bots(&snapshot);
 
-    let previous_snapshot = tracked.and_then(TrackedPullRequests::snapshot);
-    let previous = tracked
-        .zip(previous_snapshot)
-        .map(|(tracked, snapshot)| classify_previous(tracked, snapshot, settings))
+    let settings = signed_in.settings();
+    let tracked = signed_in.tracked();
+    let previous_snapshot = tracked.snapshot();
+    let previous = previous_snapshot
+        .map(|snapshot| classify_previous(tracked, snapshot, settings))
         .unwrap_or_default();
     let activity = activity::derive(
         previous_snapshot.map(|snapshot| Previous {
@@ -162,34 +165,28 @@ async fn apply(ports: &Ports, session: &mut Session, account: Account, fetched: 
     );
     let notifications = batch_notifications(&snapshot, settings, &activity);
     if !notifications.is_empty() {
-        let locale = current_locale(ports, session).await;
+        let locale = resolve_locale(ports, settings.language(), shipped).await;
         for notification in notifications {
             ports.notifier.send(&notification, &locale).await;
         }
     }
 
-    let tracked = session
-        .tracked
-        .get_or_insert_with(|| TrackedPullRequests::new(account));
     let readiness = current
         .into_iter()
         .map(|item| (item.pull_request.reference().clone(), item.readiness))
         .collect();
-    tracked
+    signed_in
+        .tracked_mut()
         .record_sync(snapshot, readiness, activity.into_event_times())
         .expect("snapshot and tracking both match the session account");
-    session.truncated = fetched.truncated;
-    if let Err(error) = ports.snapshot_store.save(tracked).await {
+    signed_in.set_truncated(fetched.truncated);
+    if let Err(error) = ports.snapshot_store.save(signed_in.tracked()).await {
         eprintln!("save tracked pull requests: {error}");
     }
-    if added_bot
-        && let Some(settings) = &session.settings
-        && let Err(error) = ports.settings_store.save(settings).await
-    {
+    if added_bot && let Err(error) = ports.settings_store.save(signed_in.settings()).await {
         eprintln!("save settings: {error}");
     }
-    session.sync.last_success = Some(now);
-    session.sync.failure = None;
+    signed_in.sync_mut().last_success = Some(now);
 }
 
 fn batch_notifications(
