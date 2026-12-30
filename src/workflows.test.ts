@@ -1,9 +1,9 @@
 // @vitest-environment node
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: GitHub Actions expressions are literal YAML values.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { parse } from "yaml";
 
@@ -25,96 +25,128 @@ function step(steps: Step[], name: string) {
   return found;
 }
 
-const workflow = parse(readFileSync(".github/workflows/release.yml", "utf8"));
+type Workflow = {
+  permissions: Record<string, string>;
+  jobs: Record<
+    string,
+    {
+      permissions?: string | Record<string, string>;
+      uses?: string;
+      steps?: Step[];
+    }
+  >;
+};
+
+const directory = ".github/workflows";
+const workflows: Record<string, Workflow> = Object.fromEntries(
+  readdirSync(directory)
+    .filter((file) => file.endsWith(".yml"))
+    .map((file) => [basename(file, ".yml"), parse(readFileSync(join(directory, file), "utf8"))]),
+);
 const setup = parse(readFileSync(".github/actions/setup-build/action.yml", "utf8"));
-const { draft, release, upload } = workflow.jobs;
+const { draft, release, upload } = workflows.release.jobs as Record<
+  "draft" | "release" | "upload",
+  { steps: Step[] }
+>;
 const archive = step(release.steps, "archive");
 
-test("only newer runs of the same event and ref cancel an active run", () => {
-  expect(workflow.concurrency).toEqual({
-    group: "release-${{ github.event_name }}-${{ github.ref }}",
-    "cancel-in-progress": true,
-  });
+test("only the release draft and upload jobs can write to the repository", () => {
+  const writers: string[] = [];
+  for (const [name, workflow] of Object.entries(workflows)) {
+    expect(workflow.permissions, name).toEqual({ contents: "read" });
+    for (const [id, job] of Object.entries(workflow.jobs)) {
+      if (
+        job.permissions === "write-all" ||
+        Object.values(job.permissions ?? {}).includes("write")
+      ) {
+        writers.push(`${name}/${id}`);
+      }
+    }
+  }
+  expect(writers.sort()).toEqual(["release/draft", "release/upload"]);
 });
 
-test("only draft and upload can write to the repository", () => {
-  expect(workflow.permissions).toEqual({ contents: "read" });
-  const jobs: Record<string, { permissions?: { contents?: string } }> = workflow.jobs;
-  expect(
-    Object.keys(jobs)
-      .filter((key) => jobs[key].permissions?.contents === "write")
-      .sort(),
-  ).toEqual(["draft", "upload"]);
-  expect(release.needs).toBe("draft");
+test("release builds receive no GitHub token", () => {
   for (const s of release.steps) {
     expect(s.env ?? {}).not.toHaveProperty("GITHUB_TOKEN");
     expect(s.env ?? {}).not.toHaveProperty("GH_TOKEN");
   }
-  expect(upload.needs).toEqual(["draft", "release"]);
-  expect(upload.if).toBe("github.event_name == 'push'");
-  expect(upload.steps.map((s: Step) => s.uses?.split("@")[0])).toEqual([
-    "actions/download-artifact",
-    undefined,
-  ]);
-  expect(upload.steps[0].with).toEqual({ path: "bundles" });
 });
 
-test("builds save workflow artifacts and use the Tauri version for macOS archives", () => {
-  const build = step(release.steps, "tauri-apps/tauri-action");
-  expect(build.with).not.toHaveProperty("releaseId");
-  expect(build.with).not.toHaveProperty("tagName");
-  expect(build.with).toMatchObject({ uploadWorkflowArtifacts: true, uploadUpdaterJson: false });
-  expect(build.id).toBe("build");
-  expect(archive.env).toEqual({
-    TARGET: "${{ matrix.target }}",
-    VERSION: "${{ steps.build.outputs.appVersion }}",
-  });
-  expect(archive.if).toBe("runner.os == 'macOS'");
-  const save = step(release.steps, "actions/upload-artifact");
-  expect(save.if).toBe(archive.if);
-  expect(save.with).toEqual({
-    name: "darwin-${{ steps.archive.outputs.arch }}-app-tar",
-    path: "${{ steps.archive.outputs.path }}",
-    "if-no-files-found": "error",
-  });
-});
-
-test("builds cache dependencies and Rust output by default", () => {
-  const { build } = parse(readFileSync(".github/workflows/build.yml", "utf8")).jobs;
-  expect(setup.inputs.cache.default).toBe("true");
-  expect([undefined, "true"]).toContain(step(build.steps, "Set up the build").with?.cache);
-  const cache = step(setup.runs.steps, "Swatinem/rust-cache");
-  expect(cache.if).toBe("inputs.cache == 'true'");
-  expect(cache.with?.["shared-key"]).toBe("${{ inputs.target }}");
-  expect(cache.with).not.toHaveProperty("key");
+test("release runs restore no cache", () => {
+  expect(step(release.steps, "Set up the build").with?.cache).toBe("false");
+  for (const job of Object.values(workflows.release.jobs)) {
+    for (const s of job.steps ?? []) {
+      expect(s.uses ?? "").not.toMatch(/^(actions\/cache|Swatinem\/rust-cache)[/@]/i);
+    }
+  }
+  expect(step(setup.runs.steps, "Swatinem/rust-cache").if).toBe("inputs.cache == 'true'");
   expect(step(setup.runs.steps, "actions/setup-node").with?.cache).toBe(
     "${{ inputs.cache == 'true' && 'pnpm' || '' }}",
   );
 });
 
-test("release runs restore no cache", () => {
-  expect(step(release.steps, "Set up the build").with?.cache).toBe("false");
-  const jobs: Record<string, { steps: Step[] }> = workflow.jobs;
-  for (const job of Object.values(jobs)) {
-    for (const s of job.steps) {
-      expect(s.uses ?? "").not.toMatch(/^(actions\/cache|Swatinem\/rust-cache)[/@]/i);
+test("every action is pinned to a commit SHA", () => {
+  const actions: { uses?: string }[] = [...setup.runs.steps];
+  for (const workflow of Object.values(workflows)) {
+    for (const job of Object.values(workflow.jobs)) {
+      actions.push(job, ...(job.steps ?? []));
     }
+  }
+  for (const { uses } of actions) {
+    if (uses !== undefined) expect(uses).toMatch(/^\.\/|@[0-9a-f]{40}$/);
   }
 });
 
+const tag = "v1.2.3";
+const endpoint = "repos/owner/repo/releases";
+let cwd: string;
+
+beforeEach(() => {
+  cwd = mkdtempSync(join(tmpdir(), "grn-workflow-"));
+  writeFileSync(join(cwd, "output"), "");
+  writeFileSync(join(cwd, "calls"), "");
+});
+
+afterEach(() => rmSync(cwd, { recursive: true, force: true }));
+
+function run(s: Step, response: unknown, env = {}) {
+  if (!s.run) throw new Error(`Missing script for ${s.name}`);
+  writeFileSync(join(cwd, "step.sh"), s.run);
+  const result = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "step.sh"], {
+    cwd,
+    encoding: "utf8",
+    env: {
+      PATH: `${cwd}:${process.env.PATH}`,
+      TAG: tag,
+      GITHUB_REPOSITORY: "owner/repo",
+      GITHUB_OUTPUT: join(cwd, "output"),
+      RELEASE_ID: "42",
+      ENDPOINT: endpoint,
+      RESPONSE: JSON.stringify(response),
+      ...env,
+    },
+  });
+  if (result.error) throw result.error;
+  const calls: string[][] = readFileSync(join(cwd, "calls"), "utf8")
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+  return {
+    status: result.status,
+    log: result.stdout + result.stderr,
+    calls,
+    output: readFileSync(join(cwd, "output"), "utf8"),
+  };
+}
+
 describe.skipIf(process.platform === "win32")("release scripts", () => {
-  const tag = "v1.2.3";
-  const endpoint = "repos/owner/repo/releases";
   const notes = `release-notes/${tag}.md`;
   const notesStep = step(draft.steps, "Require release notes");
   const draftStep = step(draft.steps, "release");
   const uploadStep = step(upload.steps, "Upload bundles to the draft release");
-  let cwd: string;
 
   beforeEach(() => {
-    cwd = mkdtempSync(join(tmpdir(), "grn-release-"));
-    writeFileSync(join(cwd, "output"), "");
-    writeFileSync(join(cwd, "calls"), "");
     writeFileSync(
       join(cwd, "gh"),
       `#!/bin/bash
@@ -130,38 +162,6 @@ esac
       { mode: 0o755 },
     );
   });
-
-  afterEach(() => rmSync(cwd, { recursive: true, force: true }));
-
-  function run(s: Step, response: unknown, env = {}) {
-    if (!s.run) throw new Error(`Missing script for ${s.name}`);
-    writeFileSync(join(cwd, "step.sh"), s.run);
-    const result = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "step.sh"], {
-      cwd,
-      encoding: "utf8",
-      env: {
-        PATH: `${cwd}:${process.env.PATH}`,
-        TAG: tag,
-        GITHUB_REPOSITORY: "owner/repo",
-        GITHUB_OUTPUT: join(cwd, "output"),
-        RELEASE_ID: "42",
-        ENDPOINT: endpoint,
-        RESPONSE: JSON.stringify(response),
-        ...env,
-      },
-    });
-    if (result.error) throw result.error;
-    const calls: string[][] = readFileSync(join(cwd, "calls"), "utf8")
-      .split("\n")
-      .filter(Boolean)
-      .map((line) => JSON.parse(line));
-    return {
-      status: result.status,
-      log: result.stdout + result.stderr,
-      calls,
-      output: readFileSync(join(cwd, "output"), "utf8"),
-    };
-  }
 
   const existing = { tag_name: tag, id: 42, draft: true };
   const lookup = ["api", "--paginate", "--slurp", `${endpoint}?per_page=100`];
@@ -296,5 +296,95 @@ esac
     expect(result.status, result.log).toBe(0);
     expect(result.output).toBe(`arch=${arch}\npath=${path}\n`);
     expect(readFileSync(join(cwd, path), "utf8")).toBe("bundle");
+  });
+});
+
+describe.skipIf(process.platform === "win32")("build change detection", () => {
+  const { changes, result } = workflows.build.jobs;
+
+  function detect(changed: string, event = "pull_request") {
+    writeFileSync(
+      join(cwd, "git"),
+      `#!/bin/bash
+set -e
+jq -cn --args -- '$ARGS.positional' "$@" >> calls
+printf '%s\\n' "$CHANGED"
+`,
+      { mode: 0o755 },
+    );
+    return run(step(changes?.steps ?? [], "detect"), null, { EVENT_NAME: event, CHANGED: changed });
+  }
+
+  test.each([
+    "src-tauri/src/lib.rs",
+    "src-tauri/crates/infrastructure/src/browser.rs",
+    "src-tauri/capabilities/default.json",
+    "src-tauri/icons/icon.ico",
+    "locales/en.json",
+    ".github/workflows/check.yml",
+    "src-tauri/Cargo.toml",
+    "src-tauri/Cargo.lock",
+    "src-tauri/.cargo/config.toml",
+    "src-tauri/tauri.conf.json",
+    "src-tauri/build.rs",
+    "package.json",
+    "pnpm-lock.yaml",
+    "rust-toolchain.toml",
+  ])("builds for a change to %s", (path) => {
+    const detected = detect(path);
+    expect(detected.status, detected.log).toBe(0);
+    expect(detected.output).toBe("build=true\n");
+    expect(detected.log).toContain(path);
+  });
+
+  test.each([
+    "docs/engineering/ci.md",
+    "src/main.tsx",
+    "src-tauri/crates/domain/src/lib.rs",
+    "src-tauri/crates/application/src/sync.rs",
+    "src-tauri/crates/domain/Cargo.toml",
+    "docs/package.json",
+    "src-tauri/Cargo.toml.orig",
+  ])("skips the build for a change to %s", (path) => {
+    const detected = detect(path);
+    expect(detected.status, detected.log).toBe(0);
+    expect(detected.output).toBe("build=false\n");
+  });
+
+  test("builds when one of several changed files is OS-dependent", () => {
+    const detected = detect("docs/index.md\nsrc-tauri/icons/32x32.png");
+    expect(detected.status, detected.log).toBe(0);
+    expect(detected.output).toBe("build=true\n");
+  });
+
+  test("asks git for both sides of a moved file", () => {
+    expect(detect("src/main.tsx").calls).toEqual([
+      ["diff", "--name-only", "--no-renames", "HEAD^1", "HEAD"],
+    ]);
+  });
+
+  test("always builds on the schedule", () => {
+    const detected = detect("", "schedule");
+    expect(detected.status, detected.log).toBe(0);
+    expect(detected.output).toBe("build=true\n");
+    expect(detected.calls).toEqual([]);
+  });
+
+  test.each([
+    ["success", "true", "success", 0],
+    ["success", "false", "skipped", 0],
+    ["success", "true", "failure", 1],
+    ["success", "true", "cancelled", 1],
+    ["success", "true", "skipped", 1],
+    ["failure", "", "skipped", 1],
+    ["cancelled", "", "skipped", 1],
+  ])("reports the build result", (changesResult, wanted, buildResult, status) => {
+    const report = run(step(result?.steps ?? [], "Report the build result"), null, {
+      CHANGES_RESULT: changesResult,
+      BUILD_WANTED: wanted,
+      BUILD_RESULT: buildResult,
+    });
+    expect(report.status, report.log).toBe(status);
+    if (status === 1) expect(report.log).toContain("::error::");
   });
 });

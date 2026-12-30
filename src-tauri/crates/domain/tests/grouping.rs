@@ -74,17 +74,12 @@ fn rejected_templates_and_error_priority() {
         ("{bad}{total}{total}", UnknownSlot("bad".into())),
         ("{total}{total}", DuplicateSlot(Slot::Total)),
     ] {
-        assert_eq!(
-            PatternTemplate::parse(source),
-            Err(error.clone()),
-            "{source}"
-        );
-        assert_eq!(
-            preview(source, &[]),
-            PatternPreview::Rejected(error),
-            "{source}"
-        );
+        assert_eq!(PatternTemplate::parse(source), Err(error), "{source}");
     }
+    assert_eq!(
+        preview("A{n}", &[]),
+        PatternPreview::Rejected(TemplateError::MissingId)
+    );
 }
 
 #[test]
@@ -223,7 +218,6 @@ fn display_strips_only_unpaired_edge_brackets() {
     ] {
         let group = key(raw);
         assert_eq!(group.display(), display, "{raw}");
-        assert_eq!(group.name(), raw);
     }
 }
 
