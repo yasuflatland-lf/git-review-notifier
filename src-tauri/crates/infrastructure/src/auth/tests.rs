@@ -92,10 +92,6 @@ fn github_endpoints() {
         "https://github.com/login/device/code"
     );
     assert_eq!(
-        endpoints::verification(&host),
-        "https://github.com/login/device"
-    );
-    assert_eq!(
         endpoints::access_token(&host),
         "https://github.com/login/oauth/access_token"
     );
@@ -142,7 +138,7 @@ async fn starts_login_for_each_scope() {
 }
 
 #[tokio::test]
-async fn verification_target_on_another_host_is_unavailable() {
+async fn device_verification_target_on_another_host_is_unavailable() {
     assert_eq!(
         start(
             PublicOnly,
@@ -355,6 +351,59 @@ async fn unexpected_renewal_response_is_unavailable() {
     ] {
         assert_eq!(renew(response).await, Err(AuthError::Unavailable));
     }
+}
+
+#[tokio::test]
+async fn renewal_timeout_is_unavailable() {
+    let (_server, mut auth) = mock(
+        "/login/oauth/access_token",
+        Some("client_id=client&grant_type=refresh_token&refresh_token=refresh"),
+        reply(200, expiring()).set_delay(Duration::from_secs(5)),
+    )
+    .await;
+    auth.http = Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .retry(reqwest::retry::never())
+        .timeout(Duration::from_millis(200))
+        .build()
+        .unwrap();
+    assert_eq!(
+        auth.renew(&host(), &credentials()).await,
+        Err(AuthError::Unavailable)
+    );
+}
+
+#[tokio::test]
+async fn cut_renewal_response_is_unavailable() {
+    use std::io::{BufRead, BufReader, Read, Write};
+
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let auth = auth(format!("http://{}", listener.local_addr().unwrap()));
+    let server = std::thread::spawn(move || {
+        let (mut socket, _) = listener.accept().unwrap();
+        let mut request = BufReader::new(&mut socket);
+        let mut content_length = None;
+        for line in request.by_ref().lines() {
+            let line = line.unwrap();
+            if line.is_empty() {
+                break;
+            }
+            if let Some((name, value)) = line.split_once(':')
+                && name.eq_ignore_ascii_case("content-length")
+            {
+                content_length = Some(value.trim().parse::<usize>().unwrap());
+            }
+        }
+        let mut body = vec![0; content_length.unwrap()];
+        request.read_exact(&mut body).unwrap();
+        socket
+            .write_all(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{")
+            .unwrap();
+    });
+    let result = auth.renew(&host(), &credentials()).await;
+    server.join().unwrap();
+    assert_eq!(result, Err(AuthError::Unavailable));
 }
 
 #[tokio::test]
