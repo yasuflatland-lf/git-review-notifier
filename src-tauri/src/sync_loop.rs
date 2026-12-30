@@ -52,18 +52,5 @@ pub async fn run(
     }
 }
 
-#[test]
-fn routable_addresses() {
-    for (address, expected) in [
-        ("127.0.0.1", false),
-        ("::1", false),
-        ("0.0.0.0", false),
-        ("::", false),
-        ("169.254.1.1", false),
-        ("fe80::1", false),
-        ("192.168.1.2", true),
-        ("2001:db8::1", true),
-    ] {
-        assert_eq!(is_routable(address.parse().unwrap()), expected, "{address}");
-    }
-}
+#[cfg(test)]
+mod tests;
