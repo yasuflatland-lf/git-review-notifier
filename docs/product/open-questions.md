@@ -3,7 +3,7 @@ type: Open Questions
 title: Open questions
 description: Facts to confirm at the start of implementation and decisions not yet made.
 tags: [product, risk]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T08:07:41Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T11:04:43Z" }
 sources:
   - id: gh-oauth-authorizing
     resource: https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps
@@ -20,6 +20,9 @@ sources:
   - id: sonar-subscription-plans
     resource: https://docs.sonarsource.com/sonarqube-cloud/administering-sonarcloud/managing-subscription/subscription-plans.md
     title: SonarQube Cloud documentation, Subscription plans
+  - id: pages-api
+    resource: GitHub REST API (2026-12-30)
+    title: Pages site and environments of the repository
 ---
 
 This document lists what the specification states without confirmation and what nobody has decided yet. When an item is settled, write the result into the document it belongs to and delete the row here.
@@ -42,6 +45,16 @@ This document lists what the specification states without confirmation and what 
 | Whether GitHub returns an empty `scope` when an OAuth app renews an expiring token | Unconfirmed; no renewal has been tried against GitHub. The OAuth app documentation says the new token has the same scopes as the previous one, and its example response lists them. It does not say whether `scope` can be empty.[^gh-oauth-authorizing] For GitHub Apps, `scope` is always an empty string.[^gh-app-refresh] The app [keeps the stored scope](../architecture/github-integration.md#token-expiry) when the response reports none, so nothing depends on the answer. |
 | Whether a team's name can be read with the `repo` scope alone | Unconfirmed. The first version does not read team data, so nothing depends on the answer. |
 | Whether the Sonar way coverage condition fails a pull request with 20 or more new lines | Unconfirmed. The gate results for the two pull requests analyzed so far listed no coverage or duplication condition.[^sonar-project-analysis] Automatic Analysis does not support coverage.[^sonar-automatic-analysis] If the coverage condition fails, removing it requires a custom quality gate. The organization uses the Free plan.[^sonar-project-analysis] Only the Team and Enterprise plans list custom quality gates.[^sonar-subscription-plans] Check the quality gate result for the first pull request with 20 or more new lines. See [Code quality](../engineering/ci.md#code-quality). |
+
+# GitHub Pages
+
+On 2026-12-30 the Pages API returned 404 and the repository had no `github-pages` environment.[^pages-api] Record each confirmed result in [CI](../engineering/ci.md#pages).
+
+| Item | What to confirm |
+|---|---|
+| Publishing source | Check that the repository owner selected GitHub Actions in the Pages settings. |
+| Deployment rules | Verify that the `github-pages` environment allows the `main` branch and version tags matching `v*`. |
+| Site URL | After the first successful deployment, open the reported URL and confirm the domain and base path. |
 
 # Not yet decided
 
@@ -66,3 +79,4 @@ This document lists what the specification states without confirmation and what 
 [^sonar-project-analysis]: Pull request quality gate results and organization plan
 [^sonar-automatic-analysis]: SonarQube Cloud documentation, Automatic analysis
 [^sonar-subscription-plans]: SonarQube Cloud documentation, Subscription plans
+[^pages-api]: Pages site and environments of the repository
