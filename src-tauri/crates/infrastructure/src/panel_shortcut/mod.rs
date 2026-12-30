@@ -1,5 +1,6 @@
 mod hotkey;
 
+use crate::os::Os;
 use async_trait::async_trait;
 use grn_application::{errors::ShortcutError, ports::PanelShortcut};
 use grn_domain::settings::Shortcut;
@@ -10,14 +11,16 @@ use tokio::sync::mpsc::Sender;
 pub struct GlobalPanelShortcut {
     app: tauri::AppHandle,
     pressed: Sender<()>,
+    os: Os,
     current: Mutex<Option<HotKey>>,
 }
 
 impl GlobalPanelShortcut {
-    pub fn new(app: tauri::AppHandle, pressed: Sender<()>) -> Self {
+    pub fn new(app: tauri::AppHandle, pressed: Sender<()>, os: Os) -> Self {
         Self {
             app,
             pressed,
+            os,
             current: Mutex::new(None),
         }
     }
@@ -37,13 +40,14 @@ impl GlobalPanelShortcut {
 #[async_trait]
 impl PanelShortcut for GlobalPanelShortcut {
     async fn register(&self, shortcut: Option<&Shortcut>) -> Result<(), ShortcutError> {
-        if cfg!(target_os = "linux")
-            && shortcut.is_some()
-            && !hotkey::x11_available(std::env::var_os("DISPLAY").as_deref())
+        if shortcut.is_some()
+            && !hotkey::display_ready(self.os, std::env::var_os("DISPLAY").as_deref())
         {
             return Err(ShortcutError::Unsupported);
         }
-        let new = shortcut.map(hotkey::convert).transpose()?;
+        let new = shortcut
+            .map(|shortcut| hotkey::convert(shortcut, self.os))
+            .transpose()?;
         // Plugin calls can wait for the main thread. Release the lock first.
         let old = *self.current.lock().unwrap();
         let shortcuts = self.app.global_shortcut();

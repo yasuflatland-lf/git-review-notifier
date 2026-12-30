@@ -1,26 +1,27 @@
+use crate::os::Os;
 use grn_application::errors::ShortcutError;
 use grn_domain::settings::{Modifier, Shortcut};
 use std::ffi::OsStr;
 use tauri_plugin_global_shortcut::{Code, Error, Modifiers, Shortcut as HotKey};
 
-pub(super) fn x11_available(display: Option<&OsStr>) -> bool {
-    display.is_some_and(|d| !d.is_empty())
+pub(super) fn display_ready(os: Os, display: Option<&OsStr>) -> bool {
+    os != Os::Linux || display.is_some_and(|d| !d.is_empty())
 }
 
-fn supported_key(key: Code, os: &str) -> bool {
+fn supported_key(key: Code, os: Os) -> bool {
     // global-hotkey 0.8.0 maps these to F1 on X11 and E on Windows.
     !matches!(
         (key, os),
-        (Code::NumLock, "linux") | (Code::NumpadEqual, "windows")
+        (Code::NumLock, Os::Linux) | (Code::NumpadEqual, Os::Windows)
     )
 }
 
-pub(super) fn convert(shortcut: &Shortcut) -> Result<HotKey, ShortcutError> {
+pub(super) fn convert(shortcut: &Shortcut, os: Os) -> Result<HotKey, ShortcutError> {
     let key = shortcut
         .key()
         .parse::<HotKey>()
         .map_err(|_| ShortcutError::Unsupported)?;
-    if !key.mods.is_empty() || !supported_key(key.key, std::env::consts::OS) {
+    if !key.mods.is_empty() || !supported_key(key.key, os) {
         return Err(ShortcutError::Unsupported);
     }
 
@@ -86,20 +87,26 @@ mod tests {
     use std::collections::{HashSet, VecDeque};
 
     #[test]
-    fn x11_requires_a_nonempty_display() {
-        assert!(!x11_available(None));
-        assert!(!x11_available(Some(OsStr::new(""))));
-        assert!(x11_available(Some(OsStr::new(":0"))));
+    fn only_linux_needs_a_display() {
+        for os in [Os::MacOs, Os::Windows, Os::Linux] {
+            assert_eq!(display_ready(os, None), os != Os::Linux);
+            assert_eq!(display_ready(os, Some(OsStr::new(""))), os != Os::Linux);
+            assert!(display_ready(os, Some(OsStr::new(":0"))));
+        }
     }
 
     #[test]
     fn rejects_only_keys_mapped_to_a_different_key_on_each_platform() {
-        assert!(!supported_key(Code::NumLock, "linux"));
-        assert!(supported_key(Code::NumLock, "windows"));
-        assert!(supported_key(Code::NumLock, "macos"));
-        assert!(!supported_key(Code::NumpadEqual, "windows"));
-        assert!(supported_key(Code::NumpadEqual, "linux"));
-        assert!(supported_key(Code::NumpadEqual, "macos"));
+        let shortcut = Shortcut::new(vec![Modifier::Control], "NumLock".into()).unwrap();
+        for os in [Os::MacOs, Os::Windows, Os::Linux] {
+            assert_eq!(supported_key(Code::NumLock, os), os != Os::Linux);
+            assert_eq!(supported_key(Code::NumpadEqual, os), os != Os::Windows);
+            let expected = match os {
+                Os::Linux => Err(ShortcutError::Unsupported),
+                Os::MacOs | Os::Windows => Ok(HotKey::new(Some(Modifiers::CONTROL), Code::NumLock)),
+            };
+            assert_eq!(convert(&shortcut, os), expected, "{os:?}");
+        }
     }
 
     /// What the fake operating system has registered, plus the scripted failures.
@@ -188,7 +195,7 @@ mod tests {
         ] {
             let shortcut = Shortcut::new(vec![modifier], "K".into()).unwrap();
             assert_eq!(
-                convert(&shortcut),
+                convert(&shortcut, Os::MacOs),
                 Ok(HotKey::new(Some(expected), Code::KeyK))
             );
         }
@@ -207,7 +214,7 @@ mod tests {
             let shortcut =
                 Shortcut::new(vec![Modifier::Control, Modifier::Shift], key.into()).unwrap();
             let expected = HotKey::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), code);
-            assert_eq!(convert(&shortcut), Ok(expected), "{key}");
+            assert_eq!(convert(&shortcut, Os::MacOs), Ok(expected), "{key}");
         }
     }
 
@@ -215,7 +222,11 @@ mod tests {
     fn rejects_unknown_keys_and_embedded_modifiers() {
         for key in ["unknown-key", "shift+a", "ctrl+F5"] {
             let shortcut = Shortcut::new(vec![Modifier::Alt], key.into()).unwrap();
-            assert_eq!(convert(&shortcut), Err(ShortcutError::Unsupported), "{key}");
+            assert_eq!(
+                convert(&shortcut, Os::MacOs),
+                Err(ShortcutError::Unsupported),
+                "{key}"
+            );
         }
     }
 

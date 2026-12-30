@@ -1,7 +1,9 @@
-use crate::session::Session;
+use crate::{build_display::panel_state, session::Session, view_state::PanelState};
 use grn_domain::{
     attention::ReviewRequestTarget,
+    display::Entry,
     identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
+    language::Locale,
     merge_readiness::MergeReadiness,
     open_target::OpenTarget,
     pull_request::{
@@ -91,4 +93,25 @@ pub(crate) fn with_review_requests(
         })
         .collect();
     with_requests(requests, READY, event)
+}
+
+pub(crate) fn with_request(author: &str, event: bool) -> Session {
+    with_review_requests(author, event, &[(repository(), "Fix retry")])
+}
+
+pub(crate) fn repository() -> RepositoryName {
+    RepositoryName::new("acme".into(), "api".into()).unwrap()
+}
+
+pub(crate) fn panel(session: &Session) -> PanelState {
+    panel_state(
+        session,
+        &Locale::new("en", &session.shipped_locales).unwrap(),
+    )
+}
+
+pub(crate) fn first_row_shows_dot(session: &Session) -> bool {
+    let state = panel(session);
+    let first = &state.tree.sections()[0].entries()[0];
+    matches!(first, Entry::Row(row) if row.new_activity())
 }

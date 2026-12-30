@@ -12,6 +12,7 @@ mod http_failure;
 pub mod login_item;
 pub mod messages;
 pub mod notifier;
+pub mod os;
 pub mod panel_shortcut;
 pub mod settings_store;
 pub mod snapshot_store;

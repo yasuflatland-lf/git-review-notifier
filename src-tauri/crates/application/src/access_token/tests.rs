@@ -103,7 +103,7 @@ async fn use_and_login_decisions_need_no_renewal_call() {
 async fn rejected_token_gets_only_one_renewal_attempt() {
     let d = Doubles::default();
     d.credential_store.load.push(Ok(Some(credentials())));
-    d.authentication.renew.push(Err(AuthError::Unavailable));
+    d.authentication.renew.push(Err(RenewError::Unavailable));
     assert_eq!(
         renew_after_rejection(&d.ports(), &account()).await,
         Err(SyncFailure::GitHubFailing)
@@ -224,12 +224,11 @@ async fn distinguishes_missing_credentials_from_an_unavailable_store() {
 #[tokio::test]
 async fn renewal_reports_the_cause_without_discarding_credentials() {
     for (error, failure) in [
-        (AuthError::Revoked, SyncFailure::LoginRevoked),
-        (AuthError::Offline, SyncFailure::Offline),
-        (AuthError::Unavailable, SyncFailure::GitHubFailing),
-        (AuthError::Expired, SyncFailure::LoginExpired),
-        (AuthError::Denied, SyncFailure::LoginExpired),
-        (AuthError::NotConfigured, SyncFailure::LoginExpired),
+        (RenewError::Offline, SyncFailure::Offline),
+        (RenewError::Unavailable, SyncFailure::GitHubFailing),
+        (RenewError::Expired, SyncFailure::LoginExpired),
+        (RenewError::Denied, SyncFailure::LoginExpired),
+        (RenewError::NotConfigured, SyncFailure::LoginExpired),
     ] {
         let d = Doubles::default();
         d.credential_store.load.push(Ok(Some(expiring(1))));

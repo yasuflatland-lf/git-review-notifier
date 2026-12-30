@@ -2,8 +2,9 @@ use super::dto::*;
 
 use crate::state::AppState;
 use grn_application::{
-    build_display, change_language, credentials::SecretToken, list_repositories, mute_repository,
-    open_target, preview_pattern, settings, sync_schedule::Trigger, update_patterns,
+    build_display, change_language, collapse, credentials::SecretToken, list_repositories,
+    mute_repository, open_target, preview_pattern, settings, switch_view, sync_schedule::Trigger,
+    update_patterns,
 };
 use grn_domain::identity::Login;
 use std::sync::Arc;
@@ -157,7 +158,7 @@ async fn preview_pattern(
 #[tauri::command]
 async fn set_view(state: State<'_, Arc<AppState>>, view: ViewDto) -> Result<(), CommandErrorDto> {
     let mut session = state.session.lock().await;
-    build_display::set_view(&state.ports, &mut session, view.into()).await;
+    switch_view::set_view(&state.ports, &mut session, view.into()).await;
     Ok(())
 }
 
@@ -178,7 +179,7 @@ async fn set_collapsed(
     collapsed: bool,
 ) -> Result<(), CommandErrorDto> {
     let mut session = state.session.lock().await;
-    build_display::set_collapsed(&state.ports, &mut session, key.try_into()?, collapsed).await;
+    collapse::set_collapsed(&state.ports, &mut session, key.try_into()?, collapsed).await;
     Ok(())
 }
 
@@ -267,7 +268,7 @@ mod tests {
     #[test]
     fn start_login_opens_the_panel_only_from_settings() {
         use crate::shell::ShellActions;
-        use grn_application::{errors::AuthError, session::Session, testing::Doubles};
+        use grn_application::{ports::StartLoginError, session::Session, testing::Doubles};
         use grn_domain::language::Locale;
         use std::sync::{
             Arc,
@@ -296,7 +297,7 @@ mod tests {
             doubles
                 .authentication
                 .start_device_login
-                .push(Err(AuthError::NotConfigured));
+                .push(Err(StartLoginError::NotConfigured));
         }
         let session = Session::default();
         let locale = Locale::new("en", &session.shipped_locales).unwrap();
@@ -326,7 +327,7 @@ mod tests {
     fn accepts_client_calls() {
         use grn_application::{
             credentials::{TokenOwner, TokenScope},
-            errors::AuthError,
+            ports::StartLoginError,
             session::Session,
             testing::Doubles,
         };
@@ -343,7 +344,7 @@ mod tests {
         doubles
             .authentication
             .start_device_login
-            .push(Err(AuthError::NotConfigured));
+            .push(Err(StartLoginError::NotConfigured));
         doubles.authentication.check_token.push(Ok(TokenOwner {
             login: Login::new("me").unwrap(),
             avatar_url: String::new(),

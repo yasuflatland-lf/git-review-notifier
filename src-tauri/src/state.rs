@@ -1,7 +1,7 @@
 use grn_application::{
     build_display,
     errors::StoreError,
-    log_out, login, panel_seen,
+    locale, log_out, login, panel_seen,
     ports::{Ports, ScreenEvents},
     session::{LoginState, Session, SyncFailure, SyncOutcome},
     settings, sync,
@@ -105,7 +105,7 @@ impl AppState {
         let Ok(session) = self.session.try_lock() else {
             return self.screens.last.lock().unwrap().clone();
         };
-        let locale = build_display::current_locale(&self.ports, &session).await;
+        let locale = locale::current_locale(&self.ports, &session).await;
         build_display::panel_state(&session, &locale)
     }
 
