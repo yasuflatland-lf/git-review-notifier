@@ -3,7 +3,7 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T04:56:01Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T06:48:36Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -64,6 +64,7 @@ The domain layer wraps strings, numbers, and booleans in types that carry meanin
 | `PatternTemplate` | A parsed fill-in template | Not one of the rejected forms in [Grouping](grouping.md) |
 | `PatternKind` | Fill-in template | Regular expressions join later |
 | `PatternRule` | `PatternKind`, the source text, enabled or not | The unit stored in settings |
+| `PatternList` | An ordered list of `PatternRule` | No enabled rule has a rejected template |
 | `GroupKey` | A group name | Not empty |
 | `Sequence` | Position, and length when present | Position is 1 or more. With a length, position does not exceed it. |
 | `Group` | A `GroupKey` and its ordered pull requests | Holds two or more pull requests, each appearing once (designer's call). Search can leave one visible. |
@@ -168,9 +169,10 @@ These functions take value objects and return value objects. A function that nee
 | Derive events | For the previous and current sync, each `PullRequestSnapshot` with its `Attention` when classified and its `MergeReadiness`. Also the previous fetch time, `Viewer`, `KnownBots`, `MutedRepositories` and current time | The `ActivityEvent` list, an `AbsenceSummary` when the sync is an absence and the count is positive, and the current sync time for each pull request that had an event, muted repositories included. The list is empty during an absence. | [Activity events](activity-events.md) |
 | Batch notifications | A list of `ActivityEvent`, the `AbsenceSummary` when present, `MutedRepositories`, and each pull request's `GroupKey` when it has one | A list of `Notification` | [Notifications](../ui/notifications.md) |
 | Resolve language | `LanguagePreference`, OS language tags in order, `ShippedLocales` | A `Locale` | [Languages](../ui/languages.md) |
-| Match repository | `RepositoryName`, `SearchQuery` | Matched ranges, or nothing | [Settings](../ui/settings.md) |
+| List repositories | The current `Snapshot` when available, `MutedRepositories` and a `SearchQuery` | Repositories that are muted or have an open pull request, filtered by the query and sorted alphabetically by owner and then name, ignoring case. Each entry includes the name as `MarkedText`, the number of open pull requests and whether the repository is muted. | [Settings](../ui/settings.md) |
 | Match | A classified pull request's searchable fields (title, repository name, number, actor names) and a `SearchQuery` | Matched ranges in each field, or nothing | [Panel](../ui/panel.md) |
 | Group and order | Classified pull requests keyed by `PullRequestRef` (designer's call), each with its `PullRequestSnapshot`, `Attention`, `MergeReadiness` and [new-activity flag](activity-events.md#new-activity) from the tracked pull requests aggregate, plus `Viewer`, `KnownBots`, the ordered list of `PatternRule`, `MutedRepositories`, `CollapseState`, `View` and `SearchQuery` | A `DisplayTree` of ordered sections, groups and rows. Group and order forms groups before it applies Match and keeps only the pull requests that match the query. Each row carries its new-activity flag and marks matches in the title, reference and actor names. The tree includes a match count when the query has words. | [Grouping](grouping.md) |
+| Preview rows | One preview group, the tracked pull requests and `MutedRepositories` | The group key, the repository if all members share it, and a `Row` for each member in the snapshot, in group order. With no snapshot the rows are empty. Each row marks the pattern match in the title and shows `owner/name #number` without marks. It carries the sequence, new-activity and muted flags, whether the viewer is the author, and the pull request's open target. It has normal emphasis, no actor lines and no status line. | [Grouping](grouping.md) |
 | Count | Classified pull requests | `BadgeCount` | [Attention rules](attention.md) |
 
 [^design-session]: User decisions from the design session

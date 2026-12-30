@@ -2,8 +2,9 @@ use super::dto::*;
 
 use crate::state::AppState;
 use grn_application::{
-    build_display, change_language, credentials::SecretToken, list_repositories, mute_repository,
-    open_target, preview_pattern, settings, sync_schedule::Trigger, update_patterns,
+    build_display, change_language, collapse, credentials::SecretToken, list_repositories,
+    mute_repository, open_target, preview_pattern, settings, switch_view, sync_schedule::Trigger,
+    update_patterns,
 };
 use grn_domain::identity::Login;
 use std::sync::Arc;
@@ -151,17 +152,13 @@ async fn preview_pattern(
     source: String,
 ) -> Result<PatternPreviewDto, CommandErrorDto> {
     let session = state.session.lock().await;
-    PatternPreviewDto::new(
-        &source,
-        preview_pattern::preview(&session, &source),
-        &session,
-    )
+    Ok((&preview_pattern::preview(&session, &source)).into())
 }
 
 #[tauri::command]
 async fn set_view(state: State<'_, Arc<AppState>>, view: ViewDto) -> Result<(), CommandErrorDto> {
     let mut session = state.session.lock().await;
-    build_display::set_view(&state.ports, &mut session, view.into()).await;
+    switch_view::set_view(&state.ports, &mut session, view.into()).await;
     Ok(())
 }
 
@@ -182,7 +179,7 @@ async fn set_collapsed(
     collapsed: bool,
 ) -> Result<(), CommandErrorDto> {
     let mut session = state.session.lock().await;
-    build_display::set_collapsed(&state.ports, &mut session, key.try_into()?, collapsed).await;
+    collapse::set_collapsed(&state.ports, &mut session, key.try_into()?, collapsed).await;
     Ok(())
 }
 

@@ -353,6 +353,18 @@ impl PullRequestSnapshot {
         &self.author
     }
 
+    /// The author, each reviewer with an opinion, and the author of each unresolved thread comment and top-level comment.
+    pub fn actors(&self) -> impl Iterator<Item = &Actor> {
+        std::iter::once(&self.author)
+            .chain(self.opinions.iter().map(ReviewOpinion::reviewer))
+            .chain(
+                self.unresolved_thread_comments
+                    .iter()
+                    .chain(&self.top_level_comments)
+                    .map(Comment::author),
+            )
+    }
+
     pub fn draft(&self) -> bool {
         self.draft
     }

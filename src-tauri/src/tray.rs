@@ -4,7 +4,7 @@ use crate::{
 };
 use grn_domain::language::Locale;
 pub use grn_infrastructure::tray::TRAY_ID;
-use grn_infrastructure::{messages::Messages, tray::initial_image};
+use grn_infrastructure::{messages::Messages, os::Os, tray::initial_image};
 use std::{
     sync::{Arc, Mutex},
     time::{Duration, Instant},
@@ -103,13 +103,13 @@ fn on_menu(app: &AppHandle, event: tauri::menu::MenuEvent) {
     }
 }
 
-pub fn install(app: &AppHandle, messages: &Messages, locale: &Locale) -> tauri::Result<()> {
+pub fn install(app: &AppHandle, messages: &Messages, locale: &Locale, os: Os) -> tauri::Result<()> {
     app.manage(SettingsTitle(
         messages.text(locale, "settings.title", &[]).into(),
     ));
     app.manage(PanelClick::default());
     TrayIconBuilder::with_id(TRAY_ID)
-        .icon_templated(initial_image()?)
+        .icon_templated(initial_image(os)?)
         .menu(&menu(app, messages, locale)?)
         .show_menu_on_left_click(false)
         .on_menu_event(on_menu)
@@ -134,23 +134,58 @@ pub fn install(app: &AppHandle, messages: &Messages, locale: &Locale) -> tauri::
     Ok(())
 }
 
-#[test]
-fn one_toggle_per_click_unless_blur_already_closed_the_panel() {
-    use MouseButtonState::*;
-    let now = Instant::now();
-    let later = now + Duration::from_secs(1);
-    let mut click = Click::default();
-    assert!(!click.should_toggle(Down, now));
-    assert!(click.should_toggle(Up, now));
-    click.blur = Some(now);
-    assert!(!click.should_toggle(Down, now));
-    assert!(!click.should_toggle(Up, later));
-    assert!(!click.should_toggle(Down, now));
-    click.blur = Some(now + Duration::from_millis(10));
-    assert!(!click.should_toggle(Up, later));
-    click.blur = Some(now);
-    assert!(!click.should_toggle(Up, now));
-    assert!(click.should_toggle(Up, now));
-    click.blur = Some(now);
-    assert!(click.should_toggle(Up, later));
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use proptest::{collection::vec, prelude::*, sample::select};
+
+    #[derive(Clone, Debug)]
+    enum Event {
+        Down,
+        Up,
+        Blur,
+    }
+
+    fn event() -> impl Strategy<Value = (Event, u64)> {
+        (
+            select(vec![Event::Down, Event::Up, Event::Blur]),
+            select(vec![0, 10, 249, 250, 1000]),
+        )
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig {
+            cases: 256,
+            failure_persistence: None,
+            ..ProptestConfig::default()
+        })]
+
+        #[test]
+        fn a_click_toggles_unless_blur_closed_the_panel(events in vec(event(), 1..=8)) {
+            let mut click = Click::default();
+            let start = Instant::now();
+            let mut elapsed = 0;
+            let mut down = None;
+            let mut blur = None;
+            for (event, delay) in events {
+                elapsed += delay;
+                let now = start + Duration::from_millis(elapsed);
+                match event {
+                    Event::Blur => {
+                        click.blur = Some(now);
+                        blur = Some(elapsed);
+                    }
+                    Event::Down => {
+                        down = Some(elapsed);
+                        prop_assert!(!click.should_toggle(MouseButtonState::Down, now));
+                    }
+                    Event::Up => {
+                        let press = down.take().unwrap_or(elapsed);
+                        let expected = blur.take().is_none_or(|time| press >= time + 250);
+                        prop_assert_eq!(click.should_toggle(MouseButtonState::Up, now), expected);
+                    }
+                }
+            }
+        }
+    }
 }
