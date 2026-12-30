@@ -77,3 +77,6 @@ impl AppState {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;

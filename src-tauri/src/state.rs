@@ -59,7 +59,7 @@ impl AppState {
     }
 
     #[cfg(test)]
-    fn next_run(&self) -> NextRun {
+    pub(crate) fn next_run(&self) -> NextRun {
         self.sync.next_run()
     }
 

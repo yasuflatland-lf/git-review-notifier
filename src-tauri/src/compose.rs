@@ -134,3 +134,6 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     });
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

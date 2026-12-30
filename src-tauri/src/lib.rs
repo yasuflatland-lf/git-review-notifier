@@ -3,6 +3,8 @@
 //! may also depend on the domain and infrastructure layers.
 
 mod compose;
+#[cfg(test)]
+mod fixtures;
 mod generation;
 mod ipc;
 mod login_loop;
