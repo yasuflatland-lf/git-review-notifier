@@ -5,17 +5,31 @@ import { repo } from "./paths.ts";
 
 function downloads(html: string): Set<string> {
   const urls = new Set<string>();
-  // Skip comments and raw text. Keep quoted attribute values together, even across ">".
-  const tags =
-    /<!--[\s\S]*?-->|<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>|<([a-z][\w:-]*)((?:[^"'>]|"[^"]*"|'[^']*')*)>/gi;
-  const attributes = /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
-  for (const tag of html.matchAll(tags)) {
-    if (tag[2]?.toLowerCase() !== "a") continue;
-    for (const [, name, double, single, bare] of tag[3].matchAll(attributes)) {
-      if (name.toLowerCase() !== "href") continue;
-      const href = double ?? single ?? bare;
-      if (href?.startsWith(`${repo}/releases/download/`)) urls.add(href);
-      break;
+  const tags = /<!--|<([a-z][\w:-]*)/gi;
+  // Match only at the cursor so quoted values stay intact, even across ">".
+  const attribute = /\s*([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/y;
+  for (let tag = tags.exec(html); tag; tag = tags.exec(html)) {
+    if (tag[0] === "<!--") {
+      const end = html.indexOf("-->", tags.lastIndex);
+      if (end === -1) break;
+      tags.lastIndex = end + 3;
+      continue;
+    }
+
+    const element = tag[1].toLowerCase();
+    attribute.lastIndex = tags.lastIndex;
+    let href: string | undefined;
+    for (let attr = attribute.exec(html); attr; attr = attribute.exec(html)) {
+      tags.lastIndex = attribute.lastIndex;
+      const [, name, double, single, bare] = attr;
+      if (name.toLowerCase() === "href") href ??= double ?? single ?? bare ?? "";
+    }
+    if (element === "a" && href?.startsWith(`${repo}/releases/download/`)) urls.add(href);
+    if (element === "script" || element === "style") {
+      const close = element === "script" ? /<\/script\s*>/gi : /<\/style\s*>/gi;
+      close.lastIndex = tags.lastIndex;
+      if (!close.exec(html)) break;
+      tags.lastIndex = close.lastIndex;
     }
   }
   return urls;

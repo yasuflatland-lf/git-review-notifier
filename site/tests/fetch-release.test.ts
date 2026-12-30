@@ -84,6 +84,13 @@ test("skips a rerun superseded by a higher minor version", async (t) => {
   assert.deepEqual(run.waits, []);
 });
 
+test("keeps superseded release details on one log line", async (t) => {
+  const log = t.mock.method(console, "log", () => {});
+  await lookup(t, [{ ...newer, id: "789\r\nextra" }]).stopped();
+  assert.equal(log.mock.callCount(), 1);
+  assert.doesNotMatch(log.mock.calls[0].arguments[0], /[\r\n]/);
+});
+
 for (const flag of ["draft", "prerelease"]) {
   test(`skips a ${flag} without contacting GitHub`, async (t) => {
     await lookup(t, [], { ...event, [flag]: true }).stopped();
@@ -100,6 +107,21 @@ test("fails immediately on HTTP and network errors", async (t) => {
 
 test("rejects a matching release with a missing installer", async (t) => {
   await lookup(t, [{ ...release, assets: release.assets.slice(1) }]).stopped(/silicon.*missing/);
+});
+
+test("CLI requires SITE_RELEASE_FILE even when given a path argument", async (t) => {
+  const { file } = files(t);
+  await assert.rejects(
+    promisify(execFile)(
+      process.execPath,
+      [join(import.meta.dirname, "../src/fetch-release.ts"), file],
+      {
+        env: {},
+      },
+    ),
+    /Missing SITE_RELEASE_FILE/,
+  );
+  assert.equal(existsSync(file), false);
 });
 
 test("CLI uses the repository, API, token and event only when applicable", async (t) => {
@@ -127,7 +149,7 @@ test("CLI uses the repository, API, token and event only when applicable", async
     if (payloadRelease) writeFileSync(payload, JSON.stringify({ release: payloadRelease }));
     const run = promisify(execFile)(
       process.execPath,
-      [join(import.meta.dirname, "../src/fetch-release.ts"), file],
+      [join(import.meta.dirname, "../src/fetch-release.ts")],
       {
         env: {
           GITHUB_REPOSITORY: "owner/project",
@@ -136,6 +158,7 @@ test("CLI uses the repository, API, token and event only when applicable", async
           GITHUB_EVENT_NAME: name,
           GITHUB_EVENT_PATH: payload,
           GITHUB_OUTPUT: output,
+          SITE_RELEASE_FILE: file,
         },
       },
     );

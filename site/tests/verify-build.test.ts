@@ -48,9 +48,10 @@ test("only anchor href attributes count", (t) => {
   writeFileSync(
     pages[1],
     `${html.replace(url, "#")}
-    <a data-href="${url}" title=" href='${url}'">${url}</a>
+    <a data-href="${url}" title="x > y href='${url}'">${url}</a>
     <link href="${url}"><!-- <a href="${url}"> -->
-    <script>const text = '<a href="${url}">';</script>`,
+    <style>/* <a href="${url}"> */</style>
+    <script title="x > y">const text = '<a href="${url}">';</script>`,
   );
   assert.throws(check, /en\/index.html.*missing.*aarch64/);
   writeFileSync(

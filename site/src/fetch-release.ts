@@ -20,7 +20,7 @@ function isNewer(latest: Release, expected: Release): boolean {
 }
 
 function describe(release: Release): string {
-  return `${release.tag_name} (ID ${release.id})`;
+  return `${release.tag_name} (ID ${release.id})`.replace(/[\r\n]/g, " ");
 }
 
 type Options = {
@@ -70,8 +70,7 @@ function required(name: string): string {
 }
 
 if (import.meta.main) {
-  const file = process.argv[2];
-  if (!file) throw new Error("Usage: node site/src/fetch-release.ts <output-file>");
+  const file = required("SITE_RELEASE_FILE");
   const api = process.env.GITHUB_API_URL ?? "https://api.github.com";
   const url = `${api}/repos/${required("GITHUB_REPOSITORY")}/releases/latest`;
   let expected: Release | undefined;
