@@ -55,7 +55,7 @@ impl AppState {
                 LoginStep::PollAgainAfter(interval) => delay = interval,
                 LoginStep::Finished => {
                     if session.login == LoginState::Done {
-                        self.logged_in(&session).await;
+                        self.logged_in();
                     }
                     return;
                 }
@@ -79,7 +79,7 @@ impl AppState {
         let mut session = self.session.lock().await;
         login::finish_token_login(&self.ports, &mut session, check, owner).await?;
         self.login_attempt.send_replace(());
-        self.logged_in(&session).await;
+        self.logged_in();
         Ok(())
     }
 }

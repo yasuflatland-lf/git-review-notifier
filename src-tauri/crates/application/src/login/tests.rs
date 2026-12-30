@@ -55,11 +55,28 @@ fn owner(scope: TokenScope) -> TokenOwner {
 }
 
 fn panels(d: &Doubles) -> Vec<PanelState> {
+    panel_states(screen_calls(d))
+}
+
+fn panels_after_login(d: &Doubles) -> Vec<PanelState> {
+    let mut calls = screen_calls(d);
+    assert!(matches!(
+        calls.pop(),
+        Some(ScreenEventsCall::SettingsChanged(_))
+    ));
+    panel_states(calls)
+}
+
+fn screen_calls(d: &Doubles) -> Vec<ScreenEventsCall> {
     let calls = d.screen_events.calls.get();
     let debug = format!("{calls:?}");
     for secret in ["access-secret", "refresh-secret"] {
         assert!(!debug.contains(secret));
     }
+    calls
+}
+
+fn panel_states(calls: Vec<ScreenEventsCall>) -> Vec<PanelState> {
     calls
         .into_iter()
         .map(|call| match call {
@@ -129,11 +146,16 @@ async fn device_login_checks_the_grant_and_saves_the_account_and_defaults() {
             SettingsStoreCall::Save(Box::new(settings.clone()))
         ]
     );
+    assert_eq!(d.login_item.calls.get(), [settings.launch_at_login()]);
+    assert_eq!(d.panel_shortcut.calls.get(), [settings.shortcut().cloned()]);
+    assert!(matches!(d.screen_events.calls.get().as_slice(),
+        [ScreenEventsCall::PanelChanged(_), ScreenEventsCall::PanelChanged(_), ScreenEventsCall::SettingsChanged(state)] if state.settings == settings
+    ));
     assert_eq!(session.settings, Some(settings));
     assert_eq!(session.scope, scope);
     assert_eq!(session.login, LoginState::Done);
     assert!(session.pending_login.is_none());
-    let states = panels(&d);
+    let states = panels_after_login(&d);
     assert_eq!(states.len(), 2);
     assert_eq!(
         states[0].access,
@@ -372,7 +394,10 @@ async fn pasted_token_is_checked_once_and_saved_with_either_granted_scope() {
             )]
         );
         assert_eq!(session.scope, scope);
-        assert_eq!(panels(&d)[0].access, PanelAccess::Login(LoginState::Done));
+        assert_eq!(
+            panels_after_login(&d)[0].access,
+            PanelAccess::Login(LoginState::Done)
+        );
     }
 }
 
@@ -535,7 +560,7 @@ async fn same_account_keeps_tracking_and_loads_the_saved_view_and_language() {
     assert_eq!(session.tracked, signed_in().tracked);
     assert_eq!(session.sync.failure, None);
     assert_eq!(session.sync.last_success, signed_in().sync.last_success);
-    let panel = &panels(&d)[0];
+    let panel = &panels_after_login(&d)[0];
     assert_eq!(panel.locale.tag(), "fr");
     assert_eq!(panel.view, View::ByRepository);
     assert!(panel.truncated);
