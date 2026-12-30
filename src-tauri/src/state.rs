@@ -1,3 +1,5 @@
+#[cfg(test)]
+use grn_application::sync_schedule::NextRun;
 use grn_application::{
     build_display,
     errors::StoreError,
@@ -5,7 +7,7 @@ use grn_application::{
     ports::{Ports, ScreenEvents},
     session::{LoginState, Session, SyncFailure, SyncOutcome},
     settings, sync,
-    sync_schedule::{Decision, NextRun, SyncSchedule, Trigger},
+    sync_schedule::{Decision, SyncSchedule, Tick, Trigger},
     view_state::{PanelAccess, PanelState, SettingsState},
 };
 use grn_domain::{language::Locale, settings::Settings};
@@ -14,7 +16,6 @@ use tokio::sync::{Mutex as AsyncMutex, mpsc, watch};
 
 struct Schedule {
     sync: SyncSchedule,
-    next: NextRun,
     generation: u64,
 }
 
@@ -63,7 +64,7 @@ impl Drop for RunGuard<'_> {
             return;
         }
         let now = self.state.ports.clock.now();
-        schedule.next = schedule
+        schedule
             .sync
             .on_finished(&SyncOutcome::Failed(SyncFailure::GitHubFailing), now);
         drop(schedule);
@@ -83,8 +84,7 @@ impl AppState {
         });
         ports.screen_events = screens.clone();
         let schedule = Schedule {
-            sync: SyncSchedule::new(),
-            next: NextRun::At(ports.clock.now()),
+            sync: SyncSchedule::starting_at(ports.clock.now()),
             generation: 0,
         };
         let (runs, rx) = mpsc::unbounded_channel();
@@ -114,27 +114,27 @@ impl AppState {
 
     #[cfg(test)]
     fn next_run(&self) -> NextRun {
-        self.schedule.lock().unwrap().next
+        self.schedule.lock().unwrap().sync.next_run()
     }
 
     pub fn trigger(&self, trigger: Trigger) {
-        self.trigger_if(|_| Some(trigger));
+        let mut schedule = self.schedule.lock().unwrap();
+        if schedule.sync.on_trigger(trigger, self.ports.clock.now()) == Decision::Start {
+            let _ = self.runs.send(schedule.generation);
+        }
     }
 
     // Check the due time and admit the run together. A sync can finish between ticks.
-    pub fn trigger_if(&self, decide: impl FnOnce(NextRun) -> Option<Trigger>) {
+    pub fn tick(&self, previous: Option<Tick>, current: Tick) {
         let mut schedule = self.schedule.lock().unwrap();
-        if let Some(trigger) = decide(schedule.next)
-            && schedule.sync.on_trigger(trigger, self.ports.clock.now()) == Decision::Start
-        {
+        if schedule.sync.on_tick(previous, current) == Decision::Start {
             let _ = self.runs.send(schedule.generation);
         }
     }
 
     fn reset_schedule(&self) {
         let mut schedule = self.schedule.lock().unwrap();
-        schedule.sync = SyncSchedule::new();
-        schedule.next = NextRun::WhenLoggedIn;
+        schedule.sync = SyncSchedule::waiting_for_login();
         schedule.generation += 1;
     }
 
@@ -171,7 +171,7 @@ impl AppState {
         }
         {
             let mut schedule = self.schedule.lock().unwrap();
-            schedule.next = schedule.sync.on_finished(&outcome, self.ports.clock.now());
+            schedule.sync.on_finished(&outcome, self.ports.clock.now());
             guard.finished = true;
             session.sync.failure = schedule.sync.visible_failure().cloned();
         }
