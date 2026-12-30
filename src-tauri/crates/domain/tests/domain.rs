@@ -299,6 +299,59 @@ fn recording_a_known_bot_keeps_its_treatment() {
 }
 
 #[test]
+fn restore_rebuilds_settings_from_their_parts() {
+    let mut settings = Settings::default_for(account());
+    settings.add_pattern(PatternRule::new(
+        PatternKind::FillInTemplate,
+        "PLA-{id}".into(),
+        false,
+    ));
+    settings.mute(host(), repo());
+    let bot = Login::new("helper[bot]").unwrap();
+    settings.record_bot(bot.clone());
+    settings.set_bot_treatment(&bot, true).unwrap();
+    settings.set_collapsed(collapse_key(), true);
+    settings.set_view(View::ByRepository);
+    settings.set_launch_at_login(false);
+    settings.set_shortcut(Shortcut::new(vec![Modifier::Control], "K".into()).unwrap());
+    let locale = Locale::new("ja", &shipped_locales(&["en", "ja"])).unwrap();
+    settings.set_language(LanguagePreference::Explicit(locale));
+
+    let parts = SettingsParts {
+        account: settings.account().clone(),
+        patterns: settings.patterns().to_vec(),
+        muted_repositories: settings.muted_repositories().clone(),
+        known_bots: settings.known_bots().clone(),
+        language: settings.language().clone(),
+        view: settings.view(),
+        collapse_state: settings.collapse_state().clone(),
+        launch_at_login: settings.launch_at_login(),
+        shortcut: settings.shortcut().cloned(),
+    };
+    assert_eq!(Settings::restore(parts), settings);
+}
+
+#[test]
+fn restore_keeps_patterns_as_saved() {
+    let patterns = vec![
+        PatternRule::new(PatternKind::FillInTemplate, "{id}".into(), true),
+        PatternRule::new(PatternKind::FillInTemplate, "PLA-{id}".into(), false),
+    ];
+    let settings = Settings::restore(SettingsParts {
+        account: account(),
+        patterns: patterns.clone(),
+        muted_repositories: MutedRepositories::default(),
+        known_bots: KnownBots::default(),
+        language: LanguagePreference::MatchSystem,
+        view: View::ForYou,
+        collapse_state: CollapseState::default(),
+        launch_at_login: true,
+        shortcut: None,
+    });
+    assert_eq!(settings.patterns(), patterns);
+}
+
+#[test]
 fn sync_rejects_another_viewer_without_changing_tracked_pull_requests() {
     let mut tracked = TrackedPullRequests::new(account());
     tracked
