@@ -26,6 +26,9 @@ sources:
   - id: build-triggers
     resource: Session with the user (2026-12-30)
     title: User decision on build triggers and OS-dependent inputs
+  - id: build-exclusions
+    resource: Session with the user (2026-12-30)
+    title: User decision to skip the OS builds for check.yml and pages.yml changes
   - id: merge-checks
     resource: Session with the user (2026-12-30)
     title: User decision on required checks before a merge
@@ -132,7 +135,7 @@ Linux on Arm is not a target in the first version.
 
 The build and release workflows pass the repository variable `OAUTH_CLIENT_ID` to the build as the environment variable `GRN_OAUTH_CLIENT_ID`. The build succeeds even when the variable is empty. The client ID is public and stays out of the source code. [GitHub integration](../architecture/github-integration.md) explains how the app uses it.
 
-On each pull request, the Detect changes job compares the merge commit with its first parent. It starts all four builds if any changed file lies under a listed directory or matches a listed file path exactly.[^build-triggers] A move counts at both the old and new paths.
+On each pull request, the Detect changes job compares the merge commit with its first parent. It ignores `check.yml` and `pages.yml` at the exact paths below because the OS builds do not test either workflow.[^build-exclusions] It starts all four builds if any other changed file lies under a listed directory or matches a listed file path exactly.[^build-triggers] A move counts at both the old and new paths.
 
 | Match | Path |
 |---|---|
@@ -142,7 +145,7 @@ On each pull request, the Detect changes job compares the merge commit with its 
 | Directory | `src-tauri/capabilities/` |
 | Directory | `src-tauri/icons/` |
 | Directory | `locales/` |
-| Directory | `.github/` |
+| Directory | `.github/` except `.github/workflows/check.yml` and `.github/workflows/pages.yml` |
 | File | `src-tauri/Cargo.toml` |
 | File | `src-tauri/Cargo.lock` |
 | File | `src-tauri/.cargo/config.toml` |
@@ -217,6 +220,7 @@ The ruleset matches a check by its reported job name. A pull request that adds, 
 [^issue-3]: Check workflow, issue #3
 [^design-session]: User decisions from the design session
 [^build-triggers]: User decision on build triggers and OS-dependent inputs
+[^build-exclusions]: User decision to skip the OS builds for check.yml and pages.yml changes
 [^merge-checks]: User decision on required checks before a merge
 [^code-quality-decision]: User decision of 2026-12-30 on code quality
 [^sonar-automatic-analysis]: SonarQube Cloud documentation, Automatic analysis
