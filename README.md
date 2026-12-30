@@ -67,7 +67,7 @@ The app is built with Tauri v2. Rust does the syncing, the rules, and the notifi
 
 ```mermaid
 flowchart LR
-  screens["Presentation<br/>src, src-tauri/src"] --> app["Application<br/>crates/application"]
+  screens["Presentation<br/>src, src-tauri/src, crates/presentation"] --> app["Application<br/>crates/application"]
   infra["Infrastructure<br/>crates/infrastructure"] --> app
   app --> domain["Domain<br/>crates/domain"]
   infra --> domain

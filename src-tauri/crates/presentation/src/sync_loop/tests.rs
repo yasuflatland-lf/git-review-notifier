@@ -1,7 +1,7 @@
 use super::is_routable;
 use crate::{
-    compose::restore,
     fixtures::{fetched, setup, token},
+    restore::restore,
     state::AppState,
 };
 use grn_application::{locale, sync_schedule::NextRun};

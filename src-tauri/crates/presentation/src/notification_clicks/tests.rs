@@ -17,7 +17,7 @@ async fn panel_click_does_not_wait_for_an_open_click() {
     let mut shown = false;
     tokio::time::timeout(
         Duration::from_secs(1),
-        crate::shell_actions::handle_clicks(state.clone(), rx, || shown = true),
+        crate::notification_clicks::handle_clicks(state.clone(), rx, || shown = true),
     )
     .await
     .unwrap();

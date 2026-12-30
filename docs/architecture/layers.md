@@ -3,8 +3,11 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T09:33:37Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T11:00:12Z" }
 sources:
+  - id: issue-170
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/170
+    title: Move the Rust presentation code that needs no Tauri to its own crate
   - id: issue-159
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/159
     title: Content security policy and a narrower capability for the screens
@@ -37,13 +40,14 @@ Sync and notification live in Rust because they must run while the panel is clos
 | `grn-domain` | `src-tauri/crates/domain` | Only `thiserror` and `url` |
 | `grn-application` | `src-tauri/crates/application` | `grn-domain`, `async-trait`, `thiserror`. No async runtime. |
 | `grn-infrastructure` | `src-tauri/crates/infrastructure` | `grn-domain`, `grn-application` and any libraries the adapters need, including Tauri |
-| `git-review-notifier` | `src-tauri` | All three crates. It contains the Rust presentation code and the composition root. |
+| `grn-presentation` | `src-tauri/crates/presentation` | `grn-domain`, `grn-application`, `serde`, `tokio`, `async-trait`, `tracing`. No Tauri. |
+| `git-review-notifier` | `src-tauri` | All other crates. It contains the Rust presentation code that needs Tauri, and the composition root. |
 
 Ports are async traits in `grn_application::ports`. The clock is the only synchronous port.
 
-Adapters that need Tauri receive an app handle and live in `grn-infrastructure`, with one exception. The screen events adapter converts values to the screen's transfer types, so it lives beside them in `src-tauri/src/ipc/`. Presentation code in `src-tauri/src` builds the tray icon, its menu and the windows and handles their events.
+Adapters that need Tauri receive an app handle and live in `grn-infrastructure`, with one exception. The screen events adapter needs an app handle and the screen's transfer types, so it lives in the root crate, in `src-tauri/src/ipc/`, and takes the transfer types from `grn-presentation`. Presentation code in `src-tauri/src` builds the tray icon, its menu and the windows and handles their events. Presentation code that needs no Tauri type lives in `grn-presentation`: the transfer types, the session state holder, and the sync and login loops.[^issue-170]
 
-Neither `grn-domain` nor `grn-application` uses `serde`. The Rust transfer types for the screen live in `src-tauri/src/ipc/`. `ts-rs` generates their TypeScript definitions in `src/ipc/generated/`. Transfer types for files and GitHub live in the adapter module that uses them.
+Neither `grn-domain` nor `grn-application` uses `serde`. The Rust transfer types for the screen live in `src-tauri/crates/presentation/src/ipc/`. `ts-rs` generates their TypeScript definitions in `src/ipc/generated/`. Transfer types for files and GitHub live in the adapter module that uses them.
 
 # Directories
 
@@ -53,8 +57,11 @@ src-tauri/
     domain/          domain layer
     application/     application layer
     infrastructure/  infrastructure layer
-  src/               Rust presentation and composition root
-    ipc/             screen transfer types and screen events adapter
+    presentation/    Rust presentation code that needs no Tauri
+      src/
+        ipc/         screen transfer types
+  src/               Rust presentation code that needs Tauri, and the composition root
+    ipc/             commands and screen events adapter
 src/                 presentation layer (TypeScript side)
   components/        shared components
     ui/              shadcn/ui parts, copied in by its command line tool
@@ -180,3 +187,4 @@ In any layer, a test can state a property that a rule or pure function must sati
 
 [^design-session]: User decisions from the design session
 [^issue-159]: Content security policy and a narrower capability for the screens, issue #159
+[^issue-170]: Move the Rust presentation code that needs no Tauri to its own crate, issue #170

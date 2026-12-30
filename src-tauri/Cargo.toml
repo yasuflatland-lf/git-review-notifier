@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/domain", "crates/application", "crates/infrastructure"]
+members = ["crates/domain", "crates/application", "crates/infrastructure", "crates/presentation"]
 resolver = "3"
 
 [workspace.package]
@@ -30,6 +30,7 @@ url = "2.5.9"
 grn-domain = { path = "crates/domain" }
 grn-application = { path = "crates/application" }
 grn-infrastructure = { path = "crates/infrastructure" }
+grn-presentation = { path = "crates/presentation" }
 tauri = "2.13.1"
 tauri-plugin-positioner = "2.4.0"
 tauri-build = "2.8.1"
@@ -59,6 +60,7 @@ tauri-build.workspace = true
 grn-domain.workspace = true
 grn-application.workspace = true
 grn-infrastructure.workspace = true
+grn-presentation.workspace = true
 tauri = { workspace = true, features = ["tray-icon"] }
 # The Tauri build reads plugin permissions from direct dependencies only.
 tauri-plugin-autostart.workspace = true
@@ -67,7 +69,6 @@ tauri-plugin-opener.workspace = true
 tauri-plugin-positioner = { workspace = true, features = ["tray-icon"] }
 async-trait.workspace = true
 reqwest.workspace = true
-serde.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 tracing.workspace = true
 tracing-subscriber.workspace = true
@@ -80,7 +81,6 @@ objc2-app-kit = { workspace = true, features = [
 
 [dev-dependencies]
 proptest.workspace = true
-ts-rs.workspace = true
 grn-application = { workspace = true, features = ["test-support"] }
 tokio = { workspace = true, features = ["test-util"] }
 serde_json.workspace = true
