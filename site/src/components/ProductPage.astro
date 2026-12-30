@@ -1,0 +1,130 @@
+---
+import * as github from "@fortawesome/free-brands-svg-icons/faGithub";
+import { catalogs, type Language } from "../locales";
+import { repo, sitePath } from "../paths";
+import Arrow from "./Arrow.astro";
+import BrandIcon from "./BrandIcon.astro";
+import MenuBar from "./MenuBar.astro";
+import PhraseText from "./PhraseText.astro";
+import "../styles/site.css";
+
+interface Props {
+  lang: Language;
+}
+const { lang } = Astro.props;
+const copy = catalogs[lang];
+const { hero, nav } = copy;
+const languages = ["ja", "en"] as const;
+const routes = { ja: sitePath(""), en: sitePath("en/") };
+const bell = sitePath("review-bell.svg");
+---
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{copy.name} | {hero.headline.join(lang === "en" ? " " : "")}</title>
+    <meta name="description" content={copy.description} />
+    <link rel="icon" type="image/svg+xml" href={bell} />
+    {languages.map((language) => (
+      <link rel="alternate" hreflang={language} href={routes[language]} />
+    ))}
+  </head>
+  <body>
+    <header class="relative z-10 shadow-[0_5px_10px_-7px_#0003]">
+      <div class="wrap flex h-16 items-center justify-between md:h-18">
+        <a class="flex items-center gap-2 whitespace-nowrap text-sm font-bold md:gap-label md:text-lg" href={routes[lang]}>
+          <img src={bell} alt="" class="size-8 md:size-[38px]" />
+          <span class="max-[375px]:sr-only max-[410px]:text-[13px]">{copy.name}</span>
+        </a>
+        <nav class="flex items-center gap-label text-[13px] md:gap-copy lg:gap-action">
+          <a class="hidden md:block" href="#grouping">{nav.grouping}</a>
+          <a class="hidden md:block" href="#features">{nav.notifications}</a>
+          <a class="hidden md:block" href="#download">{nav.install}</a>
+          <div class="flex items-center gap-1.5 whitespace-nowrap text-neutral-600 sm:gap-2">
+            <svg aria-hidden="true" class="hidden size-[18px] text-brand max-[375px]:block min-[410px]:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+              <circle cx="12" cy="12" r="10" />
+              <ellipse cx="12" cy="12" rx="4.5" ry="10" />
+              <path d="M2 12h20" />
+            </svg>
+            {languages.map((language, index) => (
+              <>
+                {index > 0 && <span aria-hidden="true" class="text-neutral-400">/</span>}
+                <a
+                  class="inline-flex min-h-10 items-center hover:text-brand"
+                  href={routes[language]}
+                  lang={language}
+                  hreflang={language}
+                  aria-current={lang === language ? "page" : undefined}
+                >{catalogs[language].language}</a>
+              </>
+            ))}
+          </div>
+          <a class="grid size-10 shrink-0 place-items-center rounded-full border border-brand bg-white text-brand hover:bg-lavender" href={repo} aria-label={nav.repo}>
+            <BrandIcon icon={github} />
+          </a>
+        </nav>
+      </div>
+    </header>
+    <main>
+      <div class="overflow-hidden bg-surface">
+        <div class="wrap grid items-center md:min-h-[620px] md:grid-cols-[46%_54%]">
+          <div class="intro mx-auto w-full max-w-[552px] py-12 md:mx-0 md:pr-6">
+            <h1 class="text-balance font-bold leading-normal">
+              {hero.headline.map((line) => <span class="block">{line}</span>)}
+            </h1>
+            <p class="mt-copy max-w-[456px] break-keep"><PhraseText text={hero.intro} /></p>
+            <div class="mt-action flex flex-wrap items-center gap-label lg:gap-copy">
+              <a class="primary" href="#download">{copy.downloads.title}<Arrow direction="download" /></a>
+              <a class="flex items-center gap-2 py-2 text-[13px] font-bold text-brand lg:text-sm" href="#grouping">{hero.how}<Arrow direction="down" /></a>
+            </div>
+          </div>
+          <div class="scene relative isolate -mx-4 self-stretch pb-8 md:mx-0">
+            <div class="desktop absolute inset-0 -z-10 md:right-[calc(50%-50vw)]"></div>
+            <MenuBar count={6} />
+            <img class="panel" src={sitePath(`panel-${lang}.png`)} alt={hero.panel} width="754" height="1220" />
+          </div>
+        </div>
+      </div>
+      <slot />
+    </main>
+    <footer class="bg-[#383838] py-8 text-[13px] text-white">
+      <div class="wrap flex flex-wrap justify-between gap-3">
+        <span>{copy.copyright}</span>
+        <a class="flex items-center gap-2 focus-visible:outline-white" href={`${repo}/blob/main/LICENSE`}>{copy.license}<Arrow /></a>
+      </div>
+    </footer>
+  </body>
+</html>
+
+<style>
+  [aria-current="page"] {
+    color: var(--color-brand);
+    font-weight: 700;
+    text-decoration: underline;
+  }
+  .intro {
+    container-type: inline-size;
+  }
+  .scene :global(.tray) {
+    background: #ffffffad;
+    padding: 4px 8px;
+    border-radius: 6px;
+  }
+  .scene :global(.tray)::after {
+    top: 4px;
+    left: 27px;
+  }
+  .panel {
+    width: min(315px, 95%);
+    margin: 5px auto 0;
+    filter: drop-shadow(0 12px 16px #23123935);
+  }
+  @media (min-width: 48rem) {
+    .scene :global(.menu) {
+      justify-content: start;
+      width: calc(50vw + 55px);
+      padding-left: calc(50% - 20px);
+    }
+  }
+</style>
