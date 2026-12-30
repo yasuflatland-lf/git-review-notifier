@@ -37,17 +37,11 @@ function blockerText(blocker: BlockerDto, t: Translator) {
     case "behindBase":
       return t("status.blocker.behind_base");
     case "failedChecks": {
-      const { checks } = blocker;
-      const names = checks
-        .slice(0, 3)
-        .map((check) => check.name)
-        .reduce((first, next) => t("status.check_names", { first, next }));
+      const names = blocker.names.reduce((first, next) => t("status.check_names", { first, next }));
       return messageSlots(t("status.blocker.failed_checks"), {
         "{names}": (
           <span key="names" className={detail}>
-            {checks.length > 3
-              ? t("status.more_checks", { names, count: checks.length - 3 })
-              : names}
+            {blocker.more > 0 ? t("status.more_checks", { names, count: blocker.more }) : names}
           </span>
         ),
       });

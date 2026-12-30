@@ -7,7 +7,7 @@ use grn_domain::{
     grouping::GroupKey,
     identity::{ActorKind, Host, Login},
     language::{Locale, ShippedLocales},
-    merge_readiness::{Blockers, FailedChecks, WaitReasons},
+    merge_readiness::{Blockers, FailedCheck, FailedChecks, WaitReasons},
     open_target::OpenTarget,
     time::Timestamp,
 };
@@ -139,7 +139,7 @@ fn readiness_keeps_all_blockers_and_wait_reasons() {
     );
     assert_eq!(
         json!(MergeReadinessDto::from(&blocked)),
-        json!({"kind":"blocked","blockers":[{"kind":"conflict"},{"kind":"failedChecks","checks":[{"name":"lint"}]},{"kind":"behindBase"}]})
+        json!({"kind":"blocked","blockers":[{"kind":"conflict"},{"kind":"failedChecks","names":["lint"],"more":0},{"kind":"behindBase"}]})
     );
     let waiting = MergeReadiness::Waiting(
         WaitReasons::new(vec![

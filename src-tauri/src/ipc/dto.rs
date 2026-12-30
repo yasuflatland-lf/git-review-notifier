@@ -255,13 +255,6 @@ pub struct StatusLineDto {
 #[derive(Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct FailedCheckDto {
-    pub name: String,
-}
-
-#[derive(Clone, Serialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
 pub struct SettingsStateDto {
     pub locale: String,
     pub account: AccountDto,
@@ -467,7 +460,7 @@ pub enum MergeReadinessDto {
 #[ts(export)]
 pub enum BlockerDto {
     Conflict,
-    FailedChecks { checks: Vec<FailedCheckDto> },
+    FailedChecks { names: Vec<String>, more: u32 },
     BehindBase,
 }
 

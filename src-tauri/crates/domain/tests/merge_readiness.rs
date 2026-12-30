@@ -25,6 +25,23 @@ fn failed_checks() -> FailedChecks {
     FailedChecks::new(checks).unwrap()
 }
 
+#[test]
+fn status_lines_name_three_failed_checks_at_most() {
+    let all = failed_checks();
+    for (count, expected_names, expected_more) in [
+        (1, &["build"][..], 0),
+        (3, &["build", "lint", "test"], 0),
+        (4, &["build", "lint", "test"], 1),
+        (5, &["build", "lint", "test"], 2),
+    ] {
+        let checks = FailedChecks::new(all.items()[..count].to_vec()).unwrap();
+        let (named, more) = checks.listed();
+        let names: Vec<_> = named.iter().map(FailedCheck::name).collect();
+        assert_eq!(names, expected_names, "{count} failed checks");
+        assert_eq!(more, expected_more, "{count} failed checks");
+    }
+}
+
 fn blocked(items: Vec<Blocker>) -> MergeReadiness {
     MergeReadiness::Blocked(Blockers::new(items).unwrap())
 }
