@@ -4,7 +4,7 @@ use grn_application::session::LoginCode;
 use grn_domain::settings::Settings;
 use grn_domain::{
     grouping::GroupKey,
-    identity::{Host, Login},
+    identity::{ActorKind, Host, Login},
     language::{Locale, ShippedLocales},
     merge_readiness::{Blockers, FailedChecks, WaitReasons},
     open_target::OpenTarget,
@@ -85,7 +85,6 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
                 "actorLines": [{
                     "actors": [{
                         "login": "ken",
-                        "kind": "human",
                         "avatarUrl": "avatar",
                         "name": {"text": "ken", "ranges": []}
                     }],
@@ -138,7 +137,7 @@ fn readiness_keeps_all_blockers_and_wait_reasons() {
     );
     assert_eq!(
         json!(MergeReadinessDto::from(&blocked)),
-        json!({"kind":"blocked","blockers":[{"kind":"conflict"},{"kind":"failedChecks","checks":[{"name":"lint","url":target().as_str()}]},{"kind":"behindBase"}]})
+        json!({"kind":"blocked","blockers":[{"kind":"conflict"},{"kind":"failedChecks","checks":[{"name":"lint"}]},{"kind":"behindBase"}]})
     );
     let waiting = MergeReadiness::Waiting(
         WaitReasons::new(vec![
@@ -220,14 +219,16 @@ fn settings_keys_preserve_their_scope() {
         SectionKey::Repository(repository()),
         GroupKey::new("PLA-1".into()).unwrap(),
     );
-    assert_eq!(
-        json!(CollapseKeyDto::from(&section)),
-        json!({"kind":"section","section":{"kind":"category","category":"review"}})
-    );
-    assert_eq!(
-        json!(CollapseKeyDto::from(&group)),
-        json!({"kind":"group","group":"PLA-1","section":{"kind":"repository","repository":{"owner":"acme","name":"api"}}})
-    );
+    let section_dto: CollapseKeyDto = serde_json::from_value(
+        json!({"kind":"section","section":{"kind":"category","category":"review"}}),
+    )
+    .unwrap();
+    assert_eq!(CollapseKey::try_from(section_dto).unwrap(), section);
+    let group_dto: CollapseKeyDto = serde_json::from_value(
+        json!({"kind":"group","group":"PLA-1","section":{"kind":"repository","repository":{"owner":"acme","name":"api"}}}),
+    )
+    .unwrap();
+    assert_eq!(CollapseKey::try_from(group_dto).unwrap(), group);
     let locale = Locale::new("en", &ShippedLocales::new(vec!["en".into()]).unwrap()).unwrap();
     assert_eq!(
         json!(LanguagePreferenceDto::from(&LanguagePreference::Explicit(
@@ -280,18 +281,6 @@ fn round_trip_command_inputs() {
     }
     for scope in [AccessScope::PrivateIncluded, AccessScope::PublicOnly] {
         assert_eq!(AccessScope::from(AccessScopeDto::from(&scope)), scope);
-    }
-    for key in [
-        CollapseKey::Section(SectionKey::Repository(repository())),
-        CollapseKey::Group(
-            SectionKey::Category(AttentionCategory::Respond),
-            GroupKey::new("[OPS-17".into()).unwrap(),
-        ),
-    ] {
-        assert_eq!(
-            CollapseKey::try_from(CollapseKeyDto::from(&key)).unwrap(),
-            key
-        );
     }
     let shortcut = Shortcut::new(
         vec![
@@ -385,15 +374,12 @@ fn settings_state_preserves_preferences_and_account() {
             "locale":"ja",
             "account":{"host":"github.com","login":"mika"},
             "scope":"privateIncluded",
-            "shippedLocales":["en","ja"],
             "patterns":[
                 {"kind":"fillInTemplate","source":"PLA-{id}","enabled":true},
                 {"kind":"fillInTemplate","source":"OPS-{id}","enabled":false}
             ],
-            "mutedRepositories":[{"owner":"acme","name":"api"}],
             "knownBots":[{"login":"builder","trusted":true},{"login":"checker","trusted":false}],
             "language":{"kind":"explicit","locale":"ja"},
-            "view":"byRepository",
             "launchAtLogin":false,
             "shortcut":{"modifiers":["control","alt","shift","meta"],"key":"K"}
         })

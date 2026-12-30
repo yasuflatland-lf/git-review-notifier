@@ -39,12 +39,7 @@ test("startup mounts the panel in index.html", async () => {
   expect(screen.getByTestId("panel")).toBeTruthy();
 });
 
-test.each([
-  ["?window=settings&page=account", "Account"],
-  ["?window=settings", "Grouping"],
-  ["?window=settings&page=general", "General"],
-  ["?window=settings&page=unknown", "Grouping"],
-])("startup opens %s on %s", async (query, name) => {
+test.each([["?window=settings", "Grouping"]])("startup opens %s on %s", async (query, name) => {
   history.replaceState(null, "", query);
   await mount();
   await screen.findByRole("heading", { name });

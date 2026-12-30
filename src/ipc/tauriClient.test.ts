@@ -19,7 +19,7 @@ it("sends each command with its wire arguments", async () => {
   await tauriClient.openTarget("https://github.com/");
   await tauriClient.panelClosed();
   await tauriClient.resizePanel(377.5);
-  await tauriClient.openSettings("grouping");
+  await tauriClient.openSettings();
   await tauriClient.startLogin("publicOnly");
   await tauriClient.cancelLogin();
   await tauriClient.loginWithToken("test");
@@ -49,7 +49,7 @@ it("sends each command with its wire arguments", async () => {
     ["open_target", { url: "https://github.com/" }],
     ["panel_closed"],
     ["resize_panel", { height: 377.5 }],
-    ["open_settings", { page: "grouping" }],
+    ["open_settings"],
     ["start_login", { scope: "publicOnly" }],
     ["cancel_login"],
     ["login_with_token", { token: "test" }],
