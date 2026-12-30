@@ -10,13 +10,13 @@ use grn_application::{
 use grn_domain::{
     attention::{Action, AttentionCategory},
     display::{
-        ActorLine, DisplayTree, Emphasis, Entry, Group, MarkedText, PreviewRows, Row, Section,
-        StatusLine,
+        ActorLine, DisplayTree, Emphasis, Entry, Group, PreviewRows, Row, Section, StatusLine,
     },
     error::ValueError,
     grouping::{GroupKey, PatternKind, PatternRule, Sequence, Slot, TemplateError},
     identity::{Account, Actor, PullRequestRef, RepositoryName},
     language::{LanguagePreference, Locale, ShippedLocales},
+    marked_text::MarkedText,
     merge_readiness::{Blocker, MergeReadiness, WaitReason},
     pull_request::ReviewRequestTarget,
     section::SectionKey,

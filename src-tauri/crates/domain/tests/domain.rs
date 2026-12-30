@@ -3,11 +3,12 @@ mod strategies;
 use grn_domain::{
     activity::AbsenceSummary,
     attention::{Action, Attention, AttentionCategory, Counted, Muted, MutedRepositories},
-    display::{ActorLine, Collapsed, Emphasis, Group, MarkedText, NewActivity, Row},
+    display::{ActorLine, Collapsed, Emphasis, Group, NewActivity, Row},
     error::ValueError,
     grouping::*,
     identity::*,
     language::*,
+    marked_text::MarkedText,
     merge_readiness::*,
     open_target::OpenTarget,
     pull_request::*,
@@ -254,6 +255,51 @@ fn ranges_must_slice_the_text() {
             MarkedText::new("\u{e9}".into(), vec![range]),
             Err(ValueError::InvalidTextRange)
         );
+    }
+}
+
+#[test]
+fn marked_text_rejects_bad_ranges() {
+    use ValueError::{EmptyTextRange, InvalidTextRange, UnorderedTextRanges};
+
+    let one = |range| vec![range];
+    for (text, ranges, error) in [
+        ("abc", vec![1..2, 0..3], Some(UnorderedTextRanges)),
+        ("abc", vec![0..2, 1..3], Some(UnorderedTextRanges)),
+        ("abc", vec![0..1, 1..2], Some(UnorderedTextRanges)),
+        ("abc", one(1..1), Some(EmptyTextRange)),
+        ("abc", one(0..4), Some(InvalidTextRange)),
+        ("é", one(0..1), Some(InvalidTextRange)),
+        ("abc", vec![0..1, 2..3], None),
+    ] {
+        let result = MarkedText::new(text.into(), ranges.clone());
+        assert_eq!(result.err(), error, "{text:?} {ranges:?}");
+    }
+}
+
+#[test]
+fn joined_shifts_marks_by_byte_length_and_merges_touching_marks() {
+    let left = MarkedText::new("é".into(), std::iter::once(0..2).collect()).unwrap();
+    let right = MarkedText::new("abc".into(), vec![0..1, 2..3]).unwrap();
+    let spaced = left.clone().joined(" / ", right.clone());
+    assert_eq!(spaced.text(), "é / abc");
+    assert_eq!(spaced.ranges(), [0..2, 5..6, 7..8]);
+
+    let adjacent = left.joined("", right);
+    assert_eq!(adjacent.text(), "éabc");
+    assert_eq!(adjacent.ranges(), [0..3, 4..5]);
+}
+
+#[test]
+fn without_pattern_keeps_the_title_when_the_range_cannot_slice_it() {
+    let title = MarkedText::new(" é x ".into(), vec![1..3, 4..5]).unwrap();
+    for removed in [
+        0..usize::MAX,
+        2..3,
+        1..2,
+        std::ops::Range { start: 4, end: 3 },
+    ] {
+        assert_eq!(title.clone().without_pattern(removed), title);
     }
 }
 
