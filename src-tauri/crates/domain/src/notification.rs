@@ -11,20 +11,71 @@ use std::collections::{BTreeMap, BTreeSet};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Notification {
     content: NotificationContent,
-    icon: NotificationIcon,
     target: NotificationTarget,
 }
 
 impl Notification {
-    pub fn new(
-        content: NotificationContent,
-        icon: NotificationIcon,
-        target: NotificationTarget,
+    /// `first` is the heaviest action. The target is the place the banner opens.
+    pub fn pull_request_activity(
+        reference: PullRequestRef,
+        title: String,
+        first: (Actor, Action),
+        rest: Vec<(Actor, Action)>,
+        detail: ActivityDetail,
+        target: OpenTarget,
+    ) -> Self {
+        let actions = std::iter::once(first).chain(rest).collect();
+        Self {
+            content: NotificationContent::PullRequestActivity {
+                reference,
+                title,
+                actions,
+                detail,
+            },
+            target: NotificationTarget::Open(target),
+        }
+    }
+
+    pub fn became_mergeable(reference: PullRequestRef, title: String, target: OpenTarget) -> Self {
+        Self {
+            content: NotificationContent::BecameMergeable { reference, title },
+            target: NotificationTarget::Open(target),
+        }
+    }
+
+    pub fn became_blocked(
+        reference: PullRequestRef,
+        title: String,
+        blocker: Blocker,
+        target: OpenTarget,
     ) -> Self {
         Self {
-            content,
-            icon,
-            target,
+            content: NotificationContent::BecameBlocked {
+                reference,
+                title,
+                blocker,
+            },
+            target: NotificationTarget::Open(target),
+        }
+    }
+
+    /// Opens the panel.
+    pub fn review_requests(actor: Actor, count: u32, scope: ReviewRequestScope) -> Self {
+        Self {
+            content: NotificationContent::ReviewRequests {
+                actor,
+                count,
+                scope,
+            },
+            target: NotificationTarget::Panel,
+        }
+    }
+
+    /// Opens the panel.
+    pub fn absence_summary(summary: AbsenceSummary) -> Self {
+        Self {
+            content: NotificationContent::AbsenceSummary(summary),
+            target: NotificationTarget::Panel,
         }
     }
 
@@ -33,7 +84,17 @@ impl Notification {
     }
 
     pub fn icon(&self) -> NotificationIcon {
-        self.icon
+        match &self.content {
+            NotificationContent::PullRequestActivity { actions, .. } => match actions[0].1 {
+                Action::Approved => NotificationIcon::Approved,
+                Action::Replied => NotificationIcon::Reply,
+                Action::ReviewRequested | Action::ChangesRequested => NotificationIcon::PullRequest,
+            },
+            NotificationContent::BecameMergeable { .. } => NotificationIcon::Mergeable,
+            NotificationContent::BecameBlocked { .. }
+            | NotificationContent::ReviewRequests { .. }
+            | NotificationContent::AbsenceSummary(_) => NotificationIcon::PullRequest,
+        }
     }
 
     pub fn target(&self) -> &NotificationTarget {
@@ -101,11 +162,7 @@ pub fn batch(
     groups: &BTreeMap<PullRequestRef, GroupKey>,
 ) -> Vec<Notification> {
     if let Some(summary) = summary {
-        return vec![Notification::new(
-            NotificationContent::AbsenceSummary(summary.clone()),
-            NotificationIcon::PullRequest,
-            NotificationTarget::Panel,
-        )];
+        return vec![Notification::absence_summary(summary.clone())];
     }
 
     let mut visible: Vec<_> = events
@@ -134,17 +191,12 @@ pub fn batch(
     requests.retain(|_, (_, _, refs)| refs.len() > 1);
     let mut result = Vec::new();
     for &(index, actor, ref refs) in requests.values() {
-        let content = NotificationContent::ReviewRequests {
-            actor: actor.clone(),
-            count: refs.len() as u32,
-            scope: request_scope(refs, groups),
-        };
         result.push((
             index,
-            Notification::new(
-                content,
-                NotificationIcon::PullRequest,
-                NotificationTarget::Panel,
+            Notification::review_requests(
+                actor.clone(),
+                refs.len() as u32,
+                request_scope(refs, groups),
             ),
         ));
     }
@@ -217,45 +269,27 @@ fn pull_request_notification(events: &[&ActivityEvent]) -> Notification {
             )
     };
 
-    let (content, icon) = activity_content(events).unwrap_or_else(|| state_content(events));
-    Notification::new(content, icon, NotificationTarget::Open(target))
+    activity_notification(events, target)
 }
 
 struct Line<'a> {
     actor: &'a Actor,
     action: Action,
     detail: ActivityDetail,
-    icon: NotificationIcon,
     weight: u8,
 }
 
 fn actor_line(event: &ActivityEvent) -> Option<Line<'_>> {
     use ActivityDetail::{CommentCount, MergeReadiness, Repository};
     let actor = event.actor()?;
-    let (weight, action, detail, icon) = match event.kind() {
-        EventKind::ChangesRequested(n) => (
-            0,
-            Action::ChangesRequested,
-            CommentCount(*n),
-            NotificationIcon::PullRequest,
-        ),
-        EventKind::Approved(readiness) => (
-            1,
-            Action::Approved,
-            MergeReadiness(readiness.clone()),
-            NotificationIcon::Approved,
-        ),
-        EventKind::Replied(n) => (
-            2,
-            Action::Replied,
-            CommentCount(*n),
-            NotificationIcon::Reply,
-        ),
+    let (weight, action, detail) = match event.kind() {
+        EventKind::ChangesRequested(n) => (0, Action::ChangesRequested, CommentCount(*n)),
+        EventKind::Approved(readiness) => (1, Action::Approved, MergeReadiness(readiness.clone())),
+        EventKind::Replied(n) => (2, Action::Replied, CommentCount(*n)),
         EventKind::ReviewRequested => (
             3,
             Action::ReviewRequested,
             Repository(event.reference().repository().clone()),
-            NotificationIcon::PullRequest,
         ),
         EventKind::BecameBlocked(_) | EventKind::BecameMergeable => return None,
     };
@@ -263,12 +297,11 @@ fn actor_line(event: &ActivityEvent) -> Option<Line<'_>> {
         actor,
         action,
         detail,
-        icon,
         weight,
     })
 }
 
-fn activity_content(events: &[&ActivityEvent]) -> Option<(NotificationContent, NotificationIcon)> {
+fn activity_notification(events: &[&ActivityEvent], target: OpenTarget) -> Notification {
     let mut lines: Vec<_> = events
         .iter()
         .filter_map(|event| actor_line(event))
@@ -278,10 +311,12 @@ fn activity_content(events: &[&ActivityEvent]) -> Option<(NotificationContent, N
     let mut kept = lines
         .into_iter()
         .filter(|line| seen.insert(line.actor.login()));
-    let mut first = kept.next()?;
-    let mut actions = vec![(first.actor.clone(), first.action)];
+    let Some(mut first) = kept.next() else {
+        return state_notification(events, target);
+    };
+    let mut rest = Vec::new();
     for line in kept {
-        actions.push((line.actor.clone(), line.action));
+        rest.push((line.actor.clone(), line.action));
         if line.action == first.action
             && let (ActivityDetail::CommentCount(total), ActivityDetail::CommentCount(count)) =
                 (&mut first.detail, line.detail)
@@ -289,16 +324,17 @@ fn activity_content(events: &[&ActivityEvent]) -> Option<(NotificationContent, N
             *total += count;
         }
     }
-    let content = NotificationContent::PullRequestActivity {
-        reference: events[0].reference().clone(),
-        title: events[0].title().to_owned(),
-        actions,
-        detail: first.detail,
-    };
-    Some((content, first.icon))
+    Notification::pull_request_activity(
+        events[0].reference().clone(),
+        events[0].title().to_owned(),
+        (first.actor.clone(), first.action),
+        rest,
+        first.detail,
+        target,
+    )
 }
 
-fn state_content(events: &[&ActivityEvent]) -> (NotificationContent, NotificationIcon) {
+fn state_notification(events: &[&ActivityEvent], target: OpenTarget) -> Notification {
     let first = events[0];
     let reference = first.reference().clone();
     let title = first.title().to_owned();
@@ -310,19 +346,9 @@ fn state_content(events: &[&ActivityEvent]) -> (NotificationContent, Notificatio
         })
         .min_by_key(|blocker| blocker.rank());
     if let Some(blocker) = blocker {
-        (
-            NotificationContent::BecameBlocked {
-                reference,
-                title,
-                blocker: blocker.clone(),
-            },
-            NotificationIcon::PullRequest,
-        )
+        Notification::became_blocked(reference, title, blocker.clone(), target)
     } else {
-        (
-            NotificationContent::BecameMergeable { reference, title },
-            NotificationIcon::Mergeable,
-        )
+        Notification::became_mergeable(reference, title, target)
     }
 }
 
