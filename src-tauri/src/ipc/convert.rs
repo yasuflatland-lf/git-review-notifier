@@ -16,7 +16,7 @@ use grn_domain::{
         Group, GroupKey, PatternKind, PatternPreview, PatternRule, PatternTemplate, PreviewMember,
         Sequence, Slot, TemplateError,
     },
-    identity::{Account, Actor, ActorKind, PullRequestRef, RepositoryName},
+    identity::{Account, Actor, PullRequestRef, RepositoryName},
     language::{LanguagePreference, Locale, ShippedLocales},
     merge_readiness::{Blocker, FailedCheck, MergeReadiness, WaitReason},
     settings::{AccessScope, CollapseKey, Modifier, Shortcut, View},
@@ -67,15 +67,6 @@ impl From<&ReviewRequestTarget> for ReviewRequestTargetDto {
         match value {
             ReviewRequestTarget::Me => Self::Me,
             ReviewRequestTarget::Team => Self::Team,
-        }
-    }
-}
-
-impl From<&ActorKind> for ActorKindDto {
-    fn from(value: &ActorKind) -> Self {
-        match value {
-            ActorKind::Human => Self::Human,
-            ActorKind::Bot => Self::Bot,
         }
     }
 }
@@ -278,7 +269,6 @@ impl From<&FailedCheck> for FailedCheckDto {
     fn from(value: &FailedCheck) -> Self {
         Self {
             name: value.name().into(),
-            url: value.target().as_str().into(),
         }
     }
 }
@@ -307,7 +297,6 @@ impl From<&(Actor, MarkedText)> for ActorDto {
         let (actor, name) = value;
         Self {
             login: actor.login().as_str().into(),
-            kind: (&actor.kind()).into(),
             avatar_url: actor.avatar_url().into(),
             name: name.into(),
         }
@@ -343,14 +332,7 @@ impl From<&SettingsState> for SettingsStateDto {
             locale: value.locale.tag().into(),
             account: (&value.account).into(),
             scope: (&value.scope).into(),
-            shipped_locales: value.shipped_locales.tags().to_vec(),
             patterns: settings.patterns().iter().map(Into::into).collect(),
-            muted_repositories: settings
-                .muted_repositories()
-                .repositories()
-                .iter()
-                .map(|(_, name)| name.into())
-                .collect(),
             known_bots: settings
                 .known_bots()
                 .bots()
@@ -361,7 +343,6 @@ impl From<&SettingsState> for SettingsStateDto {
                 })
                 .collect(),
             language: settings.language().into(),
-            view: (&settings.view()).into(),
             launch_at_login: settings.launch_at_login(),
             shortcut: settings.shortcut().map(Into::into),
         }
@@ -432,20 +413,6 @@ impl From<&SectionKey> for SectionKeyDto {
             },
             SectionKey::Repository(repository) => Self::Repository {
                 repository: repository.into(),
-            },
-        }
-    }
-}
-
-impl From<&CollapseKey> for CollapseKeyDto {
-    fn from(value: &CollapseKey) -> Self {
-        match value {
-            CollapseKey::Section(section) => Self::Section {
-                section: section.into(),
-            },
-            CollapseKey::Group(section, group) => Self::Group {
-                section: section.into(),
-                group: group.name().into(),
             },
         }
     }
