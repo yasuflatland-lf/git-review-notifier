@@ -48,10 +48,10 @@ it("reads fixture snapshots and records window requests without emitting changes
   });
   await client.openTarget("https://github.com/");
   await client.resizePanel(377.5);
-  await client.openSettings("bots");
+  await client.openSettings();
   expect(client.openedUrls).toEqual(["https://github.com/"]);
   expect(client.height).toBe(377.5);
-  expect(client.openedSettingsPages).toEqual(["bots"]);
+  expect(client.settingsOpened).toBe(1);
   expect(panels).toEqual([]);
   expect(settings).toEqual([]);
 });
