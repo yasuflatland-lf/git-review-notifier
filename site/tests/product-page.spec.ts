@@ -1,15 +1,13 @@
 import { test as base, expect, type Page } from "@playwright/test";
 import { type Copy, catalogs } from "../src/locales/index.ts";
 import { repo } from "../src/paths.ts";
+import { blockExternal } from "./block-external.ts";
 import release from "./fixtures/release.json" with { type: "json" };
 
 const test = base.extend({
   page: async ({ page, context, baseURL }, use) => {
-    const origin = new URL(baseURL ?? "").origin;
     const failures: string[] = [];
-    await context.route("**/*", (route) =>
-      new URL(route.request().url()).origin === origin ? route.continue() : route.abort(),
-    );
+    await blockExternal(context, baseURL);
     context.on("requestfailed", (request) => failures.push(request.url()));
     context.on("response", (response) => {
       if (response.status() >= 400) failures.push(`${response.status()} ${response.url()}`);

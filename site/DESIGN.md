@@ -38,8 +38,8 @@ A panel sits in the middle of the wallpaper and holds the review bell, a `404` b
 | Space | Desktop | Mobile |
 | --- | ---: | ---: |
 | Panel maximum width | 456px | 456px |
-| Panel to window sides | 16px | 16px |
-| Panel to header and footer | 55px | 34px |
+| Minimum panel to window sides | 16px | 16px |
+| Minimum panel to header and footer | 55px | 34px |
 | Panel top and side padding | 34px | 21px |
 | Panel bottom padding | 21px | 13px |
 | Bell to heading | 13px | 13px |

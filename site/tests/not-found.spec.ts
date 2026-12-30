@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import copy from "../src/locales/not-found.json" with { type: "json" };
 import { repo } from "../src/paths.ts";
+import { blockExternal } from "./block-external.ts";
 
 const base = "/git-review-notifier/";
 const rows = [
@@ -8,6 +9,8 @@ const rows = [
   [copy.links.download, `${base}en/#download`],
   [copy.links.repo, repo],
 ] as const;
+
+test.beforeEach(({ context, baseURL }) => blockExternal(context, baseURL));
 
 for (const path of ["missing", "en/a/b", "en/missing/?q=1"]) {
   test(`${path} returns the 404 page with its assets`, async ({ page, baseURL }) => {
@@ -69,9 +72,11 @@ for (const [width, height] of [
     await page.goto("missing");
     const header = await page.getByRole("banner").boundingBox();
     const panel = await page.locator(".not-found-panel").boundingBox();
+    const lastRow = await page.getByRole("main").getByRole("link").last().boundingBox();
     const footer = await page.getByRole("contentinfo").boundingBox();
-    if (!header || !panel || !footer) throw new Error("Missing page section");
+    if (!header || !panel || !lastRow || !footer) throw new Error("Missing page section");
     expect(panel.y).toBeGreaterThanOrEqual(header.y + header.height);
+    expect(lastRow.y + lastRow.height).toBeLessThanOrEqual(panel.y + panel.height);
     expect(footer.y).toBeGreaterThanOrEqual(panel.y + panel.height);
     const bottom = await page.evaluate(() => document.documentElement.scrollHeight);
     expect(Math.round(footer.y + footer.height)).toBe(bottom);
