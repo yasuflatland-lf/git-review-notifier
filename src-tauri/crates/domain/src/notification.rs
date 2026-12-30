@@ -309,11 +309,7 @@ fn state_content(events: &[&ActivityEvent]) -> (NotificationContent, Notificatio
             EventKind::BecameBlocked(blocker) => Some(blocker),
             _ => None,
         })
-        .min_by_key(|blocker| match blocker {
-            Blocker::Conflict => 0,
-            Blocker::FailedChecks(_) => 1,
-            Blocker::BehindBase => 2,
-        });
+        .min_by_key(|blocker| blocker.rank());
     if let Some(blocker) = blocker {
         (
             NotificationContent::BecameBlocked {

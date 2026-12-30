@@ -1,14 +1,15 @@
 import { Globe } from "lucide-react";
 import { type KeyboardEvent, useId, useRef, useState } from "react";
 import { Button } from "@/components/Button";
+import { Card } from "@/components/Card";
 import { SelectRow } from "@/components/SelectRow";
 import { SettingsPage } from "@/components/SettingsPage";
+import { SettingsRow } from "@/components/SettingsRow";
 import { ToggleRow } from "@/components/ToggleRow";
 import { languages, useT } from "@/i18n";
 import type { ModifierDto } from "@/ipc/generated/ModifierDto";
 import type { ShortcutDto } from "@/ipc/generated/ShortcutDto";
 import { useIpc } from "@/ipc/IpcProvider";
-import { Card } from "./Card";
 import type { PageProps } from "./pages";
 
 export function GeneralPage({ state }: PageProps) {
@@ -124,10 +125,7 @@ function ShortcutRow({ shortcut }: { shortcut: ShortcutDto | null }) {
 
   return (
     <div>
-      <div className="flex min-h-34 items-center justify-between gap-8 px-13">
-        <span id={labelId} className="font-medium">
-          {t("settings.general.shortcut")}
-        </span>
+      <SettingsRow labelId={labelId} label={t("settings.general.shortcut")}>
         <Button
           id={buttonId}
           aria-labelledby={`${labelId} ${buttonId}`}
@@ -141,7 +139,7 @@ function ShortcutRow({ shortcut }: { shortcut: ShortcutDto | null }) {
         >
           {recording ? t("settings.general.record") : current}
         </Button>
-      </div>
+      </SettingsRow>
       {failure && (
         <p role="alert" className="px-13 pb-3 text-right text-11 text-status-line-blocked-text">
           {t(`settings.general.${failure}`)}

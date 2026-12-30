@@ -1,9 +1,10 @@
 use crate::{
     display::SectionKey,
     error::ValueError,
-    grouping::{GroupKey, PatternRule},
-    identity::{Account, Host, Login, PullRequestRef, RepositoryName},
+    grouping::{GroupKey, PatternList, PatternRule},
+    identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName},
     language::LanguagePreference,
+    pull_request::Snapshot,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -125,6 +126,11 @@ impl KnownBots {
         Ok(Self { bots })
     }
 
+    /// True for a human, and for a bot the viewer treats like a human.
+    pub fn treats_as_human(&self, actor: &Actor) -> bool {
+        actor.kind() == ActorKind::Human || self.bots.get(actor.login()) == Some(&true)
+    }
+
     pub fn bots(&self) -> &BTreeMap<Login, bool> {
         &self.bots
     }
@@ -143,7 +149,48 @@ pub struct Settings {
     shortcut: Option<Shortcut>,
 }
 
+/// Every field of `Settings`. Building it names each field, so a new field cannot be left out.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SettingsParts {
+    pub account: Account,
+    pub patterns: Vec<PatternRule>,
+    pub muted_repositories: MutedRepositories,
+    pub known_bots: KnownBots,
+    pub language: LanguagePreference,
+    pub view: View,
+    pub collapse_state: CollapseState,
+    pub launch_at_login: bool,
+    pub shortcut: Option<Shortcut>,
+}
+
 impl Settings {
+    /// Rebuilds saved settings. The parts are value objects and already hold their invariants.
+    /// Patterns are taken as saved, enabled or not, parseable or not.
+    pub fn restore(parts: SettingsParts) -> Self {
+        let SettingsParts {
+            account,
+            patterns,
+            muted_repositories,
+            known_bots,
+            language,
+            view,
+            collapse_state,
+            launch_at_login,
+            shortcut,
+        } = parts;
+        Self {
+            account,
+            patterns,
+            muted_repositories,
+            known_bots,
+            language,
+            view,
+            collapse_state,
+            launch_at_login,
+            shortcut,
+        }
+    }
+
     pub fn default_for(account: Account) -> Self {
         Self {
             account,
@@ -158,8 +205,8 @@ impl Settings {
         }
     }
 
-    pub fn set_patterns(&mut self, patterns: Vec<PatternRule>) {
-        self.patterns = patterns;
+    pub fn set_patterns(&mut self, patterns: PatternList) {
+        self.patterns = patterns.into_rules();
     }
 
     pub fn add_pattern(&mut self, rule: PatternRule) {
@@ -176,6 +223,17 @@ impl Settings {
         self.muted_repositories
             .repositories
             .remove(&(host, repository));
+    }
+
+    /// Records every bot among the snapshot's actors. Returns whether a login was added.
+    pub fn record_bots(&mut self, snapshot: &Snapshot) -> bool {
+        let before = self.known_bots.bots.len();
+        for pr in snapshot.pull_requests().values() {
+            for actor in pr.actors().filter(|actor| actor.kind() == ActorKind::Bot) {
+                self.record_bot(actor.login().clone());
+            }
+        }
+        self.known_bots.bots.len() > before
     }
 
     pub fn record_bot(&mut self, login: Login) {
