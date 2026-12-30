@@ -1,4 +1,5 @@
-mod strategies;
+use crate::fixtures::*;
+use crate::strategies;
 
 use grn_domain::{
     attention::{
@@ -7,52 +8,24 @@ use grn_domain::{
         Counted, Muted, MutedRepositories, classify, count, standing_approvals,
         unanswered_activity,
     },
-    identity::{
-        Account, Actor, ActorKind, Host, KnownBots, Login, PullRequestRef, RepositoryName, Viewer,
-    },
-    merge_readiness::{Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
-    open_target::OpenTarget,
+    identity::KnownBots,
+    merge_readiness::{Blocker, WaitReason},
     pull_request::{
-        CheckRollup, Comment, CommentId, ConflictState, MergeInputs, MergeState,
-        PullRequestSnapshot, ReviewId, ReviewOpinion,
+        CheckRollup, ConflictState, MergeInputs, MergeState, PullRequestSnapshot, ReviewOpinion,
         ReviewRequestTarget::{Me, Team},
-        ReviewVerdict,
         ReviewVerdict::{Approved as Approve, ChangesRequested},
     },
     time::Timestamp,
 };
 use proptest::prelude::*;
 
-fn host() -> Host {
-    Host::new("github.com").unwrap()
-}
-fn login(name: &str) -> Login {
-    Login::new(name).unwrap()
-}
-fn viewer() -> Viewer {
-    Viewer::new(Account::new(host(), login("me")))
-}
-fn actor(name: &str) -> Actor {
-    let kind = if name.ends_with("[bot]") {
-        ActorKind::Bot
-    } else {
-        ActorKind::Human
-    };
-    Actor::new(login(name), kind, String::new())
-}
-fn target() -> OpenTarget {
-    OpenTarget::new("https://github.com/org/repo/pull/1", &host()).unwrap()
-}
-fn repository() -> RepositoryName {
-    RepositoryName::new("org".into(), "repo".into()).unwrap()
-}
-fn request(author: &str, draft: bool) -> PullRequestSnapshot {
+fn draft_request(author: &str) -> PullRequestSnapshot {
     PullRequestSnapshot::new(
-        PullRequestRef::new(host(), repository(), 1).unwrap(),
+        reference("repo", 1),
         "Fix".into(),
-        target(),
+        target("repo/pull/1"),
         actor(author),
-        draft,
+        true,
         Timestamp::new(10),
         MergeInputs::new(
             ConflictState::Mergeable,
@@ -62,135 +35,133 @@ fn request(author: &str, draft: bool) -> PullRequestSnapshot {
         ),
     )
 }
-fn mine() -> PullRequestSnapshot {
-    request("me", false)
-}
-fn comment(name: &str, time: i64) -> Comment {
-    Comment::new(
-        CommentId::new(format!("{name}{time}")),
-        actor(name),
-        Timestamp::new(time),
-        String::new(),
-        target(),
-    )
-}
-fn opinion(name: &str, time: i64, verdict: ReviewVerdict) -> ReviewOpinion {
-    ReviewOpinion::new(
-        ReviewId::new(format!("{name}{time}")),
-        actor(name),
-        verdict,
-        Timestamp::new(time),
-        target(),
-    )
-}
 
 #[test]
 fn categories_and_counting() {
-    let ready = MergeReadiness::Ready {
-        non_required_check_failed: false,
-    };
-    let blocked = MergeReadiness::Blocked(Blockers::new(vec![Blocker::Conflict]).unwrap());
-    let waiting =
-        MergeReadiness::Waiting(WaitReasons::new(vec![WaitReason::ChecksRunning]).unwrap());
+    let blocked = blocked(vec![Blocker::Conflict]);
+    let waiting = waiting(vec![WaitReason::ChecksRunning]);
     let bots = KnownBots::new(vec![(login("off[bot]"), false), (login("on[bot]"), true)]).unwrap();
-    let muted = MutedRepositories::new(vec![(host(), repository())]).unwrap();
-    let elsewhere = MutedRepositories::new(vec![(
-        host(),
-        RepositoryName::new("org".into(), "other".into()).unwrap(),
-    )])
-    .unwrap();
+    let muted = MutedRepositories::new(vec![(host(), repository("repo"))]).unwrap();
+    let elsewhere = MutedRepositories::new(vec![(host(), repository("other"))]).unwrap();
     let normal = MutedRepositories::default();
-    let approved = || mine().with_reviews(vec![], vec![opinion("a", 1, Approve)]);
-    let thread = |name| mine().with_comments(vec![comment(name, 2)], vec![]);
-    let changes = |name| mine().with_reviews(vec![], vec![opinion(name, 2, ChangesRequested)]);
+    let approved = || {
+        pull_request("repo", 1, "me", "Fix", 10)
+            .with_reviews(vec![], vec![opinion("a1", "a", 1, Approve)])
+    };
+    let thread = |name| {
+        pull_request("repo", 1, "me", "Fix", 10)
+            .with_comments(vec![comment(&format!("{name}2"), name, 2, "")], vec![])
+    };
+    let changes = |name| {
+        pull_request("repo", 1, "me", "Fix", 10).with_reviews(
+            vec![],
+            vec![opinion(&format!("{name}2"), name, 2, ChangesRequested)],
+        )
+    };
     let pushed = Some(Timestamp::new(2));
     let respond = Some((Respond, true));
     let cases = [
-        ("nothing pending", mine(), &ready, &normal, None),
-        ("unresolved thread", thread("a"), &ready, &normal, respond),
+        (
+            "nothing pending",
+            pull_request("repo", 1, "me", "Fix", 10),
+            &READY,
+            &normal,
+            None,
+        ),
+        ("unresolved thread", thread("a"), &READY, &normal, respond),
         (
             "push clears thread",
             thread("a").with_latest_viewer_push(Some(Timestamp::new(3))),
-            &ready,
+            &READY,
             &normal,
             None,
         ),
         (
             "thread at push",
             thread("a").with_latest_viewer_push(pushed),
-            &ready,
+            &READY,
             &normal,
             None,
         ),
         (
             "reply answers only its thread",
-            mine()
+            pull_request("repo", 1, "me", "Fix", 10)
                 .with_comments(
-                    vec![comment("me", 5)],
-                    vec![comment("me", 3), comment("a", 4)],
+                    vec![comment("me5", "me", 5, "")],
+                    vec![comment("me3", "me", 3, ""), comment("a4", "a", 4, "")],
                 )
                 .with_latest_viewer_push(pushed),
-            &ready,
+            &READY,
             &normal,
             respond,
         ),
-        ("viewer ends thread", thread("me"), &ready, &normal, None),
+        ("viewer ends thread", thread("me"), &READY, &normal, None),
         (
             "latest top-level reply",
-            mine().with_comments(
+            pull_request("repo", 1, "me", "Fix", 10).with_comments(
                 vec![],
-                vec![comment("me", 4), comment("a", 3), comment("me", 1)],
+                vec![
+                    comment("me4", "me", 4, ""),
+                    comment("a3", "a", 3, ""),
+                    comment("me1", "me", 1, ""),
+                ],
             ),
-            &ready,
+            &READY,
             &normal,
             None,
         ),
         (
             "comment at reply",
-            mine().with_comments(vec![], vec![comment("me", 3), comment("a", 3)]),
-            &ready,
+            pull_request("repo", 1, "me", "Fix", 10).with_comments(
+                vec![],
+                vec![comment("me3", "me", 3, ""), comment("a3", "a", 3, "")],
+            ),
+            &READY,
             &normal,
             None,
         ),
         (
             "comment at push",
-            mine()
-                .with_comments(vec![], vec![comment("a", 2)])
+            pull_request("repo", 1, "me", "Fix", 10)
+                .with_comments(vec![], vec![comment("a2", "a", 2, "")])
                 .with_latest_viewer_push(pushed),
-            &ready,
+            &READY,
             &normal,
             None,
         ),
-        ("changes requested", changes("a"), &ready, &normal, respond),
+        ("changes requested", changes("a"), &READY, &normal, respond),
         (
             "top-level reply keeps change request",
-            changes("a").with_comments(vec![], vec![comment("me", 3)]),
-            &ready,
+            changes("a").with_comments(vec![], vec![comment("me3", "me", 3, "")]),
+            &READY,
             &normal,
             respond,
         ),
         (
             "changes at push",
             changes("a").with_latest_viewer_push(pushed),
-            &ready,
+            &READY,
             &normal,
             None,
         ),
         (
             "approval superseded before push",
-            mine()
+            pull_request("repo", 1, "me", "Fix", 10)
                 .with_reviews(
                     vec![],
-                    vec![opinion("a", 1, Approve), opinion("a", 2, ChangesRequested)],
+                    vec![
+                        opinion("a1", "a", 1, Approve),
+                        opinion("a2", "a", 2, ChangesRequested),
+                    ],
                 )
                 .with_latest_viewer_push(pushed),
-            &ready,
+            &READY,
             &normal,
             None,
         ),
         (
             "activity before approval category",
-            approved().with_comments(vec![comment("b", 3)], vec![]),
+            approved().with_comments(vec![comment("b3", "b", 3, "")], vec![]),
             &waiting,
             &normal,
             respond,
@@ -198,14 +169,14 @@ fn categories_and_counting() {
         (
             "approved ready",
             approved(),
-            &ready,
+            &READY,
             &normal,
             Some((Approved, true)),
         ),
         (
             "approval survives a later push",
             approved().with_latest_viewer_push(pushed),
-            &ready,
+            &READY,
             &normal,
             Some((Approved, true)),
         ),
@@ -225,107 +196,116 @@ fn categories_and_counting() {
         ),
         (
             "named and team",
-            request("a", false).with_reviews(vec![Team, Me], vec![]),
-            &ready,
+            pull_request("repo", 1, "a", "Fix", 10).with_reviews(vec![Team, Me], vec![]),
+            &READY,
             &normal,
             Some((Review, true)),
         ),
         (
             "team only",
-            request("a", false).with_reviews(vec![Team], vec![]),
-            &ready,
+            pull_request("repo", 1, "a", "Fix", 10).with_reviews(vec![Team], vec![]),
+            &READY,
             &normal,
             Some((TeamRequest, false)),
         ),
         (
             "no named request",
-            request("a", false).with_reviews(vec![], vec![opinion("b", 1, Approve)]),
-            &ready,
+            pull_request("repo", 1, "a", "Fix", 10)
+                .with_reviews(vec![], vec![opinion("b1", "b", 1, Approve)]),
+            &READY,
             &normal,
             Some((TeamRequest, false)),
         ),
         (
             "own draft",
-            request("me", true).with_comments(vec![comment("a", 2)], vec![]),
-            &ready,
+            draft_request("me").with_comments(vec![comment("a2", "a", 2, "")], vec![]),
+            &READY,
             &normal,
             respond,
         ),
         (
             "draft by bot",
-            request("off[bot]", true).with_reviews(vec![Me], vec![]),
+            draft_request("off[bot]").with_reviews(vec![Me], vec![]),
             &waiting,
             &normal,
             Some((Review, true)),
         ),
-        ("muted", thread("a"), &ready, &muted, Some((Respond, false))),
+        ("muted", thread("a"), &READY, &muted, Some((Respond, false))),
         (
             "other repository muted",
             thread("a"),
-            &ready,
+            &READY,
             &elsewhere,
             respond,
         ),
         (
             "muted review",
-            request("a", false).with_reviews(vec![Me], vec![]),
-            &ready,
+            pull_request("repo", 1, "a", "Fix", 10).with_reviews(vec![Me], vec![]),
+            &READY,
             &muted,
             Some((Review, false)),
         ),
         (
             "muted approved",
             approved(),
-            &ready,
+            &READY,
             &muted,
             Some((Approved, false)),
         ),
-        ("unknown bot", thread("new[bot]"), &ready, &normal, None),
-        ("bot off", thread("off[bot]"), &ready, &normal, None),
-        ("bot on", thread("on[bot]"), &ready, &normal, respond),
-        ("bot review off", changes("off[bot]"), &ready, &normal, None),
+        ("unknown bot", thread("new[bot]"), &READY, &normal, None),
+        ("bot off", thread("off[bot]"), &READY, &normal, None),
+        ("bot on", thread("on[bot]"), &READY, &normal, respond),
+        ("bot review off", changes("off[bot]"), &READY, &normal, None),
         (
             "bot review on",
             changes("on[bot]"),
-            &ready,
+            &READY,
             &normal,
             respond,
         ),
     ];
     for (name, pr, readiness, muted, expected) in cases {
-        let actual =
-            classify(&pr, &viewer(), &bots, muted, readiness).map(|a| (a.category(), a.counted()));
+        let actual = classify(&pr, &viewer("me"), &bots, muted, readiness)
+            .map(|a| (a.category(), a.counted()));
         assert_eq!(actual, expected, "{name}");
     }
 }
 
 #[test]
 fn unanswered_groups_by_login_and_orders_comments_across_sources() {
-    let pr = mine()
+    let pr = pull_request("repo", 1, "me", "Fix", 10)
         .with_reviews(
             vec![],
             vec![
-                opinion("a", 4, ChangesRequested),
-                opinion("c", 5, ChangesRequested),
+                opinion("a4", "a", 4, ChangesRequested),
+                opinion("c5", "c", 5, ChangesRequested),
             ],
         )
         .with_comments(
-            vec![comment("b", 4), comment("a", 6), comment("a", 2)],
-            vec![comment("me", 3), comment("a", 5)],
+            vec![
+                comment("b4", "b", 4, ""),
+                comment("a6", "a", 6, ""),
+                comment("a2", "a", 2, ""),
+            ],
+            vec![comment("me3", "me", 3, ""), comment("a5", "a", 5, "")],
         )
         .with_latest_viewer_push(Some(Timestamp::new(1)));
-    let entries = unanswered_activity(&pr, &viewer(), &KnownBots::default());
+    let entries = unanswered_activity(&pr, &viewer("me"), &KnownBots::default());
     let [a, b, c] = entries.as_slice() else {
         panic!("expected one entry per login")
     };
     assert_eq!(a.by, &actor("a"));
     assert_eq!(
         a.comments,
-        [&comment("a", 2), &comment("a", 5), &comment("a", 6)]
+        [
+            &comment("a2", "a", 2, ""),
+            &comment("a5", "a", 5, ""),
+            &comment("a6", "a", 6, "")
+        ]
     );
     assert_eq!(a.change_request, Some(&pr.opinions()[0]));
     assert_eq!(b.by, &actor("b"));
-    assert_eq!(b.comments, [&comment("b", 4)]);
+    assert_eq!(b.comments, [&comment("b4", "b", 4, "")]);
     assert_eq!(b.change_request, None);
     assert_eq!(c.by, &actor("c"));
     assert_eq!(c.change_request, Some(&pr.opinions()[1]));
@@ -334,21 +314,22 @@ fn unanswered_groups_by_login_and_orders_comments_across_sources() {
 
 #[test]
 fn other_authors_have_no_unanswered_activity_for_the_viewer() {
-    let pr = request("a", false).with_comments(vec![comment("b", 2)], vec![]);
-    assert!(unanswered_activity(&pr, &viewer(), &KnownBots::default()).is_empty());
+    let pr = pull_request("repo", 1, "a", "Fix", 10)
+        .with_comments(vec![comment("b2", "b", 2, "")], vec![]);
+    assert!(unanswered_activity(&pr, &viewer("me"), &KnownBots::default()).is_empty());
 }
 
 #[test]
 fn only_the_latest_opinion_per_reviewer_applies_regardless_of_input_order() {
-    let pr = mine().with_reviews(
+    let pr = pull_request("repo", 1, "me", "Fix", 10).with_reviews(
         vec![],
         vec![
-            opinion("a", 3, Approve),
-            opinion("a", 1, ChangesRequested),
-            opinion("b", 1, Approve),
-            opinion("b", 2, ChangesRequested),
-            opinion("new[bot]", 2, Approve),
-            opinion("on[bot]", 3, Approve),
+            opinion("a3", "a", 3, Approve),
+            opinion("a1", "a", 1, ChangesRequested),
+            opinion("b1", "b", 1, Approve),
+            opinion("b2", "b", 2, ChangesRequested),
+            opinion("new[bot]2", "new[bot]", 2, Approve),
+            opinion("on[bot]3", "on[bot]", 3, Approve),
         ],
     );
     let bots = KnownBots::new(vec![(login("on[bot]"), true)]).unwrap();
@@ -356,19 +337,19 @@ fn only_the_latest_opinion_per_reviewer_applies_regardless_of_input_order() {
         standing_approvals(&pr, &bots),
         [&pr.opinions()[0], &pr.opinions()[5]]
     );
-    let entries = unanswered_activity(&pr, &viewer(), &bots);
+    let entries = unanswered_activity(&pr, &viewer("me"), &bots);
     assert_eq!(entries.len(), 1);
     assert_eq!(entries[0].change_request, Some(&pr.opinions()[3]));
 }
 
 #[test]
 fn same_time_opinions_do_not_depend_on_input_order() {
-    let approval = opinion("a", 5, Approve);
-    let change = opinion("a", 5, ChangesRequested);
+    let approval = opinion("a5", "a", 5, Approve);
+    let change = opinion("a5", "a", 5, ChangesRequested);
     let bots = KnownBots::default();
     let check = |opinions| {
-        let pr = mine().with_reviews(vec![], opinions);
-        let entries = unanswered_activity(&pr, &viewer(), &bots);
+        let pr = pull_request("repo", 1, "me", "Fix", 10).with_reviews(vec![], opinions);
+        let entries = unanswered_activity(&pr, &viewer("me"), &bots);
         assert!(standing_approvals(&pr, &bots).is_empty());
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].change_request, Some(&change));

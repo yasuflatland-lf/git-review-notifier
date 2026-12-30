@@ -1,25 +1,16 @@
-use grn_domain::{
-    identity::{Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName},
-    merge_readiness::*,
-    open_target::OpenTarget,
-    pull_request::*,
-    time::Timestamp,
-};
-
-fn target(path: &str) -> OpenTarget {
-    OpenTarget::new(
-        &format!("https://github.com/acme/platform/{path}"),
-        &Host::new("github.com").unwrap(),
-    )
-    .unwrap()
-}
+use crate::fixtures::*;
+use grn_domain::{merge_readiness::*, pull_request::*, time::Timestamp};
 
 fn failed_checks() -> FailedChecks {
     let checks = ["build", "lint", "test", "docs", "package"]
         .into_iter()
         .enumerate()
         .map(|(index, name)| {
-            FailedCheck::new(name.into(), target(&format!("actions/runs/{index}"))).unwrap()
+            FailedCheck::new(
+                name.into(),
+                target(&format!("platform/actions/runs/{index}")),
+            )
+            .unwrap()
         })
         .collect();
     FailedChecks::new(checks).unwrap()
@@ -42,14 +33,6 @@ fn status_lines_name_three_failed_checks_at_most() {
     }
 }
 
-fn blocked(items: Vec<Blocker>) -> MergeReadiness {
-    MergeReadiness::Blocked(Blockers::new(items).unwrap())
-}
-
-fn waiting(items: Vec<WaitReason>) -> MergeReadiness {
-    MergeReadiness::Waiting(WaitReasons::new(items).unwrap())
-}
-
 #[test]
 fn single_wait_reason() {
     let reasons = WaitReasons::single(WaitReason::Computing);
@@ -66,9 +49,6 @@ fn evaluates_merge_readiness_in_specification_order() {
 
     let approved = Some(ReviewDecision::Approved);
     let required = Some(ReviewDecision::ReviewRequired);
-    let ready = MergeReadiness::Ready {
-        non_required_check_failed: false,
-    };
     let unstable = MergeReadiness::Ready {
         non_required_check_failed: true,
     };
@@ -163,7 +143,7 @@ fn evaluates_merge_readiness_in_specification_order() {
             MergeInputs::new(Mergeable, Clean, approved, Passing),
             false,
             Some(&previous),
-            ready,
+            READY,
         ),
         (
             "unstable alone sets the non-required check flag",
@@ -356,14 +336,12 @@ fn assert_evaluation_order(inputs: &MergeInputs, is_draft: bool) {
     }
 }
 
-fn pull_request() -> PullRequestSnapshot {
-    let host = Host::new("github.com").unwrap();
-    let repo = RepositoryName::new("acme".into(), "platform".into()).unwrap();
+fn conflicting_request() -> PullRequestSnapshot {
     PullRequestSnapshot::new(
-        PullRequestRef::new(host, repo, 9).unwrap(),
+        reference("platform", 9),
         "Update dependencies".into(),
-        target("pull/9"),
-        Actor::new(Login::new("sora").unwrap(), ActorKind::Human, String::new()),
+        target("platform/pull/9"),
+        actor("sora"),
         false,
         Timestamp::new(1),
         MergeInputs::new(
@@ -372,7 +350,7 @@ fn pull_request() -> PullRequestSnapshot {
             None,
             CheckRollup::Failing(
                 FailedChecks::new(vec![
-                    FailedCheck::new("other".into(), target("actions/runs/100")).unwrap(),
+                    FailedCheck::new("other".into(), target("platform/actions/runs/100")).unwrap(),
                 ])
                 .unwrap(),
             ),
@@ -382,14 +360,14 @@ fn pull_request() -> PullRequestSnapshot {
 
 #[test]
 fn blockers_open_the_first_failed_check_or_the_pull_request() {
-    let request = pull_request();
+    let request = conflicting_request();
     for (blocker, expected) in [
-        (Blocker::Conflict, target("pull/9")),
+        (Blocker::Conflict, target("platform/pull/9")),
         (
             Blocker::FailedChecks(failed_checks()),
-            target("actions/runs/0"),
+            target("platform/actions/runs/0"),
         ),
-        (Blocker::BehindBase, target("pull/9")),
+        (Blocker::BehindBase, target("platform/pull/9")),
     ] {
         assert_eq!(blocker.open_target(&request), &expected, "{blocker:?}");
     }
@@ -397,22 +375,20 @@ fn blockers_open_the_first_failed_check_or_the_pull_request() {
 
 #[test]
 fn readiness_opens_the_failed_check_when_one_blocks() {
-    let request = pull_request();
+    let request = conflicting_request();
     for (readiness, expected) in [
+        (READY, target("platform/pull/9")),
         (
-            MergeReadiness::Ready {
-                non_required_check_failed: false,
-            },
-            target("pull/9"),
+            waiting(vec![WaitReason::ChecksRunning]),
+            target("platform/pull/9"),
         ),
-        (waiting(vec![WaitReason::ChecksRunning]), target("pull/9")),
-        (blocked(vec![Blocker::Conflict]), target("pull/9")),
+        (blocked(vec![Blocker::Conflict]), target("platform/pull/9")),
         (
             blocked(vec![
                 Blocker::Conflict,
                 Blocker::FailedChecks(failed_checks()),
             ]),
-            target("actions/runs/0"),
+            target("platform/actions/runs/0"),
         ),
     ] {
         assert_eq!(readiness.open_target(&request), &expected, "{readiness:?}");
