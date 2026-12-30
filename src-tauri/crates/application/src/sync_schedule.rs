@@ -275,12 +275,17 @@ mod tests {
 
     #[test]
     fn every_short_history_follows_the_schedule_rules() {
-        walk(
-            &SyncSchedule::new(),
-            &Expected::default(),
-            &mut Vec::new(),
-            5_000_000,
-        );
+        let schedule = SyncSchedule::new();
+        let now = 5_000_000;
+        assert_eq!(schedule.visible_failure(), None, "empty history");
+        for trigger in TRIGGERS {
+            assert_eq!(
+                schedule.clone().on_trigger(trigger, at(now)),
+                Start,
+                "empty history, trigger {trigger:?}"
+            );
+        }
+        walk(&schedule, &Expected::default(), &mut Vec::new(), now);
     }
 
     #[test]
