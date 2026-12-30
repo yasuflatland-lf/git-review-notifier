@@ -7,16 +7,44 @@ use crate::{
         AuthenticationCall, CredentialStoreCall, Doubles, ScreenEventsCall, SettingsStoreCall,
         SnapshotStoreCall,
         fixtures::{account, credentials, device_login},
+        with_request,
     },
     view_state::{PanelAccess, PanelState},
 };
 use grn_domain::{
+    attention::AttentionCategory,
+    display::Entry,
     identity::Login,
     language::{LanguagePreference, Locale, ShippedLocales},
+    section::SectionKey,
     settings::View,
     time::Timestamp,
     tracking::TrackedPullRequests,
 };
+
+async fn start_login(ports: &Ports, session: &mut Session, scope: AccessScope) {
+    let host = login_host(session);
+    let code = request_code(ports, &host, scope).await;
+    show_code(ports, session, scope, code).await;
+}
+
+async fn poll_login(ports: &Ports, session: &mut Session) -> LoginStep {
+    let Some(request) = begin_poll(session) else {
+        return Finished;
+    };
+    let response = poll(ports, &request).await;
+    finish_poll(ports, session, &request, response).await
+}
+
+async fn login_with_token(
+    ports: &Ports,
+    session: &mut Session,
+    token: SecretToken,
+) -> Result<(), LoginFailure> {
+    let check = begin_token_login(session, token);
+    let owner = check_token(ports, &check).await;
+    finish_token_login(ports, session, check, owner).await
+}
 
 fn owner(scope: TokenScope) -> TokenOwner {
     TokenOwner {
@@ -128,8 +156,8 @@ async fn slow_down_accumulates_and_pending_or_outages_keep_the_interval() {
         (Ok(LoginPoll::SlowDown), 10),
         (Ok(LoginPoll::SlowDown), 15),
         (Ok(LoginPoll::Pending), 15),
-        (Err(AuthError::Offline), 15),
-        (Err(AuthError::Unavailable), 15),
+        (Err(PollLoginError::Offline), 15),
+        (Err(PollLoginError::Unavailable), 15),
     ] {
         d.authentication.poll_device_login.push(response);
         assert_eq!(
@@ -158,7 +186,7 @@ async fn expiry_restarts_with_the_original_scope_and_new_interval() {
         } else {
             d.authentication
                 .poll_device_login
-                .push(Err(AuthError::Expired));
+                .push(Err(PollLoginError::Expired));
         }
         let next = DeviceLogin {
             user_code: "NEXT-CODE".into(),
@@ -214,7 +242,7 @@ async fn cancelled_or_denied_login_keeps_the_granted_scope() {
         } else {
             d.authentication
                 .poll_device_login
-                .push(Err(AuthError::Denied));
+                .push(Err(PollLoginError::Denied));
             assert_eq!(poll_login(&d.ports(), &mut session).await, Finished);
             assert_eq!(session.login, LoginState::Failed(LoginFailure::Denied));
         }
@@ -229,7 +257,7 @@ async fn failed_start_and_failed_restart_publish_the_failure() {
     let mut session = Session::default();
     d.authentication
         .start_device_login
-        .push(Err(AuthError::NotConfigured));
+        .push(Err(StartLoginError::NotConfigured));
     start_login(&d.ports(), &mut session, AccessScope::PublicOnly).await;
     assert_eq!(
         panels(&d)[0].access,
@@ -239,7 +267,7 @@ async fn failed_start_and_failed_restart_publish_the_failure() {
     d.clock.set(device_login().expires_at);
     d.authentication
         .start_device_login
-        .push(Err(AuthError::Offline));
+        .push(Err(StartLoginError::Offline));
     assert_eq!(poll_login(&d.ports(), &mut session).await, Finished);
     assert_eq!(
         panels(&d)[2].access,
@@ -248,11 +276,21 @@ async fn failed_start_and_failed_restart_publish_the_failure() {
 }
 
 #[tokio::test]
+async fn unavailable_device_login_reports_unavailable() {
+    let d = Doubles::default();
+    let mut session = Session::default();
+    d.authentication
+        .start_device_login
+        .push(Err(StartLoginError::Unavailable));
+    start_login(&d.ports(), &mut session, AccessScope::PublicOnly).await;
+    assert_eq!(session.login, LoginState::Failed(LoginFailure::Unavailable));
+}
+
+#[tokio::test]
 async fn terminal_poll_errors_end_login() {
     for (error, failure) in [
-        (AuthError::Denied, LoginFailure::Denied),
-        (AuthError::Revoked, LoginFailure::Denied),
-        (AuthError::NotConfigured, LoginFailure::NotConfigured),
+        (PollLoginError::Denied, LoginFailure::Denied),
+        (PollLoginError::NotConfigured, LoginFailure::NotConfigured),
     ] {
         let d = Doubles::default();
         let mut session = start(&d).await;
@@ -343,7 +381,9 @@ async fn only_a_successful_pasted_token_clears_a_pending_login() {
     let d = Doubles::default();
     let mut session = start(&d).await;
     let before = session.clone();
-    d.authentication.check_token.push(Err(AuthError::Revoked));
+    d.authentication
+        .check_token
+        .push(Err(CheckTokenError::Revoked));
     assert_eq!(
         login_with_token(&d.ports(), &mut session, credentials().access_token).await,
         Err(LoginFailure::Denied)
@@ -369,7 +409,9 @@ async fn rejected_or_insufficient_token_leaves_the_session_and_stores_alone() {
             Ok(owner(TokenScope::Missing(scope))),
             LoginFailure::MissingScope(scope),
         ),
-        (Err(AuthError::Revoked), LoginFailure::Denied),
+        (Err(CheckTokenError::Revoked), LoginFailure::Denied),
+        (Err(CheckTokenError::Offline), LoginFailure::Offline),
+        (Err(CheckTokenError::Unavailable), LoginFailure::Unavailable),
     ] {
         let d = Doubles::default();
         let mut session = signed_in();
@@ -655,5 +697,100 @@ async fn a_failed_first_login_saves_no_settings() {
             .get()
             .iter()
             .any(|call| matches!(call, SettingsStoreCall::Save(_)))
+    );
+}
+
+#[tokio::test]
+async fn cancel_login_publishes_the_tracked_review_request() {
+    let d = Doubles::default();
+    let mut session = with_request("kai", false);
+    crate::login::cancel_login(&d.ports(), &mut session).await;
+
+    let calls = d.screen_events.calls.get();
+    let [ScreenEventsCall::PanelChanged(panel)] = calls.as_slice() else {
+        panic!("expected one panel update")
+    };
+    let [section] = panel.tree.sections() else {
+        panic!("expected one section")
+    };
+    assert_eq!(
+        section.key(),
+        &SectionKey::Category(AttentionCategory::Review)
+    );
+    assert!(matches!(section.entries(), [Entry::Row(_)]));
+    assert_eq!(d.tray.calls.get()[0].0.badge.count(), 1);
+}
+
+#[tokio::test]
+async fn a_grant_for_a_cancelled_login_is_discarded() {
+    let d = Doubles::default();
+    let mut session = start(&d).await;
+    let request = begin_poll(&session).unwrap();
+    cancel_login(&d.ports(), &mut session).await;
+    let before = panels(&d);
+    let response = PollResponse::Granted {
+        credentials: credentials(),
+        owner: Ok(owner(TokenScope::Granted(AccessScope::PublicOnly))),
+    };
+    assert_eq!(
+        finish_poll(&d.ports(), &mut session, &request, response).await,
+        Finished
+    );
+    assert!(session.account.is_none());
+    assert_eq!(session.login, LoginState::Idle);
+    assert!(d.settings_store.calls.get().is_empty());
+    assert!(d.credential_store.calls.get().is_empty());
+    assert!(d.snapshot_store.calls.get().is_empty());
+    assert_eq!(panels(&d), before);
+}
+
+#[tokio::test]
+async fn a_response_for_a_replaced_code_is_discarded() {
+    let d = Doubles::default();
+    let mut session = start(&d).await;
+    let request = begin_poll(&session).unwrap();
+    let replacement = PendingLogin {
+        code: DeviceLogin {
+            device_code: SecretToken::new("replacement".into()),
+            ..device_login()
+        },
+        scope: request.scope,
+    };
+    session.pending_login = Some(replacement.clone());
+    let before = panels(&d);
+    assert_eq!(
+        finish_poll(&d.ports(), &mut session, &request, PollResponse::SlowDown).await,
+        Finished
+    );
+    assert_eq!(session.pending_login, Some(replacement));
+    assert_eq!(panels(&d), before);
+}
+
+#[tokio::test]
+async fn poll_checks_the_token_without_a_session() {
+    let d = Doubles::default();
+    let request = PollRequest {
+        host: account().host().clone(),
+        code: device_login(),
+        scope: AccessScope::PublicOnly,
+    };
+    let viewer = owner(TokenScope::Granted(request.scope));
+    d.authentication
+        .poll_device_login
+        .push(Ok(LoginPoll::Granted(credentials())));
+    d.authentication.check_token.push(Ok(viewer.clone()));
+    assert_eq!(
+        poll(&d.ports(), &request).await,
+        PollResponse::Granted {
+            credentials: credentials(),
+            owner: Ok(viewer),
+        }
+    );
+    assert_eq!(
+        d.authentication.calls.get(),
+        [
+            AuthenticationCall::PollDeviceLogin(request.code),
+            AuthenticationCall::CheckToken(request.host, credentials().access_token),
+        ]
     );
 }

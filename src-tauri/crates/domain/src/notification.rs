@@ -1,11 +1,10 @@
 use crate::{
     activity::{AbsenceSummary, ActivityEvent, EventKind},
-    attention::Action,
+    attention::{Action, MutedRepositories},
     grouping::GroupKey,
     identity::{Actor, PullRequestRef, RepositoryName},
     merge_readiness::{Blocker, MergeReadiness},
     open_target::OpenTarget,
-    settings::MutedRepositories,
 };
 use std::collections::{BTreeMap, BTreeSet};
 

@@ -3,7 +3,7 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T04:56:01Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T06:48:36Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -172,6 +172,7 @@ These functions take value objects and return value objects. A function that nee
 | List repositories | The current `Snapshot` when available, `MutedRepositories` and a `SearchQuery` | Repositories that are muted or have an open pull request, filtered by the query and sorted alphabetically by owner and then name, ignoring case. Each entry includes the name as `MarkedText`, the number of open pull requests and whether the repository is muted. | [Settings](../ui/settings.md) |
 | Match | A classified pull request's searchable fields (title, repository name, number, actor names) and a `SearchQuery` | Matched ranges in each field, or nothing | [Panel](../ui/panel.md) |
 | Group and order | Classified pull requests keyed by `PullRequestRef` (designer's call), each with its `PullRequestSnapshot`, `Attention`, `MergeReadiness` and [new-activity flag](activity-events.md#new-activity) from the tracked pull requests aggregate, plus `Viewer`, `KnownBots`, the ordered list of `PatternRule`, `MutedRepositories`, `CollapseState`, `View` and `SearchQuery` | A `DisplayTree` of ordered sections, groups and rows. Group and order forms groups before it applies Match and keeps only the pull requests that match the query. Each row carries its new-activity flag and marks matches in the title, reference and actor names. The tree includes a match count when the query has words. | [Grouping](grouping.md) |
+| Preview rows | One preview group, the tracked pull requests and `MutedRepositories` | The group key, the repository if all members share it, and a `Row` for each member in the snapshot, in group order. With no snapshot the rows are empty. Each row marks the pattern match in the title and shows `owner/name #number` without marks. It carries the sequence, new-activity and muted flags, whether the viewer is the author, and the pull request's open target. It has normal emphasis, no actor lines and no status line. | [Grouping](grouping.md) |
 | Count | Classified pull requests | `BadgeCount` | [Attention rules](attention.md) |
 
 [^design-session]: User decisions from the design session

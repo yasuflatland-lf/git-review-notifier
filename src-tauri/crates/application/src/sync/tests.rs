@@ -1,7 +1,8 @@
 use super::*;
 use crate::{
     credentials::{Credentials, SecretToken},
-    errors::{AuthError, StoreError},
+    errors::StoreError,
+    ports::RenewError,
     session::SyncStatus,
     testing::{
         AuthenticationCall, Doubles, ScreenEventsCall, SettingsStoreCall, SnapshotStoreCall,
@@ -10,7 +11,6 @@ use crate::{
 };
 use grn_domain::{
     activity::AbsenceSummary,
-    attention::ReviewRequestTarget,
     grouping::{GroupKey, PatternKind, PatternRule},
     identity::{Actor, ActorKind, Login, PullRequestRef, RepositoryName, Viewer},
     language::ShippedLocales,
@@ -19,7 +19,7 @@ use grn_domain::{
     open_target::OpenTarget,
     pull_request::{
         CheckRollup, Comment, CommentId, ConflictState, MergeInputs, MergeState, ReviewDecision,
-        ReviewId, ReviewOpinion, ReviewVerdict,
+        ReviewId, ReviewOpinion, ReviewRequestTarget, ReviewVerdict,
     },
     time::Timestamp,
 };
@@ -406,7 +406,7 @@ async fn missing_settings_use_temporary_defaults_even_when_a_bot_is_new() {
     assert!(d.settings_store.calls.get().is_empty());
 }
 
-fn reject(d: &Doubles, renewal: Result<Credentials, AuthError>) {
+fn reject(d: &Doubles, renewal: Result<Credentials, RenewError>) {
     d.pull_request_source
         .fetch
         .push(Err(SourceError::Unauthorized));
@@ -568,7 +568,7 @@ async fn token_failures_preserve_the_last_success() {
     assert!(d.pull_request_source.calls.get().is_empty());
 
     let (d, _) = setup();
-    reject(&d, Err(AuthError::Offline));
+    reject(&d, Err(RenewError::Offline));
     assert_failure(&d, SyncFailure::Offline).await;
 
     let (d, _) = setup();

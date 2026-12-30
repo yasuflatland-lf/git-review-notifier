@@ -1,15 +1,16 @@
 use crate::{
+    locale::current_locale,
     ports::Ports,
     session::{LoginState, Session},
     view_state::{PanelAccess, PanelState, TrayState},
 };
 use grn_domain::{
-    attention,
+    attention::{self, MutedRepositories},
     display::{self, DisplayInput, DisplayItem, DisplayTree},
     identity::{PullRequestRef, Viewer},
-    language::{LanguagePreference, Locale},
+    language::Locale,
     search::SearchQuery,
-    settings::{CollapseKey, MutedRepositories, Settings, View},
+    settings::{Settings, View},
 };
 use std::collections::BTreeMap;
 
@@ -91,17 +92,6 @@ pub fn tray_state(session: &Session) -> TrayState {
     }
 }
 
-pub async fn current_locale(ports: &Ports, session: &Session) -> Locale {
-    let preference = session
-        .settings
-        .as_ref()
-        .map_or(&LanguagePreference::MatchSystem, Settings::language);
-    preference.resolve(
-        &ports.system_languages.preferred().await,
-        &session.shipped_locales,
-    )
-}
-
 pub async fn publish(ports: &Ports, session: &Session) {
     let locale = current_locale(ports, session).await;
     ports
@@ -111,109 +101,30 @@ pub async fn publish(ports: &Ports, session: &Session) {
     ports.tray.show(&tray_state(session), &locale).await;
 }
 
-pub(crate) async fn update_settings(
-    ports: &Ports,
-    session: &mut Session,
-    change: impl FnOnce(&mut Settings),
-) {
-    if let Some(settings) = &mut session.settings {
-        change(settings);
-        if let Err(error) = ports.settings_store.save(settings).await {
-            eprintln!("Failed to save settings: {error}");
-        }
-    }
-    publish(ports, session).await;
-}
-
-pub async fn set_view(ports: &Ports, session: &mut Session, view: View) {
-    update_settings(ports, session, |settings| settings.set_view(view)).await;
-}
-
 pub async fn set_query(ports: &Ports, session: &mut Session, text: &str) {
     session.query = SearchQuery::parse(text);
     publish(ports, session).await;
-}
-
-pub async fn set_collapsed(
-    ports: &Ports,
-    session: &mut Session,
-    key: CollapseKey,
-    collapsed: bool,
-) {
-    if !session.query.is_empty() {
-        publish(ports, session).await;
-        return;
-    }
-    update_settings(ports, session, |settings| {
-        settings.set_collapsed(key, collapsed)
-    })
-    .await;
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::{
-        errors::StoreError,
-        panel_seen::record_panel_seen,
         session::SyncFailure,
         testing::{
-            Doubles, READY, ScreenEventsCall, SettingsStoreCall, SnapshotStoreCall, request,
-            signed_in, with_requests, with_review_requests,
+            Doubles, READY, ScreenEventsCall, panel, repository, request, signed_in, with_request,
+            with_requests,
         },
     };
     use grn_domain::{
-        attention::AttentionCategory,
-        display::{Entry, SectionKey},
+        display::Entry,
         grouping::{PatternKind, PatternRule},
-        identity::{Actor, ActorKind, Host, Login, RepositoryName},
-        language::ShippedLocales,
+        identity::{Actor, ActorKind, Host, Login},
+        language::{LanguagePreference, ShippedLocales},
         merge_readiness::{Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
         pull_request::{Comment, CommentId, ReviewId, ReviewOpinion, ReviewVerdict},
         time::Timestamp,
     };
-
-    fn with_request(author: &str, event: bool) -> Session {
-        with_review_requests(author, event, &[(repository(), "Fix retry")])
-    }
-
-    fn repository() -> RepositoryName {
-        RepositoryName::new("acme".into(), "api".into()).unwrap()
-    }
-
-    fn panel(session: &Session) -> PanelState {
-        panel_state(
-            session,
-            &Locale::new("en", &session.shipped_locales).unwrap(),
-        )
-    }
-
-    fn first_row_shows_dot(session: &Session) -> bool {
-        let state = panel(session);
-        let first = &state.tree.sections()[0].entries()[0];
-        matches!(first, Entry::Row(row) if row.new_activity())
-    }
-
-    #[tokio::test]
-    async fn cancel_login_publishes_the_tracked_review_request() {
-        let d = Doubles::default();
-        let mut session = with_request("kai", false);
-        crate::login::cancel_login(&d.ports(), &mut session).await;
-
-        let calls = d.screen_events.calls.get();
-        let [ScreenEventsCall::PanelChanged(panel)] = calls.as_slice() else {
-            panic!("expected one panel update")
-        };
-        let [section] = panel.tree.sections() else {
-            panic!("expected one section")
-        };
-        assert_eq!(
-            section.key(),
-            &SectionKey::Category(AttentionCategory::Review)
-        );
-        assert!(matches!(section.entries(), [Entry::Row(_)]));
-        assert_eq!(d.tray.calls.get()[0].0.badge.count(), 1);
-    }
 
     #[test]
     fn panel_shows_grouped_muted_rows_with_activity_from_an_enabled_bot() {
@@ -301,71 +212,17 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn delayed_panel_close_keeps_dots_for_later_activity() {
-        let doubles = Doubles::default();
-        let closed_at = Timestamp::new(5);
-        let mut session = with_request("kai", true);
-        record_panel_seen(&doubles.ports(), &mut session, closed_at).await;
-        assert!(first_row_shows_dot(&session));
-        assert!(doubles.tray.calls.get()[0].0.new_activity);
-    }
-
-    #[tokio::test]
-    async fn search_preserves_the_saved_collapse_state() {
+    async fn search_is_temporary() {
         let doubles = Doubles::default();
         let ports = doubles.ports();
         let mut session = with_request("kai", false);
-        let key = CollapseKey::Section(SectionKey::Category(AttentionCategory::Review));
-        set_query(&ports, &mut session, "retry").await;
-        set_collapsed(&ports, &mut session, key, true).await;
-        set_query(&ports, &mut session, "").await;
-        assert!(doubles.settings_store.calls.get().is_empty());
-        assert!(!panel(&session).tree.sections()[0].collapsed());
-        assert_eq!(doubles.screen_events.calls.get().len(), 3);
-    }
-
-    #[tokio::test]
-    async fn views_and_collapse_are_saved_but_search_is_temporary() {
-        let doubles = Doubles::default();
-        let ports = doubles.ports();
-        let mut session = with_request("kai", false);
-        let state = panel(&session);
-        assert_eq!(state.access, PanelAccess::LoggedIn);
-        assert_eq!(state.view, View::ForYou);
-        assert_eq!(
-            state.tree.sections()[0].key(),
-            &SectionKey::Category(AttentionCategory::Review)
-        );
-        set_view(&ports, &mut session, View::ByRepository).await;
-        let by_repo = session.settings.clone().unwrap();
-        assert_eq!(by_repo.view(), View::ByRepository);
-        let key = SectionKey::Repository(repository());
-        assert_eq!(panel(&session).tree.sections()[0].key(), &key);
-        set_collapsed(
-            &ports,
-            &mut session,
-            CollapseKey::Section(key.clone()),
-            true,
-        )
-        .await;
-        assert!(panel(&session).tree.sections()[0].collapsed());
-        let collapsed = session.settings.clone().unwrap();
-        set_collapsed(&ports, &mut session, CollapseKey::Section(key), false).await;
-        assert!(!panel(&session).tree.sections()[0].collapsed());
         set_query(&ports, &mut session, "retry").await;
         assert_eq!(panel(&session).tree.match_count(), Some(1));
         set_query(&ports, &mut session, "missing").await;
         assert_eq!(panel(&session).tree.match_count(), Some(0));
         assert_eq!(doubles.tray.calls.get().last().unwrap().0.badge.count(), 1);
-        assert_eq!(doubles.screen_events.calls.get().len(), 5);
-        assert_eq!(
-            doubles.settings_store.calls.get(),
-            [
-                SettingsStoreCall::Save(Box::new(by_repo)),
-                SettingsStoreCall::Save(Box::new(collapsed)),
-                SettingsStoreCall::Save(Box::new(session.settings.unwrap())),
-            ]
-        );
+        assert_eq!(doubles.screen_events.calls.get().len(), 2);
+        assert!(doubles.settings_store.calls.get().is_empty());
     }
 
     #[test]
@@ -419,68 +276,5 @@ mod tests {
             .unwrap()
             .set_language(LanguagePreference::Explicit(en.clone()));
         assert_eq!(current_locale(&ports, &session).await, en);
-    }
-
-    #[tokio::test]
-    async fn closing_saves_the_time_and_clears_search_and_both_dots() {
-        let doubles = Doubles::default();
-        let closed_at = Timestamp::new(20);
-        let mut session = with_request("kai", true);
-        session.query = SearchQuery::parse("retry");
-        assert!(first_row_shows_dot(&session));
-        record_panel_seen(&doubles.ports(), &mut session, closed_at).await;
-        assert!(session.query.is_empty());
-        let calls = doubles.screen_events.calls.get();
-        let Some(ScreenEventsCall::PanelChanged(state)) = calls.last() else {
-            panic!("Expected a panel update");
-        };
-        assert!(state.query.is_empty());
-        assert_eq!(state.tree.match_count(), None);
-        assert!(!first_row_shows_dot(&session));
-        assert!(!doubles.tray.calls.get()[0].0.new_activity);
-        let saved = session.tracked.unwrap();
-        assert_eq!(saved.panel_closed_at(), Some(closed_at));
-        assert_eq!(
-            doubles.snapshot_store.calls.get(),
-            [SnapshotStoreCall::Save(Box::new(saved))]
-        );
-    }
-
-    #[tokio::test]
-    async fn failed_saves_still_apply_the_change_and_publish() {
-        let doubles = Doubles::default();
-        let ports = doubles.ports();
-        let mut session = with_request("kai", true);
-        doubles
-            .settings_store
-            .save
-            .push(Err(StoreError::Failed("full".into())));
-        doubles
-            .snapshot_store
-            .save
-            .push(Err(StoreError::Failed("full".into())));
-
-        set_view(&ports, &mut session, View::ByRepository).await;
-        assert_eq!(
-            session.settings.as_ref().unwrap().view(),
-            View::ByRepository
-        );
-        assert!(matches!(
-            doubles.screen_events.calls.get().last(),
-            Some(ScreenEventsCall::PanelChanged(state)) if state.view == View::ByRepository
-        ));
-
-        record_panel_seen(&ports, &mut session, Timestamp::new(20)).await;
-        assert_eq!(
-            session.tracked.as_ref().unwrap().panel_closed_at(),
-            Some(Timestamp::new(20))
-        );
-        assert!(matches!(
-            doubles.screen_events.calls.get().as_slice(),
-            [
-                ScreenEventsCall::PanelChanged(_),
-                ScreenEventsCall::PanelChanged(_)
-            ]
-        ));
     }
 }

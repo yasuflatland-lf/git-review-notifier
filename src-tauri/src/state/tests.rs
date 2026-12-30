@@ -9,17 +9,17 @@ use grn_application::{
     fetched::Fetched,
     mute_repository, preview_pattern,
     session::SyncFailure,
-    testing::{Doubles, ScreenEventsCall},
+    testing::Doubles,
     view_state::PanelAccess,
 };
 use grn_domain::{
-    attention::ReviewRequestTarget,
     identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
     language::{LanguagePreference, ShippedLocales},
     notification::NotificationTarget,
     open_target::OpenTarget,
     pull_request::{
-        CheckRollup, ConflictState, MergeInputs, MergeState, PullRequestSnapshot, Snapshot,
+        CheckRollup, ConflictState, MergeInputs, MergeState, PullRequestSnapshot,
+        ReviewRequestTarget, Snapshot,
     },
     settings::AccessScope,
     time::Timestamp,
@@ -125,18 +125,15 @@ async fn login_sync_notify_close_change_settings_restore_and_log_out() {
     let panel = state.panel().await;
     assert_eq!(panel.access, PanelAccess::LoggedIn);
     assert_eq!(panel.tree.sections().len(), 1);
+    assert_eq!(state.panel().await, panel);
     {
         let mut session = state.session.lock().await;
         assert_eq!(
             session.tracked.as_ref().unwrap().panel_closed_at(),
             Some(Timestamp::new(60_000))
         );
-        assert_eq!(state.panel().await, panel);
         let source = "OPS-{id}";
-        let preview =
-            PatternPreviewDto::new(source, preview_pattern::preview(&session, source), &session)
-                .ok()
-                .unwrap();
+        let preview = PatternPreviewDto::from(&preview_pattern::preview(&session, source));
         let json = serde_json::json!(preview);
         assert_eq!(
             json["outcome"]["groups"][0]["members"][0]["title"]["ranges"][0],
@@ -318,7 +315,7 @@ async fn timer_uses_the_restored_account_and_the_clock_port() {
     let (d, first, _pending) = setup();
     first.login_with_token(token()).await.unwrap();
     let (session, _) = restore(&d.ports(), Session::default().shipped_locales).await;
-    let locale = build_display::current_locale(&d.ports(), &session).await;
+    let locale = locale::current_locale(&d.ports(), &session).await;
     let (state, runs) = AppState::new(d.ports(), session, &locale);
     d.pull_request_source.fetch.push(Ok(fetched(0, vec![])));
     d.pull_request_source
@@ -367,6 +364,72 @@ async fn a_sync_that_panics_does_not_stop_later_syncs() {
     state.trigger(Trigger::Refresh);
     assert!(runs.try_recv().is_ok());
     assert_eq!(state.next_run(), NextRun::At(Timestamp::new(60_000)));
+}
+
+#[derive(Default)]
+struct GatedAuthentication {
+    started: tokio::sync::Notify,
+    release: tokio::sync::Notify,
+}
+
+#[async_trait::async_trait]
+impl grn_application::ports::Authentication for GatedAuthentication {
+    async fn start_device_login(
+        &self,
+        _: &Host,
+        _: AccessScope,
+    ) -> Result<DeviceLogin, grn_application::ports::StartLoginError> {
+        unreachable!()
+    }
+
+    async fn poll_device_login(
+        &self,
+        _: &DeviceLogin,
+    ) -> Result<LoginPoll, grn_application::ports::PollLoginError> {
+        unreachable!()
+    }
+
+    async fn check_token(
+        &self,
+        _: &Host,
+        _: &SecretToken,
+    ) -> Result<TokenOwner, grn_application::ports::CheckTokenError> {
+        self.started.notify_one();
+        self.release.notified().await;
+        Ok(TokenOwner {
+            login: account().login().clone(),
+            avatar_url: String::new(),
+            scope: TokenScope::Granted(AccessScope::PublicOnly),
+        })
+    }
+
+    async fn renew(
+        &self,
+        _: &Host,
+        _: &Credentials,
+    ) -> Result<Credentials, grn_application::ports::RenewError> {
+        unreachable!()
+    }
+}
+
+#[tokio::test]
+async fn the_session_is_free_while_a_token_is_checked() {
+    use tokio::time::timeout;
+
+    let (_, mut state, _) = setup();
+    let auth = Arc::new(GatedAuthentication::default());
+    Arc::get_mut(&mut state).unwrap().ports.authentication = auth.clone();
+    let worker = state.clone();
+    let task = tokio::spawn(async move { worker.login_with_token(token()).await });
+    let limit = Duration::from_secs(1);
+    timeout(limit, auth.started.notified()).await.unwrap();
+    let session = timeout(limit, state.session.lock()).await.unwrap();
+    assert!(session.account.is_none());
+    drop(session);
+    let panel = timeout(limit, state.panel()).await.unwrap();
+    assert_eq!(panel.access, PanelAccess::Login(LoginState::Idle));
+    auth.release.notify_one();
+    assert_eq!(task.await.unwrap(), Ok(()));
 }
 
 #[derive(Default)]
@@ -545,12 +608,12 @@ async fn close_preserves_a_login_completed_afterwards() {
 
 #[tokio::test]
 async fn close_on_a_failed_login_preserves_a_login_completed_afterwards() {
-    use grn_application::errors::AuthError;
+    use grn_application::ports::StartLoginError;
 
     let (d, state, _) = setup();
     d.authentication
         .start_device_login
-        .push(Err(AuthError::Unavailable));
+        .push(Err(StartLoginError::Unavailable));
     state.start_login(AccessScope::PublicOnly).await;
     let close = state.panel_closed();
     state.login_with_token(token()).await.unwrap();
@@ -559,23 +622,6 @@ async fn close_on_a_failed_login_preserves_a_login_completed_afterwards() {
         state.panel().await.access,
         PanelAccess::Login(LoginState::Done)
     );
-}
-
-#[tokio::test]
-async fn close_dismisses_the_published_login_while_session_is_busy() {
-    let (d, state, _) = setup();
-    state.login_with_token(token()).await.unwrap();
-    let guard = state.session.lock().await;
-    let close = tokio::spawn(state.panel_closed());
-    yield_now().await;
-    let panel = state.panel().await;
-    assert_eq!(panel.access, PanelAccess::LoggedIn);
-    assert_eq!(
-        d.screen_events.calls.get().last(),
-        Some(&ScreenEventsCall::PanelChanged(panel))
-    );
-    drop(guard);
-    close.await.unwrap();
 }
 
 #[tokio::test]

@@ -4,31 +4,31 @@ use grn_domain::{
     attention::{
         Action, Attention,
         AttentionCategory::{self, *},
-        ReviewRequestTarget::{Me, Team},
+        MutedRepositories,
     },
     display::{
-        DisplayInput, DisplayItem, DisplayTree,
-        Emphasis::*,
-        Entry, Row,
-        SectionKey::{Category, Repository},
-        build,
+        DisplayInput, DisplayItem, DisplayTree, Emphasis::*, Entry, Row, build, preview_rows,
     },
-    grouping::{GroupKey, PatternKind, PatternRule},
-    identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
-    merge_readiness::{
-        Blocker, Blockers, FailedCheck, FailedChecks, MergeReadiness, WaitReason, WaitReasons,
+    grouping::{GroupKey, PatternKind, PatternRule, PreviewGroup, PreviewMember, Sequence},
+    identity::{
+        Account, Actor, ActorKind, Host, KnownBots, Login, PullRequestRef, RepositoryName, Viewer,
     },
+    merge_readiness::{Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
     open_target::OpenTarget,
     pull_request::{
-        CheckRollup, Comment, CommentId, ConflictState, MergeInputs, MergeState,
-        PullRequestSnapshot, ReviewId, ReviewOpinion, ReviewVerdict, Snapshot,
+        CheckRollup, Comment, CommentId, ConflictState, FailedCheck, FailedChecks, MergeInputs,
+        MergeState, PullRequestSnapshot, ReviewId, ReviewOpinion,
+        ReviewRequestTarget::{Me, Team},
+        ReviewVerdict, Snapshot,
     },
     search::SearchQuery,
+    section::SectionKey::{Category, Repository},
     settings::{
-        CollapseKey, CollapseState, KnownBots, MutedRepositories,
+        CollapseKey, CollapseState,
         View::{self, *},
     },
     time::Timestamp,
+    tracking::TrackedPullRequests,
 };
 use proptest::prelude::*;
 use std::collections::BTreeMap;
@@ -137,6 +137,83 @@ fn order(tree: &DisplayTree) -> Vec<Vec<u32>> {
         .iter()
         .map(|e| rows(e).iter().map(|r| r.pull_request().number()).collect())
         .collect()
+}
+
+#[test]
+fn preview_rows_reuse_the_panel_row_rules() {
+    let first = pr("silent", 12, "Fix P-7 2/2", 10);
+    let second = pr("silent", 11, "P-7 1/2 Add tests", 11);
+    let mine = pr("mine", 3, "P-7 0/2 Draft", 12);
+    let missing = pr("silent", 4, "P-7 1/2 Gone", 9);
+    let account = Account::new(host(), Login::new("me").unwrap());
+    let mut tracked = TrackedPullRequests::new(account.clone());
+    let muted = MutedRepositories::new(vec![(host(), repo("silent"))]).unwrap();
+    let member = |request: &PullRequestSnapshot, position: Option<u32>, matched| PreviewMember {
+        pull_request: request.reference().clone(),
+        sequence: position.map(|n| Sequence::new(n, Some(2)).unwrap()),
+        matched,
+    };
+    let mut group = PreviewGroup {
+        key: GroupKey::new("P-7".into()).unwrap(),
+        members: vec![
+            member(&first, Some(2), 4..11),
+            member(&missing, Some(1), 0..7),
+            member(&second, Some(1), 0..7),
+        ],
+    };
+    assert!(preview_rows(&group, &tracked, &muted).rows.is_empty());
+
+    let snapshot = Snapshot::new(
+        Timestamp::new(20),
+        Viewer::new(account),
+        vec![first.clone(), second.clone(), mine.clone()],
+    )
+    .unwrap();
+    tracked
+        .record_sync(
+            snapshot,
+            BTreeMap::new(),
+            BTreeMap::from([(second.reference().clone(), Timestamp::new(20))]),
+        )
+        .unwrap();
+
+    let preview = preview_rows(&group, &tracked, &muted);
+    assert_eq!(preview.key, group.key);
+    assert_eq!(preview.shared_repository, Some(repo("silent")));
+    assert_eq!(preview.rows.len(), 2);
+
+    group.members.push(member(&mine, None, 0..7));
+    let mixed = preview_rows(&group, &tracked, &muted);
+    assert_eq!(mixed.shared_repository, None);
+    assert_eq!(mixed.rows.len(), 3);
+    assert_eq!(mixed.rows[..2], preview.rows);
+    for (row, (request, reference, matched, sequence, new_activity, muted, authored)) in
+        mixed.rows.iter().zip([
+            (&first, "org/silent #12", 4..11, Some(2), false, true, false),
+            (&second, "org/silent #11", 0..7, Some(1), true, true, false),
+            (&mine, "org/mine #3", 0..7, None, false, false, true),
+        ])
+    {
+        assert_eq!(row.pull_request(), request.reference());
+        assert_eq!(row.reference().text(), reference);
+        assert!(row.reference().ranges().is_empty());
+        assert_eq!(row.title().text(), request.title());
+        assert_eq!(row.title().ranges(), [matched]);
+        assert_eq!(row.emphasis(), Normal);
+        assert_eq!(row.new_activity(), new_activity);
+        assert_eq!(row.muted(), muted);
+        assert_eq!(row.viewer_authored(), authored);
+        assert_eq!(row.target(), request.target());
+        assert_eq!(
+            row.sequence(),
+            sequence.map(|n| Sequence::new(n, Some(2)).unwrap())
+        );
+        assert!(row.actor_lines().is_empty());
+        assert!(row.status_line().is_none());
+    }
+
+    group.members = vec![member(&first, Some(2), 4..12)];
+    assert!(preview_rows(&group, &tracked, &muted).rows.is_empty());
 }
 
 #[test]
