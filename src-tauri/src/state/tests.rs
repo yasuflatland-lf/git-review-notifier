@@ -13,13 +13,13 @@ use grn_application::{
     view_state::PanelAccess,
 };
 use grn_domain::{
-    attention::ReviewRequestTarget,
     identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
     language::{LanguagePreference, ShippedLocales},
     notification::NotificationTarget,
     open_target::OpenTarget,
     pull_request::{
-        CheckRollup, ConflictState, MergeInputs, MergeState, PullRequestSnapshot, Snapshot,
+        CheckRollup, ConflictState, MergeInputs, MergeState, PullRequestSnapshot,
+        ReviewRequestTarget, Snapshot,
     },
     settings::AccessScope,
     time::Timestamp,

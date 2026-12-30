@@ -7,8 +7,9 @@ use grn_domain::{
     grouping::GroupKey,
     identity::{ActorKind, Host, Login},
     language::{Locale, ShippedLocales},
-    merge_readiness::{Blockers, FailedCheck, FailedChecks, WaitReasons},
+    merge_readiness::{Blockers, WaitReasons},
     open_target::OpenTarget,
+    pull_request::{FailedCheck, FailedChecks},
     time::Timestamp,
 };
 use proptest::prelude::*;

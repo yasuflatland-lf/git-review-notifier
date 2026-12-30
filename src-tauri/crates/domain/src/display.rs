@@ -1,20 +1,24 @@
 use crate::{
-    attention::{self, Action, Attention, AttentionCategory, ReviewRequestTarget},
+    attention::{self, Action, Attention, AttentionCategory, MutedRepositories},
     error::ValueError,
     grouping::{
-        Group, GroupKey, PatternRule, PreviewGroup, Sequence, TitleMatch, apply_patterns,
-        sequence_order,
+        GroupKey, PatternRule, PreviewGroup, Sequence, TitleMatch, apply_patterns, sequence_order,
     },
-    identity::{Actor, PullRequestRef, RepositoryName, Viewer},
+    identity::{Actor, KnownBots, PullRequestRef, RepositoryName, Viewer},
     merge_readiness::MergeReadiness,
     open_target::OpenTarget,
-    pull_request::PullRequestSnapshot,
+    pull_request::{PullRequestSnapshot, ReviewRequestTarget},
     search::{SearchQuery, SearchableFields, match_fields},
-    settings::{CollapseKey, CollapseState, KnownBots, MutedRepositories, View},
+    section::SectionKey,
+    settings::{CollapseKey, CollapseState, View},
     time::Timestamp,
     tracking::TrackedPullRequests,
 };
-use std::{cmp::Reverse, collections::BTreeMap, ops::Range};
+use std::{
+    cmp::Reverse,
+    collections::{BTreeMap, BTreeSet},
+    ops::Range,
+};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DisplayTree {
@@ -86,10 +90,67 @@ impl Section {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum SectionKey {
-    Category(AttentionCategory),
-    Repository(RepositoryName),
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Group {
+    key: GroupKey,
+    shared_repository: Option<RepositoryName>,
+    rows: Vec<Row>,
+    collapsed: bool,
+}
+
+impl Group {
+    pub fn new(
+        key: GroupKey,
+        shared_repository: Option<RepositoryName>,
+        rows: Vec<Row>,
+        collapsed: bool,
+    ) -> Result<Self, ValueError> {
+        if rows.len() < 2 {
+            return Err(ValueError::GroupTooSmall);
+        }
+        let references: BTreeSet<_> = rows.iter().map(Row::pull_request).collect();
+        if references.len() != rows.len() {
+            return Err(ValueError::DuplicatePullRequest);
+        }
+        Ok(Self {
+            key,
+            shared_repository,
+            rows,
+            collapsed,
+        })
+    }
+
+    pub(crate) fn filtered(
+        key: GroupKey,
+        shared_repository: Option<RepositoryName>,
+        rows: Vec<Row>,
+    ) -> Result<Self, ValueError> {
+        if rows.is_empty() {
+            return Err(ValueError::GroupTooSmall);
+        }
+        Ok(Self {
+            key,
+            shared_repository,
+            rows,
+            collapsed: false,
+        })
+    }
+
+    pub fn key(&self) -> &GroupKey {
+        &self.key
+    }
+
+    pub fn shared_repository(&self) -> Option<&RepositoryName> {
+        self.shared_repository.as_ref()
+    }
+
+    pub fn rows(&self) -> &[Row] {
+        &self.rows
+    }
+
+    pub fn collapsed(&self) -> bool {
+        self.collapsed
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

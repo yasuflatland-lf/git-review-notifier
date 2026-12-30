@@ -11,7 +11,6 @@ use crate::{
 };
 use grn_domain::{
     activity::AbsenceSummary,
-    attention::ReviewRequestTarget,
     grouping::{GroupKey, PatternKind, PatternRule},
     identity::{Actor, ActorKind, Login, PullRequestRef, RepositoryName, Viewer},
     language::ShippedLocales,
@@ -20,7 +19,7 @@ use grn_domain::{
     open_target::OpenTarget,
     pull_request::{
         CheckRollup, Comment, CommentId, ConflictState, MergeInputs, MergeState, ReviewDecision,
-        ReviewId, ReviewOpinion, ReviewVerdict,
+        ReviewId, ReviewOpinion, ReviewRequestTarget, ReviewVerdict,
     },
     time::Timestamp,
 };
