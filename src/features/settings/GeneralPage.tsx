@@ -10,6 +10,7 @@ import { languages, useT } from "@/i18n";
 import type { ModifierDto } from "@/ipc/generated/ModifierDto";
 import type { ShortcutDto } from "@/ipc/generated/ShortcutDto";
 import { useIpc } from "@/ipc/IpcProvider";
+import { currentPlatform, type Platform } from "@/lib/platform";
 import type { PageProps } from "./pages";
 
 export function GeneralPage({ state }: PageProps) {
@@ -66,8 +67,8 @@ const punctuation: Record<string, string> = {
   Slash: "/",
 };
 
-function formatShortcut({ modifiers, key }: ShortcutDto) {
-  const mac = /Macintosh|Mac OS X/.test(navigator.userAgent);
+function formatShortcut({ modifiers, key }: ShortcutDto, platform: Platform): string {
+  const mac = platform === "macos";
   const labels = mac
     ? { control: "⌃", alt: "⌥", shift: "⇧", meta: "⌘" }
     : { control: "Ctrl", alt: "Alt", shift: "Shift", meta: "Win" };
@@ -121,7 +122,9 @@ function ShortcutRow({ shortcut }: { shortcut: ShortcutDto | null }) {
     }
   }
 
-  const current = shortcut ? formatShortcut(shortcut) : t("settings.general.not_set");
+  const current = shortcut
+    ? formatShortcut(shortcut, currentPlatform())
+    : t("settings.general.not_set");
 
   return (
     <div>

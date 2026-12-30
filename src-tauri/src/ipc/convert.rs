@@ -635,12 +635,9 @@ fn utf16_ranges(text: &str, ranges: &[std::ops::Range<usize>]) -> Vec<Utf16Range
 
 impl From<RepositoryEntry> for RepositoryEntryDto {
     fn from(value: RepositoryEntry) -> Self {
-        let repository = RepositoryNameDto::from(&value.repository);
-        let text = format!("{}/{}", repository.owner, repository.name);
-        let ranges = utf16_ranges(&text, &value.matched);
         Self {
-            repository,
-            name: MarkedTextDto { text, ranges },
+            repository: (&value.repository).into(),
+            name: (&value.name).into(),
             open_pull_requests: value.open_pull_requests,
             muted: value.muted,
         }

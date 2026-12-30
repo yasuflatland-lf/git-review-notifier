@@ -1,7 +1,5 @@
 use std::ops::Range;
 
-use crate::identity::RepositoryName;
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SearchQuery {
     words: Vec<String>,
@@ -57,10 +55,10 @@ pub fn match_fields(fields: &SearchableFields<'_>, query: &SearchQuery) -> Optio
     matcher.found_every_word().then_some(matches)
 }
 
-/// Ranges index into "{owner}/{name}".
-pub fn match_repository(name: &RepositoryName, query: &SearchQuery) -> Option<Vec<Range<usize>>> {
+/// Merged ranges into `text`, or nothing when a query word is missing from it.
+pub fn match_text(text: &str, query: &SearchQuery) -> Option<Vec<Range<usize>>> {
     let mut matcher = Matcher::new(query);
-    let ranges = matcher.mark(&format!("{}/{}", name.owner(), name.name()));
+    let ranges = matcher.mark(text);
     matcher.found_every_word().then_some(ranges)
 }
 

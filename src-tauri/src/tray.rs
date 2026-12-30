@@ -4,7 +4,7 @@ use crate::{
 };
 use grn_domain::language::Locale;
 pub use grn_infrastructure::tray::TRAY_ID;
-use grn_infrastructure::{messages::Messages, tray::initial_image};
+use grn_infrastructure::{messages::Messages, os::Os, tray::initial_image};
 use std::{
     sync::{Arc, Mutex},
     time::{Duration, Instant},
@@ -103,13 +103,13 @@ fn on_menu(app: &AppHandle, event: tauri::menu::MenuEvent) {
     }
 }
 
-pub fn install(app: &AppHandle, messages: &Messages, locale: &Locale) -> tauri::Result<()> {
+pub fn install(app: &AppHandle, messages: &Messages, locale: &Locale, os: Os) -> tauri::Result<()> {
     app.manage(SettingsTitle(
         messages.text(locale, "settings.title", &[]).into(),
     ));
     app.manage(PanelClick::default());
     TrayIconBuilder::with_id(TRAY_ID)
-        .icon(initial_image()?)
+        .icon(initial_image(os)?)
         .menu(&menu(app, messages, locale)?)
         .show_menu_on_left_click(false)
         .on_menu_event(on_menu)

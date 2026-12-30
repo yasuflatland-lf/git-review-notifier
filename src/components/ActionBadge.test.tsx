@@ -11,21 +11,9 @@ test.each([
   [wire.actorLines[0], "Review requested", "plain"],
   [team.actorLines[0], "Review requested from your team", "plain"],
 ] as const)("renders %s with its icon and label", (line, label, look) => {
-  const props = {
-    action: line.action,
-    reviewRequestTarget: line.reviewRequestTarget,
-    count: line.unansweredComments,
-    look,
-  };
-  const { container, rerender } = render(<ActionBadge {...props} selected={false} />);
+  const { container } = render(<ActionBadge line={line} />);
   const badge = container.firstElementChild;
   expect(badge?.textContent).toBe(label);
   expect(badge?.getAttribute("data-variant")).toBe(look);
   expect(badge?.querySelector("svg")).toBeTruthy();
-  rerender(<ActionBadge {...props} selected />);
-  expect(badge?.className).toContain(
-    line.action === "changesRequested"
-      ? "bg-action-badge-selected-changes-requested-bg"
-      : "text-action-badge-selected-text",
-  );
 });

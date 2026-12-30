@@ -12,6 +12,7 @@ import { formatClockTime, formatUpdate, I18nProvider, useT } from "@/i18n";
 import type { CollapseKeyDto } from "@/ipc/generated/CollapseKeyDto";
 import type { PanelStateDto } from "@/ipc/generated/PanelStateDto";
 import { useIpc } from "@/ipc/IpcProvider";
+import { currentPlatform } from "@/lib/platform";
 import { send } from "./send";
 import { usePanelHeight } from "./usePanelHeight";
 import { usePanelKeys } from "./usePanelKeys";
@@ -213,7 +214,7 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
     },
   });
 
-  const modifier = navigator.platform.startsWith("Mac") ? "⌘" : "Ctrl+";
+  const modifier = currentPlatform() === "macos" ? "⌘" : "Ctrl+";
   const banner = failure && (
     <div className="mx-5 mb-5">
       <Banner

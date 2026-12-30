@@ -40,13 +40,7 @@ fn expected_repositories(session: &Session) -> Vec<&RepositoryName> {
         .map(|reference| reference.repository())
         .chain(muted(session))
         .collect();
-    names.sort_unstable_by_key(|&repo| {
-        (
-            repo.owner().to_lowercase(),
-            repo.name().to_lowercase(),
-            repo,
-        )
-    });
+    names.sort_unstable_by_key(|&repo| (repo.alphabetical_key(), repo));
     names.dedup();
     names
 }
@@ -137,7 +131,8 @@ proptest! {
         prop_assert_eq!(total as usize, snapshot.pull_requests().len());
         for entry in entries {
             prop_assert_eq!(entry.muted, muted(&session).any(|repo| repo == &entry.repository));
-            prop_assert!(entry.matched.is_empty());
+            prop_assert_eq!(entry.name.text(), entry.repository.full_name());
+            prop_assert!(entry.name.ranges().is_empty());
         }
     }
 
