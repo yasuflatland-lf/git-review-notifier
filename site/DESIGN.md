@@ -8,6 +8,8 @@ The panel comes first. The grouping example shows how three repositories contrib
 
 Use the Hiragino Kaku Gothic Pro stack, normal letter spacing and 16px body text on a 28px line. Desktop headings use 32px and 28px at weight 700. Use #333 for text and #4b1e78 for primary actions and links. Reserve light lavender for interaction states and matching group keys.
 
+The header’s GitHub link shows only the logo, with no outline, in a round 40px click target that turns light lavender on hover (user's decision).
+
 ## Spacing
 
 Keep the 60px corner radius on all primary actions. Separate the three grouping topics with two 1px rules in #e4e1e7. Leave equal space above and below each rule. Successive Fibonacci intervals approximate the golden ratio.
