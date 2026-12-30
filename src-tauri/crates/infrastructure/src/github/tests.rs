@@ -73,6 +73,15 @@ async fn initial() -> Snapshot {
 }
 
 #[tokio::test]
+async fn snapshot_viewer_is_the_token_owner() {
+    let mut list = one();
+    list["data"]["viewer"] = json!({"login": "other"});
+    let server = server([ok(list), ok(summary()), ok(fixture("comments"))]).await;
+    let fetched = fetch(&server, None).await.unwrap();
+    assert_eq!(fetched.snapshot.viewer().account(), &account("other"));
+}
+
+#[tokio::test]
 async fn merges_searches_and_follows_failed_checks() {
     let mut list = fixture("list");
     let duplicate = list["data"]["authored"]["nodes"][0].clone();

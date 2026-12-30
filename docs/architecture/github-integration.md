@@ -49,6 +49,8 @@ The app uses GitHub's GraphQL API. On github.com the endpoint is `https://api.gi
 
 Both searches use `sort:updated-desc` to return the most recently updated pull requests first (designer's call). Both exclude archived repositories. `author:@me` selects the viewer's own pull requests. `review-requested:@me` includes requests to the viewer and to teams the viewer belongs to. GitHub removes the request from the results after review. The app needs both kinds of request, so it skips the direct-only qualifier `user-review-requested:@me`.[^gh-search]
 
+The search query also reads the viewer's login, and the snapshot records that login as its viewer.
+
 ## Fields read from a pull request
 
 The official reference lists every field below.[^gh-graphql-pulls]
