@@ -1,5 +1,4 @@
 use crate::{
-    ipc::dto::SettingsPageDto,
     shell::ShellActions,
     tray::{PanelClick, TRAY_ID},
 };
@@ -245,25 +244,7 @@ pub fn resize_panel<R: Runtime>(app: &AppHandle<R>, height: f64) -> tauri::Resul
     Ok(())
 }
 
-fn settings_url(page: Option<SettingsPageDto>) -> String {
-    let mut url = String::from("index.html?window=settings");
-    if let Some(page) = page {
-        url.push_str("&page=");
-        url.push_str(match page {
-            SettingsPageDto::Grouping => "grouping",
-            SettingsPageDto::Muted => "muted",
-            SettingsPageDto::Bots => "bots",
-            SettingsPageDto::General => "general",
-            SettingsPageDto::Account => "account",
-        });
-    }
-    url
-}
-
-pub async fn open_settings<R: Runtime>(
-    app: &AppHandle<R>,
-    page: Option<SettingsPageDto>,
-) -> tauri::Result<()> {
+pub async fn open_settings<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     let state = app.state::<SettingsTitle>();
     let title = state.0.lock().await;
     if let Some(window) = app.get_webview_window("settings") {
@@ -274,7 +255,7 @@ pub async fn open_settings<R: Runtime>(
     WebviewWindowBuilder::new(
         app,
         "settings",
-        tauri::WebviewUrl::App(settings_url(page).into()),
+        tauri::WebviewUrl::App("index.html?window=settings".into()),
     )
     .title(title.as_str())
     .inner_size(754., 466.)
@@ -350,24 +331,6 @@ mod tests {
         }
         for input in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
             assert!(panel_height(input).is_err());
-        }
-    }
-
-    #[test]
-    fn settings_links() {
-        use SettingsPageDto::*;
-        assert_eq!(settings_url(None), "index.html?window=settings");
-        for (page, name) in [
-            (Grouping, "grouping"),
-            (Muted, "muted"),
-            (Bots, "bots"),
-            (General, "general"),
-            (Account, "account"),
-        ] {
-            assert_eq!(
-                settings_url(Some(page)),
-                format!("index.html?window=settings&page={name}")
-            );
         }
     }
 
