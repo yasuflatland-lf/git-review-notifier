@@ -8,7 +8,9 @@ use grn_domain::{
     },
     time::Timestamp,
 };
+use proptest::{collection::vec, option, prelude::*, sample::select};
 use std::{cell::RefCell, net::TcpListener};
+use time::{Date, Time, UtcOffset};
 use wiremock::{Mock, MockServer, ResponseTemplate, matchers::method};
 
 const TOKEN: &str = "secret-test-token";
@@ -583,6 +585,110 @@ async fn rejects_incomplete_or_failed_batches() {
     ] {
         let server = server([ok(one()), response]).await;
         assert_eq!(fetch(&server, None).await, Err(SourceError::Unavailable));
+    }
+}
+
+fn error_path_entry() -> impl Strategy<Value = Value> {
+    let fields = vec![
+        "authored",
+        "requested",
+        "nodes",
+        "requestedReviewer",
+        "title",
+    ];
+    prop_oneof![
+        select(fields).prop_map(Value::from),
+        (0u8..=8).prop_map(Value::from),
+    ]
+}
+
+proptest! {
+    #![proptest_config(crate::proptest_config::config(256))]
+
+    #[test]
+    fn timestamps_are_utc_milliseconds_rounded_down(
+        year in 1970..=2099,
+        month in 1u8..=12,
+        day in 1u8..=28,
+        hour in 0u8..=23,
+        minute in 0u8..=59,
+        second in 0u8..=59,
+        digits in "[0-9]{0,9}",
+        zone in option::of((select(vec![-1i8, 1]), 0i8..=14, 0i8..=59)),
+    ) {
+        let mut text = format!("{year}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}");
+        if !digits.is_empty() {
+            text.push('.');
+            text.push_str(&digits);
+        }
+        let offset = if let Some((sign, h, m)) = zone {
+            text.push(if sign < 0 { '-' } else { '+' });
+            text.push_str(&format!("{h:02}:{m:02}"));
+            UtcOffset::from_hms(sign * h, sign * m, 0).unwrap()
+        } else {
+            text.push('Z');
+            UtcOffset::UTC
+        };
+
+        let nanos = format!("{digits:0<9}").parse().unwrap();
+        let date = Date::from_calendar_date(year, month.try_into().unwrap(), day).unwrap();
+        let time = Time::from_hms_nano(hour, minute, second, nanos).unwrap();
+        let instant = date.with_time(time).assume_offset(offset);
+        let expected = instant.unix_timestamp_nanos().div_euclid(1_000_000) as i64;
+        prop_assert_eq!(convert::timestamp(&text).unwrap().millis(), expected);
+    }
+
+    #[test]
+    fn malformed_timestamps_do_not_panic(text in "[0-9TZ:+.-]{0,30}") {
+        let _ = convert::timestamp(&text);
+    }
+
+    #[test]
+    fn unknown_enum_values_fail_only_that_pull_request(
+        (field, known) in select(vec![
+            ("/mergeable", &["MERGEABLE", "CONFLICTING", "UNKNOWN"][..]),
+            ("/mergeStateStatus", &[
+                "CLEAN", "HAS_HOOKS", "UNSTABLE", "BLOCKED", "BEHIND", "DIRTY", "DRAFT", "UNKNOWN",
+            ]),
+            ("/reviewDecision", &["APPROVED", "CHANGES_REQUESTED", "REVIEW_REQUIRED"]),
+            ("/latestOpinionatedReviews/nodes/0/state", &[
+                "APPROVED", "CHANGES_REQUESTED", "DISMISSED", "COMMENTED", "PENDING",
+            ]),
+        ]),
+        value in "[A-Z_]{0,20}",
+    ) {
+        prop_assume!(!known.contains(&value.as_str()));
+        let mut node = fixture("summaries")["data"]["nodes"][0].take();
+        *node.pointer_mut(field).unwrap() = Value::String(value);
+        prop_assert!(Listed::new(node, &account("me")).is_err());
+    }
+
+    #[test]
+    fn node_errors_never_panic_and_never_add_nodes(
+        (present, authored_len) in (0usize..=6)
+            .prop_flat_map(|len| (vec(any::<bool>(), len), option::of(0..=len))),
+        errors in vec((
+            select(vec![None, Some("FORBIDDEN"), Some("NOT_FOUND"), Some("OTHER")]),
+            option::of(vec(error_path_entry(), 0..=5)),
+        ), 0..=4),
+    ) {
+        let nodes: Vec<_> = present.into_iter().enumerate().map(|(i, exists)| {
+            if exists { json!({"id": format!("PR{i}")}) } else { Value::Null }
+        }).collect();
+        let errors = errors.into_iter().map(|(kind, path)| GraphError {
+            kind: kind.map(String::from),
+            message: None,
+            path,
+        }).collect();
+
+        if let Ok(results) = node_results(nodes.clone(), errors, authored_len) {
+            prop_assert!(results.len() <= nodes.len());
+            let mut remaining = nodes.iter();
+            for (node, _) in results {
+                prop_assert!(!node.is_null());
+                prop_assert!(remaining.any(|input| input == &node));
+            }
+        }
     }
 }
 
