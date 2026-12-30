@@ -1,5 +1,6 @@
 use crate::{
-    build_display::{panel_state, set_collapsed, tray_state},
+    build_display::{panel_state, tray_state},
+    collapse::set_collapsed,
     list_repositories::repositories,
     mute_repository::set_muted,
     session::Session,

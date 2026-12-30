@@ -7,10 +7,13 @@ use crate::{
         AuthenticationCall, CredentialStoreCall, Doubles, ScreenEventsCall, SettingsStoreCall,
         SnapshotStoreCall,
         fixtures::{account, credentials, device_login},
+        with_request,
     },
     view_state::{PanelAccess, PanelState},
 };
 use grn_domain::{
+    attention::AttentionCategory,
+    display::{Entry, SectionKey},
     identity::Login,
     language::{LanguagePreference, Locale, ShippedLocales},
     settings::View,
@@ -656,4 +659,25 @@ async fn a_failed_first_login_saves_no_settings() {
             .iter()
             .any(|call| matches!(call, SettingsStoreCall::Save(_)))
     );
+}
+
+#[tokio::test]
+async fn cancel_login_publishes_the_tracked_review_request() {
+    let d = Doubles::default();
+    let mut session = with_request("kai", false);
+    crate::login::cancel_login(&d.ports(), &mut session).await;
+
+    let calls = d.screen_events.calls.get();
+    let [ScreenEventsCall::PanelChanged(panel)] = calls.as_slice() else {
+        panic!("expected one panel update")
+    };
+    let [section] = panel.tree.sections() else {
+        panic!("expected one section")
+    };
+    assert_eq!(
+        section.key(),
+        &SectionKey::Category(AttentionCategory::Review)
+    );
+    assert!(matches!(section.entries(), [Entry::Row(_)]));
+    assert_eq!(d.tray.calls.get()[0].0.badge.count(), 1);
 }
