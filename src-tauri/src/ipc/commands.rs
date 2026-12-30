@@ -103,8 +103,10 @@ async fn cancel_login(state: State<'_, Arc<AppState>>) -> Result<(), CommandErro
 
 #[tauri::command]
 async fn log_out(state: State<'_, Arc<AppState>>) -> Result<(), CommandErrorDto> {
-    state.log_out().await;
-    Ok(())
+    state.log_out().await.map_err(|error| {
+        tracing::warn!(%error, "Could not log out");
+        CommandErrorDto::SystemFailed
+    })
 }
 
 #[tauri::command]
