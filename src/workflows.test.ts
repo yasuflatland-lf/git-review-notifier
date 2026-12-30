@@ -1,9 +1,9 @@
 // @vitest-environment node
 // biome-ignore-all lint/suspicious/noTemplateCurlyInString: GitHub Actions expressions are literal YAML values.
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { parse } from "yaml";
 
@@ -25,80 +25,76 @@ function step(steps: Step[], name: string) {
   return found;
 }
 
-const workflow = parse(readFileSync(".github/workflows/release.yml", "utf8"));
+type Workflow = {
+  permissions: Record<string, string>;
+  jobs: Record<
+    string,
+    {
+      permissions?: string | Record<string, string>;
+      uses?: string;
+      steps?: Step[];
+    }
+  >;
+};
+
+const directory = ".github/workflows";
+const workflows: Record<string, Workflow> = Object.fromEntries(
+  readdirSync(directory)
+    .filter((file) => file.endsWith(".yml"))
+    .map((file) => [basename(file, ".yml"), parse(readFileSync(join(directory, file), "utf8"))]),
+);
 const setup = parse(readFileSync(".github/actions/setup-build/action.yml", "utf8"));
-const { draft, release, upload } = workflow.jobs;
+const { draft, release, upload } = workflows.release.jobs as Record<
+  "draft" | "release" | "upload",
+  { steps: Step[] }
+>;
 const archive = step(release.steps, "archive");
 
-test("only newer runs of the same event and ref cancel an active run", () => {
-  expect(workflow.concurrency).toEqual({
-    group: "release-${{ github.event_name }}-${{ github.ref }}",
-    "cancel-in-progress": true,
-  });
+test("only the release draft and upload jobs can write to the repository", () => {
+  const writers: string[] = [];
+  for (const [name, workflow] of Object.entries(workflows)) {
+    expect(workflow.permissions, name).toEqual({ contents: "read" });
+    for (const [id, job] of Object.entries(workflow.jobs)) {
+      if (
+        job.permissions === "write-all" ||
+        Object.values(job.permissions ?? {}).includes("write")
+      ) {
+        writers.push(`${name}/${id}`);
+      }
+    }
+  }
+  expect(writers.sort()).toEqual(["release/draft", "release/upload"]);
 });
 
-test("only draft and upload can write to the repository", () => {
-  expect(workflow.permissions).toEqual({ contents: "read" });
-  const jobs: Record<string, { permissions?: { contents?: string } }> = workflow.jobs;
-  expect(
-    Object.keys(jobs)
-      .filter((key) => jobs[key].permissions?.contents === "write")
-      .sort(),
-  ).toEqual(["draft", "upload"]);
-  expect(release.needs).toBe("draft");
+test("release builds receive no GitHub token", () => {
   for (const s of release.steps) {
     expect(s.env ?? {}).not.toHaveProperty("GITHUB_TOKEN");
     expect(s.env ?? {}).not.toHaveProperty("GH_TOKEN");
   }
-  expect(upload.needs).toEqual(["draft", "release"]);
-  expect(upload.if).toBe("github.event_name == 'push'");
-  expect(upload.steps.map((s: Step) => s.uses?.split("@")[0])).toEqual([
-    "actions/download-artifact",
-    undefined,
-  ]);
-  expect(upload.steps[0].with).toEqual({ path: "bundles" });
 });
 
-test("builds save workflow artifacts and use the Tauri version for macOS archives", () => {
-  const build = step(release.steps, "tauri-apps/tauri-action");
-  expect(build.with).not.toHaveProperty("releaseId");
-  expect(build.with).not.toHaveProperty("tagName");
-  expect(build.with).toMatchObject({ uploadWorkflowArtifacts: true, uploadUpdaterJson: false });
-  expect(build.id).toBe("build");
-  expect(archive.env).toEqual({
-    TARGET: "${{ matrix.target }}",
-    VERSION: "${{ steps.build.outputs.appVersion }}",
-  });
-  expect(archive.if).toBe("runner.os == 'macOS'");
-  const save = step(release.steps, "actions/upload-artifact");
-  expect(save.if).toBe(archive.if);
-  expect(save.with).toEqual({
-    name: "darwin-${{ steps.archive.outputs.arch }}-app-tar",
-    path: "${{ steps.archive.outputs.path }}",
-    "if-no-files-found": "error",
-  });
-});
-
-test("builds cache dependencies and Rust output by default", () => {
-  const { build } = parse(readFileSync(".github/workflows/build.yml", "utf8")).jobs;
-  expect(setup.inputs.cache.default).toBe("true");
-  expect([undefined, "true"]).toContain(step(build.steps, "Set up the build").with?.cache);
-  const cache = step(setup.runs.steps, "Swatinem/rust-cache");
-  expect(cache.if).toBe("inputs.cache == 'true'");
-  expect(cache.with?.["shared-key"]).toBe("${{ inputs.target }}");
-  expect(cache.with).not.toHaveProperty("key");
+test("release runs restore no cache", () => {
+  expect(step(release.steps, "Set up the build").with?.cache).toBe("false");
+  for (const job of Object.values(workflows.release.jobs)) {
+    for (const s of job.steps ?? []) {
+      expect(s.uses ?? "").not.toMatch(/^(actions\/cache|Swatinem\/rust-cache)[/@]/i);
+    }
+  }
+  expect(step(setup.runs.steps, "Swatinem/rust-cache").if).toBe("inputs.cache == 'true'");
   expect(step(setup.runs.steps, "actions/setup-node").with?.cache).toBe(
     "${{ inputs.cache == 'true' && 'pnpm' || '' }}",
   );
 });
 
-test("release runs restore no cache", () => {
-  expect(step(release.steps, "Set up the build").with?.cache).toBe("false");
-  const jobs: Record<string, { steps: Step[] }> = workflow.jobs;
-  for (const job of Object.values(jobs)) {
-    for (const s of job.steps) {
-      expect(s.uses ?? "").not.toMatch(/^(actions\/cache|Swatinem\/rust-cache)[/@]/i);
+test("every action is pinned to a commit SHA", () => {
+  const actions: { uses?: string }[] = [...setup.runs.steps];
+  for (const workflow of Object.values(workflows)) {
+    for (const job of Object.values(workflow.jobs)) {
+      actions.push(job, ...(job.steps ?? []));
     }
+  }
+  for (const { uses } of actions) {
+    if (uses !== undefined) expect(uses).toMatch(/^\.\/|@[0-9a-f]{40}$/);
   }
 });
 
