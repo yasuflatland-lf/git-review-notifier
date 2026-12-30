@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { assert, expect, it } from "vitest";
 import { createFixtures, opsSource, plaSource } from "./fixtures";
 import { api, platform, web } from "./fixtures/trees";
