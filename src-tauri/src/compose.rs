@@ -95,7 +95,7 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let mut ports = Ports {
         pull_request_source: Arc::new(GitHubSource::new(http.clone())),
         authentication: Arc::new(GitHubAuth::new(http, client_id)),
-        credential_store: Arc::new(KeyringCredentialStore::new()),
+        credential_store: Arc::new(KeyringCredentialStore),
         snapshot_store: Arc::new(FileSnapshotStore::new(app.path().app_data_dir()?)),
         settings_store: Arc::new(FileSettingsStore::new(app.path().app_config_dir()?)),
         notifier: Arc::new(OsNotifier::new(app.clone(), messages.clone(), clicks)),

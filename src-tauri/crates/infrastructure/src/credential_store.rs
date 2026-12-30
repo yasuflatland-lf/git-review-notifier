@@ -11,14 +11,7 @@ use serde::{Deserialize, Serialize};
 const SERVICE: &str = "git-review-notifier";
 const VERSION: u64 = 1;
 
-#[derive(Default)]
 pub struct KeyringCredentialStore;
-
-impl KeyringCredentialStore {
-    pub fn new() -> Self {
-        Self
-    }
-}
 
 stored_enum!(Scope, AccessScope, PrivateIncluded, PublicOnly);
 stored_enum!(Method, LoginMethod, DeviceFlow, PastedToken);
@@ -297,7 +290,7 @@ mod tests {
     #[tokio::test]
     #[ignore = "Requires access to the real OS credential store"]
     async fn keyring_round_trip() {
-        let store = KeyringCredentialStore::new();
+        let store = KeyringCredentialStore;
         let account = account(&format!("grn-keyring-test-{}", std::process::id()));
         let expected = credentials();
         store.save(&account, &expected).await.unwrap();

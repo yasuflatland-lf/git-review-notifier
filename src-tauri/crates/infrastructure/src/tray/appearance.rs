@@ -2,7 +2,7 @@ use grn_application::view_state::TrayState;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Os {
-    MacOs,
+    Mac,
     Windows,
     Linux,
 }
@@ -10,7 +10,7 @@ pub enum Os {
 impl Os {
     pub fn current() -> Self {
         if cfg!(target_os = "macos") {
-            Self::MacOs
+            Self::Mac
         } else if cfg!(windows) {
             Self::Windows
         } else {
@@ -103,7 +103,7 @@ mod tests {
                     }
                 };
                 for (os, title, tooltip, image) in [
-                    (Os::MacOs, title, tooltip, TrayImage::Glyph { dot }),
+                    (Os::Mac, title, tooltip, TrayImage::Glyph { dot }),
                     (Os::Linux, title, None, TrayImage::Glyph { dot }),
                     (Os::Windows, None, tooltip, windows_image),
                 ] {

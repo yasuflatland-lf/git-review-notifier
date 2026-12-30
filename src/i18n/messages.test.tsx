@@ -28,6 +28,9 @@ function signature(catalog: RawCatalog) {
       expect(typeof forms.other, key).toBe("string");
       const slots = new Set(Object.values(forms).flatMap((form) => form.match(/\{\w+\}/g) ?? []));
       for (const [category, form] of Object.entries(forms)) {
+        for (const tail of form.split("{").slice(1)) {
+          expect(tail, `${key}.${category}`).toContain("}");
+        }
         for (const slot of slots) {
           if (category !== "other" && slot === "{count}") continue;
           expect(form, `${key}.${category}`).toContain(slot);
@@ -73,6 +76,13 @@ it("requires matching keys and slots and allows only {count} to be omitted outsi
     { one: "{count}", other: "{name} {count}" },
   ]) {
     expect(() => checkCatalog({ "time.test": forms }, reference)).toThrow();
+  }
+});
+
+it("rejects a placeholder that is never closed", () => {
+  for (const message of ["{name", "{a{b}", { one: "{name}", other: "{name" }]) {
+    const catalog = { "time.test": message };
+    expect(() => checkCatalog(catalog, catalog)).toThrow("time.test.other");
   }
 });
 
