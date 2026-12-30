@@ -8,7 +8,9 @@ The panel comes first. The grouping example shows how three repositories contrib
 
 The demo card shows the app's notification icon for the event instead of the app icon (user's decision, 2026-12-30).
 
-Step 1 uses the blue pull request mark for an incoming review request, following the [app's icon rule](../docs/ui/notifications.md#icon). The app sends no notification for the viewer's own actions, so the demo assigns icons to steps 2 through 4 (designer's call). Steps 2 (submit a review) and 4 (merge) use the same pull request mark. Step 3 (reply) uses the blue reply arrow.
+Step 1 uses the blue pull request mark for an incoming review request, following the [app's icon rule](../docs/ui/notifications.md#icon). The app sends no notification for the viewer's own actions. In the demo, submitting a review in step 2 uses the same blue pull request mark, and replying in step 3 uses the blue reply arrow (designer's call).
+
+Step 4 shows the notification the app sends when the viewer's pull request becomes mergeable, with the pull request mark on green. The number next to the bell stays at 1. The text below the demo explains that the number disappears when the viewer merges the pull request on GitHub (user's decision, 2026-12-30).
 
 The drawings in `public/notifications/` are copies of the SVGs in `src-tauri/icons/notifications/`. A Node test checks that the copies match byte for byte.
 

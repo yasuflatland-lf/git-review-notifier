@@ -12,7 +12,8 @@ const { demo } = Astro.props;
 const first = demo.steps[0];
 const pullRequest = sitePath("notifications/pull-request.svg");
 const reply = sitePath("notifications/reply.svg");
-const icons = [pullRequest, pullRequest, reply, pullRequest];
+const mergeable = sitePath("notifications/mergeable.svg");
+const icons = [pullRequest, pullRequest, reply, mergeable];
 ---
 <section id="features" aria-labelledby="demo-title" class="pt-12 md:pt-16 text-center">
   <div class="wrap">
