@@ -8,15 +8,16 @@ use grn_application::{
     view_state::{PanelAccess, PanelState, SettingsState},
 };
 use grn_domain::{
-    attention::{Action, AttentionCategory},
+    attention::AttentionCategory,
     display::{
-        ActorLine, DisplayTree, Emphasis, Entry, Group, MarkedText, PreviewRows, Row, Section,
+        ActorActivity, ActorLine, DisplayTree, Emphasis, Entry, Group, PreviewRows, Row, Section,
         StatusLine,
     },
     error::ValueError,
     grouping::{GroupKey, PatternKind, PatternRule, Sequence, Slot, TemplateError},
     identity::{Account, Actor, PullRequestRef, RepositoryName},
     language::{LanguagePreference, Locale, ShippedLocales},
+    marked_text::MarkedText,
     merge_readiness::{Blocker, MergeReadiness, WaitReason},
     pull_request::ReviewRequestTarget,
     section::SectionKey,
@@ -37,17 +38,6 @@ impl From<&AccessScope> for AccessScopeDto {
         match value {
             AccessScope::PrivateIncluded => Self::PrivateIncluded,
             AccessScope::PublicOnly => Self::PublicOnly,
-        }
-    }
-}
-
-impl From<&Action> for ActionDto {
-    fn from(value: &Action) -> Self {
-        match value {
-            Action::ReviewRequested => Self::ReviewRequested,
-            Action::Replied => Self::Replied,
-            Action::ChangesRequested => Self::ChangesRequested,
-            Action::Approved => Self::Approved,
         }
     }
 }
@@ -246,11 +236,27 @@ impl From<&MarkedText> for MarkedTextDto {
 impl From<&ActorLine> for ActorLineDto {
     fn from(value: &ActorLine) -> Self {
         Self {
-            actors: value.actors().iter().map(Into::into).collect(),
-            action: (&value.action()).into(),
-            review_request_target: value.review_request_target().as_ref().map(Into::into),
-            unanswered_comments: value.unanswered_comments(),
-            excerpt: value.excerpt().map(Into::into),
+            activity: match value.activity() {
+                ActorActivity::ReviewRequested { by, from } => ActorActivityDto::ReviewRequested {
+                    by: by.into(),
+                    from: from.into(),
+                },
+                ActorActivity::Replied {
+                    by,
+                    unanswered_comments,
+                    excerpt,
+                } => ActorActivityDto::Replied {
+                    by: by.into(),
+                    unanswered_comments: *unanswered_comments,
+                    excerpt: excerpt.clone(),
+                },
+                ActorActivity::ChangesRequested { by } => {
+                    ActorActivityDto::ChangesRequested { by: by.into() }
+                }
+                ActorActivity::Approved { by } => ActorActivityDto::Approved {
+                    by: by.iter().map(Into::into).collect(),
+                },
+            },
             time: value.time().millis(),
             url: value.target().as_str().into(),
         }

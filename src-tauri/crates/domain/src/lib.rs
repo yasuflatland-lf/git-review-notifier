@@ -8,6 +8,7 @@ pub mod error;
 pub mod grouping;
 pub mod identity;
 pub mod language;
+pub mod marked_text;
 pub mod merge_readiness;
 pub mod notification;
 pub mod open_target;
