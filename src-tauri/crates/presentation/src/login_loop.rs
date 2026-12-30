@@ -48,7 +48,7 @@ impl AppState {
             match login::finish_poll(&self.ports, &mut session, &request, response).await {
                 LoginStep::PollAgainAfter(interval) => delay = interval,
                 LoginStep::Finished => {
-                    if session.login_state() == LoginState::Done {
+                    if matches!(session.login_state(), LoginState::Done(_)) {
                         self.logged_in();
                     }
                     return;

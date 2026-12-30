@@ -15,6 +15,8 @@ use std::time::Duration;
 pub struct Session {
     shipped_locales: ShippedLocales,
     login: LoginFlow,
+    // A panel close can still be waiting when the viewer logs out and back in.
+    completed_logins: u64,
     signed_in: Option<SignedIn>,
 }
 
@@ -51,6 +53,7 @@ impl Session {
         Self {
             shipped_locales,
             login: LoginFlow::Idle,
+            completed_logins: 0,
             signed_in: None,
         }
     }
@@ -94,7 +97,7 @@ impl Session {
                 LoginState::ShowingCode(LoginCode::from(pending.code()))
             }
             LoginFlow::Failed(failure) => LoginState::Failed(failure.clone()),
-            LoginFlow::Done => LoginState::Done,
+            LoginFlow::Done => LoginState::Done(self.completed_logins),
         }
     }
 
@@ -121,6 +124,12 @@ impl Session {
     }
 
     pub fn cancel_login(&mut self) {
+        if !matches!(self.login, LoginFlow::Done) {
+            self.reset_login();
+        }
+    }
+
+    pub(crate) fn reset_login(&mut self) {
         self.login = LoginFlow::Idle;
     }
 
@@ -143,13 +152,14 @@ impl Session {
         } else {
             self.signed_in = Some(SignedIn::new(settings, None, scope, avatar_url));
         }
+        self.completed_logins += 1;
         self.login = LoginFlow::Done;
     }
 
     /// Logged out, no login in progress. The shipped locales stay.
     pub fn log_out(&mut self) {
         self.signed_in = None;
-        self.cancel_login();
+        self.reset_login();
     }
 }
 
@@ -284,7 +294,7 @@ pub enum LoginState {
     Idle,
     ShowingCode(LoginCode),
     Failed(LoginFailure),
-    Done,
+    Done(u64),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -384,7 +394,13 @@ mod tests {
             None,
         );
         session.log_out();
-        assert_eq!(session, Session::new(locales));
+        assert_eq!(
+            session,
+            Session {
+                completed_logins: 1,
+                ..Session::new(locales)
+            }
+        );
     }
 
     #[test]

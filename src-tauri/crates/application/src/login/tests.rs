@@ -154,7 +154,7 @@ async fn device_login_checks_the_grant_and_saves_the_account_and_defaults() {
         Some(settings)
     );
     assert_eq!(session.signed_in().unwrap().scope(), scope);
-    assert_eq!(session.login_state(), LoginState::Done);
+    assert_eq!(session.login_state(), LoginState::Done(1));
     assert!(session.pending_login().is_none());
     let states = panels_after_login(&d);
     assert_eq!(states.len(), 2);
@@ -164,7 +164,7 @@ async fn device_login_checks_the_grant_and_saves_the_account_and_defaults() {
     );
     assert_eq!(states[0].account, None);
     assert_eq!(states[0].locale.tag(), "en");
-    assert_eq!(states[1].access, PanelAccess::Login(LoginState::Done));
+    assert_eq!(states[1].access, PanelAccess::Login(LoginState::Done(1)));
     assert_eq!(states[1].account, Some(account()));
     assert_eq!(states[1].avatar_url, Some(viewer.avatar_url));
     assert_eq!(states[1].view, View::ForYou);
@@ -423,7 +423,7 @@ async fn pasted_token_is_checked_once_and_saved_with_either_granted_scope() {
         assert_eq!(session.signed_in().unwrap().scope(), scope);
         assert_eq!(
             panels_after_login(&d)[0].access,
-            PanelAccess::Login(LoginState::Done)
+            PanelAccess::Login(LoginState::Done(1))
         );
     }
 }
@@ -448,7 +448,7 @@ async fn only_a_successful_pasted_token_clears_a_pending_login() {
     login_with_token(&d.ports(), &mut session, credentials().access_token)
         .await
         .unwrap();
-    assert_eq!(session.login_state(), LoginState::Done);
+    assert_eq!(session.login_state(), LoginState::Done(1));
     assert_eq!(session.pending_login(), None);
     assert_eq!(poll_login(&d.ports(), &mut session).await, Finished);
 }
@@ -646,6 +646,11 @@ async fn cancel_returns_to_idle_and_stops_polling() {
     assert_eq!(d.authentication.calls.get().len(), 1);
     assert_eq!(panels(&d).len(), 2);
     assert_eq!(panels(&d)[1].access, PanelAccess::Login(LoginState::Idle));
+}
+
+#[tokio::test]
+async fn cancel_keeps_the_done_screen_visible() {
+    let d = Doubles::default();
     let mut session = signed_in();
     session.complete_login(
         Settings::default_for(account()),
@@ -653,7 +658,10 @@ async fn cancel_returns_to_idle_and_stops_polling() {
         None,
     );
     cancel_login(&d.ports(), &mut session).await;
-    assert_eq!(panels(&d)[2].access, PanelAccess::LoggedIn);
+    assert_eq!(
+        panels(&d)[0].access,
+        PanelAccess::Login(LoginState::Done(1))
+    );
 }
 
 #[tokio::test]

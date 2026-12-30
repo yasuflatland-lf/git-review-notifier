@@ -76,7 +76,7 @@ impl From<&LoginState> for LoginStateDto {
             LoginState::Failed(failure) => Self::Failed {
                 failure: failure.into(),
             },
-            LoginState::Done => Self::Done,
+            LoginState::Done(_) => Self::Done,
         }
     }
 }

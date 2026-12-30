@@ -302,7 +302,10 @@ impl Case {
         // 7. A completed login stays on screen until the viewer has seen it.
         // Closing the panel then dismisses the result.
         match self.model.screen {
-            Screen::Done => assert_eq!(panel.access, PanelAccess::Login(LoginState::Done)),
+            Screen::Done => assert!(matches!(
+                panel.access,
+                PanelAccess::Login(LoginState::Done(_))
+            )),
             Screen::None if matches!(step, Step::ClosePanel) => {
                 if self.model.logged_in {
                     assert_eq!(panel.access, PanelAccess::LoggedIn);
@@ -332,12 +335,6 @@ proptest! {
             .block_on(async {
                 let mut case = Case::new();
                 for (index, step) in sequence.into_iter().enumerate() {
-                    // The ignored examples pin these known failures. Remove this skip with the fix.
-                    if matches!(case.model.screen, Screen::Done)
-                        && matches!(step, Step::CancelLogin | Step::CloseDuringTokenLogin)
-                    {
-                        continue;
-                    }
                     case.apply(index, step).await;
                 }
             });
@@ -345,15 +342,14 @@ proptest! {
 }
 
 #[tokio::test(start_paused = true)]
-#[ignore = "cancel_login clears the Done screen (issue #173)"]
 async fn cancelling_preserves_a_completed_login() {
     let mut case = Case::new();
     case.apply(0, Step::TokenLogin { accepted: true }).await;
     case.apply(1, Step::CancelLogin).await;
+    case.apply(2, Step::ClosePanel).await;
 }
 
 #[tokio::test(start_paused = true)]
-#[ignore = "closing the earlier Done screen clears the new one (issue #173)"]
 async fn closing_on_done_preserves_the_next_completed_login() {
     let mut case = Case::new();
     case.apply(0, Step::TokenLogin { accepted: true }).await;

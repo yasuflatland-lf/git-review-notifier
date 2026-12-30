@@ -13,10 +13,10 @@ pub async fn record_panel_seen(
     closed_at: Timestamp,
     seen: &PanelAccess,
 ) {
-    if let PanelAccess::Login(login @ (LoginState::Done | LoginState::Failed(_))) = seen
+    if let PanelAccess::Login(login @ (LoginState::Done(_) | LoginState::Failed(_))) = seen
         && session.login_state() == *login
     {
-        session.cancel_login();
+        session.reset_login();
     }
     if let Some(signed_in) = session.signed_in_mut() {
         signed_in.set_query(SearchQuery::empty());
@@ -71,10 +71,10 @@ mod tests {
         let failed = Failed(LoginFailure::Offline);
         let showing = ShowingCode(LoginCode::from(&device_login()));
         for (seen, current, expected) in [
-            (Login(Done), Done, Idle),
+            (Login(Done(1)), Done(1), Idle),
             (Login(failed.clone()), failed.clone(), Idle),
-            (Login(failed), Done, Done),
-            (Login(Idle), Done, Done),
+            (Login(failed), Done(1), Done(1)),
+            (Login(Idle), Done(1), Done(1)),
             (LoggedIn, showing.clone(), showing),
         ] {
             let doubles = Doubles::default();
@@ -82,7 +82,7 @@ mod tests {
             let current_account = session.signed_in().unwrap();
             let scope = current_account.scope();
             match current {
-                Done => session.complete_login(current_account.settings().clone(), scope, None),
+                Done(_) => session.complete_login(current_account.settings().clone(), scope, None),
                 Failed(error) => session.fail_login(error),
                 ShowingCode(_) => session.show_code(device_login(), scope),
                 Idle => session.cancel_login(),

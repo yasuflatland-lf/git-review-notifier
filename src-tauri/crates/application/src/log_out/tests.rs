@@ -29,11 +29,13 @@ fn signed_in() -> Session {
 async fn logout_clears_account_data_and_updates_both_surfaces() {
     let d = Doubles::default();
     let mut session = signed_in();
-    let reset = Session::new(session.shipped_locales().clone());
+    let locales = session.shipped_locales().clone();
     let locale = Locale::new("fr", session.shipped_locales()).unwrap();
     d.system_languages.set(vec!["fr-CA".into()]);
     log_out(&d.ports(), &mut session).await.unwrap();
-    assert_eq!(session, reset);
+    assert_eq!(session.shipped_locales(), &locales);
+    assert!(session.signed_in().is_none());
+    assert_eq!(session.login_state(), LoginState::Idle);
     assert_eq!(
         d.credential_store.calls.get(),
         [CredentialStoreCall::Delete(account())]

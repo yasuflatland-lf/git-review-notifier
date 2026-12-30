@@ -1,6 +1,6 @@
-use crate::fixtures::{account, device, granted, setup, token};
+use crate::fixtures::{device, granted, setup, token, token_owner};
 use grn_application::{
-    credentials::{Credentials, DeviceLogin, LoginPoll, SecretToken, TokenOwner, TokenScope},
+    credentials::{Credentials, DeviceLogin, LoginPoll, SecretToken, TokenOwner},
     session::LoginState,
     view_state::PanelAccess,
 };
@@ -21,7 +21,45 @@ async fn a_granted_device_login_triggers_a_sync() {
         assert_eq!(d.authentication.calls.get().len(), calls);
     }
     assert!(runs.try_recv().is_ok());
-    assert_eq!(state.session.lock().await.login_state(), LoginState::Done);
+    assert_eq!(
+        state.session.lock().await.login_state(),
+        LoginState::Done(1)
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn close_on_done_preserves_a_later_device_login() {
+    let (d, state, _) = setup();
+    state.login_with_token(token()).await.unwrap();
+    let close = state.panel_closed();
+
+    d.authentication.start_device_login.push(Ok(device(1)));
+    d.authentication.poll_device_login.push(Ok(granted()));
+    d.authentication.check_token.push(Ok(token_owner()));
+    state.start_login(AccessScope::PublicOnly).await;
+    yield_now().await;
+    advance(Duration::from_secs(1)).await;
+    yield_now().await;
+    close.await;
+    assert_eq!(
+        state.panel().await.access,
+        PanelAccess::Login(LoginState::Done(2))
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn close_on_done_preserves_a_token_login_after_logout() {
+    let (d, state, _) = setup();
+    state.login_with_token(token()).await.unwrap();
+    let close = state.panel_closed();
+    state.log_out().await.unwrap();
+    d.authentication.check_token.push(Ok(token_owner()));
+    state.login_with_token(token()).await.unwrap();
+    close.await;
+    assert_eq!(
+        state.panel().await.access,
+        PanelAccess::Login(LoginState::Done(2))
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -84,11 +122,7 @@ impl grn_application::ports::Authentication for GatedAuthentication {
     ) -> Result<TokenOwner, grn_application::ports::CheckTokenError> {
         self.started.notify_one();
         self.release.notified().await;
-        Ok(TokenOwner {
-            login: account().login().clone(),
-            avatar_url: String::new(),
-            scope: TokenScope::Granted(AccessScope::PublicOnly),
-        })
+        Ok(token_owner())
     }
 
     async fn renew(

@@ -70,7 +70,7 @@ async fn login_sync_notify_close_and_log_out() {
     assert!(runs.try_recv().is_err());
     assert_eq!(
         state.panel().await.access,
-        PanelAccess::Login(LoginState::Done)
+        PanelAccess::Login(LoginState::Done(1))
     );
     let close = state.panel_closed();
     d.clock.set(Timestamp::new(61_000));
@@ -329,7 +329,7 @@ async fn close_preserves_a_login_completed_afterwards() {
     close.await;
     assert_eq!(
         state.panel().await.access,
-        PanelAccess::Login(LoginState::Done)
+        PanelAccess::Login(LoginState::Done(1))
     );
 }
 
@@ -347,7 +347,7 @@ async fn close_on_a_failed_login_preserves_a_login_completed_afterwards() {
     close.await;
     assert_eq!(
         state.panel().await.access,
-        PanelAccess::Login(LoginState::Done)
+        PanelAccess::Login(LoginState::Done(1))
     );
 }
 
