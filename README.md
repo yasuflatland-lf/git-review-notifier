@@ -18,24 +18,16 @@ git-review-notifier is a desktop tray app for macOS, Windows, and Linux. It watc
 
 ## Getting started
 
-There is no release yet, so you build the app from source.
-
-1. Install Node.js 26, pnpm, [rustup](https://rustup.rs/), and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS.
-2. Build the app.
-
-   ```bash
-   git clone https://github.com/yasuflatland-lf/git-review-notifier.git
-   cd git-review-notifier
-   pnpm install
-   pnpm tauri build
-   ```
-
-3. Open or install the app from `src-tauri/target/release/bundle/`.
-4. Open the panel from the tray icon and choose "Log in with a token". "Create a token on GitHub" opens the token page with the right scope filled in. Paste the token into the app.
+1. Download the file for your system from the [latest release](https://github.com/yasuflatland-lf/git-review-notifier/releases/latest). The release notes list which file is for which system.
+2. Install and open the app. The builds are not signed, so your OS may stop it the first time.
+   - On macOS, copy the app to Applications, then run `xattr -dr com.apple.quarantine /Applications/git-review-notifier.app`.
+   - On Windows, if SmartScreen blocks the installer, choose "More info", then "Run anyway".
+   - On Linux, if you use the AppImage, make it executable before you start it.
+3. Open the panel from the tray icon and choose "Log in with a token". "Create a token on GitHub" opens the token page with the right scope filled in. Paste the token into the app.
 
 The token must be a classic personal access token with the `repo` scope, or `public_repo` for public repositories only. GitHub has no read-only version of `repo`, so the token can also write, but the app only reads. It keeps the token in your OS credential store.
 
-"Log in with GitHub" needs a build with an OAuth app's client ID in the `GRN_OAUTH_CLIENT_ID` environment variable. [GitHub integration](docs/architecture/github-integration.md) covers both ways to log in.
+"Log in with GitHub" needs a build with an OAuth app's client ID in the `GRN_OAUTH_CLIENT_ID` environment variable. The release builds have one. [GitHub integration](docs/architecture/github-integration.md) covers both ways to log in.
 
 ## Using it
 
@@ -57,7 +49,7 @@ The specification has the details: [panel](docs/ui/panel.md), [notifications](do
 
 ## Status
 
-The first version is built but not released. CI runs the tests on Linux and builds the app for all three systems. Nobody has yet run the [manual checks](docs/engineering/manual-checks.md) on a real desktop, so the tray icon, window placement, and notifications are unconfirmed on all three systems ([#21](https://github.com/yasuflatland-lf/git-review-notifier/issues/21), [#37](https://github.com/yasuflatland-lf/git-review-notifier/issues/37)).
+The first version is [released](https://github.com/yasuflatland-lf/git-review-notifier/releases). CI runs the tests on Linux and builds the app for all three systems. Nobody has yet run the [manual checks](docs/engineering/manual-checks.md) on a real desktop, so the tray icon, window placement, and notifications are unconfirmed on all three systems ([#21](https://github.com/yasuflatland-lf/git-review-notifier/issues/21), [#37](https://github.com/yasuflatland-lf/git-review-notifier/issues/37)).
 
 The app supports one account on github.com. The builds are not signed. The code is under the [MIT License](LICENSE). [Open questions](docs/product/open-questions.md) lists what is still undecided.
 
@@ -80,10 +72,15 @@ About once a minute, the app fetches your open pull requests from GitHub's Graph
 
 ## Development
 
+To build the app, install Node.js 26, pnpm, [rustup](https://rustup.rs/), and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS. `pnpm tauri build` writes the bundles to `src-tauri/target/release/bundle/`.
+
 ```bash
+git clone https://github.com/yasuflatland-lf/git-review-notifier.git
+cd git-review-notifier
 pnpm install
 pnpm dev:mock     # the screens in a browser at http://localhost:1420, with sample data
 pnpm tauri dev    # the app
+pnpm tauri build  # release bundles
 ```
 
 Run the checks before you open a pull request:
