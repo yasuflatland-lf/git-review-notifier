@@ -93,7 +93,7 @@ fn on_menu(app: &AppHandle, event: tauri::menu::MenuEvent) {
         "tray.settings" => {
             let app = app.clone();
             tauri::async_runtime::spawn(async move {
-                if let Err(error) = windows::open_settings(&app, None).await {
+                if let Err(error) = windows::open_settings(&app).await {
                     eprintln!("Could not open settings: {error}");
                 }
             });
