@@ -1,5 +1,6 @@
 use super::*;
 use MessageArg::{Number, Text};
+use proptest::prelude::*;
 use serde_json::json;
 use std::{fs, path::Path};
 
@@ -25,20 +26,92 @@ fn index_lists_every_catalog_in_tag_order() {
     assert_eq!(files, tags);
 }
 
+/// The placeholder names in one template, in order of appearance.
+fn slots(template: &str) -> Vec<&str> {
+    template
+        .split('{')
+        .skip(1)
+        .filter_map(|part| part.split_once('}').map(|(name, _)| name))
+        .collect()
+}
+
+proptest! {
+    #![proptest_config(crate::proptest_config::config(256))]
+
+    #[test]
+    fn fills_every_placeholder_in_every_shipped_language(
+        key in 0..Messages::load().catalog("en").unwrap().messages.as_object().unwrap().len(),
+        count in 0u64..=1_000,
+        text in "[a-zA-Z0-9 é日]{0,12}",
+    ) {
+        let messages = Messages::load();
+        let english = messages
+            .catalog("en")
+            .unwrap()
+            .messages
+            .as_object()
+            .unwrap();
+        let key = english.keys().nth(key).unwrap();
+        let shipped = messages.shipped();
+        for catalog in &messages.catalogs {
+            let tag = catalog.tag;
+            let locale = Locale::new(tag, &shipped).unwrap();
+            let template = catalog.template(key, Some(count)).unwrap();
+            let names = slots(template);
+            let args: Vec<_> = names
+                .iter()
+                .map(|&name| {
+                    let value = if name == "count" {
+                        Number(count)
+                    } else {
+                        Text(&text)
+                    };
+                    (name, value)
+                })
+                .collect();
+
+            let result = messages.text(&locale, key, &args);
+            prop_assert!(
+                !result.contains(['{', '}']),
+                "{} {} left braces in {:?}",
+                tag,
+                key,
+                result
+            );
+            if names.iter().any(|&name| name != "count") {
+                prop_assert!(
+                    result.contains(&text),
+                    "{} {} missing text {:?}",
+                    tag,
+                    key,
+                    text
+                );
+            }
+            if names.contains(&"count") {
+                prop_assert!(
+                    result.contains(&count.to_string()),
+                    "{} {} missing count {}",
+                    tag,
+                    key,
+                    count
+                );
+            }
+            prop_assert_eq!(
+                messages.text(&locale, key, &[]),
+                catalog.template(key, None).unwrap(),
+                "{} {} without arguments",
+                tag,
+                key
+            );
+        }
+    }
+}
+
 #[test]
 fn selects_plural_forms_and_substitutes_once() {
     let messages = Messages::load();
     let en = Locale::new("en", &messages.shipped()).unwrap();
-    let ja = Locale::new("ja", &messages.shipped()).unwrap();
-    let japanese = messages.catalog("ja").unwrap();
     let tooltip = "tray.tooltip";
-    assert_eq!(
-        messages.text(&ja, tooltip, &[("count", Number(1))]),
-        japanese.messages[tooltip]["other"]
-            .as_str()
-            .unwrap()
-            .replace("{count}", "1")
-    );
     assert_eq!(
         messages.text(&en, tooltip, &[("count", Number(1))]),
         "1 needs you"

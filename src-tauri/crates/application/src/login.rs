@@ -1,4 +1,5 @@
 use crate::{
+    access_token::delete_credentials,
     credentials::{Credentials, LoginMethod, LoginPoll, SecretToken, TokenScope},
     errors::{AuthError, StoreError},
     ports::Ports,
@@ -118,38 +119,33 @@ async fn complete_login(
     };
     let account = Account::new(host, owner.login);
     let store = &ports.settings_store;
-    let settings = match store
+    let saved_settings = store
         .load(&account)
         .await
-        .map_err(store_failure("load settings"))?
-    {
-        Some(settings) => settings,
-        None => {
-            let defaults = Settings::default_for(account.clone());
-            store
-                .save(&defaults)
-                .await
-                .map_err(store_failure("save default settings"))?;
-            defaults
-        }
-    };
+        .map_err(store_failure("load settings"))?;
+    let needs_defaults = saved_settings.is_none();
+    let settings = saved_settings.unwrap_or_else(|| Settings::default_for(account.clone()));
     ports
         .credential_store
         .save(&account, &credentials)
         .await
         .map_err(store_failure("save credentials"))?;
     let account_changed = session.account.as_ref() != Some(&account);
-    if let Err(error) = store.save_current_account(Some(&account)).await {
-        if account_changed && let Err(error) = ports.credential_store.delete(&account).await {
+    if account_changed && let Err(error) = store.save_current_account(Some(&account)).await {
+        if let Err(error) = delete_credentials(ports, &account).await {
             eprintln!("delete new credentials: {error}");
         }
         return Err(store_failure("save current account")(error));
     }
 
+    if needs_defaults && let Err(error) = store.save(&settings).await {
+        eprintln!("save default settings: {error}");
+    }
+
     if account_changed {
         if let Some(previous) = &session.account {
-            if let Err(error) = ports.credential_store.delete(previous).await {
-                eprintln!("delete previous credentials: {error}");
+            if let Err(error) = delete_credentials(ports, previous).await {
+                eprintln!("warning: could not delete previous credentials: {error}");
             }
             if let Err(error) = ports.snapshot_store.delete(previous).await {
                 eprintln!("delete previous snapshot: {error}");

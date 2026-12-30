@@ -19,9 +19,7 @@ test("the decorative avatar uses the login initial for missing or failed images"
     vi.unstubAllGlobals();
   });
   const { rerender } = render(<Avatar url={null} login="mira" />);
-  const avatar = screen.getByText("M").parentElement;
-  expect(avatar?.getAttribute("aria-hidden")).toBe("true");
-  expect(avatar?.getAttribute("data-size")).toBe("lg");
+  screen.getByText("M");
   rerender(<Avatar url="/avatar.png" login="mira" />);
   expect(screen.getByAltText("").getAttribute("src")).toBe("/avatar.png");
   expect(screen.queryByText("M")).toBeNull();

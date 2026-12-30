@@ -59,20 +59,6 @@ fn evaluates_merge_readiness_in_specification_order() {
             previous.clone(),
         ),
         (
-            "unknown conflict without history waits for computation",
-            MergeInputs::new(ConflictState::Unknown, Behind, approved, Passing),
-            false,
-            None,
-            waiting(vec![Computing]),
-        ),
-        (
-            "unknown merge state preserves the previous ready flag",
-            MergeInputs::new(Conflicting, MergeState::Unknown, required, Pending),
-            true,
-            Some(&unstable),
-            unstable.clone(),
-        ),
-        (
             "unknown merge state without history waits for computation",
             MergeInputs::new(Conflicting, MergeState::Unknown, approved, Passing),
             false,
@@ -80,41 +66,8 @@ fn evaluates_merge_readiness_in_specification_order() {
             waiting(vec![Computing]),
         ),
         (
-            "both unknown without history waits for computation",
-            MergeInputs::new(
-                ConflictState::Unknown,
-                MergeState::Unknown,
-                approved,
-                Passing,
-            ),
-            false,
-            None,
-            waiting(vec![Computing]),
-        ),
-        (
             "conflicting",
             MergeInputs::new(Conflicting, Clean, approved, Passing),
-            false,
-            None,
-            blocked(vec![Conflict]),
-        ),
-        (
-            "dirty",
-            MergeInputs::new(Mergeable, Dirty, approved, Passing),
-            false,
-            None,
-            blocked(vec![Conflict]),
-        ),
-        (
-            "conflicting and dirty give one conflict",
-            MergeInputs::new(Conflicting, Dirty, approved, Passing),
-            false,
-            None,
-            blocked(vec![Conflict]),
-        ),
-        (
-            "dirty with failed checks",
-            MergeInputs::new(Conflicting, Dirty, approved, Failing(failed_checks())),
             false,
             None,
             blocked(vec![Conflict]),
@@ -134,13 +87,6 @@ fn evaluates_merge_readiness_in_specification_order() {
             blocked(vec![BehindBase]),
         ),
         (
-            "behind base with failed checks",
-            MergeInputs::new(Mergeable, Behind, approved, Failing(failed_checks())),
-            false,
-            None,
-            blocked(vec![BehindBase]),
-        ),
-        (
             "conflict precedes failed checks and blockers override waits",
             MergeInputs::new(Conflicting, Blocked, required, Failing(failed_checks())),
             true,
@@ -148,30 +94,11 @@ fn evaluates_merge_readiness_in_specification_order() {
             blocked(vec![Conflict, Blocker::FailedChecks(failed_checks())]),
         ),
         (
-            "conflict precedes behind base",
-            MergeInputs::new(Conflicting, Behind, approved, Pending),
-            false,
-            None,
-            blocked(vec![Conflict, BehindBase]),
-        ),
-        (
             "more approvals needed",
             MergeInputs::new(Mergeable, Clean, required, Passing),
             false,
             None,
             waiting(vec![MoreApprovalsNeeded]),
-        ),
-        (
-            "changes requested is not more approvals needed",
-            MergeInputs::new(
-                Mergeable,
-                Blocked,
-                Some(ReviewDecision::ChangesRequested),
-                Passing,
-            ),
-            false,
-            None,
-            waiting(vec![Unknown]),
         ),
         (
             "checks running",
@@ -188,9 +115,9 @@ fn evaluates_merge_readiness_in_specification_order() {
             waiting(vec![Draft]),
         ),
         (
-            "draft overrides unstable",
-            MergeInputs::new(Mergeable, Unstable, approved, Passing),
-            true,
+            "draft merge state without the draft flag",
+            MergeInputs::new(Mergeable, MergeState::Draft, None, CheckRollup::None),
+            false,
             None,
             waiting(vec![Draft]),
         ),
@@ -213,33 +140,196 @@ fn evaluates_merge_readiness_in_specification_order() {
             MergeInputs::new(Mergeable, Clean, approved, Passing),
             false,
             Some(&previous),
-            ready.clone(),
-        ),
-        (
-            "failed checks alone do not block",
-            MergeInputs::new(Mergeable, Clean, approved, Failing(failed_checks())),
-            false,
-            None,
             ready,
-        ),
-        (
-            "unstable with failed checks",
-            MergeInputs::new(Mergeable, Unstable, approved, Failing(failed_checks())),
-            false,
-            None,
-            unstable.clone(),
         ),
         (
             "unstable alone sets the non-required check flag",
             MergeInputs::new(Mergeable, Unstable, approved, CheckRollup::None),
             false,
             None,
-            unstable.clone(),
+            unstable,
         ),
     ];
 
     for (name, inputs, is_draft, previous, expected) in cases {
-        assert_eq!(evaluate(&inputs, is_draft, previous), expected, "{name}");
+        assert_eq!(
+            evaluate(&inputs, is_draft, previous),
+            expected,
+            "{name}: c={:?}, s={:?}, d={:?}, r={:?}, is_draft={is_draft}, previous={previous:?}",
+            inputs.conflict_state(),
+            inputs.merge_state(),
+            inputs.review_decision(),
+            inputs.check_rollup()
+        );
+    }
+}
+
+#[test]
+fn every_input_follows_the_evaluation_order() {
+    use ConflictState::{Conflicting, Mergeable};
+    use MergeState::{Behind, Blocked, Clean, Dirty, Draft, HasHooks, Unstable};
+    use ReviewDecision::{Approved, ChangesRequested, ReviewRequired};
+
+    // Keep each list exhaustive when GitHub adds a state.
+    for c in [Mergeable, Conflicting, ConflictState::Unknown] {
+        match c {
+            Mergeable | Conflicting | ConflictState::Unknown => {}
+        }
+        for s in [
+            Clean,
+            HasHooks,
+            Unstable,
+            Blocked,
+            Behind,
+            Dirty,
+            Draft,
+            MergeState::Unknown,
+        ] {
+            match s {
+                Clean
+                | HasHooks
+                | Unstable
+                | Blocked
+                | Behind
+                | Dirty
+                | Draft
+                | MergeState::Unknown => {}
+            }
+            for d in [
+                None,
+                Some(Approved),
+                Some(ChangesRequested),
+                Some(ReviewRequired),
+            ] {
+                match d {
+                    None | Some(Approved | ChangesRequested | ReviewRequired) => {}
+                }
+                for r in [
+                    CheckRollup::None,
+                    CheckRollup::Passing,
+                    CheckRollup::Pending,
+                    CheckRollup::Failing(failed_checks()),
+                ] {
+                    match r {
+                        CheckRollup::None
+                        | CheckRollup::Passing
+                        | CheckRollup::Pending
+                        | CheckRollup::Failing(_) => {}
+                    }
+                    let inputs = MergeInputs::new(c, s, d, r);
+                    for is_draft in [false, true] {
+                        assert_evaluation_order(&inputs, is_draft);
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn assert_evaluation_order(inputs: &MergeInputs, is_draft: bool) {
+    use MergeState::{Behind, Blocked, Clean, Dirty, HasHooks, Unstable};
+    use WaitReason::*;
+
+    let c = inputs.conflict_state();
+    let s = inputs.merge_state();
+    let d = inputs.review_decision();
+    let r = inputs.check_rollup();
+    let history = blocked(vec![Blocker::BehindBase]);
+    let without_history = evaluate(inputs, is_draft, None);
+    let with_history = evaluate(inputs, is_draft, Some(&history));
+
+    for (previous, result) in [(None, &without_history), (Some(&history), &with_history)] {
+        let case = format!(
+            "c={c:?}, s={s:?}, d={d:?}, r={r:?}, is_draft={is_draft}, previous={previous:?}"
+        );
+        if c == ConflictState::Unknown || s == MergeState::Unknown {
+            match previous {
+                Some(value) => assert_eq!(result, value, "{case}"),
+                None => assert_eq!(result, &waiting(vec![Computing]), "{case}"),
+            }
+            continue;
+        }
+        if previous.is_some() {
+            assert_eq!(result, &without_history, "{case}");
+        }
+
+        let conflict = c == ConflictState::Conflicting || s == Dirty;
+        let failed = s == Blocked && matches!(r, CheckRollup::Failing(_));
+        assert_eq!(
+            matches!(result, MergeReadiness::Blocked(_)),
+            conflict || failed || s == Behind,
+            "{case}"
+        );
+        if let MergeReadiness::Blocked(blockers) = result {
+            let items = blockers.items();
+            assert_eq!(items.contains(&Blocker::Conflict), conflict, "{case}");
+            assert_eq!(items.contains(&Blocker::BehindBase), s == Behind, "{case}");
+            let checks = items.iter().find_map(|item| match item {
+                Blocker::FailedChecks(checks) => Some(checks),
+                Blocker::Conflict | Blocker::BehindBase => None,
+            });
+            assert_eq!(checks.is_some(), failed, "{case}");
+            if let (Some(actual), CheckRollup::Failing(original)) = (checks, r) {
+                assert_eq!(actual.items().len(), 5, "{case}");
+                assert_eq!(actual.items(), original.items(), "{case}");
+            }
+            let rank = |item: &Blocker| match item {
+                Blocker::Conflict => 0,
+                Blocker::FailedChecks(_) => 1,
+                Blocker::BehindBase => 2,
+            };
+            assert!(
+                items.is_sorted_by(|a, b| rank(a) < rank(b)),
+                "{case}: {items:?}"
+            );
+            continue;
+        }
+
+        let approvals = d == Some(ReviewDecision::ReviewRequired);
+        let pending = matches!(r, CheckRollup::Pending);
+        let draft = is_draft || s == MergeState::Draft;
+        let known_wait = approvals || pending || draft;
+        assert_eq!(
+            matches!(result, MergeReadiness::Waiting(_)),
+            known_wait || s == Blocked,
+            "{case}"
+        );
+        if let MergeReadiness::Waiting(reasons) = result {
+            let items = reasons.items();
+            assert_eq!(items.contains(&MoreApprovalsNeeded), approvals, "{case}");
+            assert_eq!(items.contains(&ChecksRunning), pending, "{case}");
+            assert_eq!(items.contains(&Draft), draft, "{case}");
+            assert_eq!(
+                items.contains(&Unknown),
+                s == Blocked && !known_wait,
+                "{case}"
+            );
+            if items.contains(&Unknown) {
+                assert_eq!(items, &[Unknown], "{case}");
+            }
+            assert!(!items.contains(&Computing), "{case}");
+            let rank = |reason: &WaitReason| match reason {
+                MoreApprovalsNeeded => 0,
+                ChecksRunning => 1,
+                Draft => 2,
+                Unknown => 3,
+                Computing => 4,
+            };
+            assert!(
+                items.is_sorted_by(|a, b| rank(a) < rank(b)),
+                "{case}: {items:?}"
+            );
+            continue;
+        }
+
+        let MergeReadiness::Ready {
+            non_required_check_failed,
+        } = result
+        else {
+            panic!("expected ready for {case}");
+        };
+        assert_eq!(*non_required_check_failed, s == Unstable, "{case}");
+        assert!(matches!(s, Clean | HasHooks | Unstable), "{case}");
     }
 }
 
