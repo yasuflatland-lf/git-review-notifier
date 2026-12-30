@@ -29,9 +29,7 @@ impl Tray for TauriTray {
             self.messages
                 .text(locale, key, &[("count", MessageArg::Number(count.into()))])
         });
-        // Tauri sets the template flag with the image on macOS and uses a plain icon elsewhere.
-        let update =
-            image(&appearance.image).and_then(|image| icon.set_icon_templated(Some(image)));
+        let update = image(&appearance.image).and_then(|image| icon.set_icon(Some(image)));
         for (part, result) in [
             ("image", update),
             ("title", icon.set_title(appearance.title)),

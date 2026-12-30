@@ -109,7 +109,7 @@ pub fn install(app: &AppHandle, messages: &Messages, locale: &Locale) -> tauri::
     ));
     app.manage(PanelClick::default());
     TrayIconBuilder::with_id(TRAY_ID)
-        .icon_templated(initial_image()?)
+        .icon(initial_image()?)
         .menu(&menu(app, messages, locale)?)
         .show_menu_on_left_click(false)
         .on_menu_event(on_menu)

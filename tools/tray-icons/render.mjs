@@ -1,10 +1,34 @@
 // Lucide git-pull-request, ISC license, Copyright (c) Lucide Contributors.
 // https://github.com/lucide-icons/lucide/blob/main/icons/git-pull-request.svg
-import { mkdirSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
+import { reviewBellSvg } from "../review-bell/artwork.mjs";
 
 const directory = new URL("../../src-tauri/icons/tray/", import.meta.url);
 mkdirSync(directory, { recursive: true });
+
+function renderMac() {
+  const cwd = new URL("../../", import.meta.url);
+  const source = readFileSync(new URL("docs/ui/assets/review-bell.svg", cwd), "utf8");
+  const temp = mkdtempSync(join(tmpdir(), "tray-icons-"));
+  try {
+    for (const [name, svg] of [
+      ["template", reviewBellSvg(source, "mac")],
+      ["template-dot", reviewBellSvg(source, "mac-dot")],
+    ]) {
+      const input = join(temp, `${name}.svg`);
+      const output = join(temp, name);
+      writeFileSync(input, svg);
+      execFileSync("pnpm", ["tauri", "icon", input, "-o", output, "--png", "44"], { cwd });
+      copyFileSync(join(output, "44x44.png"), new URL(`${name}.png`, directory));
+    }
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+}
 
 function uint(value) {
   const bytes = Buffer.alloc(4);
@@ -63,13 +87,8 @@ function label(text, x, y, dot) {
 
 const slate = [51, 65, 85],
   white = [255, 255, 255],
-  black = [0, 0, 0],
   amber = [255, 194, 51];
 function sample(name, dot, x, y) {
-  if (name === "template") {
-    if (dot && Math.hypot(x - 38, y - 6) <= 5) return black;
-    return glyph((x * 24) / 44, (y * 24) / 44) ? black : null;
-  }
   if (dot && Math.hypot(x - 27, y - 5) <= 4) return amber;
   if (Math.hypot(Math.max(0, Math.abs(x - 16) - 9), Math.max(0, Math.abs(y - 16) - 9)) > 7)
     return null;
@@ -78,7 +97,7 @@ function sample(name, dot, x, y) {
 }
 
 function render(name, dot) {
-  const size = name === "template" ? 44 : 32;
+  const size = 32;
   const stride = 1 + 4 * size;
   const rows = Buffer.alloc(stride * size);
   const scale = 8;
@@ -104,7 +123,8 @@ function render(name, dot) {
   writeFileSync(new URL(`${name}${dot ? "-dot" : ""}.png`, directory), png(size, rows));
 }
 
-for (const name of ["template", ...Array.from({ length: 100 }, (_, i) => String(i)), "99+"]) {
+renderMac();
+for (const name of [...Array.from({ length: 100 }, (_, i) => String(i)), "99+"]) {
   render(name, false);
   render(name, true);
 }

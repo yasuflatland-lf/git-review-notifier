@@ -4,7 +4,7 @@ title: Manual checks
 description: How to check the app by hand on macOS, Windows, and Linux and record the results.
 tags: [engineering, testing, platform]
 status: draft
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T04:03:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T08:27:18Z" }
 sources:
   - id: issue-37
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/37
@@ -49,7 +49,19 @@ The linked specifications give the expected behavior.
 
 ## 1. Tray states
 
-Close the panel and have someone request your review directly on a new pull request. After sync, look for a higher [tray count](../ui/tray-icon.md#states) beside the icon on macOS and Linux or drawn into it on Windows, plus a dot. Open and close the panel to clear the dot. Disconnect and use "Refresh" until [three consecutive fetches fail](../ui/onboarding.md#messages-when-fetching-fails). Expect `!` in place of the count and dot. Reconnect and refresh.
+On macOS, run this check in both light and dark appearances. At launch and after a sync, look for a black bell on a light rounded square in the menu bar. Check that the dot, when present, is black and sits at the upper right.
+
+| macOS state | Icon | Text beside the icon |
+|---|---|---|
+| Idle | Plain | None |
+| 1 through 99 | Dotted with new activity, otherwise plain | Exact count |
+| 100 or more | Dotted with new activity, otherwise plain | `99+` |
+| New activity with a count of zero | Dotted | None |
+| Cannot fetch, even with new activity | Plain | `!` |
+
+On each OS, close the panel and have someone request your review directly on a new pull request. After sync, look for a higher [tray count](../ui/tray-icon.md#states) beside the icon on macOS and Linux or drawn into it on Windows, plus a dot. Open and close the panel and check that the dot clears.
+
+Trigger new activity again. With the dot visible, disconnect and use "Refresh" until [three consecutive fetches fail](../ui/onboarding.md#messages-when-fetching-fails). Expect `!` in place of the count and dot. Reconnect and refresh. After a successful sync, check that `!` disappears and the icon and count match the current activity.
 
 ## 2. Panel position and focus
 
