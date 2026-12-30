@@ -70,4 +70,8 @@ pub enum ValueError {
     DuplicateCollapseKey,
     #[error("invalid UTF-8 byte range")]
     InvalidTextRange,
+    #[error("empty text range")]
+    EmptyTextRange,
+    #[error("text ranges must be ordered and separated")]
+    UnorderedTextRanges,
 }
