@@ -243,6 +243,13 @@ async fn grant_without_repository_access_is_denied() {
 }
 
 #[tokio::test]
+async fn device_login_with_a_blank_scope_is_denied() {
+    let body = r#"{"access_token":"new","token_type":"bearer","scope":""}"#;
+    let response = ResponseTemplate::new(200).set_body_raw(body, "application/json");
+    assert_eq!(poll(response).await, Err(PollLoginError::Denied));
+}
+
+#[tokio::test]
 async fn unexpected_status_body_and_overflow_are_unavailable() {
     let mut overflow = expiring();
     overflow["expires_in"] = json!(u64::MAX);
@@ -373,6 +380,25 @@ async fn renewal_rotates_tokens_and_preserves_scope_when_omitted() {
     let mut body = expiring();
     body.as_object_mut().unwrap().remove("scope");
     assert_expiring(renew(reply(200, body)).await.unwrap(), before, PublicOnly);
+}
+
+#[tokio::test]
+async fn renewal_keeps_the_scope_when_the_response_scope_is_blank() {
+    for body in [
+        r#"{"access_token":"new","token_type":"bearer","scope":"","expires_in":28800,"refresh_token":"next","refresh_token_expires_in":15897600}"#,
+        r#"{"access_token":"new","token_type":"bearer","scope":" ","expires_in":28800,"refresh_token":"next","refresh_token_expires_in":15897600}"#,
+    ] {
+        let response = ResponseTemplate::new(200).set_body_raw(body, "application/json");
+        let before = expiry(28800).unwrap();
+        assert_expiring(renew(response).await.unwrap(), before, PublicOnly);
+    }
+}
+
+#[tokio::test]
+async fn renewal_with_an_unrelated_scope_is_denied() {
+    let body = r#"{"access_token":"new","token_type":"bearer","scope":"gist","expires_in":28800,"refresh_token":"next","refresh_token_expires_in":15897600}"#;
+    let response = ResponseTemplate::new(200).set_body_raw(body, "application/json");
+    assert_eq!(renew(response).await, Err(RenewError::Denied));
 }
 
 #[tokio::test]
