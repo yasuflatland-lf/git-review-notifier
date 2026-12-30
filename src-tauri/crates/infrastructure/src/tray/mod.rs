@@ -1,9 +1,9 @@
 mod adapter;
-pub mod appearance;
+mod appearance;
 
 pub use adapter::TauriTray;
-pub use appearance::{Os, TrayAppearance, TrayImage, appearance};
 
+use appearance::TrayImage;
 use tauri::image::Image;
 
 pub const TRAY_ID: &str = "main";
