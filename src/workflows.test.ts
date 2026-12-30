@@ -64,6 +64,8 @@ test("only release draft, release upload and Pages deploy have write permissions
     }
   }
   expect(writers.sort()).toEqual(["pages/deploy", "release/draft", "release/upload"]);
+  expect(workflows.release.jobs.draft.permissions).toEqual({ contents: "write" });
+  expect(workflows.release.jobs.upload.permissions).toEqual({ contents: "write" });
   expect(workflows.pages.jobs.deploy.permissions).toEqual({
     pages: "write",
     "id-token": "write",
