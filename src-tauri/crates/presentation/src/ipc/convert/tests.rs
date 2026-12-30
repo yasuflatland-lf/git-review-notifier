@@ -665,12 +665,12 @@ fn every_variant_keeps_its_tag() {
     for value in [
         LoginState::Idle,
         LoginState::Failed(LoginFailure::Denied),
-        LoginState::Done,
+        LoginState::Done(1),
     ] {
         match value {
             LoginState::Idle
             | LoginState::Failed(_)
-            | LoginState::Done
+            | LoginState::Done(_)
             | LoginState::ShowingCode(_) => {}
         }
         let expected = tag(&value);

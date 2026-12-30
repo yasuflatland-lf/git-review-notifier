@@ -49,11 +49,7 @@ pub(crate) fn setup() -> (Doubles, Arc<AppState>, mpsc::UnboundedReceiver<u64>) 
     let session = Session::new(ShippedLocales::new(vec!["en".into(), "ja".into()]).unwrap());
     let locale = Locale::new("en", session.shipped_locales()).unwrap();
     let (state, runs) = AppState::new(doubles.ports(), session, &locale);
-    doubles.authentication.check_token.push(Ok(TokenOwner {
-        login: account().login().clone(),
-        avatar_url: String::new(),
-        scope: TokenScope::Granted(AccessScope::PublicOnly),
-    }));
+    doubles.authentication.check_token.push(Ok(token_owner()));
     (doubles, state, runs)
 }
 
@@ -75,6 +71,14 @@ pub(crate) fn review_request() -> PullRequestSnapshot {
         ),
     )
     .with_reviews(vec![ReviewRequestTarget::Me], vec![])
+}
+
+pub(crate) fn token_owner() -> TokenOwner {
+    TokenOwner {
+        login: account().login().clone(),
+        avatar_url: String::new(),
+        scope: TokenScope::Granted(AccessScope::PublicOnly),
+    }
 }
 
 pub(crate) fn token() -> SecretToken {

@@ -12,7 +12,7 @@ use grn_domain::{
 pub struct PanelState {
     pub locale: Locale,
     pub access: PanelAccess,
-    /// Present when logged in, including while the panel shows `PanelAccess::Login(LoginState::Done)`.
+    /// Present when logged in, including while the panel shows the Done screen.
     pub account: Option<Account>,
     pub avatar_url: Option<String>,
     pub view: View,
