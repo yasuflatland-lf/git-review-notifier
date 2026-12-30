@@ -145,6 +145,14 @@ fn constructors_reject_invalid_values() {
         (ShippedLocales::new(vec![]).err(), EmptyShippedLocales),
         (ShippedLocales::new(vec!["ja".into()]).err(), MissingEnglish),
         (
+            ShippedLocales::new(vec!["en".into(), "".into()]).err(),
+            EmptyLocaleTag,
+        ),
+        (
+            ShippedLocales::new(vec!["en".into(), "ja".into(), "ja".into()]).err(),
+            DuplicateLocaleTag,
+        ),
+        (
             Locale::new("fr", &shipped_locales(&["en"])).err(),
             UnshippedLocale,
         ),

@@ -18,6 +18,8 @@ The setting is a list. "Match system" comes first and is the default. Each langu
 
 "Match system" walks the OS's preferred languages in order and takes the first one the app ships, comparing the language part of the tag. When none matches, the app uses English.
 
+If the app does not ship the saved language, it uses "Match system" and keeps the other settings (designer's call).
+
 A change applies at once to the panel, the settings window, the tray menu, the tray tooltip, and every later notification. Notifications already delivered keep their text.
 
 # What is translated
