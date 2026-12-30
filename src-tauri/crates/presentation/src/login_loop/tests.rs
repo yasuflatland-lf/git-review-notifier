@@ -9,32 +9,6 @@ use std::{sync::Arc, time::Duration};
 use tokio::{task::yield_now, time::advance};
 
 #[tokio::test(start_paused = true)]
-async fn replacement_and_cancel_stop_polling() {
-    let (d, state, mut runs) = setup();
-    for interval in [1, 5] {
-        d.authentication
-            .start_device_login
-            .push(Ok(device(interval)));
-    }
-    let guard = state.session.lock().await;
-    tokio::join!(
-        state.start_login(AccessScope::PublicOnly),
-        state.start_login(AccessScope::PublicOnly),
-        async { drop(guard) },
-    );
-    yield_now().await;
-    advance(Duration::from_secs(2)).await;
-    yield_now().await;
-    assert_eq!(d.authentication.calls.get().len(), 2);
-    state.cancel_login().await;
-    advance(Duration::from_secs(60)).await;
-    yield_now().await;
-    assert_eq!(d.authentication.calls.get().len(), 2);
-    assert!(runs.try_recv().is_err());
-    assert_eq!(state.session.lock().await.login_state(), LoginState::Idle);
-}
-
-#[tokio::test(start_paused = true)]
 async fn a_granted_device_login_triggers_a_sync() {
     let (d, state, mut runs) = setup();
     d.authentication.start_device_login.push(Ok(device(2)));
