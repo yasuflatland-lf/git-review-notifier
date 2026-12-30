@@ -24,6 +24,14 @@ use grn_domain::{
     time::Timestamp,
 };
 
+async fn sync(ports: &Ports, session: &mut Session) -> SyncOutcome {
+    let Some(request) = begin(ports, session).await else {
+        return SyncOutcome::Failed(SyncFailure::LoginRevoked);
+    };
+    let response = fetch(ports, &request).await;
+    finish(ports, session, request, response).await.unwrap()
+}
+
 fn signed_in() -> Session {
     Session {
         account: Some(account()),
@@ -598,15 +606,28 @@ async fn failed_saves_leave_the_success_in_memory() {
     assert_eq!(phases(&d), [SyncPhase::FirstSync, SyncPhase::Idle]);
 }
 
-#[tokio::test]
-async fn no_account_returns_without_using_ports() {
-    let d = Doubles::default();
-    let mut session = Session::default();
-    assert_eq!(
-        sync(&d.ports(), &mut session).await,
-        SyncOutcome::Failed(SyncFailure::LoginRevoked)
-    );
-    assert_eq!(session, Session::default());
+struct UnexpectedLanguages;
+
+#[async_trait::async_trait]
+impl crate::ports::SystemLanguages for UnexpectedLanguages {
+    async fn preferred(&self) -> Vec<String> {
+        panic!("unexpected language lookup")
+    }
+}
+
+fn unused_ports(d: &Doubles) -> Ports {
+    Ports {
+        system_languages: std::sync::Arc::new(UnexpectedLanguages),
+        ..d.ports()
+    }
+}
+
+fn assert_no_calls(d: &Doubles) {
+    assert!(d.authentication.calls.get().is_empty());
+    assert!(d.browser.calls.get().is_empty());
+    assert!(d.clock.calls.get().is_empty());
+    assert!(d.login_item.calls.get().is_empty());
+    assert!(d.panel_shortcut.calls.get().is_empty());
     assert!(d.credential_store.calls.get().is_empty());
     assert!(d.pull_request_source.calls.get().is_empty());
     assert!(d.screen_events.calls.get().is_empty());
@@ -614,4 +635,58 @@ async fn no_account_returns_without_using_ports() {
     assert!(d.snapshot_store.calls.get().is_empty());
     assert!(d.settings_store.calls.get().is_empty());
     assert!(d.notifier.calls.get().is_empty());
+}
+
+#[tokio::test]
+async fn begin_without_an_account_uses_no_port() {
+    let d = Doubles::default();
+    let mut session = Session::default();
+    assert_eq!(begin(&unused_ports(&d), &mut session).await, None);
+    assert_eq!(session, Session::default());
+    assert_no_calls(&d);
+}
+
+#[tokio::test]
+async fn finish_discards_a_response_for_another_account() {
+    let (d, mut session) = setup();
+    let request = begin(&d.ports(), &mut session).await.unwrap();
+    session.account = Some(other_account());
+    let before = session.clone();
+    let response = SyncResponse {
+        granted: Some(AccessScope::PublicOnly),
+        result: Ok(fetched(vec![review(1, "kai")])),
+    };
+    let after_begin = Doubles::default();
+    assert_eq!(
+        finish(&unused_ports(&after_begin), &mut session, request, response).await,
+        None
+    );
+    assert_eq!(session, before);
+    assert_no_calls(&after_begin);
+}
+
+#[tokio::test]
+async fn finish_applies_to_the_session_as_it_is_now() {
+    let (d, mut session) = setup();
+    let first = review(1, "kai");
+    previous(&mut session, vec![first.clone()]);
+    let request = begin(&d.ports(), &mut session).await.unwrap();
+    session.settings.as_mut().unwrap().mute(
+        account().host().clone(),
+        first.reference().repository().clone(),
+    );
+    let result = fetched(vec![first, review(2, "lee")]);
+    d.pull_request_source.fetch.push(Ok(result.clone()));
+    let response = fetch(&d.ports(), &request).await;
+    assert_eq!(
+        finish(&d.ports(), &mut session, request, response).await,
+        Some(SyncOutcome::Succeeded)
+    );
+    assert!(d.notifier.calls.get().is_empty());
+    let tracked = session.tracked.unwrap();
+    assert_eq!(tracked.snapshot(), Some(&result.snapshot));
+    assert_eq!(
+        d.snapshot_store.calls.get(),
+        [SnapshotStoreCall::Save(Box::new(tracked))]
+    );
 }

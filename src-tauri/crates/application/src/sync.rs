@@ -17,10 +17,23 @@ use grn_domain::{
     tracking::TrackedPullRequests,
 };
 
-pub async fn sync(ports: &Ports, session: &mut Session) -> SyncOutcome {
-    let Some(account) = session.account.clone() else {
-        return SyncOutcome::Failed(SyncFailure::LoginRevoked);
-    };
+/// What one sync takes out of the session before it fetches.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SyncRequest {
+    account: Account,
+    previous: Option<Snapshot>,
+}
+
+/// What the fetch step brings back.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SyncResponse {
+    /// The scope read from the stored credentials, when they could be read.
+    granted: Option<AccessScope>,
+    result: Result<Fetched, SyncFailure>,
+}
+
+pub async fn begin(ports: &Ports, session: &mut Session) -> Option<SyncRequest> {
+    let account = session.account.clone()?;
     if session
         .tracked
         .as_ref()
@@ -39,7 +52,63 @@ pub async fn sync(ports: &Ports, session: &mut Session) -> SyncOutcome {
     };
     publish(ports, session).await;
 
-    let outcome = match fetch(ports, &account, previous, &mut session.scope).await {
+    Some(SyncRequest {
+        account,
+        previous: previous.cloned(),
+    })
+}
+
+pub async fn fetch(ports: &Ports, request: &SyncRequest) -> SyncResponse {
+    let mut granted = None;
+    let result = fetch_snapshot(
+        ports,
+        &request.account,
+        request.previous.as_ref(),
+        &mut granted,
+    )
+    .await;
+    SyncResponse { granted, result }
+}
+
+async fn fetch_snapshot(
+    ports: &Ports,
+    account: &Account,
+    previous: Option<&Snapshot>,
+    scope: &mut Option<AccessScope>,
+) -> Result<Fetched, SyncFailure> {
+    let source = &ports.pull_request_source;
+    let usable = usable_token(ports, account).await?;
+    *scope = Some(usable.scope);
+    let result = match source.fetch(account, &usable.token, previous).await {
+        Err(SourceError::Unauthorized) if !usable.renewed => {
+            let (renewed, granted) = renew_after_rejection(ports, account).await?;
+            *scope = Some(granted);
+            source.fetch(account, &renewed, previous).await
+        }
+        result => result,
+    };
+    result.map_err(|error| match error {
+        SourceError::Offline => SyncFailure::Offline,
+        SourceError::RateLimited { reset } => SyncFailure::RateLimited(reset),
+        SourceError::Unavailable => SyncFailure::GitHubFailing,
+        SourceError::Unauthorized => SyncFailure::LoginRevoked,
+    })
+}
+
+pub async fn finish(
+    ports: &Ports,
+    session: &mut Session,
+    request: SyncRequest,
+    response: SyncResponse,
+) -> Option<SyncOutcome> {
+    let account = request.account;
+    if session.account.as_ref() != Some(&account) {
+        return None;
+    }
+    if let Some(granted) = response.granted {
+        session.scope = granted;
+    }
+    let outcome = match response.result {
         Ok(fetched) if fetched.snapshot.viewer().account() != &account => {
             SyncOutcome::Failed(SyncFailure::GitHubFailing)
         }
@@ -51,32 +120,7 @@ pub async fn sync(ports: &Ports, session: &mut Session) -> SyncOutcome {
     };
     session.sync.phase = SyncPhase::Idle;
     publish(ports, session).await;
-    outcome
-}
-
-async fn fetch(
-    ports: &Ports,
-    account: &Account,
-    previous: Option<&Snapshot>,
-    scope: &mut AccessScope,
-) -> Result<Fetched, SyncFailure> {
-    let source = &ports.pull_request_source;
-    let usable = usable_token(ports, account).await?;
-    *scope = usable.scope;
-    let result = match source.fetch(account, &usable.token, previous).await {
-        Err(SourceError::Unauthorized) if !usable.renewed => {
-            let (renewed, granted) = renew_after_rejection(ports, account).await?;
-            *scope = granted;
-            source.fetch(account, &renewed, previous).await
-        }
-        result => result,
-    };
-    result.map_err(|error| match error {
-        SourceError::Offline => SyncFailure::Offline,
-        SourceError::RateLimited { reset } => SyncFailure::RateLimited(reset),
-        SourceError::Unavailable => SyncFailure::GitHubFailing,
-        SourceError::Unauthorized => SyncFailure::LoginRevoked,
-    })
+    Some(outcome)
 }
 
 async fn apply(ports: &Ports, session: &mut Session, account: Account, fetched: Fetched) {
