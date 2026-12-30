@@ -1,8 +1,16 @@
 # Product page
 
-Use the [Yamaha design guide](https://github.com/kzhrknt/awesome-design-md-jp/blob/main/design-md/yamaha/DESIGN.md) for the type, surfaces and controls. The page uses the review bell for its app icon and the light variant in the macOS menu bar.
+Use the [Yamaha design guide](https://github.com/kzhrknt/awesome-design-md-jp/blob/main/design-md/yamaha/DESIGN.md) for the type, surfaces and controls. The header and favicon use the review bell. The macOS menu bar uses the light variant.
 
 The panel comes first. The grouping example shows how three repositories contribute to a single ticket. The notification demo walks through four moments on GitHub. The page ends with download and installation links.
+
+## Notification card
+
+The demo card shows the app's notification icon for the event instead of the app icon (user's decision, 2026-12-30).
+
+Step 1 uses the blue pull request mark for an incoming review request, following the [app's icon rule](../docs/ui/notifications.md#icon). The app sends no notification for the viewer's own actions, so the demo assigns icons to steps 2 through 4 (designer's call). Steps 2 (submit a review) and 4 (merge) use the same pull request mark. Step 3 (reply) uses the blue reply arrow.
+
+The drawings in `public/notifications/` are copies of the SVGs in `src-tauri/icons/notifications/`. A Node test checks that the copies match byte for byte.
 
 ## Typography and color
 

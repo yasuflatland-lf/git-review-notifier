@@ -19,8 +19,9 @@ function bell(textContent: string) {
 
 for (const [locale, { demo }] of Object.entries(catalogs)) {
   test(`count demo in ${locale} leaves the hero bell alone`, (t) => {
-    const buttons = demo.steps.map(({ heading, message, detail }) => ({
-      dataset: { title: heading, body: message },
+    const icons = ["pull-request", "pull-request", "reply", "pull-request"];
+    const buttons = demo.steps.map(({ heading, message, detail }, index) => ({
+      dataset: { src: `/notifications/${icons[index]}.svg`, title: heading, body: message },
       querySelector: (selector: string) =>
         selector === "template"
           ? { content: { cloneNode: (deep: boolean) => deep && detail } }
@@ -36,6 +37,7 @@ for (const [locale, { demo }] of Object.entries(catalogs)) {
     }));
     const nodes = {
       ...bell("3"),
+      "[data-icon]": { src: "" },
       "[data-heading]": { textContent: "" },
       "[data-message]": { textContent: "" },
       "[data-detail]": {
@@ -55,7 +57,7 @@ for (const [locale, { demo }] of Object.entries(catalogs)) {
       querySelectorAll: (selector: string) => (selector === "button[data-example]" ? buttons : []),
     } as unknown as HTMLElement);
 
-    for (const step of [1, 2, 3, 4, 1, 4, 2]) {
+    for (const step of [1, 2, 3, 4, 1, 4, 3, 2]) {
       const index = step - 1;
       const expected = demo.steps[index];
       buttons[index].click();
@@ -63,6 +65,7 @@ for (const [locale, { demo }] of Object.entries(catalogs)) {
         buttons.map((button) => button.attributes.get("aria-pressed")),
         buttons.map((_, i) => String(i === index)),
       );
+      assert.equal(nodes["[data-icon]"].src, `/notifications/${icons[index]}.svg`);
       assert.equal(nodes["[data-heading]"].textContent, expected.heading);
       assert.equal(nodes["[data-message]"].textContent, expected.message);
       assert.equal(nodes["[data-detail]"].textContent, expected.detail);
