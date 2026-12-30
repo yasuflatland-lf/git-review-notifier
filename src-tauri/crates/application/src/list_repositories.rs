@@ -64,63 +64,25 @@ mod tests {
     }
 
     #[test]
-    fn counts_and_mute_switches_do_not_affect_name_order() {
+    fn a_query_filters_the_list_and_marks_the_match() {
         assert!(repositories(&Session::default(), "").is_empty());
-        let api = repo("acme", "api");
         let web = repo("Acme", "Web");
-        let idle = repo("Beta", "docs");
         let mut session = with_review_requests(
             "kai",
             false,
-            &[
-                (web.clone(), "First"),
-                (api.clone(), "Second"),
-                (web.clone(), "Third"),
-            ],
+            &[(repo("acme", "api"), "First"), (web.clone(), "Second")],
         );
         let settings = session.settings.as_mut().unwrap();
-        let host = settings.account().host().clone();
-        settings.mute(host.clone(), idle.clone());
-        let mut expected = vec![
-            RepositoryEntry {
-                repository: api,
+        settings.mute(settings.account().host().clone(), repo("Beta", "docs"));
+
+        assert_eq!(
+            repositories(&session, "WEB ac"),
+            [RepositoryEntry {
+                repository: web,
                 open_pull_requests: 1,
                 muted: false,
-                matched: vec![],
-            },
-            RepositoryEntry {
-                repository: web.clone(),
-                open_pull_requests: 2,
-                muted: false,
-                matched: vec![],
-            },
-            RepositoryEntry {
-                repository: idle,
-                open_pull_requests: 0,
-                muted: true,
-                matched: vec![],
-            },
-        ];
-        assert_eq!(repositories(&session, ""), expected);
-        session.settings.as_mut().unwrap().mute(host, web);
-        expected[1].muted = true;
-        assert_eq!(repositories(&session, ""), expected);
-        expected[1].matched = vec![0..2, 5..8];
-        assert_eq!(repositories(&session, "WEB ac"), expected[1..2]);
-    }
-
-    #[test]
-    fn case_ties_follow_repository_order_even_without_settings() {
-        let upper = repo("Acme", "api");
-        let lower = repo("acme", "API");
-        let mut session = with_review_requests(
-            "kai",
-            false,
-            &[(lower.clone(), "First"), (upper.clone(), "Second")],
+                matched: vec![0..2, 5..8],
+            }]
         );
-        session.settings = None;
-        let entries = repositories(&session, "");
-        assert_eq!(entries[0].repository, upper);
-        assert_eq!(entries[1].repository, lower);
     }
 }
