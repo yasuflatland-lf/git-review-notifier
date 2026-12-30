@@ -1,4 +1,4 @@
-const counts = ["3", "2", "1", ""];
+const counts = ["3", "2", "1", "1"];
 
 export function setupDemo(demo: HTMLElement): void {
   const buttons = demo.querySelectorAll<HTMLButtonElement>("button[data-example]");

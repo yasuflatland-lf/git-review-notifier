@@ -166,13 +166,14 @@ for (const lang of ["ja", "en"] as const) {
   test(`${lang} notification sequence`, async ({ page }) => {
     await page.goto(path);
     const demo = page.locator("[data-demo]");
-    for (const [index, count] of ["3", "2", "1", ""].entries()) {
+    const icons = ["pull-request", "pull-request", "reply", "mergeable"];
+    for (const [index, count] of ["3", "2", "1", "1"].entries()) {
       const step = copy.demo.steps[index];
       const button = demo.getByRole("button", { name: `${index + 1} ${step.action}` });
       if (index > 0) await button.click();
       await expect(button).toHaveAttribute("aria-pressed", "true");
       await expect(demo.locator("[data-count]")).toHaveText(count);
-      await checkNotificationIcon(page, index === 2 ? "reply" : "pull-request");
+      await checkNotificationIcon(page, icons[index]);
       await expect(demo.locator("[data-heading]")).toHaveText(step.heading);
       await expect(demo.locator("[data-message]")).toHaveText(step.message);
       await expect(demo.locator("[data-detail]")).toHaveText(step.detail);
