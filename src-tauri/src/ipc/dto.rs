@@ -91,17 +91,6 @@ pub enum WaitReasonDto {
     Unknown,
 }
 
-#[derive(Clone, Serialize, Deserialize, TS)]
-#[serde(rename_all = "camelCase")]
-#[ts(export)]
-pub enum SettingsPageDto {
-    Grouping,
-    Muted,
-    Bots,
-    General,
-    Account,
-}
-
 #[derive(Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
