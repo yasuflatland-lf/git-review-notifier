@@ -1,5 +1,6 @@
 use super::*;
 use AccessScope::{PrivateIncluded, PublicOnly};
+use proptest::{collection::vec, prelude::*, sample::select};
 use serde_json::{Value, json};
 use wiremock::{
     Mock, MockServer, ResponseTemplate,
@@ -256,6 +257,45 @@ async fn check(response: ResponseTemplate) -> Result<TokenOwner, AuthError> {
     result
 }
 
+proptest! {
+    #![proptest_config(crate::proptest_config::config(256))]
+
+    #[test]
+    fn scope_is_read_from_whole_comma_separated_names(
+        names in vec(
+            (
+                select(vec![
+                    "repo",
+                    "public_repo",
+                    "repo:status",
+                    "repo_deployment",
+                    "public_repo:x",
+                    "gist",
+                    "user",
+                    "",
+                ]),
+                0usize..=2,
+                0usize..=2,
+            ),
+            0..=6,
+        ),
+    ) {
+        let joined = names
+            .iter()
+            .map(|&(name, left, right)| format!("{}{name}{}", " ".repeat(left), " ".repeat(right)))
+            .collect::<Vec<_>>()
+            .join(",");
+        let expected = if names.iter().any(|&(name, _, _)| name == "repo") {
+            Some(PrivateIncluded)
+        } else if names.iter().any(|&(name, _, _)| name == "public_repo") {
+            Some(PublicOnly)
+        } else {
+            None
+        };
+        prop_assert_eq!(access_scope(&joined), expected);
+    }
+}
+
 #[tokio::test]
 async fn profile_and_pasted_token_scopes() {
     for (header, scope) in [
@@ -351,6 +391,59 @@ async fn unexpected_renewal_response_is_unavailable() {
     ] {
         assert_eq!(renew(response).await, Err(AuthError::Unavailable));
     }
+}
+
+#[tokio::test]
+async fn renewal_timeout_is_unavailable() {
+    let (_server, mut auth) = mock(
+        "/login/oauth/access_token",
+        Some("client_id=client&grant_type=refresh_token&refresh_token=refresh"),
+        reply(200, expiring()).set_delay(Duration::from_secs(5)),
+    )
+    .await;
+    auth.http = Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .retry(reqwest::retry::never())
+        .timeout(Duration::from_millis(200))
+        .build()
+        .unwrap();
+    assert_eq!(
+        auth.renew(&host(), &credentials()).await,
+        Err(AuthError::Unavailable)
+    );
+}
+
+#[tokio::test]
+async fn cut_renewal_response_is_unavailable() {
+    use std::io::{BufRead, BufReader, Read, Write};
+
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let auth = auth(format!("http://{}", listener.local_addr().unwrap()));
+    let server = std::thread::spawn(move || {
+        let (mut socket, _) = listener.accept().unwrap();
+        let mut request = BufReader::new(&mut socket);
+        let mut content_length = None;
+        for line in request.by_ref().lines() {
+            let line = line.unwrap();
+            if line.is_empty() {
+                break;
+            }
+            if let Some((name, value)) = line.split_once(':')
+                && name.eq_ignore_ascii_case("content-length")
+            {
+                content_length = Some(value.trim().parse::<usize>().unwrap());
+            }
+        }
+        let mut body = vec![0; content_length.unwrap()];
+        request.read_exact(&mut body).unwrap();
+        socket
+            .write_all(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 100\r\n\r\n{")
+            .unwrap();
+    });
+    let result = auth.renew(&host(), &credentials()).await;
+    server.join().unwrap();
+    assert_eq!(result, Err(AuthError::Unavailable));
 }
 
 #[tokio::test]
