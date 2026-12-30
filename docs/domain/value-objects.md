@@ -3,7 +3,7 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T08:58:06Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T09:46:41Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
