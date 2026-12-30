@@ -72,7 +72,6 @@ export function SectionList({
       <PullRequestRow
         key={rowId(row)}
         row={row}
-        emphasis={row.emphasis}
         indent={indent}
         selectedPart={selectedId}
         now={now}
