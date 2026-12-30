@@ -1,3 +1,5 @@
+mod strategies;
+
 use grn_domain::{
     activity::AbsenceSummary,
     attention::{Action, Attention, AttentionCategory},
@@ -13,6 +15,11 @@ use grn_domain::{
     settings::*,
     time::Timestamp,
     tracking::TrackedPullRequests,
+};
+use proptest::{
+    collection::vec,
+    prelude::*,
+    sample::{select, subsequence},
 };
 use std::collections::BTreeMap;
 
@@ -383,4 +390,49 @@ fn only_approvers_can_share_a_line() {
         Err(ValueError::MultipleActorsWithoutApproval)
     );
     assert_eq!(line(Action::Approved).unwrap().actors(), &actors);
+}
+
+proptest! {
+    #![proptest_config(strategies::config())]
+
+    #[test]
+    fn accepted_open_targets_are_stable(
+        scheme in select(vec!["https", "http"]),
+        user in select(vec!["", "user@"]),
+        domain in select(vec!["github.com", "example.org"]),
+        port in select(vec!["", ":8443"]),
+        path in "/[a-z0-9/]{0,12}",
+    ) {
+        let url = format!("{scheme}://{user}{domain}{port}{path}");
+        let host = host();
+        if let Ok(target) = OpenTarget::new(&url, &host) {
+            prop_assert!(target.as_str().starts_with("https://github.com/"));
+            prop_assert!(user.is_empty());
+            prop_assert!(port.is_empty());
+            prop_assert_eq!(OpenTarget::new(target.as_str(), &host), Ok(target));
+        }
+    }
+
+    #[test]
+    fn language_resolves_to_a_shipped_locale(
+        extra in subsequence(vec!["ja", "fr", "pt-BR"], 0..=3),
+        system in vec(select(vec!["ja-JP", "fr", "de", "pt", "EN-us", ""]), 0..=3),
+    ) {
+        let mut tags = vec!["en"];
+        tags.extend(extra);
+        let shipped = shipped_locales(&tags);
+        let system: Vec<_> = system.into_iter().map(String::from).collect();
+        let resolved = LanguagePreference::MatchSystem.resolve(&system, &shipped);
+        prop_assert!(tags.contains(&resolved.tag()));
+
+        let primary = |tag: &str| tag.split('-').next().unwrap().to_ascii_lowercase();
+        if !system.iter().any(|s| tags.iter().any(|t| primary(s) == primary(t))) {
+            prop_assert_eq!(resolved.tag(), "en");
+        }
+        for tag in tags {
+            let locale = Locale::new(tag, &shipped).unwrap();
+            let explicit = LanguagePreference::Explicit(locale.clone());
+            prop_assert_eq!(explicit.resolve(&system, &shipped), locale);
+        }
+    }
 }
