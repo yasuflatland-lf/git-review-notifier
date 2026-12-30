@@ -542,12 +542,12 @@ async fn close_preserves_a_login_completed_afterwards() {
 
 #[tokio::test]
 async fn close_on_a_failed_login_preserves_a_login_completed_afterwards() {
-    use grn_application::errors::AuthError;
+    use grn_application::ports::StartLoginError;
 
     let (d, state, _) = setup();
     d.authentication
         .start_device_login
-        .push(Err(AuthError::Unavailable));
+        .push(Err(StartLoginError::Unavailable));
     state.start_login(AccessScope::PublicOnly).await;
     let close = state.panel_closed();
     state.login_with_token(token()).await.unwrap();
