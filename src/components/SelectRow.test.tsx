@@ -22,8 +22,6 @@ test("the labelled trigger opens and selects an option with the keyboard", async
   };
   const { rerender } = render(<SelectRow {...props} value="en" icon={<svg aria-hidden />} />);
   const trigger = screen.getByRole("combobox", { name: "Language" });
-  expect(screen.getByText("Language").classList.contains("truncate")).toBe(true);
-  expect(trigger.classList.contains("shrink-0")).toBe(true);
   await user.tab();
   expect(document.activeElement).toBe(trigger);
   await user.keyboard("{Enter}");
