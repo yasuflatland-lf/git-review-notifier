@@ -1,6 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import * as fc from "fast-check";
 import { expect, test, vi } from "vitest";
+import type { DisplayTreeDto } from "@/ipc/generated/DisplayTreeDto";
+import { displayTree } from "./listArbitraries";
 import { listFixtures, now } from "./listFixtures";
+import { actorId, repositoryName, rowId, statusId } from "./rowIds";
 import { SectionList, selectableIds } from "./SectionList";
 
 test.each(["forYou", "byRepository"] as const)(
@@ -53,24 +57,84 @@ test("skips collapsed children and toggles by key, even with a different display
     [{ kind: "group", section, group: "PLA-482" }],
   ]);
 });
-test("preserves actor and approval ids across reordering, filtering and changed approvers", () => {
-  const { trees, retry, fix, ready } = listFixtures();
-  const before = selectableIds(trees.forYou);
-  expect(before.slice(1, 4)).toEqual([
-    "pr:github.com/acme/api/1412",
-    "pr:github.com/acme/api/1412:actor:mika",
-    "pr:github.com/acme/api/1412:actor:ken",
-  ]);
-  fix.actorLines.reverse();
-  ready.actorLines[0].actors.reverse();
-  expect(selectableIds(trees.forYou).slice(2, 4)).toEqual([before[3], before[2]]);
-  const approval = "pr:github.com/acme/api/1398:approval";
-  expect(before).toContain(approval);
-  expect(selectableIds(retry.byRepository)).toContain(approval);
-  expect(selectableIds(retry.forYou).slice(-2)).toEqual([
-    approval,
-    "pr:github.com/acme/api/1398:status",
-  ]);
+
+function rows(tree: DisplayTreeDto, visibleOnly: boolean) {
+  return tree.sections.flatMap((section) => {
+    if (visibleOnly && section.collapsed) return [];
+    return section.entries.flatMap((entry) => {
+      if (entry.kind === "row") return [entry.row];
+      return visibleOnly && entry.group.collapsed ? [] : entry.group.rows;
+    });
+  });
+}
+
+test("selectable ids are unique", () => {
+  return fc.assert(
+    fc.property(displayTree(), (tree) => {
+      const ids = selectableIds(tree);
+      expect(new Set(ids).size).toBe(ids.length);
+    }),
+  );
+});
+
+test("counts only visible headings, rows, actor lines and status lines", () => {
+  return fc.assert(
+    fc.property(displayTree(), (tree) => {
+      const ids = selectableIds(tree);
+      let groups = 0;
+      for (const section of tree.sections) {
+        if (!section.collapsed)
+          groups += section.entries.filter((entry) => entry.kind === "group").length;
+      }
+      const expected: string[] = [];
+      for (const row of rows(tree, true)) {
+        const id = rowId(row);
+        expected.push(id, ...row.actorLines.map((line) => actorId(id, line)));
+        if (row.statusLine) expected.push(statusId(id));
+      }
+      expect(
+        ids.filter((id) => id.startsWith("category:") || id.startsWith("repository:")),
+      ).toHaveLength(tree.sections.length);
+      expect(ids.filter((id) => id.startsWith("group:"))).toHaveLength(groups);
+      expect(ids.filter((id) => id.startsWith("pr:")).sort()).toEqual(expected.sort());
+      expect(ids).toHaveLength(tree.sections.length + groups + expected.length);
+    }),
+  );
+});
+
+test("keeps section order and puts actor lines then status immediately after each row", () => {
+  return fc.assert(
+    fc.property(displayTree(), (tree) => {
+      const ids = selectableIds(tree);
+      const headings = tree.sections.map(({ key }) =>
+        key.kind === "category"
+          ? `category:${key.category}`
+          : `repository:${repositoryName(key.repository)}`,
+      );
+      expect(
+        ids.filter((id) => id.startsWith("category:") || id.startsWith("repository:")),
+      ).toEqual(headings);
+      for (const row of rows(tree, true)) {
+        const id = rowId(row);
+        const index = ids.indexOf(id);
+        expect(index).toBeGreaterThanOrEqual(0);
+        const lines = row.actorLines.map((line) => actorId(id, line));
+        if (row.statusLine) lines.push(statusId(id));
+        expect(ids.slice(index + 1, index + 1 + lines.length)).toEqual(lines);
+      }
+    }),
+  );
+});
+
+test("reversing every row's actor lines preserves the set of ids", () => {
+  return fc.assert(
+    fc.property(displayTree(), (tree) => {
+      const before = new Set(selectableIds(tree));
+      const reversed = structuredClone(tree);
+      for (const row of rows(reversed, false)) row.actorLines.reverse();
+      expect(new Set(selectableIds(reversed))).toEqual(before);
+    }),
+  );
 });
 
 test.each([

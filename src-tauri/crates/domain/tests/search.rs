@@ -1,18 +1,15 @@
+mod strategies;
+
 use std::ops::Range;
 
 use grn_domain::identity::RepositoryName;
 use grn_domain::search::{
     FieldMatches, SearchQuery, SearchableFields, match_fields, match_repository,
 };
+use proptest::{collection::vec, prelude::*};
 
 fn one(range: Range<usize>) -> Vec<Range<usize>> {
     vec![range]
-}
-
-fn check_slices(text: &str, ranges: &[Range<usize>]) {
-    for range in ranges {
-        assert!(!text[range.clone()].is_empty());
-    }
 }
 
 #[test]
@@ -57,14 +54,6 @@ fn words_can_match_different_fields_and_multiple_actors() {
     for (query, expected) in cases {
         let actual = match_fields(&fields, &SearchQuery::parse(query));
         assert_eq!(actual, expected, "{query:?}");
-        if let Some(matches) = actual {
-            check_slices(fields.title, &matches.title);
-            check_slices(fields.repository, &matches.repository);
-            check_slices(fields.number, &matches.number);
-            for (name, ranges) in fields.actor_names.iter().zip(&matches.actor_names) {
-                check_slices(name, ranges);
-            }
-        }
     }
 }
 
@@ -95,7 +84,6 @@ fn highlights_use_original_byte_offsets_and_join_connected_matches() {
         };
         let matches = match_fields(&fields, &SearchQuery::parse(query)).unwrap();
         assert_eq!(matches.title, expected, "{title:?}, {query:?}");
-        check_slices(title, &matches.title);
     }
 }
 
@@ -111,8 +99,124 @@ fn repository_ranges_include_the_owner_and_slash() {
     ] {
         let actual = match_repository(&name, &SearchQuery::parse(query));
         assert_eq!(actual, expected, "{query:?}");
-        if let Some(ranges) = actual {
-            check_slices("İce/ice-api", &ranges);
+    }
+}
+
+#[derive(Debug)]
+struct SearchCase {
+    title: String,
+    repository: String,
+    number: String,
+    actors: Vec<String>,
+    words: Vec<String>,
+}
+
+fn search_case() -> impl Strategy<Value = SearchCase> {
+    use strategies::{text, word};
+
+    (
+        text(),
+        text(),
+        text(),
+        vec(text(), 0..=2),
+        vec(word(), 0..=3),
+    )
+        .prop_map(|(title, repository, number, actors, words)| SearchCase {
+            title,
+            repository,
+            number,
+            actors,
+            words,
+        })
+}
+
+impl SearchCase {
+    fn matches(&self) -> Option<FieldMatches> {
+        let actors: Vec<_> = self.actors.iter().map(String::as_str).collect();
+        let fields = SearchableFields {
+            title: &self.title,
+            repository: &self.repository,
+            number: &self.number,
+            actor_names: &actors,
+        };
+        match_fields(&fields, &SearchQuery::parse(&self.words.join(" ")))
+    }
+
+    fn texts(&self) -> impl Iterator<Item = &str> {
+        [&self.title, &self.repository, &self.number]
+            .into_iter()
+            .chain(&self.actors)
+            .map(String::as_str)
+    }
+}
+
+fn ranges(matches: &FieldMatches) -> impl Iterator<Item = &Vec<Range<usize>>> {
+    [&matches.title, &matches.repository, &matches.number]
+        .into_iter()
+        .chain(&matches.actor_names)
+}
+
+fn folded(text: &str) -> String {
+    text.chars()
+        .flat_map(char::to_lowercase)
+        .collect::<String>()
+        .replace('ς', "σ")
+}
+
+proptest! {
+    #![proptest_config(strategies::config())]
+
+    #[test]
+    fn search_ranges_slice_their_text(case in search_case()) {
+        if let Some(matches) = case.matches() {
+            prop_assert_eq!(matches.actor_names.len(), case.actors.len());
+            for (text, highlights) in case.texts().zip(ranges(&matches)) {
+                for range in highlights {
+                    prop_assert!(text.get(range.clone()).is_some());
+                    prop_assert!(!range.is_empty());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn search_ranges_are_sorted_and_merged(case in search_case()) {
+        if let Some(matches) = case.matches() {
+            for highlights in ranges(&matches) {
+                for pair in highlights.windows(2) {
+                    prop_assert!(pair[0].end < pair[1].start);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn search_matches_exactly_when_every_word_is_found(case in search_case()) {
+        let texts: Vec<_> = case.texts().map(folded).collect();
+        let expected = case.words.iter().map(|word| folded(word))
+            .all(|word| texts.iter().any(|text| text.contains(&word)));
+        prop_assert_eq!(case.matches().is_some(), expected);
+    }
+
+    #[test]
+    fn any_substring_of_a_field_matches(case in search_case()) {
+        let title = &case.title;
+        prop_assume!(!title.is_empty());
+        let actors: Vec<_> = case.actors.iter().map(String::as_str).collect();
+        let fields = SearchableFields {
+            title,
+            repository: &case.repository,
+            number: &case.number,
+            actor_names: &actors,
+        };
+        for word in title.split_whitespace() {
+            for (start, _) in word.char_indices() {
+                for (offset, ch) in word[start..].char_indices() {
+                    let query = &word[start..start + offset + ch.len_utf8()];
+                    let matches = match_fields(&fields, &SearchQuery::parse(query));
+                    prop_assert!(matches.is_some_and(|m| !m.title.is_empty()), "{:?}", query);
+                }
+            }
         }
     }
 }
