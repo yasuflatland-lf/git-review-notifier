@@ -67,7 +67,7 @@
   text-decoration: none;
 }
 .desktop {
-  background: url("/wallpaper.svg") center / cover;
+  background: url("../../public/wallpaper.svg") center / cover;
 }
 .menu {
   justify-content: center;

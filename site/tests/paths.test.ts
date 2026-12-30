@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
@@ -6,6 +7,11 @@ import { repo } from "../src/paths.ts";
 
 test("Node can read the repository URL outside Astro", () => {
   assert.equal(repo, "https://github.com/yasuflatland-lf/git-review-notifier");
+});
+
+test("site.css avoids root-relative URLs", () => {
+  const css = readFileSync(new URL("../src/styles/site.css", import.meta.url), "utf8");
+  assert.doesNotMatch(css, /\burl\(\s*["']?\/(?!\/)/i);
 });
 
 for (const setting of [undefined, "/git-review-notifier/", "/git-review-notifier"]) {
