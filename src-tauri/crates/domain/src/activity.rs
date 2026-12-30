@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, mem::discriminant};
 
 use crate::{
-    attention::{Attention, AttentionCategory, treated_as_human},
+    attention::{self, Attention, AttentionCategory},
     error::ValueError,
     identity::{Actor, Login, PullRequestRef, Viewer},
     merge_readiness::{Blocker, MergeReadiness},
@@ -163,15 +163,15 @@ pub fn derive(
         .iter()
         .map(|item| (item.pull_request.reference(), item))
         .collect();
-    let viewer = viewer.account().login();
+    let login = viewer.account().login();
     let mut events = Vec::new();
     for item in current {
         let pr = item.pull_request;
         let old = by_ref.get(pr.reference()).copied();
         let before = old.and_then(Evaluated::category);
         let after = item.category();
-        if pr.author().login() == viewer {
-            discussion_events(item, old.map(|o| o.pull_request), viewer, bots, &mut events);
+        if attention::viewer_is_author(pr, viewer) {
+            discussion_events(item, old.map(|o| o.pull_request), login, bots, &mut events);
         } else if after == Some(AttentionCategory::Review) && before != after {
             events.push(item.event(
                 EventKind::ReviewRequested,
@@ -222,7 +222,7 @@ fn discussion_events(
     events: &mut Vec<ActivityEvent>,
 ) {
     let pr = item.pull_request;
-    let included = |actor: &Actor| actor.login() != viewer && treated_as_human(actor, bots);
+    let included = |actor: &Actor| actor.login() != viewer && bots.treats_as_human(actor);
     let mut replies = BTreeMap::new();
     for comment in pr
         .unresolved_thread_comments()
@@ -290,10 +290,7 @@ fn readiness_event(
                 !old.iter()
                     .any(|b| discriminant(b) == discriminant(candidate))
             })?;
-            let target = match blocker {
-                Blocker::FailedChecks(checks) => checks.items()[0].target(),
-                _ => target,
-            };
+            let target = blocker.open_target(item.pull_request);
             Some(item.event(EventKind::BecameBlocked(blocker.clone()), None, target, now))
         }
         _ => None,
