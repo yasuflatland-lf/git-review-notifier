@@ -10,6 +10,9 @@ interface Props {
 }
 const { demo } = Astro.props;
 const first = demo.steps[0];
+const pullRequest = sitePath("notifications/pull-request.svg");
+const reply = sitePath("notifications/reply.svg");
+const icons = [pullRequest, pullRequest, reply, pullRequest];
 ---
 <section id="features" aria-labelledby="demo-title" class="pt-12 md:pt-16 text-center">
   <div class="wrap">
@@ -20,7 +23,7 @@ const first = demo.steps[0];
     <div class="wrap demo-box desktop overflow-hidden">
       <MenuBar count={3} />
       <div class="notification flex items-center gap-3 sm:gap-4 rounded-2xl text-left p-4">
-        <img class="size-9 sm:size-11 shrink-0" src={sitePath("review-bell.svg")} alt="" />
+        <img class="size-9 sm:size-11 shrink-0" data-icon src={icons[0]} alt="" />
         <div>
           <strong class="block" data-heading>{first.heading}</strong>
           <span data-message>{first.message}</span>
@@ -34,6 +37,7 @@ const first = demo.steps[0];
             aria-pressed={index === 0 ? "true" : "false"}
             aria-label={`${index + 1} ${step.action}`}
             data-example
+            data-src={icons[index]}
             data-title={step.heading}
             data-body={step.message}
             class="flex items-center justify-center gap-2 py-label px-2 font-bold text-sm border-b-3 border-transparent hover:bg-lavender aria-pressed:bg-lavender aria-pressed:border-brand aria-pressed:text-brand cursor-pointer"

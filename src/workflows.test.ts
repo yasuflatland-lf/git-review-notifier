@@ -328,7 +328,10 @@ printf '%s\\n' "$CHANGED"
     "src-tauri/capabilities/default.json",
     "src-tauri/icons/icon.ico",
     "locales/en.json",
-    ".github/workflows/check.yml",
+    ".github/workflows/build.yml",
+    ".github/workflows/release.yml",
+    ".github/actions/setup-build/action.yml",
+    ".github/workflows/check.yml.orig",
     "src-tauri/Cargo.toml",
     "src-tauri/Cargo.lock",
     "src-tauri/.cargo/config.toml",
@@ -345,6 +348,9 @@ printf '%s\\n' "$CHANGED"
   });
 
   test.each([
+    ".github/workflows/check.yml",
+    ".github/workflows/pages.yml",
+    ".github/workflows/check.yml\n.github/workflows/pages.yml",
     "docs/engineering/ci.md",
     "src/main.tsx",
     "src-tauri/crates/domain/src/lib.rs",
@@ -358,8 +364,12 @@ printf '%s\\n' "$CHANGED"
     expect(detected.output).toBe("build=false\n");
   });
 
-  test("builds when one of several changed files is OS-dependent", () => {
-    const detected = detect("docs/index.md\nsrc-tauri/icons/32x32.png");
+  test.each([
+    "docs/index.md\nsrc-tauri/icons/32x32.png",
+    ".github/workflows/check.yml\nsrc-tauri/icons/32x32.png",
+    "src-tauri/icons/32x32.png\n.github/workflows/pages.yml",
+  ])("builds when one of several changed files is OS-dependent: %s", (paths) => {
+    const detected = detect(paths);
     expect(detected.status, detected.log).toBe(0);
     expect(detected.output).toBe("build=true\n");
   });

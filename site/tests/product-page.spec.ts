@@ -35,6 +35,16 @@ async function checkInstallers(page: Page, copy: Copy) {
   }
 }
 
+async function checkNotificationIcon(page: Page, name: string) {
+  const icon = page.locator("[data-demo] img[data-icon]");
+  const src = `/git-review-notifier/notifications/${name}.svg`;
+  await expect(icon).toHaveAttribute("alt", "");
+  await expect(icon).toHaveAttribute("src", src);
+  await expect(icon).toHaveJSProperty("currentSrc", new URL(src, page.url()).href);
+  await expect(icon).toHaveJSProperty("complete", true);
+  await expect(icon).not.toHaveJSProperty("naturalWidth", 0);
+}
+
 const routes = { ja: "./", en: "en/" };
 for (const lang of ["ja", "en"] as const) {
   const copy = catalogs[lang];
@@ -105,9 +115,10 @@ for (const lang of ["ja", "en"] as const) {
 
   test.describe(`${lang} without JavaScript`, () => {
     test.use({ javaScriptEnabled: false });
-    test("static installer links", async ({ page }) => {
+    test("static installer links and initial notification", async ({ page }) => {
       await page.goto(path);
       await checkInstallers(page, copy);
+      await checkNotificationIcon(page, "pull-request");
     });
   });
 
@@ -143,6 +154,7 @@ for (const lang of ["ja", "en"] as const) {
       if (index > 0) await button.click();
       await expect(button).toHaveAttribute("aria-pressed", "true");
       await expect(demo.locator("[data-count]")).toHaveText(count);
+      await checkNotificationIcon(page, index === 2 ? "reply" : "pull-request");
       await expect(demo.locator("[data-heading]")).toHaveText(step.heading);
       await expect(demo.locator("[data-message]")).toHaveText(step.message);
       await expect(demo.locator("[data-detail]")).toHaveText(step.detail);
