@@ -3,7 +3,7 @@ type: Integration
 title: GitHub integration
 description: The fields fetched, authentication, token storage, and what to swap when another host is added.
 tags: [architecture, github, graphql, auth, oauth]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:43:03Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T04:05:21Z" }
 sources:
   - id: gh-commits
     resource: https://docs.github.com/en/graphql/reference/commits
