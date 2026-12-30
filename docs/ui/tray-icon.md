@@ -3,8 +3,11 @@ type: UI Spec
 title: Tray icon
 description: Icon states, how the count is shown, and the differences between operating systems.
 tags: [ui, tray, platform]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T08:27:18Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T09:02:42Z" }
 sources:
+  - id: count-badge
+    resource: Session with the user (2026-12-30)
+    title: User decision to show new activity as a black circle behind the count on macOS
   - id: fixed-colors
     resource: Session with the user (2026-12-30)
     title: User decision to keep the macOS menu bar colors fixed
@@ -25,9 +28,13 @@ The tray icon sits in the macOS menu bar, the Windows notification area, and the
 
 One drawing serves the app icon and the macOS menu bar icon. The app icon is a white bell on a dark rounded square, with a pull request mark cut out of the bell and sound waves beside it. The macOS menu bar icon is the inverse. The 18° tilt and the 89 to 55 ratio between the widths of the bell and the pull request mark are part of the drawing.[^icon-design]
 
-The macOS menu bar uses a regular image with fixed colors, not a template image. From startup through every sync, the bell stays black on a light rounded square (`#efefef`) in both light and dark appearances. New activity adds a black dot at the upper right.[^fixed-colors]
+The macOS menu bar uses a regular image with fixed colors, not a template image. From startup through every sync, the bell stays black on a light rounded square (`#efefef`) in both light and dark appearances.[^fixed-colors]
 
-Only [review-bell.svg](assets/review-bell.svg) is edited by hand. From this source, `tools/review-bell/render.mjs` generates [review-bell-invert.svg](assets/review-bell-invert.svg) and `tools/tray-icons/render.mjs` renders both 44 × 44 px menu bar images ahead of time.
+On macOS the icon never shows a dot. New activity puts the count in a black circle with white digits beside the bell.[^count-badge] The menu bar title is plain text and cannot carry a background.[^tauri-tray-api] The app draws the badge into the image and leaves the title empty, so no separate text appears beside the icon.
+
+A thin `#efefef` outline keeps the black badge visible on a dark menu bar (designer's call). The badge takes a pill shape for two digits and `99+` (designer's call). When the count is zero, the bell alone appears and nothing indicates new activity (designer's call).
+
+Only [review-bell.svg](assets/review-bell.svg) is edited by hand. From this source, `tools/review-bell/render.mjs` generates [review-bell-invert.svg](assets/review-bell-invert.svg) and `tools/tray-icons/render.mjs` renders the plain 44 × 44 px bell and 100 wider images with badges for 1 through 99 and `99+` ahead of time.
 
 # States
 
@@ -35,10 +42,10 @@ Only [review-bell.svg](assets/review-bell.svg) is edited by hand. From this sour
 |---|---|---|
 | Nothing to do | The icon alone, with no number | The viewer does not need to act |
 | Your turn | The icon and the badge count | That many pull requests are counted. [Attention rules](../domain/attention.md) defines the count. |
-| New activity | The same, plus a small dot | An event arrived outside the muted repositories since the panel was last closed |
+| New activity | macOS shows a black badge for a nonzero count. Windows and Linux add a small dot. | An event arrived outside the muted repositories since the panel was last closed |
 | Cannot fetch | The icon and `!` | The panel shows a fetch failure, or the viewer is logged out or must log in again (designer's call) |
 
-A count above 99 is shown as `99+`. The dot clears when the panel closes. When the app cannot fetch, `!` takes precedence over the count and the dot (designer's call).
+A count above 99 is shown as `99+`. Closing the panel returns the macOS count to plain text and clears the dot on Windows and Linux. When the app cannot fetch, `!` takes precedence over the count, badge and dot (designer's call).
 
 # Form on each OS
 
@@ -48,7 +55,7 @@ The same content opens from whichever entry point suits the OS. The entry point 
 |---|---|---|---|
 | Left click | Panel directly below the icon | Panel directly above the icon | Use "Open" in the right-click menu |
 | Right click | Menu | Menu | Menu |
-| Count | Text next to the icon | The icon image is swapped for one with the number drawn in | Text next to the icon |
+| Count | Drawn into the image beside the bell for new activity, otherwise plain text next to the icon | The icon image is swapped for one with the number drawn in | Text next to the icon |
 | Tooltip | "5 need you" | "5 need you" | None |
 
 The Linux build omits `linux-ksni` because showing the count beside the icon requires the AppIndicator backend (designer's call). This backend does not report left clicks. "Open" in the menu opens the panel at the top right of the screen because Tauri cannot read the icon's position on Linux.[^tauri-tray] [^tauri-tray-api] [Platform constraints](../architecture/platform-constraints.md) has the details. Windows swaps the icon image because it does not support text next to the icon.[^tauri-tray-api]
@@ -74,3 +81,4 @@ GNOME may hide tray icons unless an extension is installed. On Linux, the first-
 [^fixed-colors]: User decision to keep the macOS menu bar colors fixed
 [^tauri-tray]: Tauri v2, System Tray
 [^tauri-tray-api]: tauri crate, TrayIcon
+[^count-badge]: User decision to show new activity as a black circle behind the count on macOS
