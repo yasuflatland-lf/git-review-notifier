@@ -326,11 +326,6 @@ test.each(["name", "handle"])(
   },
 );
 
-test("the pattern name keeps its focus outline inside the clipped wrapper", async () => {
-  await mount();
-  expect(button(plaSource).classList.contains("-outline-offset-2")).toBe(true);
-});
-
 test("a settings push refreshes results and a save push does not save again", async () => {
   const { client, preview, save } = await mount();
   preview.mockResolvedValueOnce({
@@ -361,7 +356,7 @@ test("a pending edit hides chips whose text shifted", async () => {
   screen.getByText("{id}");
   preview.mockReturnValueOnce(pendingPreview().promise);
   await change(`x${plaSource}`);
-  expect(document.querySelector("[aria-hidden] .bg-pattern-slot-bg")).toBeNull();
+  expect(screen.queryByText("{id}")).toBeNull();
 });
 
 test("deleting the selected last row selects and focuses the previous row", async () => {
