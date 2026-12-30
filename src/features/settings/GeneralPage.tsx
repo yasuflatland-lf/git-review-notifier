@@ -2,6 +2,7 @@ import { Globe } from "lucide-react";
 import { type KeyboardEvent, useId, useRef, useState } from "react";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
+import { RowFailure } from "@/components/RowFailure";
 import { SelectRow } from "@/components/SelectRow";
 import { SettingsPage } from "@/components/SettingsPage";
 import { SettingsRow } from "@/components/SettingsRow";
@@ -143,11 +144,7 @@ function ShortcutRow({ shortcut }: { shortcut: ShortcutDto | null }) {
           {recording ? t("settings.general.record") : current}
         </Button>
       </SettingsRow>
-      {failure && (
-        <p role="alert" className="px-13 pb-3 text-right text-11 text-status-line-blocked-text">
-          {t(`settings.general.${failure}`)}
-        </p>
-      )}
+      {failure && <RowFailure>{t(`settings.general.${failure}`)}</RowFailure>}
     </div>
   );
 }
