@@ -1,5 +1,5 @@
 use crate::{
-    build_display::publish,
+    build_display,
     errors::{ShortcutError, SystemError},
     locale::current_locale,
     ports::Ports,
@@ -33,7 +33,7 @@ pub(crate) async fn change_panel_settings(
             eprintln!("Failed to save settings: {error}");
         }
     }
-    publish(ports, session).await;
+    build_display::publish(ports, session).await;
 }
 
 /// `change_panel_settings`, then publishes the settings state to the settings window.
@@ -43,6 +43,25 @@ pub(crate) async fn change_settings(
     change: impl FnOnce(&mut Settings),
 ) {
     change_panel_settings(ports, session, change).await;
+    publish(ports, session).await;
+}
+
+/// Applies launch at login and the panel shortcut to the OS. A failure is logged.
+pub async fn apply_to_system(ports: &Ports, settings: &Settings) {
+    if let Err(error) = ports
+        .login_item
+        .set_enabled(settings.launch_at_login())
+        .await
+    {
+        eprintln!("Could not apply launch at login: {error}");
+    }
+    if let Err(error) = ports.panel_shortcut.register(settings.shortcut()).await {
+        eprintln!("Could not apply panel shortcut: {error}");
+    }
+}
+
+/// Sends the settings state to the settings window when the session has an account.
+pub async fn publish(ports: &Ports, session: &Session) {
     if let Some(state) = settings_state(ports, session).await {
         ports.screen_events.settings_changed(&state).await;
     }

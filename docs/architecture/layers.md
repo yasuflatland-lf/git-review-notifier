@@ -3,7 +3,7 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T07:49:22Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T09:33:37Z" }
 sources:
   - id: issue-159
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/159
@@ -90,14 +90,14 @@ A module has one job. These rules keep it that way.
 | Build the display | The panel opens, a sync finishes, settings change, the search query changes | Classifies pull requests and checks which ones had activity detected by a sync since the panel last closed. Passes the results and query to Group and order, which forms groups before filtering and sorts the matching rows, groups and sections. Sends the display tree to the screen. |
 | Switch the view | The view switch or Tab | Saves the view and redraws |
 | Collapse or expand | A section or group heading, or Left and Right while the search field is closed | Saves the collapse state and redraws |
-| Record that the panel was seen | The panel closes | Updates the reference time for new activity |
+| Record that the panel was seen | The panel closes | Updates the reference time for new activity and leaves a Done or failed login screen that the viewer saw |
 | Open a target | A click on a row, or on a notification whose target is an `OpenTarget` | Opens only HTTPS URLs on the account's host (github.com while logged out) in the browser (designer's call) |
 | List repositories for muting | The Muted page opens or its query changes | Returns the repositories listed in [Settings](../ui/settings.md), filtered by the query, with open pull request counts and matched ranges |
 | Mute or unmute a repository | Settings | Updates the muted repositories |
 | Change the language | Settings | Saves the preference and redraws every surface in the new language |
 | Update patterns | Settings | Validates and saves |
 | Preview a pattern | Typing in settings | Returns the result of applying it to the current snapshot. Saves nothing. |
-| Start login, wait for completion | The login screen | Gets a code, waits for approval, stores the tokens |
+| Start login, wait for completion | The login screen | Gets a code, waits for approval, stores the tokens, and applies the account's saved settings to the OS |
 | Log out | Settings | Deletes the tokens and the snapshot |
 | Read and change settings | Settings | Reads and writes general settings and bot handling |
 

@@ -8,8 +8,8 @@ use grn_application::{
     errors::{SourceError, StoreError},
     fetched::Fetched,
     mute_repository, preview_pattern,
-    session::SyncFailure,
-    testing::Doubles,
+    session::{LoginState, SyncFailure},
+    testing::{Doubles, ScreenEventsCall},
     view_state::PanelAccess,
 };
 use grn_domain::{
@@ -21,7 +21,7 @@ use grn_domain::{
         CheckRollup, ConflictState, MergeInputs, MergeState, PullRequestSnapshot,
         ReviewRequestTarget, Snapshot,
     },
-    settings::AccessScope,
+    settings::{AccessScope, Settings},
     time::Timestamp,
 };
 use std::time::Duration;
@@ -80,6 +80,23 @@ fn review_request() -> PullRequestSnapshot {
 
 fn token() -> SecretToken {
     SecretToken::new("test".into())
+}
+
+#[tokio::test]
+async fn one_sync_publishes_two_panel_states_and_one_settings_state() {
+    let (d, state, mut runs) = setup();
+    state.login_with_token(token()).await.unwrap();
+    let before = d.screen_events.calls.get().len();
+    d.pull_request_source.fetch.push(Ok(fetched(0, vec![])));
+    state.run_sync(runs.try_recv().unwrap()).await;
+    assert!(matches!(
+        &d.screen_events.calls.get()[before..],
+        [
+            ScreenEventsCall::PanelChanged(_),
+            ScreenEventsCall::PanelChanged(_),
+            ScreenEventsCall::SettingsChanged(_)
+        ]
+    ));
 }
 
 #[tokio::test]
@@ -637,7 +654,7 @@ async fn sync_recovers_scope_after_restore_could_not_read_credentials() {
     let request = sync::begin(&state.ports, &mut session).await.unwrap();
     let response = sync::fetch(&state.ports, &request).await;
     assert_eq!(
-        sync::finish(&state.ports, &mut session, request, response).await,
+        sync::finish(&state.ports, &mut session, request, response, |_, _| None).await,
         Some(SyncOutcome::Succeeded)
     );
     assert_eq!(session.scope, AccessScope::PublicOnly);
