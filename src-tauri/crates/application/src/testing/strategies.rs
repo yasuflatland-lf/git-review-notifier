@@ -1,9 +1,9 @@
 use super::{READY, request, with_requests};
 use crate::session::Session;
 use grn_domain::{
-    attention::ReviewRequestTarget,
     grouping::{PatternKind, PatternRule},
     identity::RepositoryName,
+    pull_request::ReviewRequestTarget,
     settings::View,
 };
 use proptest::{collection::vec, prelude::*, sample::select};

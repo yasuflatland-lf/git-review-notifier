@@ -1,10 +1,11 @@
 use super::*;
 use grn_domain::{
-    attention::ReviewRequestTarget::{Me, Team},
     identity::{ActorKind, Host, Login},
     pull_request::{
         CheckRollup, ConflictState, DiscussionCounts, MergeState, PullRequestSnapshot,
-        ReviewDecision, ReviewVerdict,
+        ReviewDecision,
+        ReviewRequestTarget::{Me, Team},
+        ReviewVerdict,
     },
     time::Timestamp,
 };

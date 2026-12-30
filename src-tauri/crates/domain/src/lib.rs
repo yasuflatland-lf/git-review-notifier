@@ -14,6 +14,7 @@ pub mod open_target;
 pub mod pull_request;
 pub mod repository_list;
 pub mod search;
+pub mod section;
 pub mod settings;
 pub mod time;
 pub mod tracking;

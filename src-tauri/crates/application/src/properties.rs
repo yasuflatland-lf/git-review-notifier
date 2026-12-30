@@ -1,5 +1,6 @@
 use crate::{
-    build_display::{panel_state, set_collapsed, tray_state},
+    build_display::{panel_state, tray_state},
+    collapse::set_collapsed,
     list_repositories::repositories,
     mute_repository::set_muted,
     session::Session,
@@ -7,10 +8,11 @@ use crate::{
     update_patterns::save_patterns,
 };
 use grn_domain::{
-    display::{Section, SectionKey},
+    display::Section,
     identity::RepositoryName,
     language::Locale,
     search::SearchQuery,
+    section::SectionKey,
     settings::{CollapseKey, View},
 };
 use proptest::prelude::*;
