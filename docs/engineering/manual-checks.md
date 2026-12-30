@@ -4,8 +4,11 @@ title: Manual checks
 description: How to check the app by hand on macOS, Windows, and Linux and record the results.
 tags: [engineering, testing, platform]
 status: draft
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-30T01:29:31Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T04:21:55Z" }
 sources:
+  - id: issue-159
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/159
+    title: Content security policy and a narrower capability for the screens
   - id: issue-37
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/37
     title: "[37/37] Manual checks on three operating systems"
@@ -42,6 +45,7 @@ Start with empty cells for each run. Enter the outcome and OS version in each ce
 | The whole panel can be used with the keyboard and a screen reader | | | |
 | "Reduce motion" stops every animation, and a larger text size cuts nothing off | | | |
 | Light and dark appearance match the reference mock | | | |
+| The screens work under the content security policy | | | |
 
 # Checks
 
@@ -103,6 +107,14 @@ Enable the OS "Reduce motion" setting. Open and close search, switch views, expa
 
 Restore normal text size. Open the [reference mock](../ui/assets/prototype.html) in a browser and select the matching OS. Set both the OS and mock to light, then dark. Compare the panel, selection, badges, search highlights, settings and notifications with the mock. The mock has no login screen. Check the login screens against the sizes and colors in [Visual style](../ui/visual-style.md) (designer's call).
 
+## 11. Screen restrictions
+
+Install a bundle built from this change or a later revision.[^issue-159] Log in and check that the panel lists pull requests with avatar pictures. Scroll the list and check that it has a single scroll bar. Click a row and check that the pull request opens in the browser.
+
+Open Settings. On the General page, open the language select, change the language and change it back. Mute a repository and unmute it. Check that the panel reflects each change immediately. Log out and log in again.
+
+If anything stays empty or does not respond, build with `pnpm tauri build --debug`. Open the web inspector and record any console lines that mention the content security policy or a missing permission.
+
 # Wake and network return
 
 Try each [sync trigger](../architecture/sync-strategy.md#triggers) separately on each OS. Before each trial, wait for a successful sync, then open and close the panel. Confirm that the tray icon shows no dot. First put the machine to sleep for more than ten seconds, then wake it. In a second trial, disconnect all network routes, wait a few seconds and reconnect. In each trial, while the machine is asleep or offline, have the second account post a new comment on a pull request you wrote. Return well before the next 60-second sync. Watch for a notification or tray dot without opening the panel or refreshing. Expect an immediate sync. Record both outcomes and OS versions below the table.
@@ -123,9 +135,11 @@ Record OS limitations in [Platform constraints](../architecture/platform-constra
 | 8. Keyboard and screen reader | [Panel](../ui/panel.md#keyboard) | None |
 | 9. Motion and text size | [Shared components](../ui/components.md#accessibility) | None |
 | 10. Appearance | [Visual style](../ui/visual-style.md#reference-mock) | None |
+| 11. Screen restrictions | [Layers](../architecture/layers.md#what-the-screens-may-load-and-call) | The app's own origin; The `ipc:` scheme in WebKitGTK; GitHub avatar host |
 | Wake and network return | [Sync strategy](../architecture/sync-strategy.md#triggers) | Wake and network return |
 
 For each confirmed behavior, state what worked and on which OS versions in the owning document. Where a capability is unavailable, apply the fallback in that row, document it and open a follow-up issue if code must change. Remove each row once all affected platforms have a confirmed result or an applied fallback. Leave code signing, notarization and the product name in Open questions.[^issue-37]
 
 [^issue-37]: Manual checks on three operating systems, issue #37
 [^optional-checks]: User decision that a release does not need the manual checks
+[^issue-159]: Content security policy and a narrower capability for the screens, issue #159
