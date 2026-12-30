@@ -12,7 +12,7 @@ use grn_application::{
     credentials::SecretToken, errors::SourceError, fetched::Fetched, ports::PullRequestSource,
 };
 use grn_domain::{
-    identity::{Account, Viewer},
+    identity::{Account, Login, Viewer},
     pull_request::Snapshot,
 };
 use reqwest::Client;
@@ -52,10 +52,12 @@ impl GitHubSource {
         &self,
         endpoint: &Url,
         token: &SecretToken,
-    ) -> Result<(Vec<(Value, bool)>, bool), SourceError> {
+    ) -> Result<(Login, Vec<(Value, bool)>, bool), SourceError> {
         let (list, errors) = self
             .request::<List>(endpoint, token, LIST, "Search", json!({}))
             .await?;
+        let login = Login::new(&list.viewer.login)
+            .map_err(|_| unavailable("Search", "invalid viewer login"))?;
         let truncated =
             list.authored.nodes.len() >= SEARCH_LIMIT || list.requested.nodes.len() >= SEARCH_LIMIT;
         let ids = search_ids(list, errors)?;
@@ -69,7 +71,7 @@ impl GitHubSource {
             }
             summaries.extend(node_results(data.nodes, errors, None)?);
         }
-        Ok((summaries, truncated))
+        Ok((login, summaries, truncated))
     }
 
     async fn detail_page(
@@ -236,7 +238,7 @@ impl PullRequestSource for GitHubSource {
         let endpoint = endpoints::graphql(account.host());
         #[cfg(test)]
         let endpoint = self.endpoint.clone().unwrap_or(endpoint);
-        let (summaries, truncated) = self.list(&endpoint, token).await?;
+        let (login, summaries, truncated) = self.list(&endpoint, token).await?;
         let mut requests = Vec::new();
         let mut successes = 0;
         let mut failures = 0;
@@ -288,7 +290,8 @@ impl PullRequestSource for GitHubSource {
             tracing::warn!(operation = "Detail", failures, "All detail requests failed");
             return Err(SourceError::Unavailable);
         }
-        let snapshot = Snapshot::new(transport::now(), Viewer::new(account.clone()), requests)
+        let viewer = Viewer::new(Account::new(account.host().clone(), login));
+        let snapshot = Snapshot::new(transport::now(), viewer, requests)
             .map_err(|_| unavailable("Summaries", "invalid snapshot"))?;
         Ok(Fetched {
             snapshot,

@@ -1,4 +1,4 @@
-use crate::account_file::{self, Invalid};
+use crate::account_file::{self, Invalid, Unreadable};
 use async_trait::async_trait;
 use grn_application::{errors::StoreError, ports::SettingsStore};
 use grn_domain::{
@@ -43,7 +43,13 @@ impl SettingsStore for FileSettingsStore {
         .await
     }
     async fn load(&self, account: &Account) -> Result<Option<Settings>, StoreError> {
-        account_file::load(self.path(account), Some(account), Preferences::restore).await
+        account_file::load(
+            self.path(account),
+            Some(account),
+            Unreadable::KeepAside,
+            Preferences::restore,
+        )
+        .await
     }
     async fn save_current_account(&self, account: Option<&Account>) -> Result<(), StoreError> {
         let path = self.current_account_path();
@@ -53,7 +59,13 @@ impl SettingsStore for FileSettingsStore {
         }
     }
     async fn load_current_account(&self) -> Result<Option<Account>, StoreError> {
-        account_file::load(self.current_account_path(), None, |account, ()| Ok(account)).await
+        account_file::load(
+            self.current_account_path(),
+            None,
+            Unreadable::Ignore,
+            |account, ()| Ok(account),
+        )
+        .await
     }
 }
 

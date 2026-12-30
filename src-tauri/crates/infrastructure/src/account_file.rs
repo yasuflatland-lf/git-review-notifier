@@ -45,9 +45,18 @@ pub fn path(dir: &Path, kind: &str, account: &Account) -> PathBuf {
     ))
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unreadable {
+    /// Log a warning and report the file as missing.
+    Ignore,
+    /// Rename the file to `<name>.unreadable` first, replacing an earlier one.
+    KeepAside,
+}
+
 pub async fn load<T: DeserializeOwned, R>(
     path: PathBuf,
     expected: Option<&Account>,
+    unreadable: Unreadable,
     convert: impl FnOnce(Account, T) -> Result<R, Invalid>,
 ) -> Result<Option<R>, StoreError> {
     let source = path.clone();
@@ -74,6 +83,16 @@ pub async fn load<T: DeserializeOwned, R>(
         Ok(value) => Ok(Some(value)),
         Err(error) => {
             tracing::warn!(path = %path.display(), %error, "Ignoring unreadable account file");
+            if unreadable == Unreadable::KeepAside {
+                let source = path.clone();
+                let kept = path.with_added_extension("unreadable");
+                if let Err(error) = spawn_blocking(move || fs::rename(source, kept))
+                    .await
+                    .map_err(failed)?
+                {
+                    tracing::warn!(path = %path.display(), %error, "Could not rename unreadable account file");
+                }
+            }
             Ok(None)
         }
     }
