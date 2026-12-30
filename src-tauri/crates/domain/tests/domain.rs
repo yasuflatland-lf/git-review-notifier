@@ -2,8 +2,8 @@ mod strategies;
 
 use grn_domain::{
     activity::AbsenceSummary,
-    attention::{Action, Attention, AttentionCategory, MutedRepositories},
-    display::{ActorLine, Emphasis, Group, MarkedText, Row},
+    attention::{Action, Attention, AttentionCategory, Counted, Muted, MutedRepositories},
+    display::{ActorLine, Collapsed, Emphasis, Group, MarkedText, NewActivity, Row},
     error::ValueError,
     grouping::*,
     identity::*,
@@ -117,11 +117,11 @@ fn constructors_reject_invalid_values() {
             DuplicateBot,
         ),
         (
-            Attention::new(AttentionCategory::TeamRequest, true, false).err(),
+            Attention::new(AttentionCategory::TeamRequest, Counted::Yes, Muted::No).err(),
             CountedTeamRequest,
         ),
         (
-            Attention::new(AttentionCategory::Review, true, true).err(),
+            Attention::new(AttentionCategory::Review, Counted::Yes, Muted::Yes).err(),
             CountedMutedRepository,
         ),
         (
@@ -220,8 +220,8 @@ fn group_row() -> Row {
         text.clone(),
         text,
         Emphasis::Normal,
-        false,
-        false,
+        NewActivity::No,
+        Muted::No,
         target(),
     )
 }
@@ -231,7 +231,7 @@ fn group_rejects_duplicate_pull_requests() {
     let key = GroupKey::new("A1".into()).unwrap();
     let row = group_row();
     assert_eq!(
-        Group::new(key, None, vec![row.clone(), row], false),
+        Group::new(key, None, vec![row.clone(), row], Collapsed::No),
         Err(ValueError::DuplicatePullRequest)
     );
 }
@@ -241,7 +241,7 @@ fn group_requires_two_rows() {
     let key = GroupKey::new("A1".into()).unwrap();
     for rows in [vec![], vec![group_row()]] {
         assert_eq!(
-            Group::new(key.clone(), None, rows, false),
+            Group::new(key.clone(), None, rows, Collapsed::No),
             Err(ValueError::GroupTooSmall)
         );
     }

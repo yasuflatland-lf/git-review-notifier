@@ -4,7 +4,7 @@ use grn_domain::{
     attention::{
         Action, Attention,
         AttentionCategory::{self, *},
-        MutedRepositories,
+        Counted, Muted, MutedRepositories,
     },
     display::{
         DisplayInput, DisplayItem, DisplayTree, Emphasis::*, Entry, Row, build, preview_rows,
@@ -87,7 +87,7 @@ const READY: MergeReadiness = MergeReadiness::Ready {
 fn item(pr: &PullRequestSnapshot, category: AttentionCategory, counted: bool) -> DisplayItem<'_> {
     DisplayItem {
         pull_request: pr,
-        attention: Attention::new(category, counted, false).unwrap(),
+        attention: Attention::new(category, Counted::from(counted), Muted::No).unwrap(),
         readiness: &READY,
         has_new_activity: false,
     }
