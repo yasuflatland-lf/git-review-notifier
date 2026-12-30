@@ -1,0 +1,101 @@
+# git-review-notifier
+
+[![Check](https://github.com/yasuflatland-lf/git-review-notifier/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/yasuflatland-lf/git-review-notifier/actions/workflows/check.yml)
+[![Build](https://github.com/yasuflatland-lf/git-review-notifier/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/yasuflatland-lf/git-review-notifier/actions/workflows/build.yml)
+
+The number in your tray is how many GitHub pull requests are waiting for you. No number means you have nothing to do.
+
+git-review-notifier is a desktop tray app for macOS, Windows, and Linux. It watches the pull requests you opened and the ones you were asked to review, and shows who did what and what you need to do next.
+
+<img src="docs/screenshots/panel.png" width="377" alt="The panel, with one pull request to fix, two groups of review requests, and approved pull requests that show why they cannot merge yet">
+
+## Why use it
+
+- The count covers only the pull requests where you act next. It drops after you reply, push, review, or merge on GitHub, so you never mark anything as read in the app.
+- When an approved pull request can't merge, the app shows why: a conflict, the names of the failed checks, or a branch that is out of date.
+- Bot comments and review requests to your team send no notification and add nothing to the count. You can turn individual bots back on and mute whole repositories.
+
+## Getting started
+
+There is no release yet, so you build the app from source.
+
+1. Install Node.js 26, pnpm, [rustup](https://rustup.rs/), and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS.
+2. Build the app.
+
+   ```bash
+   git clone https://github.com/yasuflatland-lf/git-review-notifier.git
+   cd git-review-notifier
+   pnpm install
+   pnpm tauri build
+   ```
+
+3. Open or install the app from `src-tauri/target/release/bundle/`.
+4. Open the panel from the tray icon and choose "Log in with a token". "Create a token on GitHub" opens the token page with the right scope filled in. Paste the token into the app.
+
+The token must be a classic personal access token with the `repo` scope, or `public_repo` for public repositories only. GitHub has no read-only version of `repo`, so the token can also write, but the app only reads. It keeps the token in your OS credential store.
+
+"Log in with GitHub" needs a build with an OAuth app's client ID in the `GRN_OAUTH_CLIENT_ID` environment variable. [GitHub integration](docs/architecture/github-integration.md) covers both ways to log in.
+
+## Using it
+
+Click the tray icon to open the panel. On Linux, right-click it and choose "Open".
+
+| Section       | What it lists                                                          | Counted                                          |
+| ------------- | ---------------------------------------------------------------------- | ------------------------------------------------ |
+| Reply or fix  | Your pull requests with a reply or change request you haven't answered | Yes                                              |
+| Review        | Pull requests that ask for your review by name                         | Yes                                              |
+| Approved      | Your approved pull requests, and whether they can merge                | Yes, unless they wait on something you can't fix |
+| Team requests | Pull requests that ask your team for a review                          | No                                               |
+
+- Click a title to open the pull request in your browser, a person to go to their comment or review, or a failed check to see its result.
+- Start typing to search. Press Tab to switch between "For you" and "By repository".
+- Notifications say who did what and where the pull request stands now, for example "mika approved" and "Ready to merge". Several events on one pull request arrive as one notification.
+- To group stacked pull requests, add a pattern under Grouping in the settings. `PLA-{id} {n}/{total}` puts `PLA-482 1/3`, `PLA-482 2/3`, and `PLA-482 3/3` under one heading.
+
+The specification has the details: [panel](docs/ui/panel.md), [notifications](docs/ui/notifications.md), [settings](docs/ui/settings.md).
+
+## Status
+
+The first version is built but not released. CI runs the tests on Linux and builds the app for all three systems. Nobody has yet run the [manual checks](docs/engineering/manual-checks.md) on a real desktop, so the tray icon, window placement, and notifications are unconfirmed on all three systems ([#21](https://github.com/yasuflatland-lf/git-review-notifier/issues/21), [#37](https://github.com/yasuflatland-lf/git-review-notifier/issues/37)).
+
+The app supports one account on github.com. The builds are not signed. The repository has no license yet. [Open questions](docs/product/open-questions.md) lists what is still undecided.
+
+## Architecture
+
+The app is built with Tauri v2. Rust does the syncing, the rules, and the notifications, so they keep running while the panel is closed. The screens are React and TypeScript, and they only draw what Rust sends them.
+
+```mermaid
+flowchart LR
+  screens["Presentation<br/>src, src-tauri/src"] --> app["Application<br/>crates/application"]
+  infra["Infrastructure<br/>crates/infrastructure"] --> app
+  app --> domain["Domain<br/>crates/domain"]
+  infra --> domain
+  infra -.-> outside["GitHub, credential store,<br/>OS notifications, files"]
+```
+
+Solid arrows are dependencies, and they point inward. The domain layer holds the rules, such as what counts as your turn and what blocks a merge, and does no input or output. The application layer runs one procedure per trigger and declares a port for everything outside the app. The infrastructure layer implements the ports for GitHub, the credential store, notifications, and files. Startup code in `src-tauri/src` connects the layers. Each layer in Rust is its own crate, so the compiler enforces the boundaries.
+
+About once a minute, the app fetches your open pull requests from GitHub's GraphQL API and compares them with the previous fetch. The differences become notifications, and the current state becomes the count and the panel. [Layers](docs/architecture/layers.md) and [Sync strategy](docs/architecture/sync-strategy.md) explain the design and the alternatives.
+
+## Development
+
+```bash
+pnpm install
+pnpm dev:mock     # the screens in a browser at http://localhost:1420, with sample data
+pnpm tauri dev    # the app
+```
+
+Run the checks before you open a pull request:
+
+```bash
+pnpm check
+pnpm typecheck
+pnpm test
+
+cd src-tauri
+cargo fmt --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
+
+The [specification](docs/index.md) defines how the app behaves. A change in behavior updates the specification and the code in the same pull request. [AGENTS.md](AGENTS.md) has the rules for contributors and coding agents, and [Issues and pull requests](docs/engineering/delivery.md) covers how work is split.

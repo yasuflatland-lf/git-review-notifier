@@ -1,7 +1,7 @@
 # git-review-notifier
 
 A desktop tray app for macOS, Windows, and Linux that tells a GitHub user which pull requests need their action next.
-Tauri v2 with Rust; the screens are TypeScript. The repository holds the specification and the scaffold, with no feature code yet.
+Tauri v2 with Rust; the screens are TypeScript. The repository holds the specification and the app. There is no release yet.
 
 ## Language
 
