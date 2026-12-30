@@ -321,7 +321,8 @@ printf '%s\\n' "$CHANGED"
 
   test.each([
     "src-tauri/src/lib.rs",
-    "src-tauri/crates/infrastructure/src/browser.rs",
+    "src-tauri/crates/desktop/src/browser.rs",
+    "src-tauri/crates/infrastructure/src/credential_store.rs",
     "src-tauri/capabilities/default.json",
     "src-tauri/icons/icon.ico",
     "locales/en.json",

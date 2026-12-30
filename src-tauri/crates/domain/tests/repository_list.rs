@@ -1,6 +1,7 @@
+use crate::fixtures::*;
 use grn_domain::{
     attention::MutedRepositories,
-    identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
+    identity::{PullRequestRef, RepositoryName},
     marked_text::MarkedText,
     open_target::OpenTarget,
     pull_request::{
@@ -11,15 +12,7 @@ use grn_domain::{
     time::Timestamp,
 };
 
-fn host() -> Host {
-    Host::new("github.com").unwrap()
-}
-
-fn repo(owner: &str, name: &str) -> RepositoryName {
-    RepositoryName::new(owner.into(), name.into()).unwrap()
-}
-
-fn request(repository: &RepositoryName, number: u32) -> PullRequestSnapshot {
+fn request_in_repository(repository: &RepositoryName, number: u32) -> PullRequestSnapshot {
     let url = format!(
         "https://github.com/{}/pull/{number}",
         repository.full_name()
@@ -28,7 +21,7 @@ fn request(repository: &RepositoryName, number: u32) -> PullRequestSnapshot {
         PullRequestRef::new(host(), repository.clone(), number).unwrap(),
         "Update".into(),
         OpenTarget::new(&url, &host()).unwrap(),
-        Actor::new(Login::new("me").unwrap(), ActorKind::Human, String::new()),
+        actor("me"),
         false,
         Timestamp::new(1),
         MergeInputs::new(
@@ -42,13 +35,17 @@ fn request(repository: &RepositoryName, number: u32) -> PullRequestSnapshot {
 
 #[test]
 fn lists_muted_and_open_repositories_in_name_order() {
-    let api = repo("acme", "api");
-    let web = repo("Acme", "Web");
-    let docs = repo("Beta", "docs");
+    let api = repository("api");
+    let web = RepositoryName::new("Acme".into(), "Web".into()).unwrap();
+    let docs = RepositoryName::new("Beta".into(), "docs".into()).unwrap();
     let snapshot = Snapshot::new(
         Timestamp::new(2),
-        Viewer::new(Account::new(host(), Login::new("me").unwrap())),
-        vec![request(&api, 1), request(&web, 1), request(&web, 2)],
+        viewer("me"),
+        vec![
+            pull_request("api", 1, "me", "Update", 1),
+            request_in_repository(&web, 1),
+            request_in_repository(&web, 2),
+        ],
     )
     .unwrap();
     let muted = MutedRepositories::new(vec![(host(), docs.clone())]).unwrap();
@@ -93,8 +90,11 @@ fn lists_muted_and_open_repositories_in_name_order() {
 #[test]
 fn case_ties_keep_repository_order() {
     let muted = MutedRepositories::new(vec![
-        (host(), repo("acme", "API")),
-        (host(), repo("Acme", "api")),
+        (host(), repository("API")),
+        (
+            host(),
+            RepositoryName::new("Acme".into(), "api".into()).unwrap(),
+        ),
     ])
     .unwrap();
     let entries = repository_list(None, &muted, &SearchQuery::parse(""));

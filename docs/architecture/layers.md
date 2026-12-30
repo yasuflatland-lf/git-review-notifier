@@ -3,8 +3,17 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T07:49:22Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T11:17:33Z" }
 sources:
+  - id: issue-171
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/171
+    title: Move the adapters that need Tauri to their own crate
+  - id: issue-170
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/170
+    title: Move the Rust presentation code that needs no Tauri to its own crate
+  - id: issue-159
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/159
+    title: Content security policy and a narrower capability for the screens
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -23,7 +32,7 @@ There are four layers. Dependencies point inward only, except at the composition
 | Domain | The rules and the [Value objects](../domain/value-objects.md). No input or output. | Rust | Nothing |
 | Infrastructure | Implementations of the ports except screen events: GitHub, the credential store, OS notifications, the tray, files. Also reads message catalogs. | Rust | Application, Domain |
 
-Separate Rust crates enforce the boundaries at compile time. The domain crate depends on no Tauri, network, async runtime, or file library.
+Separate Rust crates enforce the boundaries at compile time. The infrastructure layer spans two crates. One holds adapters that need no Tauri, and the other holds adapters that need a Tauri app handle.[^issue-171] The domain crate depends on no Tauri, network, async runtime, or file library.
 
 Sync and notification live in Rust because they must run while the panel is closed. The screens (TypeScript) only display.
 
@@ -33,14 +42,16 @@ Sync and notification live in Rust because they must run while the panel is clos
 |---|---|---|
 | `grn-domain` | `src-tauri/crates/domain` | Only `thiserror` and `url` |
 | `grn-application` | `src-tauri/crates/application` | `grn-domain`, `async-trait`, `thiserror`. No async runtime. |
-| `grn-infrastructure` | `src-tauri/crates/infrastructure` | `grn-domain`, `grn-application` and any libraries the adapters need, including Tauri |
-| `git-review-notifier` | `src-tauri` | All three crates. It contains the Rust presentation code and the composition root. |
+| `grn-infrastructure` | `src-tauri/crates/infrastructure` | `grn-domain`, `grn-application` and any libraries the adapters need. No Tauri. |
+| `grn-desktop` | `src-tauri/crates/desktop` | `grn-domain`, `grn-application`, `grn-infrastructure` and the libraries its adapters need, including Tauri |
+| `grn-presentation` | `src-tauri/crates/presentation` | `grn-domain`, `grn-application`, `serde`, `tokio`, `async-trait`, `tracing`. No Tauri. |
+| `git-review-notifier` | `src-tauri` | All other crates. It contains the Rust presentation code that needs Tauri, and the composition root. |
 
 Ports are async traits in `grn_application::ports`. The clock is the only synchronous port.
 
-Adapters that need Tauri receive an app handle and live in `grn-infrastructure`, with one exception. The screen events adapter converts values to the screen's transfer types, so it lives beside them in `src-tauri/src/ipc/`. Presentation code in `src-tauri/src` builds the tray icon, its menu and the windows and handles their events.
+Adapters that need Tauri receive an app handle and live in `grn-desktop`, with one exception. The screen events adapter needs an app handle and the screen's transfer types, so it lives in the root crate, in `src-tauri/src/ipc/`, and takes the transfer types from `grn-presentation`. Presentation code in `src-tauri/src` builds the tray icon, its menu and the windows and handles their events. Presentation code that needs no Tauri type lives in `grn-presentation`: the transfer types, the session state holder, and the sync and login loops.[^issue-170]
 
-Neither `grn-domain` nor `grn-application` uses `serde`. The Rust transfer types for the screen live in `src-tauri/src/ipc/`. `ts-rs` generates their TypeScript definitions in `src/ipc/generated/`. Transfer types for files and GitHub live in the adapter module that uses them.
+Neither `grn-domain` nor `grn-application` uses `serde`. The Rust transfer types for the screen live in `src-tauri/crates/presentation/src/ipc/`. `ts-rs` generates their TypeScript definitions in `src/ipc/generated/`. Transfer types for files and GitHub live in the adapter module that uses them.
 
 # Directories
 
@@ -49,9 +60,13 @@ src-tauri/
   crates/
     domain/          domain layer
     application/     application layer
-    infrastructure/  infrastructure layer
-  src/               Rust presentation and composition root
-    ipc/             screen transfer types and screen events adapter
+    infrastructure/  infrastructure layer, adapters that need no Tauri
+    desktop/         infrastructure layer, adapters that need Tauri
+    presentation/    Rust presentation code that needs no Tauri
+      src/
+        ipc/         screen transfer types
+  src/               Rust presentation code that needs Tauri, and the composition root
+    ipc/             commands and screen events adapter
 src/                 presentation layer (TypeScript side)
   components/        shared components
     ui/              shadcn/ui parts, copied in by its command line tool
@@ -76,7 +91,7 @@ A module has one job. These rules keep it that way.
 - The domain layer has one module per rule: [Attention rules](../domain/attention.md), [Merge readiness](../domain/merge-readiness.md), [Activity events](../domain/activity-events.md), [Grouping](../domain/grouping.md), and notification batching. Each specification document maps to one module.
 - A rule is implemented in one place. The panel display and the settings preview call the same grouping function. TypeScript holds no copy of a rule.
 - The application layer has one procedure per row of the table below. A procedure never serves two triggers.
-- The infrastructure layer has one module per port, with two exceptions. The screen events adapter lives in the presentation layer. The Rust catalog reader, `grn_infrastructure::messages`, implements no port.
+- The infrastructure layer has one module per port, with three exceptions. The screen events adapter lives in the presentation layer. The Rust catalog reader, `grn_infrastructure::messages`, implements no port. Two modules share the notifier port. `grn_infrastructure::notifier::text` builds the two lines of a notification, and `grn_desktop::notifier` sends them.[^issue-171]
 - No module is named "common" or "utils". A module is named for its job.
 
 # Application procedures
@@ -87,14 +102,14 @@ A module has one job. These rules keep it that way.
 | Build the display | The panel opens, a sync finishes, settings change, the search query changes | Classifies pull requests and checks which ones had activity detected by a sync since the panel last closed. Passes the results and query to Group and order, which forms groups before filtering and sorts the matching rows, groups and sections. Sends the display tree to the screen. |
 | Switch the view | The view switch or Tab | Saves the view and redraws |
 | Collapse or expand | A section or group heading, or Left and Right while the search field is closed | Saves the collapse state and redraws |
-| Record that the panel was seen | The panel closes | Updates the reference time for new activity |
+| Record that the panel was seen | The panel closes | Updates the reference time for new activity and leaves a Done or failed login screen that the viewer saw |
 | Open a target | A click on a row, or on a notification whose target is an `OpenTarget` | Opens only HTTPS URLs on the account's host (github.com while logged out) in the browser (designer's call) |
 | List repositories for muting | The Muted page opens or its query changes | Returns the repositories listed in [Settings](../ui/settings.md), filtered by the query, with open pull request counts and matched ranges |
 | Mute or unmute a repository | Settings | Updates the muted repositories |
 | Change the language | Settings | Saves the preference and redraws every surface in the new language |
 | Update patterns | Settings | Validates and saves |
 | Preview a pattern | Typing in settings | Returns the result of applying it to the current snapshot. Saves nothing. |
-| Start login, wait for completion | The login screen | Gets a code, waits for approval, stores the tokens |
+| Start login, wait for completion | The login screen | Gets a code, waits for approval, stores the tokens, and applies the account's saved settings to the OS |
 | Log out | Settings | Deletes the tokens and the snapshot |
 | Read and change settings | Settings | Reads and writes general settings and bot handling |
 
@@ -132,6 +147,19 @@ For a failed-checks blocker, the screen receives the names to show and the numbe
 
 Relative times ("5m ago") change as time passes. The screen writes them itself and can refresh them without a new tree.
 
+# What the screens may load and call
+
+The content security policy for the panel and settings screens sets these limits (designer's call).
+
+- Scripts, stylesheets and fonts may load only from the app bundle (`'self'`). The screens use system fonts and load no font files.
+- Images may come from the bundle or `https://avatars.githubusercontent.com`. If an avatar fails to load, the row shows initials.
+- The scroll area and select control in [Shared components](../ui/components.md) insert style elements at run time,[^issue-159] so the policy allows inline styles. It blocks inline scripts.
+- The screens may connect only to Rust through `ipc:` or `http://ipc.localhost`. They make no requests to the GitHub API.
+
+The screens may call the app's commands and start or stop listening for its events (designer's call). They have no other permissions, including access to windows, the tray, menus, paths or the URL opener. Rust opens a URL only after [`OpenTarget`](../domain/value-objects.md) accepts it.
+
+The development policy also allows inline scripts, connections to the page's own origin and `ws://localhost:1420` so the Vite development server can reload modules (designer's call).
+
 # Where text is produced
 
 The domain and application layers pass values and a `Locale`. The TypeScript screens and the notifier and tray adapters turn those values into text using the message catalogs in [Languages](../ui/languages.md). Rust presentation code takes the tray menu labels from the same catalogs.
@@ -163,3 +191,6 @@ No screen or setting is built for these in the first version. The preparation is
 In any layer, a test can state a property that a rule or pure function must satisfy for every input. The test can generate inputs or list every input in a finite set. A property can replace example rows only if it states the whole rule. Keep rows that mirror a table in a rule document. Property tests follow the same limits as other tests in their layer, including a fixed clock and no real network calls.
 
 [^design-session]: User decisions from the design session
+[^issue-159]: Content security policy and a narrower capability for the screens, issue #159
+[^issue-170]: Move the Rust presentation code that needs no Tauri to its own crate, issue #170
+[^issue-171]: Move the adapters that need Tauri to their own crate, issue #171
