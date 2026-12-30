@@ -132,6 +132,7 @@ The upload stops if the release is no longer a draft (designer's call). If a reu
 The user reviews the release before publishing it. The first version does no code signing or notarization. [Open questions](../product/open-questions.md) tracks that.
 
 A manual run is always a dry run that builds all four targets and saves the bundles as workflow artifacts for inspection without creating or changing a release (designer's call).
+This line exists only to probe the build workflow with a documentation change.
 
 # Rules
 
