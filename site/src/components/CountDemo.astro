@@ -1,0 +1,111 @@
+---
+import type { Copy } from "../locales";
+import { sitePath } from "../paths";
+import MenuBar from "./MenuBar.astro";
+import PhraseText from "./PhraseText.astro";
+import TopicNumber from "./TopicNumber.astro";
+
+interface Props {
+  demo: Copy["demo"];
+}
+const { demo } = Astro.props;
+const first = demo.steps[0];
+---
+<section id="features" aria-labelledby="demo-title" class="pt-12 md:pt-16 text-center">
+  <div class="wrap">
+    <h2 id="demo-title">{demo.title}</h2>
+    <p class="mt-copy text-balance"><PhraseText text={demo.intro[0]} /><br /><PhraseText text={demo.intro[1]} /></p>
+  </div>
+  <div data-demo class="mt-action bg-linear-to-b from-transparent from-[100px] to-surface to-[100px]">
+    <div class="wrap demo-box desktop overflow-hidden">
+      <MenuBar count={3} />
+      <div class="notification flex items-center gap-3 sm:gap-4 rounded-2xl text-left p-4">
+        <img class="size-9 sm:size-11 shrink-0" src={sitePath("review-bell.svg")} alt="" />
+        <div>
+          <strong class="block" data-heading>{first.heading}</strong>
+          <span data-message>{first.message}</span>
+        </div>
+      </div>
+      <fieldset class="grid grid-cols-2 md:grid-cols-4 bg-white">
+        <legend class="sr-only">{demo.choose}</legend>
+        {demo.steps.map((step, index) => (
+          <button
+            type="button"
+            aria-pressed={index === 0 ? "true" : "false"}
+            aria-label={`${index + 1} ${step.action}`}
+            data-example
+            data-title={step.heading}
+            data-body={step.message}
+            class="flex items-center justify-center gap-2 py-label px-2 font-bold text-sm border-b-3 border-transparent hover:bg-lavender aria-pressed:bg-lavender aria-pressed:border-brand aria-pressed:text-brand cursor-pointer"
+          >
+            <TopicNumber number={index + 1} />{step.action}
+            <template><PhraseText text={step.detail} /></template>
+          </button>
+        ))}
+      </fieldset>
+    </div>
+    <div class="details grid mx-auto px-4 pt-7 pb-14">
+      {/* Size the shared grid cell to the tallest translation at the current width. */}
+      {demo.steps.map((step) => (
+        <p class="invisible" aria-hidden="true"><PhraseText text={step.detail} /></p>
+      ))}
+      <p aria-live="polite" aria-atomic="true" data-detail><PhraseText text={first.detail} /></p>
+    </div>
+  </div>
+</section>
+<script>
+  import { setupDemo } from "../demo";
+
+  document.querySelectorAll<HTMLElement>("[data-demo]").forEach(setupDemo);
+</script>
+<style>
+  .demo-box {
+    max-width: 868px;
+    border-radius: 8px 8px 0 0;
+    box-shadow: 0 4px 12px #0001;
+  }
+  .demo-box :global(.menu) {
+    height: 44px;
+    justify-content: flex-end;
+    padding-right: 16px;
+  }
+  .notification {
+    min-height: 100px;
+    max-width: 380px;
+    width: calc(100% - 24px);
+    margin: 24px 12px 32px auto;
+    background: #ffffffed;
+    border: 1px solid white;
+    box-shadow: 0 8px 20px #15112622;
+    font: 14px / 1.5 -apple-system, system-ui;
+    text-wrap: balance;
+  }
+  button {
+    min-height: 54px;
+    outline-offset: -3px;
+  }
+  button[aria-pressed="true"] :global(.topic-number) {
+    background: var(--color-brand);
+    color: white;
+  }
+  .details {
+    max-width: 652px;
+  }
+  .details p {
+    grid-area: 1 / 1;
+  }
+  @media (width < 375px) {
+    .notification {
+      min-height: calc(4lh + 34px);
+    }
+  }
+  @media (min-width: 48rem) {
+    .notification {
+      min-height: 94px;
+      margin: 24px 24px 48px auto;
+    }
+    button {
+      min-height: 64px;
+    }
+  }
+</style>
