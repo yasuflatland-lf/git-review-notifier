@@ -13,13 +13,13 @@ use grn_application::{
     view_state::PanelAccess,
 };
 use grn_domain::{
-    attention::ReviewRequestTarget,
     identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
     language::{LanguagePreference, ShippedLocales},
     notification::NotificationTarget,
     open_target::OpenTarget,
     pull_request::{
-        CheckRollup, ConflictState, MergeInputs, MergeState, PullRequestSnapshot, Snapshot,
+        CheckRollup, ConflictState, MergeInputs, MergeState, PullRequestSnapshot,
+        ReviewRequestTarget, Snapshot,
     },
     settings::AccessScope,
     time::Timestamp,
@@ -315,7 +315,7 @@ async fn timer_uses_the_restored_account_and_the_clock_port() {
     let (d, first, _pending) = setup();
     first.login_with_token(token()).await.unwrap();
     let (session, _) = restore(&d.ports(), Session::default().shipped_locales).await;
-    let locale = build_display::current_locale(&d.ports(), &session).await;
+    let locale = locale::current_locale(&d.ports(), &session).await;
     let (state, runs) = AppState::new(d.ports(), session, &locale);
     d.pull_request_source.fetch.push(Ok(fetched(0, vec![])));
     d.pull_request_source
@@ -542,12 +542,12 @@ async fn close_preserves_a_login_completed_afterwards() {
 
 #[tokio::test]
 async fn close_on_a_failed_login_preserves_a_login_completed_afterwards() {
-    use grn_application::errors::AuthError;
+    use grn_application::ports::StartLoginError;
 
     let (d, state, _) = setup();
     d.authentication
         .start_device_login
-        .push(Err(AuthError::Unavailable));
+        .push(Err(StartLoginError::Unavailable));
     state.start_login(AccessScope::PublicOnly).await;
     let close = state.panel_closed();
     state.login_with_token(token()).await.unwrap();

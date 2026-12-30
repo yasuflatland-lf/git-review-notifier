@@ -4,19 +4,18 @@ use grn_application::{
     ports::{SettingsStore, SnapshotStore},
 };
 use grn_domain::{
-    attention::{AttentionCategory, ReviewRequestTarget},
-    display::SectionKey,
+    attention::AttentionCategory,
     grouping::{GroupKey, PatternKind, PatternRule},
     identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
     language::{LanguagePreference, Locale, ShippedLocales},
-    merge_readiness::{
-        Blocker, Blockers, FailedCheck, FailedChecks, MergeReadiness, WaitReason, WaitReasons,
-    },
+    merge_readiness::{Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
     open_target::OpenTarget,
     pull_request::{
-        CheckRollup, Comment, CommentId, ConflictState, DiscussionCounts, MergeInputs, MergeState,
-        PullRequestSnapshot, ReviewDecision, ReviewId, ReviewOpinion, ReviewVerdict, Snapshot,
+        CheckRollup, Comment, CommentId, ConflictState, DiscussionCounts, FailedCheck,
+        FailedChecks, MergeInputs, MergeState, PullRequestSnapshot, ReviewDecision, ReviewId,
+        ReviewOpinion, ReviewRequestTarget, ReviewVerdict, Snapshot,
     },
+    section::SectionKey,
     settings::{CollapseKey, Modifier, Settings, Shortcut, View},
     time::Timestamp,
     tracking::TrackedPullRequests,

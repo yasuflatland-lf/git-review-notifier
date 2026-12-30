@@ -1,4 +1,5 @@
 use grn_domain::{
+    attention::MutedRepositories,
     display::MarkedText,
     identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
     open_target::OpenTarget,
@@ -7,7 +8,6 @@ use grn_domain::{
     },
     repository_list::{RepositoryEntry, repository_list},
     search::SearchQuery,
-    settings::MutedRepositories,
     time::Timestamp,
 };
 

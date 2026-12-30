@@ -1,8 +1,9 @@
 use crate::{
     access_token::{renew_after_rejection, usable_token},
-    build_display::{current_locale, publish},
+    build_display::publish,
     errors::SourceError,
     fetched::Fetched,
+    locale::current_locale,
     ports::Ports,
     session::{Session, SyncFailure, SyncOutcome, SyncPhase},
 };

@@ -4,11 +4,14 @@ use grn_application::session::{LoginCode, Session};
 use grn_domain::search::SearchQuery;
 use grn_domain::settings::Settings;
 use grn_domain::{
+    attention::Muted,
+    display::{Collapsed, NewActivity, ViewerAuthored},
     grouping::GroupKey,
     identity::{ActorKind, Host, Login},
     language::{Locale, ShippedLocales},
-    merge_readiness::{Blockers, FailedChecks, WaitReasons},
+    merge_readiness::{Blockers, WaitReasons},
     open_target::OpenTarget,
+    pull_request::{FailedCheck, FailedChecks},
     time::Timestamp,
 };
 use proptest::prelude::*;
@@ -56,11 +59,11 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
         MarkedText::new("é🚀test".into(), vec![2..6, 6..10]).unwrap(),
         marked("#1"),
         Emphasis::Quiet,
-        true,
-        true,
+        NewActivity::Yes,
+        Muted::Yes,
         target(),
     )
-    .with_viewer_authored(true)
+    .with_viewer_authored(ViewerAuthored::Yes)
     .with_sequence(Some(Sequence::new(2, Some(3)).unwrap()))
     .with_actor_lines(vec![line])
     .with_status_line(Some(status));
@@ -109,15 +112,15 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
         marked("Follow-up"),
         marked("#2"),
         Emphasis::Quiet,
-        false,
-        false,
+        NewActivity::No,
+        Muted::No,
         OpenTarget::new("https://github.com/acme/api/pull/2", &host()).unwrap(),
     );
     let key = GroupKey::new("[PLA-1".into()).unwrap();
     let rows = vec![row, second];
-    let group = Group::new(key.clone(), None, rows.clone(), true).unwrap();
+    let group = Group::new(key.clone(), None, rows.clone(), Collapsed::Yes).unwrap();
     assert!(GroupDto::from(&group).repository.is_none());
-    let group = Group::new(key, Some(repository()), rows, true).unwrap();
+    let group = Group::new(key, Some(repository()), rows, Collapsed::Yes).unwrap();
     let entry = json!(EntryDto::from(&Entry::Group(group)));
     assert_eq!(entry["kind"], "group");
     assert_eq!(entry["group"]["key"], "[PLA-1");
@@ -139,7 +142,7 @@ fn readiness_keeps_all_blockers_and_wait_reasons() {
     );
     assert_eq!(
         json!(MergeReadinessDto::from(&blocked)),
-        json!({"kind":"blocked","blockers":[{"kind":"conflict"},{"kind":"failedChecks","checks":[{"name":"lint"}]},{"kind":"behindBase"}]})
+        json!({"kind":"blocked","blockers":[{"kind":"conflict"},{"kind":"failedChecks","names":["lint"],"more":0},{"kind":"behindBase"}]})
     );
     let waiting = MergeReadiness::Waiting(
         WaitReasons::new(vec![

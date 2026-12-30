@@ -3,7 +3,7 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T06:18:10Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T07:49:22Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -127,6 +127,8 @@ The clock is a port so that tests can fix the time when they exercise rules that
 # Passing data to the screen
 
 The screen draws the display tree defined in [Value objects](../domain/value-objects.md). The tree holds sections, groups, rows, actor lines, and status lines, with every value the copy needs and every open target. The screen does not compute category, count, order, merge readiness, or search matches. It sends the search query as the viewer types and receives a filtered tree with the matched ranges marked.
+
+For a failed-checks blocker, the screen receives the names to show and the number of checks left out. The [merge readiness rule](../domain/merge-readiness.md#blockers) chooses which checks to name. The screen only formats the list.
 
 Relative times ("5m ago") change as time passes. The screen writes them itself and can refresh them without a new tree.
 

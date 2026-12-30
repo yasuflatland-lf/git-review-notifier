@@ -1,7 +1,7 @@
 use crate::{
     credentials::{Credentials, LoginMethod, SecretToken},
-    errors::{AuthError, StoreError},
-    ports::Ports,
+    errors::StoreError,
+    ports::{Ports, RenewError},
     session::SyncFailure,
 };
 use grn_domain::{identity::Account, settings::AccessScope, time::Timestamp};
@@ -64,6 +64,18 @@ fn decide(credentials: &Credentials, now: Timestamp, rejected: bool) -> TokenDec
     TokenDecision::Use
 }
 
+impl From<RenewError> for SyncFailure {
+    fn from(error: RenewError) -> Self {
+        match error {
+            RenewError::Offline => Self::Offline,
+            RenewError::Unavailable => Self::GitHubFailing,
+            RenewError::Expired | RenewError::Denied | RenewError::NotConfigured => {
+                Self::LoginExpired
+            }
+        }
+    }
+}
+
 async fn access_token(
     ports: &Ports,
     account: &Account,
@@ -94,15 +106,7 @@ async fn access_token(
     let renewed = ports
         .authentication
         .renew(account.host(), &credentials)
-        .await
-        .map_err(|error| match error {
-            AuthError::Revoked => SyncFailure::LoginRevoked,
-            AuthError::Offline => SyncFailure::Offline,
-            AuthError::Unavailable => SyncFailure::GitHubFailing,
-            AuthError::Expired | AuthError::Denied | AuthError::NotConfigured => {
-                SyncFailure::LoginExpired
-            }
-        })?;
+        .await?;
     for attempt in 1..=STORE_ATTEMPTS {
         match ports.credential_store.save(account, &renewed).await {
             Ok(()) => break,

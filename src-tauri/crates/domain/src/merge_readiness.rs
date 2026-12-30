@@ -2,7 +2,8 @@ use crate::{
     error::ValueError,
     open_target::OpenTarget,
     pull_request::{
-        CheckRollup, ConflictState, MergeInputs, MergeState, PullRequestSnapshot, ReviewDecision,
+        CheckRollup, ConflictState, FailedChecks, MergeInputs, MergeState, PullRequestSnapshot,
+        ReviewDecision,
     },
 };
 
@@ -115,29 +116,6 @@ pub enum WaitReason {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct FailedCheck {
-    name: String,
-    target: OpenTarget,
-}
-
-impl FailedCheck {
-    pub fn new(name: String, target: OpenTarget) -> Result<Self, ValueError> {
-        if name.is_empty() {
-            return Err(ValueError::EmptyCheckName);
-        }
-        Ok(Self { name, target })
-    }
-
-    pub fn name(&self) -> &str {
-        &self.name
-    }
-
-    pub fn target(&self) -> &OpenTarget {
-        &self.target
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Blockers {
     items: Vec<Blocker>,
 }
@@ -170,28 +148,5 @@ impl WaitReasons {
 
     pub fn items(&self) -> &[WaitReason] {
         &self.items
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct FailedChecks {
-    items: Vec<FailedCheck>,
-}
-
-impl FailedChecks {
-    pub fn new(items: Vec<FailedCheck>) -> Result<Self, ValueError> {
-        if items.is_empty() {
-            return Err(ValueError::EmptyFailedChecks);
-        }
-        Ok(Self { items })
-    }
-
-    pub fn items(&self) -> &[FailedCheck] {
-        &self.items
-    }
-
-    /// The check a failed-checks blocker opens.
-    pub fn first(&self) -> &FailedCheck {
-        &self.items[0]
     }
 }
