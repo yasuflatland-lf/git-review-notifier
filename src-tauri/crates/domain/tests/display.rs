@@ -101,8 +101,13 @@ fn tree(items: &[DisplayItem<'_>], view: View, query: &str) -> DisplayTree {
         CollapseKey::Group(Category(Review), GroupKey::new("P-1".into()).unwrap()),
     ])
     .unwrap();
+    let items = items
+        .iter()
+        .cloned()
+        .map(|item| (item.pull_request.reference(), item))
+        .collect();
     build(&DisplayInput {
-        items,
+        items: &items,
         viewer: &Viewer::new(Account::new(host(), Login::new("me").unwrap())),
         bots: &KnownBots::new(vec![(Login::new("ci[bot]").unwrap(), true)]).unwrap(),
         patterns: &patterns,
@@ -443,25 +448,6 @@ fn shared_approval_line_and_status_targets() {
         assert_eq!(status.readiness(), &readiness);
         assert_eq!(status.target(), &expected);
     }
-}
-
-#[test]
-fn a_pull_request_listed_twice_does_not_panic() {
-    let request = pr("api", 1, "P-1 x", 1);
-    build(&DisplayInput {
-        items: &[item(&request, Review, true), item(&request, Review, true)],
-        viewer: &Viewer::new(Account::new(host(), Login::new("me").unwrap())),
-        bots: &KnownBots::default(),
-        patterns: &[PatternRule::new(
-            PatternKind::FillInTemplate,
-            "P-{id}".into(),
-            true,
-        )],
-        muted: &MutedRepositories::default(),
-        collapse: &CollapseState::default(),
-        view: ForYou,
-        query: &SearchQuery::parse(""),
-    });
 }
 
 #[test]
