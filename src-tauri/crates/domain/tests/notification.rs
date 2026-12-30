@@ -1,4 +1,5 @@
-mod strategies;
+use crate::fixtures::*;
+use crate::strategies;
 
 use grn_domain::{
     activity::{AbsenceSummary, ActivityEvent, EventKind::*, Previous, derive},
@@ -19,27 +20,6 @@ use grn_domain::{
 use proptest::prelude::*;
 use std::collections::BTreeMap;
 
-fn reference(repo: &str, number: u32) -> PullRequestRef {
-    PullRequestRef::new(
-        Host::new("github.com").unwrap(),
-        RepositoryName::new("acme".into(), repo.into()).unwrap(),
-        number,
-    )
-    .unwrap()
-}
-
-fn actor(login: &str) -> Actor {
-    Actor::new(Login::new(login).unwrap(), ActorKind::Human, String::new())
-}
-
-fn target(path: &str) -> OpenTarget {
-    OpenTarget::new(
-        &format!("https://github.com/acme/{path}"),
-        &Host::new("github.com").unwrap(),
-    )
-    .unwrap()
-}
-
 #[test]
 fn icon_follows_the_content() {
     let pr = reference("platform", 1);
@@ -54,14 +34,11 @@ fn icon_follows_the_content() {
             page.clone(),
         )
     };
-    let ready = MergeReadiness::Ready {
-        non_required_check_failed: false,
-    };
     let cases = [
         (
             activity(
                 Action::Approved,
-                Readiness(ready),
+                Readiness(READY),
                 vec![(actor("ken"), Action::Replied)],
             ),
             Icon::Approved,
@@ -139,12 +116,8 @@ fn batches_one_sync() {
         ])
         .unwrap(),
     );
-    let ready = MergeReadiness::Ready {
-        non_required_check_failed: false,
-    };
-    let blocked = MergeReadiness::Blocked(Blockers::new(vec![failed.clone()]).unwrap());
-    let waiting =
-        MergeReadiness::Waiting(WaitReasons::new(vec![WaitReason::MoreApprovalsNeeded]).unwrap());
+    let blocked = blocked(vec![failed.clone()]);
+    let waiting = waiting(vec![WaitReason::MoreApprovalsNeeded]);
     let summary = AbsenceSummary::new(6).unwrap();
     let event = |kind, who: Option<&str>, dest: &OpenTarget, time| {
         ActivityEvent::new(
@@ -156,7 +129,7 @@ fn batches_one_sync() {
             Timestamp::new(time),
         )
     };
-    let request = |who: &str, pr: &PullRequestRef, time| {
+    let review_request = |who: &str, pr: &PullRequestRef, time| {
         ActivityEvent::new(
             ReviewRequested,
             pr.clone(),
@@ -200,7 +173,7 @@ fn batches_one_sync() {
     };
     let reply = event(Replied(2), Some("ken"), &comment, 2);
     let changes = event(ChangesRequested(8), Some("mika"), &review, 3);
-    let approval = event(Approved(ready.clone()), Some("mika"), &page, 1);
+    let approval = event(Approved(READY), Some("mika"), &page, 1);
     let failure = event(BecameBlocked(failed.clone()), None, &check, 1);
     let behind = event(BecameBlocked(Blocker::BehindBase), None, &page, 0);
     let single = activity(
@@ -215,7 +188,7 @@ fn batches_one_sync() {
 
     let approved = activity(
         vec![approval_line.clone()],
-        Readiness(ready.clone()),
+        Readiness(READY),
         Icon::Approved,
         &page,
     );
@@ -223,7 +196,7 @@ fn batches_one_sync() {
     let cases = [
         (
             "review requested",
-            vec![request("sora", &first, 1)],
+            vec![review_request("sora", &first, 1)],
             None,
             vec![single.clone()],
         ),
@@ -258,7 +231,7 @@ fn batches_one_sync() {
         (
             "separate pull requests in event order",
             vec![
-                event(Approved(ready.clone()), Some("mika"), &page, 2),
+                event(Approved(READY), Some("mika"), &page, 2),
                 ActivityEvent::new(
                     Replied(2),
                     second.clone(),
@@ -338,11 +311,7 @@ fn batches_one_sync() {
                     Replied(5),
                     first.clone(),
                     "Fix".into(),
-                    Some(Actor::new(
-                        Login::new("mika").unwrap(),
-                        ActorKind::Human,
-                        "old".into(),
-                    )),
+                    Some(Actor::new(login("mika"), ActorKind::Human, "old".into())),
                     comment.clone(),
                     Timestamp::new(2),
                 ),
@@ -388,7 +357,7 @@ fn batches_one_sync() {
         (
             "three people and tied review target",
             vec![
-                request("sora", &first, 1),
+                review_request("sora", &first, 1),
                 changes.clone(),
                 event(Replied(2), Some("ken"), &comment, 3),
             ],
@@ -438,7 +407,7 @@ fn batches_one_sync() {
                     (actor("amy"), Action::Approved),
                     reply_line.clone(),
                 ],
-                Readiness(ready),
+                Readiness(READY),
                 Icon::Approved,
                 &comment,
             )],
@@ -446,9 +415,9 @@ fn batches_one_sync() {
         (
             "distinct requests in group",
             vec![
-                request("sora", &first, 3),
-                request("sora", &second, 2),
-                request("sora", &first, 1),
+                review_request("sora", &first, 3),
+                review_request("sora", &second, 2),
+                review_request("sora", &first, 1),
             ],
             None,
             vec![requests("sora", 2, Scope::Group(key.clone(), repo.clone()))],
@@ -456,10 +425,10 @@ fn batches_one_sync() {
         (
             "requests combined per requester in event order",
             vec![
-                request("renovate", &third, 2),
-                request("sora", &first, 1),
-                request("sora", &second, 3),
-                request("renovate", &other, 4),
+                review_request("renovate", &third, 2),
+                review_request("sora", &first, 1),
+                review_request("sora", &second, 3),
+                review_request("renovate", &other, 4),
             ],
             None,
             vec![
@@ -469,28 +438,37 @@ fn batches_one_sync() {
         ),
         (
             "different groups in one repository",
-            vec![request("sora", &first, 1), request("sora", &fourth, 2)],
+            vec![
+                review_request("sora", &first, 1),
+                review_request("sora", &fourth, 2),
+            ],
             None,
             vec![requests("sora", 2, Scope::Repository(repo.clone()))],
         ),
         (
             "missing group in one repository",
-            vec![request("sora", &first, 1), request("sora", &third, 2)],
+            vec![
+                review_request("sora", &first, 1),
+                review_request("sora", &third, 2),
+            ],
             None,
             vec![requests("sora", 2, Scope::Repository(repo.clone()))],
         ),
         (
             "same key across repositories",
-            vec![request("sora", &first, 1), request("sora", &other, 2)],
+            vec![
+                review_request("sora", &first, 1),
+                review_request("sora", &other, 2),
+            ],
             None,
             vec![requests("sora", 2, Scope::Repositories(2))],
         ),
         (
             "three pull requests in two repositories",
             vec![
-                request("sora", &first, 1),
-                request("sora", &second, 2),
-                request("sora", &other, 3),
+                review_request("sora", &first, 1),
+                review_request("sora", &second, 2),
+                review_request("sora", &other, 3),
             ],
             None,
             vec![requests("sora", 3, Scope::Repositories(2))],
@@ -498,15 +476,18 @@ fn batches_one_sync() {
         (
             "mute before counting",
             vec![
-                request("sora", &reference("quiet", 1), 1),
-                request("sora", &first, 2),
+                review_request("sora", &reference("quiet", 1), 1),
+                review_request("sora", &first, 2),
             ],
             None,
             vec![single.clone()],
         ),
         (
             "duplicate requests on one pull request",
-            vec![request("sora", &first, 1), request("sora", &first, 2)],
+            vec![
+                review_request("sora", &first, 1),
+                review_request("sora", &first, 2),
+            ],
             None,
             vec![single],
         ),
@@ -528,7 +509,7 @@ fn batches_one_sync() {
         (
             "folded state sets title and precedes tied request batch",
             vec![
-                request("sora", &second, 5),
+                review_request("sora", &second, 5),
                 ActivityEvent::new(
                     Replied(2),
                     first.clone(),
@@ -538,7 +519,7 @@ fn batches_one_sync() {
                     Timestamp::new(2),
                 ),
                 failure.clone(),
-                request("sora", &first, 1),
+                review_request("sora", &first, 1),
             ],
             None,
             vec![
@@ -550,8 +531,8 @@ fn batches_one_sync() {
             "earliest request precedes reply despite input order",
             vec![
                 reply.clone(),
-                request("sora", &third, 4),
-                request("sora", &other, 1),
+                review_request("sora", &third, 4),
+                review_request("sora", &other, 1),
             ],
             None,
             vec![

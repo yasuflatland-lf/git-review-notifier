@@ -1,4 +1,5 @@
-mod strategies;
+use crate::fixtures::*;
+use crate::strategies;
 
 use grn_domain::{
     attention::{
@@ -11,15 +12,11 @@ use grn_domain::{
         preview_rows,
     },
     grouping::{GroupKey, PatternKind, PatternRule, PreviewGroup, PreviewMember, Sequence},
-    identity::{
-        Account, Actor, ActorKind, Host, KnownBots, Login, PullRequestRef, RepositoryName, Viewer,
-    },
+    identity::{KnownBots, PullRequestRef, Viewer},
     marked_text::MarkedText,
-    merge_readiness::{Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
-    open_target::OpenTarget,
+    merge_readiness::{Blocker, MergeReadiness, WaitReason},
     pull_request::{
-        CheckRollup, Comment, CommentId, ConflictState, FailedCheck, FailedChecks, MergeInputs,
-        MergeState, PullRequestSnapshot, ReviewId, ReviewOpinion,
+        FailedCheck, FailedChecks, PullRequestSnapshot,
         ReviewRequestTarget::{Me, Team},
         ReviewVerdict, Snapshot,
     },
@@ -35,57 +32,6 @@ use grn_domain::{
 use proptest::prelude::*;
 use std::collections::BTreeMap;
 
-fn host() -> Host {
-    Host::new("github.com").unwrap()
-}
-fn repo(name: &str) -> RepositoryName {
-    RepositoryName::new("org".into(), name.into()).unwrap()
-}
-fn actor(name: &str) -> Actor {
-    Actor::new(Login::new(name).unwrap(), ActorKind::Human, String::new())
-}
-fn target(path: &str) -> OpenTarget {
-    OpenTarget::new(&format!("https://github.com/{path}"), &host()).unwrap()
-}
-fn pr(repo_name: &str, number: u32, title: &str, updated: i64) -> PullRequestSnapshot {
-    PullRequestSnapshot::new(
-        PullRequestRef::new(host(), repo(repo_name), number).unwrap(),
-        title.into(),
-        target(&format!("org/{repo_name}/pull/{number}")),
-        actor(if repo_name == "mine" { "me" } else { "lee" }),
-        false,
-        Timestamp::new(updated),
-        MergeInputs::new(
-            ConflictState::Mergeable,
-            MergeState::Clean,
-            None,
-            CheckRollup::None,
-        ),
-    )
-}
-fn comment(name: &str, time: i64, excerpt: &str) -> Comment {
-    let id = format!("comment-{time}");
-    Comment::new(
-        CommentId::new(id.clone()),
-        actor(name),
-        Timestamp::new(time),
-        excerpt.into(),
-        target(&id),
-    )
-}
-fn review(name: &str, time: i64, verdict: ReviewVerdict) -> ReviewOpinion {
-    ReviewOpinion::new(
-        ReviewId::new(name.into()),
-        actor(name),
-        verdict,
-        Timestamp::new(time),
-        target(name),
-    )
-}
-const READY: MergeReadiness = MergeReadiness::Ready {
-    non_required_check_failed: false,
-};
-
 fn item(pr: &PullRequestSnapshot, category: AttentionCategory, counted: bool) -> DisplayItem<'_> {
     DisplayItem {
         pull_request: pr,
@@ -98,9 +44,9 @@ fn tree(items: &[DisplayItem<'_>], view: View, query: &str) -> DisplayTree {
     let patterns = ["P-{id} {n}/{total}", "P-{id}"]
         .map(|s| PatternRule::new(PatternKind::FillInTemplate, s.into(), true));
     let collapse = CollapseState::new(vec![
-        CollapseKey::Section(Repository(repo("api"))),
+        CollapseKey::Section(Repository(repository("api"))),
         CollapseKey::Group(
-            Repository(repo("api")),
+            Repository(repository("api")),
             GroupKey::new("P-1".into()).unwrap(),
         ),
         CollapseKey::Section(Category(Review)),
@@ -114,10 +60,10 @@ fn tree(items: &[DisplayItem<'_>], view: View, query: &str) -> DisplayTree {
         .collect();
     build(&DisplayInput {
         items: &items,
-        viewer: &Viewer::new(Account::new(host(), Login::new("me").unwrap())),
-        bots: &KnownBots::new(vec![(Login::new("ci[bot]").unwrap(), true)]).unwrap(),
+        viewer: &viewer("sora"),
+        bots: &KnownBots::new(vec![(login("ci[bot]"), true)]).unwrap(),
         patterns: &patterns,
-        muted: &MutedRepositories::new(vec![(host(), repo("silent"))]).unwrap(),
+        muted: &MutedRepositories::new(vec![(host(), repository("silent"))]).unwrap(),
         collapse: &collapse,
         view,
         query: &SearchQuery::parse(query),
@@ -143,13 +89,13 @@ fn order(tree: &DisplayTree) -> Vec<Vec<u32>> {
 
 #[test]
 fn preview_rows_reuse_the_panel_row_rules() {
-    let first = pr("silent", 12, "Fix P-7 2/2", 10);
-    let second = pr("silent", 11, "P-7 1/2 Add tests", 11);
-    let mine = pr("mine", 3, "P-7 0/2 Draft", 12);
-    let missing = pr("silent", 4, "P-7 1/2 Gone", 9);
-    let account = Account::new(host(), Login::new("me").unwrap());
+    let first = pull_request("silent", 12, "lee", "Fix P-7 2/2", 10);
+    let second = pull_request("silent", 11, "lee", "P-7 1/2 Add tests", 11);
+    let mine = pull_request("mine", 3, "sora", "P-7 0/2 Draft", 12);
+    let missing = pull_request("silent", 4, "lee", "P-7 1/2 Gone", 9);
+    let account = account("sora");
     let mut tracked = TrackedPullRequests::new(account.clone());
-    let muted = MutedRepositories::new(vec![(host(), repo("silent"))]).unwrap();
+    let muted = MutedRepositories::new(vec![(host(), repository("silent"))]).unwrap();
     let member = |request: &PullRequestSnapshot, position: Option<u32>, matched| PreviewMember {
         pull_request: request.reference().clone(),
         sequence: position.map(|n| Sequence::new(n, Some(2)).unwrap()),
@@ -181,7 +127,7 @@ fn preview_rows_reuse_the_panel_row_rules() {
 
     let preview = preview_rows(&group, &tracked, &muted);
     assert_eq!(preview.key, group.key);
-    assert_eq!(preview.shared_repository, Some(repo("silent")));
+    assert_eq!(preview.shared_repository, Some(repository("silent")));
     assert_eq!(preview.rows.len(), 2);
 
     group.members.push(member(&mine, None, 0..7));
@@ -191,9 +137,17 @@ fn preview_rows_reuse_the_panel_row_rules() {
     assert_eq!(mixed.rows[..2], preview.rows);
     for (row, (request, reference, matched, sequence, new_activity, muted, authored)) in
         mixed.rows.iter().zip([
-            (&first, "org/silent #12", 4..11, Some(2), false, true, false),
-            (&second, "org/silent #11", 0..7, Some(1), true, true, false),
-            (&mine, "org/mine #3", 0..7, None, false, false, true),
+            (
+                &first,
+                "acme/silent #12",
+                4..11,
+                Some(2),
+                false,
+                true,
+                false,
+            ),
+            (&second, "acme/silent #11", 0..7, Some(1), true, true, false),
+            (&mine, "acme/mine #3", 0..7, None, false, false, true),
         ])
     {
         assert_eq!(row.pull_request(), request.reference());
@@ -220,13 +174,13 @@ fn preview_rows_reuse_the_panel_row_rules() {
 
 #[test]
 fn headings_follow_category_or_count_then_activity_then_name() {
-    let a = pr("acme", 1, "show", 20);
-    let b = pr("Zed", 2, "show", 20);
-    let c = pr("c", 3, "show", 30);
-    let d = pr("d", 4, "show", 1);
-    let extra = pr("d", 5, "hide", 2);
-    let quiet = pr("silent", 6, "show", 99);
-    let team = pr("acme", 7, "show", 15);
+    let a = pull_request("acme", 1, "lee", "show", 20);
+    let b = pull_request("Zed", 2, "lee", "show", 20);
+    let c = pull_request("c", 3, "lee", "show", 30);
+    let d = pull_request("d", 4, "lee", "show", 1);
+    let extra = pull_request("d", 5, "lee", "hide", 2);
+    let quiet = pull_request("silent", 6, "lee", "show", 99);
+    let team = pull_request("acme", 7, "lee", "show", 15);
     let items = [
         item(&team, TeamRequest, false),
         item(&d, Respond, true),
@@ -253,11 +207,11 @@ fn headings_follow_category_or_count_then_activity_then_name() {
             "",
             None,
             vec![
-                (Repository(repo("d")), 2),
-                (Repository(repo("c")), 1),
-                (Repository(repo("acme")), 1),
-                (Repository(repo("Zed")), 1),
-                (Repository(repo("silent")), 0),
+                (Repository(repository("d")), 2),
+                (Repository(repository("c")), 1),
+                (Repository(repository("acme")), 1),
+                (Repository(repository("Zed")), 1),
+                (Repository(repository("silent")), 0),
             ],
         ),
         (
@@ -265,11 +219,11 @@ fn headings_follow_category_or_count_then_activity_then_name() {
             "show",
             Some(6),
             vec![
-                (Repository(repo("c")), 1),
-                (Repository(repo("acme")), 2),
-                (Repository(repo("Zed")), 1),
-                (Repository(repo("d")), 1),
-                (Repository(repo("silent")), 1),
+                (Repository(repository("c")), 1),
+                (Repository(repository("acme")), 2),
+                (Repository(repository("Zed")), 1),
+                (Repository(repository("d")), 1),
+                (Repository(repository("silent")), 1),
             ],
         ),
     ] {
@@ -286,7 +240,7 @@ fn headings_follow_category_or_count_then_activity_then_name() {
         for section in result.sections() {
             assert_eq!(
                 section.muted(),
-                section.key() == &Repository(repo("silent"))
+                section.key() == &Repository(repository("silent"))
             );
             for row in section.entries().iter().flat_map(rows) {
                 assert_eq!(
@@ -308,20 +262,20 @@ fn headings_follow_category_or_count_then_activity_then_name() {
 
 #[test]
 fn unanswered_lines_keep_the_review_target_even_when_a_comment_is_newer() {
-    let request = pr("mine", 1, "Fix", 100)
+    let request = pull_request("mine", 1, "sora", "Fix", 100)
         .with_reviews(
             vec![],
             vec![
-                review("zoe", 2, ReviewVerdict::ChangesRequested),
-                review("pat", 9, ReviewVerdict::Approved),
+                opinion("zoe", "zoe", 2, ReviewVerdict::ChangesRequested),
+                opinion("pat", "pat", 9, ReviewVerdict::Approved),
             ],
         )
         .with_comments(
             vec![
-                comment("zoe", 8, "later"),
-                comment("ben", 5, ""),
-                comment("ann", 5, "latest"),
-                comment("ann", 1, "old"),
+                comment("comment-8", "zoe", 8, "later"),
+                comment("comment-5", "ben", 5, ""),
+                comment("comment-5", "ann", 5, "latest"),
+                comment("comment-1", "ann", 1, "old"),
             ],
             vec![],
         );
@@ -362,20 +316,21 @@ fn unanswered_lines_keep_the_review_target_even_when_a_comment_is_newer() {
         assert_eq!(line.time().millis(), time);
         assert_eq!(line.target(), &target(path));
     }
-    for query in ["pat", "me", "latest"] {
+    for query in ["pat", "sora", "latest"] {
         assert_eq!(tree(&items, ForYou, query).match_count(), Some(0));
     }
 }
 
 #[test]
 fn change_requests_set_activity_with_or_without_an_earlier_comment() {
-    let other = pr("mine", 2, "Other", 100).with_comments(vec![comment("ann", 5, "reply")], vec![]);
-    for comments in [vec![comment("zoe", 2, "early")], vec![]] {
-        let request = pr("mine", 1, "Fix", 20)
+    let other = pull_request("mine", 2, "sora", "Other", 100)
+        .with_comments(vec![comment("comment-5", "ann", 5, "reply")], vec![]);
+    for comments in [vec![comment("comment-2", "zoe", 2, "early")], vec![]] {
+        let request = pull_request("mine", 1, "sora", "Fix", 20)
             .with_comments(comments, vec![])
             .with_reviews(
                 vec![],
-                vec![review("zoe", 8, ReviewVerdict::ChangesRequested)],
+                vec![opinion("zoe", "zoe", 8, ReviewVerdict::ChangesRequested)],
             );
         let result = tree(
             &[item(&other, Respond, true), item(&request, Respond, true)],
@@ -396,11 +351,7 @@ fn change_requests_set_activity_with_or_without_an_earlier_comment() {
 
 #[test]
 fn enabled_bots_get_change_request_and_approval_lines() {
-    let bot = Actor::new(
-        Login::new("ci[bot]").unwrap(),
-        ActorKind::Bot,
-        String::new(),
-    );
+    let bot = actor("ci[bot]");
     let by = (bot.clone(), MarkedText::plain("ci[bot]".into()));
     for (category, verdict, activity) in [
         (
@@ -414,14 +365,9 @@ fn enabled_bots_get_change_request_and_approval_lines() {
             ActorActivity::Approved { by: vec![by] },
         ),
     ] {
-        let opinion = ReviewOpinion::new(
-            ReviewId::new("ci".into()),
-            bot.clone(),
-            verdict,
-            Timestamp::new(8),
-            target("ci"),
-        );
-        let request = pr("mine", 1, "Fix", 10).with_reviews(vec![], vec![opinion]);
+        let opinion = opinion("ci", "ci[bot]", 8, verdict);
+        let request =
+            pull_request("mine", 1, "sora", "Fix", 10).with_reviews(vec![], vec![opinion]);
         let result = tree(&[item(&request, category, true)], ForYou, "");
         let [line] = first(&result).actor_lines() else {
             panic!()
@@ -433,10 +379,11 @@ fn enabled_bots_get_change_request_and_approval_lines() {
 
 #[test]
 fn waiting_approval_is_quiet_without_a_muted_mark() {
-    let request = pr("mine", 1, "Fix", 10)
-        .with_reviews(vec![], vec![review("ann", 8, ReviewVerdict::Approved)]);
-    let waiting =
-        MergeReadiness::Waiting(WaitReasons::new(vec![WaitReason::ChecksRunning]).unwrap());
+    let request = pull_request("mine", 1, "sora", "Fix", 10).with_reviews(
+        vec![],
+        vec![opinion("ann", "ann", 8, ReviewVerdict::Approved)],
+    );
+    let waiting = waiting(vec![WaitReason::ChecksRunning]);
     let items = [DisplayItem {
         readiness: &waiting,
         ..item(&request, Approved, false)
@@ -457,10 +404,10 @@ fn waiting_approval_is_quiet_without_a_muted_mark() {
 
 #[test]
 fn request_lines_and_reference_highlights() {
-    let request = pr("api", 1412, "Fix", 12);
+    let request = pull_request("api", 1412, "lee", "Fix", 12);
     for (category, who) in [(Review, Me), (TeamRequest, Team)] {
         for (view, text, ranges) in [
-            (ForYou, "org/api #1412", &[4..7, 8..11][..]),
+            (ForYou, "acme/api #1412", &[5..8, 9..12][..]),
             (ByRepository, "#1412", std::slice::from_ref(&(0..3))),
         ] {
             let result = tree(
@@ -487,11 +434,12 @@ fn request_lines_and_reference_highlights() {
 
 #[test]
 fn shared_approval_line_and_status_targets() {
-    let request = pr("mine", 1, "Fix", 50).with_reviews(
+    let request = pull_request("mine", 1, "sora", "Fix", 50).with_reviews(
         vec![],
         ["ann", "zoe", "ben"]
             .map(|name| {
-                review(
+                opinion(
+                    name,
                     name,
                     if name == "ann" { 1 } else { 9 },
                     ReviewVerdict::Approved,
@@ -507,7 +455,6 @@ fn shared_approval_line_and_status_targets() {
         )
         .unwrap(),
     );
-    let blocked = |items| MergeReadiness::Blocked(Blockers::new(items).unwrap());
     for (readiness, expected) in [
         (READY, request.target().clone()),
         (blocked(vec![Blocker::Conflict]), request.target().clone()),
@@ -543,10 +490,10 @@ fn shared_approval_line_and_status_targets() {
 
 #[test]
 fn groups_are_local_to_sections_and_search_preserves_membership() {
-    let a = pr("a", 1, "P-1 1/2  Café", 10);
-    let b = pr("b", 2, "P-1 2/2 Other", 30);
-    let c = pr("b", 3, "Café", 20);
-    let d = pr("b", 4, "P-1 1/2 Team", 40);
+    let a = pull_request("a", 1, "lee", "P-1 1/2  Café", 10);
+    let b = pull_request("b", 2, "lee", "P-1 2/2 Other", 30);
+    let c = pull_request("b", 3, "lee", "Café", 20);
+    let d = pull_request("b", 4, "lee", "P-1 1/2 Team", 40);
     let items = [
         item(&a, Review, true),
         item(&b, Review, true),
@@ -610,15 +557,15 @@ fn groups_are_local_to_sections_and_search_preserves_membership() {
 
 #[test]
 fn search_counts_group_members_and_preserves_repository_collapse_state() {
-    let a = pr("api", 1, "P-1 Fix", 10);
-    let b = pr("api", 2, "P-1 Other", 20);
+    let a = pull_request("api", 1, "lee", "P-1 Fix", 10);
+    let b = pull_request("api", 2, "lee", "P-1 Other", 20);
     let items = [item(&a, Review, true), item(&b, Review, true)];
     for query in ["", "Other"] {
         let result = tree(&items, ForYou, query);
         let [Entry::Group(group)] = result.sections()[0].entries() else {
             panic!()
         };
-        assert_eq!(group.shared_repository(), Some(&repo("api")));
+        assert_eq!(group.shared_repository(), Some(&repository("api")));
     }
     for (query, collapsed, matches) in [("", true, None), ("P-1", false, Some(2)), ("", true, None)]
     {
@@ -654,7 +601,7 @@ fn sequence_activity_and_team_blocks_use_only_shown_rows() {
         (12, "P-3 keep", 100, TeamRequest),
         (13, "P-3 keep", 70, TeamRequest),
     ]
-    .map(|(n, title, time, category)| (pr("api", n, title, time), category));
+    .map(|(n, title, time, category)| (pull_request("api", n, "lee", title, time), category));
     let items: Vec<_> = requests
         .iter()
         .rev()
@@ -690,7 +637,7 @@ fn sequence_activity_and_team_blocks_use_only_shown_rows() {
 
 #[test]
 fn group_titles_keep_original_byte_boundaries_and_join_adjacent_marks() {
-    let other = pr("api", 2, "P-1 other", 1);
+    let other = pull_request("api", 2, "lee", "P-1 other", 1);
     for (title, query, text, highlight) in [
         ("  éP-1猫  ", "é 猫", "é猫", 0..5),
         ("  éP-1猫  ", "ép-1猫", "é猫", 0..5),
@@ -700,7 +647,7 @@ fn group_titles_keep_original_byte_boundaries_and_join_adjacent_marks() {
         ("  猫 P-1  ", "猫", "猫", 0..3),
         ("P-1 1/2 banana", "ana", "banana", 1..6),
     ] {
-        let request = pr("api", 1, title, 20);
+        let request = pull_request("api", 1, "lee", title, 20);
         let result = tree(
             &[item(&request, Review, true), item(&other, Review, true)],
             ForYou,
@@ -717,10 +664,10 @@ fn approval_times_override_update_times_only_when_present() {
     let requests =
         [(1, 100, Some(3)), (2, 20, Some(10)), (3, 7, None)].map(|(number, updated, time)| {
             let opinions = time
-                .map(|t| review("sam", t, ReviewVerdict::Approved))
+                .map(|t| opinion("sam", "sam", t, ReviewVerdict::Approved))
                 .into_iter()
                 .collect();
-            pr("mine", number, "Fix", updated).with_reviews(vec![], opinions)
+            pull_request("mine", number, "sora", "Fix", updated).with_reviews(vec![], opinions)
         });
     let items = requests
         .each_ref()
