@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, mem::discriminant};
 
 use crate::{
-    attention::{self, Attention, AttentionCategory, treated_as_human},
+    attention::{self, Attention, AttentionCategory},
     error::ValueError,
     identity::{Actor, Login, PullRequestRef, Viewer},
     merge_readiness::{Blocker, MergeReadiness},
@@ -222,7 +222,7 @@ fn discussion_events(
     events: &mut Vec<ActivityEvent>,
 ) {
     let pr = item.pull_request;
-    let included = |actor: &Actor| actor.login() != viewer && treated_as_human(actor, bots);
+    let included = |actor: &Actor| actor.login() != viewer && bots.treats_as_human(actor);
     let mut replies = BTreeMap::new();
     for comment in pr
         .unresolved_thread_comments()

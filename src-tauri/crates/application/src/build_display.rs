@@ -9,7 +9,7 @@ use grn_domain::{
     identity::{PullRequestRef, Viewer},
     language::{LanguagePreference, Locale},
     search::SearchQuery,
-    settings::{CollapseKey, Settings, View},
+    settings::{CollapseKey, MutedRepositories, Settings, View},
 };
 use std::collections::BTreeMap;
 
@@ -82,10 +82,7 @@ pub fn panel_state(session: &Session, locale: &Locale) -> PanelState {
 pub fn tray_state(session: &Session) -> TrayState {
     let muted = session.settings.as_ref().map(Settings::muted_repositories);
     let new_activity = session.tracked.as_ref().is_some_and(|tracked| {
-        tracked.event_times().keys().any(|reference| {
-            tracked.has_new_activity(reference)
-                && !muted.is_some_and(|repos| repos.contains(reference))
-        })
+        tracked.has_unmuted_new_activity(muted.unwrap_or(&MutedRepositories::default()))
     });
     TrayState {
         badge: attention::count(classified(session).values().map(|item| &item.attention)),

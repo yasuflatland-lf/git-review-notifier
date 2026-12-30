@@ -64,6 +64,7 @@ The domain layer wraps strings, numbers, and booleans in types that carry meanin
 | `PatternTemplate` | A parsed fill-in template | Not one of the rejected forms in [Grouping](grouping.md) |
 | `PatternKind` | Fill-in template | Regular expressions join later |
 | `PatternRule` | `PatternKind`, the source text, enabled or not | The unit stored in settings |
+| `PatternList` | An ordered list of `PatternRule` | No enabled rule has a rejected template |
 | `GroupKey` | A group name | Not empty |
 | `Sequence` | Position, and length when present | Position is 1 or more. With a length, position does not exceed it. |
 | `Group` | A `GroupKey` and its ordered pull requests | Holds two or more pull requests, each appearing once (designer's call). Search can leave one visible. |

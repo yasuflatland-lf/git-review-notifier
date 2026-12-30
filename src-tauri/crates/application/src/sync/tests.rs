@@ -12,7 +12,7 @@ use grn_domain::{
     activity::AbsenceSummary,
     attention::ReviewRequestTarget,
     grouping::{GroupKey, PatternKind, PatternRule},
-    identity::{Actor, Login, PullRequestRef, RepositoryName, Viewer},
+    identity::{Actor, ActorKind, Login, PullRequestRef, RepositoryName, Viewer},
     language::ShippedLocales,
     merge_readiness::{Blocker, WaitReason, WaitReasons},
     notification::{NotificationContent, NotificationTarget, ReviewRequestScope},
