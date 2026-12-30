@@ -46,12 +46,13 @@ async function mount() {
 
 test("the first pattern previews on mount and selecting a source shows its rows", async () => {
   const { client, preview } = await mount();
+  const open = vi.spyOn(client, "openTarget");
   expect(preview).toHaveBeenCalledWith(plaSource);
   screen.getByText(t("settings.grouping.description"));
   screen.getByText(t("settings.grouping.hint"));
   expect(screen.getByText("PLA-482 3/3").tagName).toBe("MARK");
   fireEvent.click(screen.getByText("PLA-482 3/3"));
-  expect(client.openedUrls).toEqual(["https://github.com/acme/platform/pull/903"]);
+  expect(open.mock.calls.flat()).toEqual(["https://github.com/acme/platform/pull/903"]);
   await userEvent.click(button(opsSource));
   expect(input().value).toBe(opsSource);
   screen.getByText(opsHeading);
