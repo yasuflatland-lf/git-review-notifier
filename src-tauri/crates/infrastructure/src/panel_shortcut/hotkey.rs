@@ -1,26 +1,27 @@
+use crate::os::Os;
 use grn_application::errors::ShortcutError;
 use grn_domain::settings::{Modifier, Shortcut};
 use std::ffi::OsStr;
 use tauri_plugin_global_shortcut::{Code, Error, Modifiers, Shortcut as HotKey};
 
-pub(super) fn x11_available(display: Option<&OsStr>) -> bool {
-    display.is_some_and(|d| !d.is_empty())
+pub(super) fn display_ready(os: Os, display: Option<&OsStr>) -> bool {
+    os != Os::Linux || display.is_some_and(|d| !d.is_empty())
 }
 
-fn supported_key(key: Code, os: &str) -> bool {
+fn supported_key(key: Code, os: Os) -> bool {
     // global-hotkey 0.8.0 maps these to F1 on X11 and E on Windows.
     !matches!(
         (key, os),
-        (Code::NumLock, "linux") | (Code::NumpadEqual, "windows")
+        (Code::NumLock, Os::Linux) | (Code::NumpadEqual, Os::Windows)
     )
 }
 
-pub(super) fn convert(shortcut: &Shortcut) -> Result<HotKey, ShortcutError> {
+pub(super) fn convert(shortcut: &Shortcut, os: Os) -> Result<HotKey, ShortcutError> {
     let key = shortcut
         .key()
         .parse::<HotKey>()
         .map_err(|_| ShortcutError::Unsupported)?;
-    if !key.mods.is_empty() || !supported_key(key.key, std::env::consts::OS) {
+    if !key.mods.is_empty() || !supported_key(key.key, os) {
         return Err(ShortcutError::Unsupported);
     }
 
@@ -81,143 +82,107 @@ pub(super) fn registration_error(error: Error) -> ShortcutError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::{collection::vec, prelude::*, sample::select};
     use std::cell::RefCell;
+    use std::collections::{HashSet, VecDeque};
 
     #[test]
-    fn x11_requires_a_nonempty_display() {
-        assert!(!x11_available(None));
-        assert!(!x11_available(Some(OsStr::new(""))));
-        assert!(x11_available(Some(OsStr::new(":0"))));
+    fn only_linux_needs_a_display() {
+        for os in [Os::MacOs, Os::Windows, Os::Linux] {
+            assert_eq!(display_ready(os, None), os != Os::Linux);
+            assert_eq!(display_ready(os, Some(OsStr::new(""))), os != Os::Linux);
+            assert!(display_ready(os, Some(OsStr::new(":0"))));
+        }
     }
 
     #[test]
     fn rejects_only_keys_mapped_to_a_different_key_on_each_platform() {
-        assert!(!supported_key(Code::NumLock, "linux"));
-        assert!(supported_key(Code::NumLock, "windows"));
-        assert!(supported_key(Code::NumLock, "macos"));
-        assert!(!supported_key(Code::NumpadEqual, "windows"));
-        assert!(supported_key(Code::NumpadEqual, "linux"));
-        assert!(supported_key(Code::NumpadEqual, "macos"));
+        let shortcut = Shortcut::new(vec![Modifier::Control], "NumLock".into()).unwrap();
+        for os in [Os::MacOs, Os::Windows, Os::Linux] {
+            assert_eq!(supported_key(Code::NumLock, os), os != Os::Linux);
+            assert_eq!(supported_key(Code::NumpadEqual, os), os != Os::Windows);
+            let expected = match os {
+                Os::Linux => Err(ShortcutError::Unsupported),
+                Os::MacOs | Os::Windows => Ok(HotKey::new(Some(Modifiers::CONTROL), Code::NumLock)),
+            };
+            assert_eq!(convert(&shortcut, os), expected, "{os:?}");
+        }
     }
 
-    #[derive(Debug, PartialEq)]
-    enum Call {
-        Register(HotKey),
-        Unregister(HotKey),
-    }
-    use Call::{Register, Unregister};
-
-    fn check_change(
-        old: Option<HotKey>,
-        new: Option<HotKey>,
-        steps: impl IntoIterator<Item = (Call, Result<(), &'static str>)>,
-        expected: (Option<HotKey>, Result<(), &str>),
-    ) {
-        let steps = RefCell::new(steps.into_iter());
-        let call = |actual| {
-            let (expected, result) = steps.borrow_mut().next().expect("unexpected call");
-            assert_eq!(actual, expected);
-            result.map_err(|message| Error::GlobalHotkey(message.into()))
-        };
-        let (current, result) = change(
-            old,
-            new,
-            |key| call(Unregister(key)),
-            |key| call(Register(key)),
-        );
-        assert!(steps.into_inner().next().is_none());
-        assert_eq!(current, expected.0);
-        assert_eq!(
-            result.map_err(|error| error.to_string()),
-            expected.1.map_err(String::from)
-        );
+    /// What the fake operating system has registered, plus the scripted failures.
+    struct Registry {
+        registered: HashSet<HotKey>,
+        failures: VecDeque<bool>,
+        calls: usize,
+        first_failure: Option<String>,
     }
 
-    #[test]
-    fn registers_the_first_shortcut() {
-        let new = HotKey::new(None, Code::F2);
-        check_change(
+    fn next_call(registry: &mut Registry) -> Result<(), Error> {
+        registry.calls += 1;
+        if registry.failures.pop_front().unwrap_or(false) {
+            let message = format!("failure {}", registry.calls);
+            registry
+                .first_failure
+                .get_or_insert_with(|| message.clone());
+            return Err(Error::GlobalHotkey(message));
+        }
+        Ok(())
+    }
+
+    impl Registry {
+        fn register(&mut self, key: HotKey) -> Result<(), Error> {
+            next_call(self)?;
+            self.registered.insert(key);
+            Ok(())
+        }
+
+        fn unregister(&mut self, key: HotKey) -> Result<(), Error> {
+            next_call(self)?;
+            self.registered.remove(&key);
+            Ok(())
+        }
+    }
+
+    fn shortcut() -> impl Strategy<Value = Option<HotKey>> {
+        select(vec![
             None,
-            Some(new),
-            [(Register(new), Ok(()))],
-            (Some(new), Ok(())),
-        );
+            Some(HotKey::new(None, Code::F1)),
+            Some(HotKey::new(None, Code::F2)),
+            Some(HotKey::new(None, Code::F3)),
+        ])
     }
 
-    #[test]
-    fn replaces_the_previous_shortcut() {
-        let old = HotKey::new(None, Code::F1);
-        let new = HotKey::new(None, Code::F2);
-        check_change(
-            Some(old),
-            Some(new),
-            [(Unregister(old), Ok(())), (Register(new), Ok(()))],
-            (Some(new), Ok(())),
-        );
-    }
+    proptest! {
+        #![proptest_config(crate::proptest_config::config(256))]
 
-    #[test]
-    fn clears_the_shortcut() {
-        let old = HotKey::new(None, Code::F1);
-        check_change(Some(old), None, [(Unregister(old), Ok(()))], (None, Ok(())));
-        check_change(None, None, [], (None, Ok(())));
-    }
+        #[test]
+        fn current_shortcut_matches_the_registry(
+            old in shortcut(),
+            new in shortcut(),
+            failures in vec(any::<bool>(), 0..=5),
+        ) {
+            let registry = RefCell::new(Registry {
+                registered: old.into_iter().collect(),
+                failures: failures.into(),
+                calls: 0,
+                first_failure: None,
+            });
+            let (current, result) = change(
+                old,
+                new,
+                |key| registry.borrow_mut().unregister(key),
+                |key| registry.borrow_mut().register(key),
+            );
 
-    #[test]
-    fn failed_unregister_keeps_the_previous_shortcut() {
-        let old = HotKey::new(None, Code::F1);
-        let new = HotKey::new(None, Code::F2);
-        check_change(
-            Some(old),
-            Some(new),
-            [(Unregister(old), Err("busy"))],
-            (Some(old), Err("busy")),
-        );
-    }
-
-    #[test]
-    fn cleans_up_a_refused_shortcut_before_restoring_the_previous_one() {
-        let old = HotKey::new(None, Code::F1);
-        let new = HotKey::new(None, Code::F2);
-        check_change(
-            Some(old),
-            Some(new),
-            [
-                (Unregister(old), Ok(())),
-                (Register(new), Err("refused")),
-                (Unregister(new), Err("missing")),
-                (Register(old), Ok(())),
-            ],
-            (Some(old), Err("refused")),
-        );
-    }
-
-    #[test]
-    fn failed_restore_leaves_no_shortcut_and_returns_the_original_error() {
-        let old = HotKey::new(None, Code::F1);
-        let new = HotKey::new(None, Code::F2);
-        check_change(
-            Some(old),
-            Some(new),
-            [
-                (Unregister(old), Ok(())),
-                (Register(new), Err("refused")),
-                (Unregister(new), Ok(())),
-                (Register(old), Err("restore failed")),
-            ],
-            (None, Err("refused")),
-        );
-    }
-
-    #[test]
-    fn cleans_up_a_refused_first_shortcut() {
-        let new = HotKey::new(None, Code::F2);
-        check_change(
-            None,
-            Some(new),
-            [(Register(new), Err("refused")), (Unregister(new), Ok(()))],
-            (None, Err("refused")),
-        );
+            let registry = registry.into_inner();
+            prop_assert_eq!(registry.registered, current.into_iter().collect::<HashSet<_>>());
+            match registry.first_failure {
+                None => prop_assert!(result.is_ok()),
+                Some(message) => {
+                    prop_assert!(result.is_err_and(|error| error.to_string().contains(&message)));
+                }
+            }
+        }
     }
 
     #[test]
@@ -230,7 +195,7 @@ mod tests {
         ] {
             let shortcut = Shortcut::new(vec![modifier], "K".into()).unwrap();
             assert_eq!(
-                convert(&shortcut),
+                convert(&shortcut, Os::MacOs),
                 Ok(HotKey::new(Some(expected), Code::KeyK))
             );
         }
@@ -249,7 +214,7 @@ mod tests {
             let shortcut =
                 Shortcut::new(vec![Modifier::Control, Modifier::Shift], key.into()).unwrap();
             let expected = HotKey::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), code);
-            assert_eq!(convert(&shortcut), Ok(expected), "{key}");
+            assert_eq!(convert(&shortcut, Os::MacOs), Ok(expected), "{key}");
         }
     }
 
@@ -257,7 +222,11 @@ mod tests {
     fn rejects_unknown_keys_and_embedded_modifiers() {
         for key in ["unknown-key", "shift+a", "ctrl+F5"] {
             let shortcut = Shortcut::new(vec![Modifier::Alt], key.into()).unwrap();
-            assert_eq!(convert(&shortcut), Err(ShortcutError::Unsupported), "{key}");
+            assert_eq!(
+                convert(&shortcut, Os::MacOs),
+                Err(ShortcutError::Unsupported),
+                "{key}"
+            );
         }
     }
 
