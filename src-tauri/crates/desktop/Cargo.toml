@@ -1,0 +1,26 @@
+[package]
+name = "grn-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+grn-domain.workspace = true
+grn-application.workspace = true
+grn-infrastructure.workspace = true
+async-trait.workspace = true
+notify-rust.workspace = true
+tauri = { workspace = true, features = ["tray-icon", "image-png"] }
+tauri-plugin-autostart.workspace = true
+tauri-plugin-global-shortcut.workspace = true
+tauri-plugin-opener.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+tracing.workspace = true
+
+[dev-dependencies]
+global-hotkey.workspace = true
+proptest.workspace = true
+
+[lib]
+doctest = false

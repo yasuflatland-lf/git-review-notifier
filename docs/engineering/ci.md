@@ -3,8 +3,11 @@ type: Engineering Standard
 title: CI
 description: The checks, the builds for three operating systems, and the release run in GitHub Actions, and SonarQube Cloud checks code quality.
 tags: [engineering, ci, github-actions, build, release, sonarqube]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T11:03:20Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T11:17:33Z" }
 sources:
+  - id: issue-171
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/171
+    title: Move the adapters that need Tauri to their own crate
   - id: issue-266
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/266
     title: Build both product pages and test them on pull requests
@@ -110,6 +113,7 @@ On each pull request, the Detect changes job compares the merge commit with its 
 |---|---|
 | Directory | `src-tauri/src/` |
 | Directory | `src-tauri/crates/infrastructure/` |
+| Directory | `src-tauri/crates/desktop/`[^issue-171] |
 | Directory | `src-tauri/capabilities/` |
 | Directory | `src-tauri/icons/` |
 | Directory | `locales/` |
@@ -179,3 +183,4 @@ The ruleset matches a check by its reported job name. A pull request that adds, 
 [^sonar-quality-gates]: SonarQube Cloud documentation, Introduction to quality gates
 [^tauri-github-pipeline]: Tauri v2, GitHub pipeline
 [^issue-266]: Build both product pages and test them on pull requests, issue #266
+[^issue-171]: Move the adapters that need Tauri to their own crate, issue #171
