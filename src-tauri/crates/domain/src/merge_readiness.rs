@@ -178,6 +178,8 @@ pub struct FailedChecks {
     items: Vec<FailedCheck>,
 }
 
+const LISTED_CHECK_LIMIT: usize = 3;
+
 impl FailedChecks {
     pub fn new(items: Vec<FailedCheck>) -> Result<Self, ValueError> {
         if items.is_empty() {
@@ -188,6 +190,14 @@ impl FailedChecks {
 
     pub fn items(&self) -> &[FailedCheck] {
         &self.items
+    }
+
+    /// The checks a status line names, the first three at most, and how many others failed.
+    pub fn listed(&self) -> (&[FailedCheck], u32) {
+        let (named, others) = self
+            .items
+            .split_at(self.items.len().min(LISTED_CHECK_LIMIT));
+        (named, others.len() as u32)
     }
 
     /// The check a failed-checks blocker opens.
