@@ -1,5 +1,3 @@
-#![allow(dead_code)]
-
 use grn_domain::{
     activity::Evaluated,
     attention::{MutedRepositories, classify},
@@ -101,12 +99,13 @@ pub fn muted() -> impl Strategy<Value = MutedRepositories> {
     subsequence(repositories, 0..=6).prop_map(|entries| MutedRepositories::new(entries).unwrap())
 }
 
-fn target(path: &str) -> OpenTarget {
+fn generated_target(path: &str) -> OpenTarget {
     OpenTarget::new(&format!("https://github.com/{path}"), &host()).unwrap()
 }
 
 pub fn readiness() -> impl Strategy<Value = MergeReadiness> {
-    let check = FailedCheck::new("lint".into(), target("acme/api/actions/runs/1")).unwrap();
+    let check =
+        FailedCheck::new("lint".into(), generated_target("acme/api/actions/runs/1")).unwrap();
     let blockers = vec![
         Blocker::Conflict,
         Blocker::FailedChecks(FailedChecks::new(vec![check]).unwrap()),
@@ -142,7 +141,7 @@ fn comments(prefix: &'static str) -> impl Strategy<Value = Vec<Comment>> {
                     author,
                     time,
                     String::new(),
-                    target(&id),
+                    generated_target(&id),
                 )
             })
             .collect()
@@ -165,7 +164,7 @@ fn opinions() -> impl Strategy<Value = Vec<ReviewOpinion>> {
                     reviewer,
                     verdict,
                     time,
-                    target(&id),
+                    generated_target(&id),
                 )
             })
             .collect()
@@ -174,7 +173,7 @@ fn opinions() -> impl Strategy<Value = Vec<ReviewOpinion>> {
 
 pub fn pull_request(reference: PullRequestRef) -> impl Strategy<Value = PullRequestSnapshot> {
     let repo = reference.repository();
-    let url = target(&format!(
+    let url = generated_target(&format!(
         "{}/{}/pull/{}",
         repo.owner(),
         repo.name(),

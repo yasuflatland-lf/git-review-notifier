@@ -1,9 +1,7 @@
-mod strategies;
+use crate::fixtures::*;
+use crate::strategies;
 
-use grn_domain::{
-    grouping::*,
-    identity::{Host, PullRequestRef, RepositoryName},
-};
+use grn_domain::grouping::*;
 use proptest::prelude::*;
 use std::ops::Range;
 
@@ -248,26 +246,17 @@ fn display_strips_only_unpaired_edge_brackets() {
     }
 }
 
-fn reference(number: u32) -> PullRequestRef {
-    PullRequestRef::new(
-        Host::new("github.com").unwrap(),
-        RepositoryName::new("acme".into(), "app".into()).unwrap(),
-        number,
-    )
-    .unwrap()
-}
-
 #[test]
 fn preview_preserves_key_order_and_sorts_members_by_sequence() {
     let titles = [
-        (reference(1), "A9 1".into()),
-        (reference(2), "unrelated".into()),
-        (reference(3), "é A2 0".into()),
-        (reference(4), "A9 3".into()),
-        (reference(5), "A1".into()),
+        (reference("app", 1), "A9 1".into()),
+        (reference("app", 2), "unrelated".into()),
+        (reference("app", 3), "é A2 0".into()),
+        (reference("app", 4), "A9 3".into()),
+        (reference("app", 5), "A1".into()),
     ];
     let member = |number, sequence, matched| PreviewMember {
-        pull_request: reference(number),
+        pull_request: reference("app", number),
         sequence,
         matched,
     };
@@ -295,12 +284,12 @@ fn preview_preserves_key_order_and_sorts_members_by_sequence() {
 #[test]
 fn preview_keeps_input_order_for_equal_positions_and_missing_sequences() {
     let titles = [
-        (reference(6), "A1 0/3".into()),
-        (reference(5), "A1 2/3".into()),
-        (reference(4), "A1 1/3".into()),
-        (reference(3), "A1 4/3".into()),
-        (reference(2), "A1 3/3".into()),
-        (reference(1), "A1 2/5".into()),
+        (reference("app", 6), "A1 0/3".into()),
+        (reference("app", 5), "A1 2/3".into()),
+        (reference("app", 4), "A1 1/3".into()),
+        (reference("app", 3), "A1 4/3".into()),
+        (reference("app", 2), "A1 3/3".into()),
+        (reference("app", 1), "A1 2/5".into()),
     ];
     let PatternPreview::Result { groups, .. } = preview("A{id} {n}/{total}", &titles) else {
         panic!("expected a valid template");

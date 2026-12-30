@@ -30,7 +30,7 @@ mod tests {
         let repository = RepositoryName::new("acme".into(), "api".into()).unwrap();
         let mut session = with_review_requests("kai", true, &[(repository.clone(), "Fix retry")]);
         let entry = (
-            session.account.as_ref().unwrap().host().clone(),
+            session.signed_in().unwrap().account().host().clone(),
             repository.clone(),
         );
         for (index, muted) in [true, false].into_iter().enumerate() {
