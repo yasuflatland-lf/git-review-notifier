@@ -2,6 +2,7 @@ use super::{
     GitHubSource,
     response::{Envelope, GraphError},
 };
+use crate::http_failure::{HttpFailure, classify};
 use grn_application::{credentials::SecretToken, errors::SourceError};
 use grn_domain::time::Timestamp;
 use reqwest::{
@@ -90,12 +91,11 @@ impl GitHubSource {
             .send()
             .await
             .map_err(|error| {
-                let offline = error.is_connect() && !error.is_timeout();
+                let failure = classify(&error);
                 tracing::warn!(operation, error = %error.without_url(), "GitHub request failed");
-                if offline {
-                    SourceError::Offline
-                } else {
-                    SourceError::Unavailable
+                match failure {
+                    HttpFailure::Offline => SourceError::Offline,
+                    HttpFailure::Unavailable => SourceError::Unavailable,
                 }
             })?;
         let status = response.status();
