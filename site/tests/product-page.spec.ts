@@ -122,6 +122,24 @@ for (const lang of ["ja", "en"] as const) {
     });
   });
 
+  test(`${lang} grouping highlights and pattern keys`, async ({ page }) => {
+    await page.goto(path);
+    const card = page.locator("#group-settings");
+    const key = card.locator("b").first();
+    await expect(page.locator(".group-copy")).toHaveCSS("background-color", "rgb(246, 246, 246)");
+    await card.hover();
+    await expect(card).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(key).toHaveCSS("background-color", "rgb(240, 226, 247)");
+    await card.click();
+    await card.hover();
+    await expect(card).toHaveCSS("background-color", "rgb(240, 226, 247)");
+    await expect(key).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await page.emulateMedia({ forcedColors: "active" });
+    await expect(card).toHaveCSS("outline-style", "dashed");
+    await page.keyboard.press("Enter");
+    await expect(card).toHaveCSS("outline-style", "solid");
+  });
+
   test(`${lang} keyboard grouping and reduced motion`, async ({ page }) => {
     await page.goto(path);
     const pulse = () =>

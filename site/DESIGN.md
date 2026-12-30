@@ -20,9 +20,17 @@ Use the Hiragino Kaku Gothic Pro stack, normal letter spacing and 16px body text
 
 The header’s GitHub link shows only the logo, with no outline, in a round 40px click target that turns light lavender on hover (user's decision).
 
+## Grouping surfaces
+
+The three explanations and pattern examples sit on a panel in the hero's gray (`--color-surface`, #f6f6f6) so they read as one group, like the card on the right (user's decision, 2026-12-30). Both panels have 8px corners.
+
+Use #222 for topic headings and body text, #41156a for the pattern heading and unselected numbers, and #d5d1da for dividers (designer's call).
+
+On hover, unselected topics turn white while the selected topic stays lavender (`--color-lavender`, #f0e2f7) with white key chips (designer's call). In forced colors, a dashed outline marks the selected topic. While that topic has keyboard focus, the solid focus outline replaces the dashed outline.
+
 ## Spacing
 
-Keep the 60px corner radius on all primary actions. Separate the three grouping topics with two 1px rules in #e4e1e7. Leave equal space above and below each rule. Successive Fibonacci intervals approximate the golden ratio.
+Keep the 60px corner radius on all primary actions. Separate the three grouping topics with two 1px rules. Leave equal space above and below each rule. Successive Fibonacci intervals approximate the golden ratio.
 
 | Space | Desktop | Mobile |
 | --- | ---: | ---: |
@@ -30,9 +38,10 @@ Keep the 60px corner radius on all primary actions. Separate the three grouping 
 | Download label to icon | 13px | 13px |
 | Download button side padding | 21px | 21px |
 | Grouping section top and bottom | 89px | 55px |
+| Grouping explanation panel padding | 21px above 1000px, 13px otherwise | 13px |
 | Grouping divider to highlight edge | 13px | 13px |
 | Grouping highlight top and bottom padding | 21px | 21px |
-| Grouping highlight side padding | 34px above 1000px, 21px otherwise | 21px |
+| Grouping highlight side padding | 13px | 13px |
 | Grouping number to subheading | 13px | 13px |
 | Grouping subheading to body | 13px | 13px |
 | Grouping body to pattern examples | 34px | 21px |
