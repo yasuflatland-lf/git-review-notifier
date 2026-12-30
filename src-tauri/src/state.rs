@@ -3,7 +3,7 @@ use grn_application::{
     errors::StoreError,
     log_out, login, panel_seen,
     ports::{Ports, ScreenEvents},
-    session::{LoginState, Session, SyncOutcome},
+    session::{LoginState, Session, SyncFailure, SyncOutcome},
     settings, sync,
     sync_schedule::{Decision, NextRun, SyncSchedule, Trigger},
     view_state::{PanelAccess, PanelState, SettingsState},
@@ -42,6 +42,33 @@ pub struct AppState {
     schedule: Mutex<Schedule>,
     runs: mpsc::UnboundedSender<u64>,
     pub login_attempt: watch::Sender<()>,
+}
+
+/// Ends the run in the schedule when `run_sync` is left without reaching `on_finished`.
+struct RunGuard<'a> {
+    state: &'a AppState,
+    generation: u64,
+    finished: bool,
+}
+
+impl Drop for RunGuard<'_> {
+    fn drop(&mut self) {
+        if self.finished {
+            return;
+        }
+        let Ok(mut schedule) = self.state.schedule.lock() else {
+            return;
+        };
+        if self.generation != schedule.generation {
+            return;
+        }
+        let now = self.state.ports.clock.now();
+        schedule.next = schedule
+            .sync
+            .on_finished(&SyncOutcome::Failed(SyncFailure::GitHubFailing), now);
+        drop(schedule);
+        tracing::warn!("Sync stopped without a result");
+    }
 }
 
 impl AppState {
@@ -114,6 +141,11 @@ impl AppState {
     }
 
     pub async fn run_sync(&self, generation: u64) {
+        let mut guard = RunGuard {
+            state: self,
+            generation,
+            finished: false,
+        };
         let request = {
             let mut session = self.session.lock().await;
             if generation != self.schedule.lock().unwrap().generation {
@@ -142,6 +174,7 @@ impl AppState {
         {
             let mut schedule = self.schedule.lock().unwrap();
             schedule.next = schedule.sync.on_finished(&outcome, self.ports.clock.now());
+            guard.finished = true;
             session.sync.failure = schedule.sync.visible_failure().cloned();
         }
         build_display::publish(&self.ports, &session).await;
