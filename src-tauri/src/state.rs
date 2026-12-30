@@ -1,5 +1,7 @@
 use grn_application::{
-    build_display, log_out, login, panel_seen,
+    build_display,
+    errors::StoreError,
+    log_out, login, panel_seen,
     ports::{Ports, ScreenEvents},
     session::{LoginState, Session, SyncOutcome},
     settings, sync,
@@ -200,11 +202,12 @@ impl AppState {
         self.trigger(Trigger::Refresh);
     }
 
-    pub async fn log_out(&self) {
+    pub async fn log_out(&self) -> Result<(), StoreError> {
         let mut session = self.session.lock().await;
+        log_out::log_out(&self.ports, &mut session).await?;
         self.login_attempt.send_replace(());
-        log_out::log_out(&self.ports, &mut session).await;
         self.reset_schedule();
+        Ok(())
     }
 
     // Capture what the viewer saw before a running sync can finish.

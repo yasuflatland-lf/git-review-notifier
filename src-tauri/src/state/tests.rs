@@ -163,7 +163,7 @@ async fn login_sync_notify_close_change_settings_restore_and_log_out() {
         );
     }
     assert_eq!(d.tray.calls.get().last().unwrap().1.tag(), "ja");
-    state.log_out().await;
+    state.log_out().await.unwrap();
     assert_eq!(state.panel().await.account, None);
     assert_eq!(state.next_run(), NextRun::WhenLoggedIn);
     assert_eq!(d.tray.calls.get().last().unwrap().1.tag(), "en");
@@ -221,10 +221,31 @@ async fn failures_are_published_and_a_stale_run_cannot_cross_logout() {
     }
     assert_eq!(state.panel().await.sync.failure, Some(SyncFailure::Offline));
     assert!(d.tray.calls.get().last().unwrap().0.cannot_fetch);
-    state.log_out().await;
+    state.log_out().await.unwrap();
     state.run_sync(runs.try_recv().unwrap()).await;
     assert_eq!(state.next_run(), NextRun::WhenLoggedIn);
     assert!(state.panel().await.sync.failure.is_none());
+}
+
+#[tokio::test]
+async fn failed_logout_keeps_the_account_schedule_and_login_attempt() {
+    let (d, state, mut runs) = setup();
+    state.login_with_token(token()).await.unwrap();
+    d.pull_request_source.fetch.push(Ok(fetched(0, vec![])));
+    state.run_sync(runs.try_recv().unwrap()).await;
+    let next_run = state.next_run();
+    let generation = state.schedule.lock().unwrap().generation;
+    let attempt = state.login_attempt.subscribe();
+    let error = StoreError::Failed("locked".into());
+    for _ in 0..3 {
+        d.credential_store.delete.push(Err(error.clone()));
+    }
+
+    assert_eq!(state.log_out().await, Err(error));
+    assert_eq!(state.panel().await.account, Some(account()));
+    assert_eq!(state.next_run(), next_run);
+    assert_eq!(state.schedule.lock().unwrap().generation, generation);
+    assert!(!attempt.has_changed().unwrap());
 }
 
 fn granted() -> LoginPoll {
@@ -361,7 +382,7 @@ async fn settings_are_available_during_sync_and_cleared_on_logout() {
     source.release.notify_one();
     task.await.unwrap();
     assert!(state.sync_settings.lock().unwrap().is_none());
-    state.log_out().await;
+    state.log_out().await.unwrap();
     assert_eq!(state.settings_state().await, None);
 }
 

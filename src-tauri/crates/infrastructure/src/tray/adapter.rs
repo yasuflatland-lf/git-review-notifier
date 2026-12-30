@@ -1,4 +1,5 @@
-use super::{Os, TRAY_ID, appearance, image};
+use super::appearance::{Os, appearance};
+use super::{TRAY_ID, image};
 use crate::messages::{MessageArg, Messages};
 use async_trait::async_trait;
 use grn_application::{ports::Tray, view_state::TrayState};
