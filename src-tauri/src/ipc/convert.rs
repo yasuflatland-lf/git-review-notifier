@@ -8,16 +8,18 @@ use grn_application::{
     view_state::{PanelAccess, PanelState, SettingsState},
 };
 use grn_domain::{
-    attention::{Action, AttentionCategory, ReviewRequestTarget},
+    attention::{Action, AttentionCategory},
     display::{
-        ActorLine, DisplayTree, Emphasis, Entry, MarkedText, PreviewRows, Row, Section, SectionKey,
-        StatusLine,
+        ActorLine, DisplayTree, Emphasis, Entry, Group, PreviewRows, Row, Section, StatusLine,
     },
     error::ValueError,
-    grouping::{Group, GroupKey, PatternKind, PatternRule, Sequence, Slot, TemplateError},
+    grouping::{GroupKey, PatternKind, PatternRule, Sequence, Slot, TemplateError},
     identity::{Account, Actor, PullRequestRef, RepositoryName},
     language::{LanguagePreference, Locale, ShippedLocales},
+    marked_text::MarkedText,
     merge_readiness::{Blocker, MergeReadiness, WaitReason},
+    pull_request::ReviewRequestTarget,
+    section::SectionKey,
     settings::{AccessScope, CollapseKey, Modifier, Shortcut, View},
 };
 

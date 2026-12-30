@@ -2,16 +2,18 @@ mod strategies;
 
 use grn_domain::{
     activity::AbsenceSummary,
-    attention::{Action, Attention, AttentionCategory},
-    display::{ActorLine, Emphasis, MarkedText, Row, SectionKey},
+    attention::{Action, Attention, AttentionCategory, Counted, Muted, MutedRepositories},
+    display::{ActorLine, Collapsed, Emphasis, Group, NewActivity, Row},
     error::ValueError,
     grouping::*,
     identity::*,
     language::*,
+    marked_text::MarkedText,
     merge_readiness::*,
     open_target::OpenTarget,
     pull_request::*,
     search::SearchQuery,
+    section::SectionKey,
     settings::*,
     time::Timestamp,
     tracking::TrackedPullRequests,
@@ -116,11 +118,11 @@ fn constructors_reject_invalid_values() {
             DuplicateBot,
         ),
         (
-            Attention::new(AttentionCategory::TeamRequest, true, false).err(),
+            Attention::new(AttentionCategory::TeamRequest, Counted::Yes, Muted::No).err(),
             CountedTeamRequest,
         ),
         (
-            Attention::new(AttentionCategory::Review, true, true).err(),
+            Attention::new(AttentionCategory::Review, Counted::Yes, Muted::Yes).err(),
             CountedMutedRepository,
         ),
         (
@@ -166,6 +168,44 @@ fn constructors_reject_invalid_values() {
 }
 
 #[test]
+fn adding_twice_keeps_one_entry() {
+    let muted = MutedRepositories::default()
+        .with(host(), repo())
+        .with(host(), repo());
+    let collapsed = CollapseState::default()
+        .with(collapse_key())
+        .with(collapse_key());
+
+    assert_eq!(
+        muted,
+        MutedRepositories::new(vec![(host(), repo())]).unwrap()
+    );
+    assert_eq!(collapsed, CollapseState::new(vec![collapse_key()]).unwrap());
+}
+
+#[test]
+fn removing_an_absent_entry_preserves_the_value() {
+    let muted = MutedRepositories::default().with(host(), repo());
+    let other = RepositoryName::new("acme".into(), "other".into()).unwrap();
+    let collapsed = CollapseState::default().with(collapse_key());
+    let other_key = CollapseKey::Section(SectionKey::Repository(other.clone()));
+
+    assert_eq!(muted.clone().without(&host(), &other), muted);
+    assert_eq!(collapsed.clone().without(&other_key), collapsed);
+}
+
+#[test]
+fn with_seen_keeps_an_existing_treatment() {
+    let bots = KnownBots::new(vec![(login(), true)]).unwrap();
+    assert_eq!(bots.clone().with_seen(login()), bots);
+}
+
+#[test]
+fn with_treatment_returns_none_for_an_unknown_login() {
+    assert_eq!(KnownBots::default().with_treatment(&login(), true), None);
+}
+
+#[test]
 fn shortcut_equality_ignores_modifier_order_and_repetition() {
     use Modifier::{Control, Shift};
 
@@ -181,8 +221,8 @@ fn group_row() -> Row {
         text.clone(),
         text,
         Emphasis::Normal,
-        false,
-        false,
+        NewActivity::No,
+        Muted::No,
         target(),
     )
 }
@@ -192,7 +232,7 @@ fn group_rejects_duplicate_pull_requests() {
     let key = GroupKey::new("A1".into()).unwrap();
     let row = group_row();
     assert_eq!(
-        Group::new(key, None, vec![row.clone(), row], false),
+        Group::new(key, None, vec![row.clone(), row], Collapsed::No),
         Err(ValueError::DuplicatePullRequest)
     );
 }
@@ -202,7 +242,7 @@ fn group_requires_two_rows() {
     let key = GroupKey::new("A1".into()).unwrap();
     for rows in [vec![], vec![group_row()]] {
         assert_eq!(
-            Group::new(key.clone(), None, rows, false),
+            Group::new(key.clone(), None, rows, Collapsed::No),
             Err(ValueError::GroupTooSmall)
         );
     }
@@ -215,6 +255,51 @@ fn ranges_must_slice_the_text() {
             MarkedText::new("\u{e9}".into(), vec![range]),
             Err(ValueError::InvalidTextRange)
         );
+    }
+}
+
+#[test]
+fn marked_text_rejects_bad_ranges() {
+    use ValueError::{EmptyTextRange, InvalidTextRange, UnorderedTextRanges};
+
+    let one = |range| vec![range];
+    for (text, ranges, error) in [
+        ("abc", vec![1..2, 0..3], Some(UnorderedTextRanges)),
+        ("abc", vec![0..2, 1..3], Some(UnorderedTextRanges)),
+        ("abc", vec![0..1, 1..2], Some(UnorderedTextRanges)),
+        ("abc", one(1..1), Some(EmptyTextRange)),
+        ("abc", one(0..4), Some(InvalidTextRange)),
+        ("é", one(0..1), Some(InvalidTextRange)),
+        ("abc", vec![0..1, 2..3], None),
+    ] {
+        let result = MarkedText::new(text.into(), ranges.clone());
+        assert_eq!(result.err(), error, "{text:?} {ranges:?}");
+    }
+}
+
+#[test]
+fn joined_shifts_marks_by_byte_length_and_merges_touching_marks() {
+    let left = MarkedText::new("é".into(), std::iter::once(0..2).collect()).unwrap();
+    let right = MarkedText::new("abc".into(), vec![0..1, 2..3]).unwrap();
+    let spaced = left.clone().joined(" / ", right.clone());
+    assert_eq!(spaced.text(), "é / abc");
+    assert_eq!(spaced.ranges(), [0..2, 5..6, 7..8]);
+
+    let adjacent = left.joined("", right);
+    assert_eq!(adjacent.text(), "éabc");
+    assert_eq!(adjacent.ranges(), [0..3, 4..5]);
+}
+
+#[test]
+fn without_pattern_keeps_the_title_when_the_range_cannot_slice_it() {
+    let title = MarkedText::new(" é x ".into(), vec![1..3, 4..5]).unwrap();
+    for removed in [
+        0..usize::MAX,
+        2..3,
+        1..2,
+        std::ops::Range { start: 4, end: 3 },
+    ] {
+        assert_eq!(title.clone().without_pattern(removed), title);
     }
 }
 

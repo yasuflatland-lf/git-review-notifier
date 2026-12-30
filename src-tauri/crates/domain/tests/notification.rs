@@ -2,7 +2,7 @@ mod strategies;
 
 use grn_domain::{
     activity::{AbsenceSummary, ActivityEvent, EventKind::*, Previous, derive},
-    attention::Action,
+    attention::{Action, MutedRepositories},
     grouping::GroupKey,
     identity::*,
     merge_readiness::*,
@@ -13,7 +13,7 @@ use grn_domain::{
         ReviewRequestScope as Scope, batch,
     },
     open_target::OpenTarget,
-    settings::MutedRepositories,
+    pull_request::{FailedCheck, FailedChecks},
     time::Timestamp,
 };
 use proptest::prelude::*;

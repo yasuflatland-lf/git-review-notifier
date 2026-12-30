@@ -13,7 +13,7 @@ mod tests {
         testing::{Doubles, ScreenEventsCall, SettingsStoreCall, panel, repository, with_request},
         view_state::PanelAccess,
     };
-    use grn_domain::{attention::AttentionCategory, display::SectionKey};
+    use grn_domain::{attention::AttentionCategory, section::SectionKey};
 
     #[tokio::test]
     async fn views_are_saved() {

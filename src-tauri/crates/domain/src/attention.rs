@@ -1,11 +1,51 @@
 use crate::{
     error::ValueError,
-    identity::{Actor, Login, Viewer},
+    identity::{Actor, Host, KnownBots, Login, PullRequestRef, RepositoryName, Viewer},
     merge_readiness::MergeReadiness,
-    pull_request::{Comment, PullRequestSnapshot, ReviewOpinion, ReviewVerdict},
-    settings::{KnownBots, MutedRepositories},
+    pull_request::{
+        Comment, PullRequestSnapshot, ReviewOpinion, ReviewRequestTarget, ReviewVerdict,
+    },
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Clone, Default, Debug, PartialEq, Eq)]
+pub struct MutedRepositories {
+    repositories: BTreeSet<(Host, RepositoryName)>,
+}
+
+impl MutedRepositories {
+    pub fn new(entries: Vec<(Host, RepositoryName)>) -> Result<Self, ValueError> {
+        let mut repositories = BTreeSet::new();
+        for entry in entries {
+            if !repositories.insert(entry) {
+                return Err(ValueError::DuplicateRepository);
+            }
+        }
+        Ok(Self { repositories })
+    }
+
+    pub fn contains(&self, reference: &PullRequestRef) -> bool {
+        self.repositories
+            .contains(&(reference.host().clone(), reference.repository().clone()))
+    }
+
+    pub fn repositories(&self) -> &BTreeSet<(Host, RepositoryName)> {
+        &self.repositories
+    }
+
+    /// Returns the set with the repository added. A repository already in the set stays once.
+    pub fn with(mut self, host: Host, repository: RepositoryName) -> Self {
+        self.repositories.insert((host, repository));
+        self
+    }
+
+    /// Returns the set without the repository.
+    pub fn without(mut self, host: &Host, repository: &RepositoryName) -> Self {
+        self.repositories
+            .remove(&(host.clone(), repository.clone()));
+        self
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
@@ -13,12 +53,6 @@ pub enum Action {
     Replied,
     ChangesRequested,
     Approved,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ReviewRequestTarget {
-    Me,
-    Team,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -29,22 +63,58 @@ pub enum AttentionCategory {
     TeamRequest,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Counted {
+    Yes,
+    No,
+}
+
+impl From<bool> for Counted {
+    fn from(value: bool) -> Self {
+        if value { Self::Yes } else { Self::No }
+    }
+}
+
+impl Counted {
+    pub fn is_yes(self) -> bool {
+        self == Self::Yes
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Muted {
+    Yes,
+    No,
+}
+
+impl From<bool> for Muted {
+    fn from(value: bool) -> Self {
+        if value { Self::Yes } else { Self::No }
+    }
+}
+
+impl Muted {
+    pub fn is_yes(self) -> bool {
+        self == Self::Yes
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Attention {
     category: AttentionCategory,
-    counted: bool,
+    counted: Counted,
 }
 
 impl Attention {
     pub fn new(
         category: AttentionCategory,
-        counted: bool,
-        muted: bool,
+        counted: Counted,
+        muted: Muted,
     ) -> Result<Self, ValueError> {
-        if counted && category == AttentionCategory::TeamRequest {
+        if counted.is_yes() && category == AttentionCategory::TeamRequest {
             return Err(ValueError::CountedTeamRequest);
         }
-        if counted && muted {
+        if counted.is_yes() && muted.is_yes() {
             return Err(ValueError::CountedMutedRepository);
         }
         Ok(Self { category, counted })
@@ -55,7 +125,7 @@ impl Attention {
     }
 
     pub fn counted(&self) -> bool {
-        self.counted
+        self.counted.is_yes()
     }
 }
 
@@ -101,7 +171,12 @@ pub fn classify(
     };
 
     let is_muted = muted.contains(pull_request.reference());
-    Attention::new(category, counted && !is_muted, is_muted).ok()
+    Attention::new(
+        category,
+        Counted::from(counted && !is_muted),
+        Muted::from(is_muted),
+    )
+    .ok()
 }
 
 pub fn viewer_is_author(pull_request: &PullRequestSnapshot, viewer: &Viewer) -> bool {

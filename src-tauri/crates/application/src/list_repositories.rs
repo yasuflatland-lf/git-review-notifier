@@ -1,10 +1,8 @@
 use crate::session::Session;
 pub use grn_domain::repository_list::RepositoryEntry;
 use grn_domain::{
-    repository_list::repository_list,
-    search::SearchQuery,
-    settings::{MutedRepositories, Settings},
-    tracking::TrackedPullRequests,
+    attention::MutedRepositories, repository_list::repository_list, search::SearchQuery,
+    settings::Settings, tracking::TrackedPullRequests,
 };
 
 pub fn repositories(session: &Session, query: &str) -> Vec<RepositoryEntry> {
@@ -26,8 +24,8 @@ mod tests {
     use super::*;
     use crate::testing::with_review_requests;
     use grn_domain::{
-        display::MarkedText,
         identity::{Host, RepositoryName},
+        marked_text::MarkedText,
     };
 
     fn repo(owner: &str, name: &str) -> RepositoryName {

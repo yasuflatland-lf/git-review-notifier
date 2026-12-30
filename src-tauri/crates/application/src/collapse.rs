@@ -26,7 +26,7 @@ mod tests {
         build_display::set_query,
         testing::{Doubles, SettingsStoreCall, panel, repository, with_request},
     };
-    use grn_domain::{attention::AttentionCategory, display::SectionKey, settings::View};
+    use grn_domain::{attention::AttentionCategory, section::SectionKey, settings::View};
 
     #[tokio::test]
     async fn search_preserves_the_saved_collapse_state() {

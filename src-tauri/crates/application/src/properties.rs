@@ -8,10 +8,11 @@ use crate::{
     update_patterns::save_patterns,
 };
 use grn_domain::{
-    display::{Section, SectionKey},
+    display::Section,
     identity::RepositoryName,
     language::Locale,
     search::SearchQuery,
+    section::SectionKey,
     settings::{CollapseKey, View},
 };
 use proptest::prelude::*;

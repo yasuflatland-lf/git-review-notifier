@@ -1,13 +1,13 @@
 use grn_domain::{
-    display::MarkedText,
+    attention::MutedRepositories,
     identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
+    marked_text::MarkedText,
     open_target::OpenTarget,
     pull_request::{
         CheckRollup, ConflictState, MergeInputs, MergeState, PullRequestSnapshot, Snapshot,
     },
     repository_list::{RepositoryEntry, repository_list},
     search::SearchQuery,
-    settings::MutedRepositories,
     time::Timestamp,
 };
 

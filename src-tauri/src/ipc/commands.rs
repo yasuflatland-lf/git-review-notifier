@@ -333,11 +333,11 @@ mod tests {
         };
         use grn_domain::{
             attention::AttentionCategory,
-            display::SectionKey,
             grouping::{GroupKey, PatternKind, PatternRule},
             identity::{Login, RepositoryName},
             language::{Locale, ShippedLocales},
             search::SearchQuery,
+            section::SectionKey,
             settings::{AccessScope, CollapseKey, View},
         };
         let doubles = Doubles::default();
