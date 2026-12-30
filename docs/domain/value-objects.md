@@ -86,7 +86,7 @@ A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` c
 | `EventKind` | Review requested, replied (number of new comments), changes requested (number of new comments), approved (`MergeReadiness` at that moment), became mergeable, or became blocked (the `Blocker`) | A comment count is 0 or more |
 | `ActivityEvent` | `EventKind`, `PullRequestRef`, pull request title, actor when there is one, `OpenTarget`, `Timestamp` | None |
 | `OpenTarget` | A URL for the browser | An https URL on the same host as the `Host` |
-| `Notification` | A `NotificationContent`, a `NotificationIcon` and a `NotificationTarget` | None |
+| `Notification` | A `NotificationContent` and a `NotificationTarget`. The `NotificationIcon` is derived from the content. | Review requests and the absence summary open the panel. The other three open an `OpenTarget`. Pull request activity has at least one action. |
 | `NotificationContent` | One of the five cases below | None |
 | `NotificationIcon` | Approved, mergeable, reply, or pull request | None |
 | `NotificationTarget` | An `OpenTarget` or the panel | None |

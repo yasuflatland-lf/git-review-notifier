@@ -41,6 +41,74 @@ fn target(path: &str) -> OpenTarget {
 }
 
 #[test]
+fn icon_follows_the_content() {
+    let pr = reference("platform", 1);
+    let page = target("platform/pull/1");
+    let activity = |action, detail, rest| {
+        Notification::pull_request_activity(
+            pr.clone(),
+            "Fix".into(),
+            (actor("mika"), action),
+            rest,
+            detail,
+            page.clone(),
+        )
+    };
+    let ready = MergeReadiness::Ready {
+        non_required_check_failed: false,
+    };
+    let cases = [
+        (
+            activity(
+                Action::Approved,
+                Readiness(ready),
+                vec![(actor("ken"), Action::Replied)],
+            ),
+            Icon::Approved,
+        ),
+        (
+            activity(Action::Replied, CommentCount(2), vec![]),
+            Icon::Reply,
+        ),
+        (
+            activity(
+                Action::ReviewRequested,
+                Repository(pr.repository().clone()),
+                vec![],
+            ),
+            Icon::PullRequest,
+        ),
+        (
+            activity(Action::ChangesRequested, CommentCount(1), vec![]),
+            Icon::PullRequest,
+        ),
+        (
+            Notification::became_mergeable(pr.clone(), "Fix".into(), page.clone()),
+            Icon::Mergeable,
+        ),
+        (
+            Notification::became_blocked(pr.clone(), "Fix".into(), Blocker::Conflict, page),
+            Icon::PullRequest,
+        ),
+        (
+            Notification::review_requests(
+                actor("sora"),
+                2,
+                Scope::Repository(pr.repository().clone()),
+            ),
+            Icon::PullRequest,
+        ),
+        (
+            Notification::absence_summary(AbsenceSummary::new(6).unwrap()),
+            Icon::PullRequest,
+        ),
+    ];
+    for (notification, expected) in cases {
+        assert_eq!(notification.icon(), expected, "{notification:?}");
+    }
+}
+
+#[test]
 fn batches_one_sync() {
     let first = reference("platform", 1);
     let second = reference("platform", 2);
@@ -99,14 +167,17 @@ fn batches_one_sync() {
         )
     };
     let activity_for =
-        |pr: &PullRequestRef, title: &str, actions, detail, icon, dest: &OpenTarget| {
-            Notification::new(
-                Content::PullRequestActivity {
-                    reference: pr.clone(),
-                    title: title.into(),
-                    actions,
+        |pr: &PullRequestRef, title: &str, actions: Vec<_>, detail, icon, dest: &OpenTarget| {
+            let mut actions = actions.into_iter();
+            (
+                Notification::pull_request_activity(
+                    pr.clone(),
+                    title.into(),
+                    actions.next().unwrap(),
+                    actions.collect(),
                     detail,
-                },
+                    dest.clone(),
+                ),
                 icon,
                 Open(dest.clone()),
             )
@@ -114,23 +185,15 @@ fn batches_one_sync() {
     let activity =
         |actions, detail, icon, dest| activity_for(&first, "Fix", actions, detail, icon, dest);
     let requests = |who: &str, count, scope| {
-        Notification::new(
-            Content::ReviewRequests {
-                actor: actor(who),
-                count,
-                scope,
-            },
+        (
+            Notification::review_requests(actor(who), count, scope),
             Icon::PullRequest,
             Panel,
         )
     };
     let state = |blocker, dest: &OpenTarget| {
-        Notification::new(
-            Content::BecameBlocked {
-                reference: first.clone(),
-                title: "Fix".into(),
-                blocker,
-            },
+        (
+            Notification::became_blocked(first.clone(), "Fix".into(), blocker, dest.clone()),
             Icon::PullRequest,
             Open(dest.clone()),
         )
@@ -244,11 +307,8 @@ fn batches_one_sync() {
             "became mergeable",
             vec![event(BecameMergeable, None, &page, 1)],
             None,
-            vec![Notification::new(
-                Content::BecameMergeable {
-                    reference: first.clone(),
-                    title: "Fix".into(),
-                },
+            vec![(
+                Notification::became_mergeable(first.clone(), "Fix".into(), page.clone()),
                 Icon::Mergeable,
                 Open(page.clone()),
             )],
@@ -263,8 +323,8 @@ fn batches_one_sync() {
             "absence alone",
             vec![reply.clone()],
             Some(&summary),
-            vec![Notification::new(
-                Content::AbsenceSummary(summary.clone()),
+            vec![(
+                Notification::absence_summary(summary.clone()),
                 Icon::PullRequest,
                 Panel,
             )],
@@ -512,7 +572,15 @@ fn batches_one_sync() {
         ),
     ];
     for (name, events, summary, expected) in cases {
-        assert_eq!(batch(&events, summary, &muted, &groups), expected, "{name}");
+        let actual: Vec<_> = batch(&events, summary, &muted, &groups)
+            .into_iter()
+            .map(|notification| {
+                let icon = notification.icon();
+                let target = notification.target().clone();
+                (notification, icon, target)
+            })
+            .collect();
+        assert_eq!(actual, expected, "{name}");
     }
 }
 
@@ -542,7 +610,7 @@ fn sync_events() -> impl Strategy<Value = (Vec<ActivityEvent>, MutedRepositories
                     &muted,
                     now,
                 );
-                (result.events, muted)
+                (result.events().to_vec(), muted)
             },
         )
 }

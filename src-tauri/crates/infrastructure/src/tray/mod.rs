@@ -76,10 +76,48 @@ fn mac_badge(count: u32) -> TrayImage {
     appearance::appearance(&state, Os::MacOs).image
 }
 
+#[cfg(test)]
+fn badge_character(pixels: &[[u8; 4]], width: usize, left: usize) -> char {
+    let probe = |x: usize, y: usize| match pixels[(13 + y) * width + left + x] {
+        [255, 255, 255, 255] => 1,
+        [0, 0, 0, 255] => 0,
+        pixel => panic!("unexpected badge pixel at ({x}, {y}): {pixel:?}"),
+    };
+    // Sample stroke interiors from top to bottom, avoiding antialiased edges.
+    let points = [
+        (5, 2),
+        (4, 4),
+        (7, 5),
+        (1, 6),
+        (1, 11),
+        (7, 12),
+        (4, 12),
+        (2, 16),
+        (6, 16),
+    ];
+    let pattern = points
+        .into_iter()
+        .fold(0, |bits, (x, y)| (bits << 1) | probe(x, y));
+    match pattern {
+        // The center separates 8 from 0 but is antialiased on some other digits.
+        0b101_111_011 if probe(5, 8) == 1 => '8',
+        0b101_111_011 => '0',
+        0b110_000_111 if probe(2, 4) == 1 => '1',
+        0b101_000_111 => '2',
+        0b101_001_011 => '3',
+        0b111_011_101 => '4',
+        0b100_101_011 => '5',
+        0b110_111_011 => '6',
+        0b101_000_110 => '7',
+        0b101_101_010 => '9',
+        0b010_000_100 if probe(1, 8) == 1 && probe(8, 8) == 1 => '+',
+        _ => panic!("unknown badge glyph: {pattern:09b}"),
+    }
+}
+
 #[test]
 fn macos_badges_preserve_the_bell_and_show_distinct_counts() {
     let bell = initial_image(Os::MacOs).unwrap();
-    let mut seen = std::collections::HashSet::new();
     for count in 1..=100 {
         let icon = image(&mac_badge(count), Os::MacOs).unwrap();
         assert_eq!(icon.height(), 44);
@@ -96,8 +134,16 @@ fn macos_badges_preserve_the_bell_and_show_distinct_counts() {
             [239, 239, 239, 255]
         );
         check_corners(&icon);
-        let mut black = false;
-        let mut white = false;
+        let expected = if count == 100 {
+            "99+".into()
+        } else {
+            count.to_string()
+        };
+        let left = 48 + (badge_width - (12 * expected.len() - 2)) / 2;
+        let text: String = (0..expected.len())
+            .map(|i| badge_character(pixels, width, left + 12 * i))
+            .collect();
+        assert_eq!(text, expected, "count {count}");
         for (row, plain) in icon
             .rgba()
             .chunks_exact(width * 4)
@@ -106,12 +152,7 @@ fn macos_badges_preserve_the_bell_and_show_distinct_counts() {
             let (left, right) = row.split_at(44 * 4);
             assert_eq!(left, plain, "count {count}");
             assert_eq!(&right[..16], &[0; 16]);
-            let pixels = right.as_chunks::<4>().0;
-            black |= pixels.contains(&[0, 0, 0, 255]);
-            white |= pixels.contains(&[255; 4]);
         }
-        assert!(black && white, "count {count}");
-        assert!(seen.insert(icon.rgba().to_vec()), "duplicate count {count}");
     }
 }
 

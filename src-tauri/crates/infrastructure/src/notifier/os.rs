@@ -96,7 +96,7 @@ impl OsNotifier {
 #[async_trait::async_trait]
 impl Notifier for OsNotifier {
     async fn send(&self, notification: &Notification, locale: &Locale) {
-        let (summary, body) = text::render(notification, locale, &self.messages);
+        let (summary, body) = text::render(notification.content(), locale, &self.messages);
         let mut banner = banner(&summary, &body, &self.style);
         let icon = notification.icon();
         let image = self
