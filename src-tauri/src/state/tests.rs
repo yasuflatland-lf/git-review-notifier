@@ -227,6 +227,27 @@ async fn failures_are_published_and_a_stale_run_cannot_cross_logout() {
     assert!(state.panel().await.sync.failure.is_none());
 }
 
+#[tokio::test]
+async fn failed_logout_keeps_the_account_schedule_and_login_attempt() {
+    let (d, state, mut runs) = setup();
+    state.login_with_token(token()).await.unwrap();
+    d.pull_request_source.fetch.push(Ok(fetched(0, vec![])));
+    state.run_sync(runs.try_recv().unwrap()).await;
+    let next_run = state.next_run();
+    let generation = state.schedule.lock().unwrap().generation;
+    let attempt = state.login_attempt.subscribe();
+    let error = StoreError::Failed("locked".into());
+    for _ in 0..3 {
+        d.credential_store.delete.push(Err(error.clone()));
+    }
+
+    assert_eq!(state.log_out().await, Err(error));
+    assert_eq!(state.panel().await.account, Some(account()));
+    assert_eq!(state.next_run(), next_run);
+    assert_eq!(state.schedule.lock().unwrap().generation, generation);
+    assert!(!attempt.has_changed().unwrap());
+}
+
 fn granted() -> LoginPoll {
     LoginPoll::Granted(Credentials {
         access_token: token(),

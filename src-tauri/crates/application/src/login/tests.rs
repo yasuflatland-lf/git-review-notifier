@@ -572,6 +572,44 @@ async fn switching_accounts_retries_the_deletion_of_previous_tokens() {
 }
 
 #[tokio::test]
+async fn switching_accounts_succeeds_when_deleting_previous_tokens_fails_three_times() {
+    let d = Doubles::default();
+    let ports = d.ports();
+    let mut session = signed_in();
+    let other = Account::new(account().host().clone(), Login::new("alex").unwrap());
+    ports
+        .credential_store
+        .save(&account(), &credentials())
+        .await
+        .unwrap();
+    d.authentication.check_token.push(Ok(TokenOwner {
+        login: other.login().clone(),
+        ..owner(TokenScope::Granted(session.scope))
+    }));
+    for _ in 0..3 {
+        d.credential_store
+            .delete
+            .push(Err(StoreError::Failed("locked".into())));
+    }
+
+    assert_eq!(
+        login_with_token(&ports, &mut session, credentials().access_token).await,
+        Ok(())
+    );
+    assert_eq!(session.account, Some(other.clone()));
+    assert!(ports.credential_store.load(&other).await.unwrap().is_some());
+    assert_eq!(
+        d.credential_store
+            .calls
+            .get()
+            .iter()
+            .filter(|call| **call == CredentialStoreCall::Delete(account()))
+            .count(),
+        3
+    );
+}
+
+#[tokio::test]
 async fn a_failed_login_as_the_same_account_keeps_the_stored_tokens() {
     let d = Doubles::default();
     let ports = d.ports();
