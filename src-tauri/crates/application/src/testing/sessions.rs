@@ -1,26 +1,49 @@
-use crate::{build_display::panel_state, session::Session, view_state::PanelState};
+use crate::{
+    build_display::panel_state,
+    session::{Session, SignedIn},
+    view_state::PanelState,
+};
 use grn_domain::{
     display::Entry,
     identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
-    language::Locale,
+    language::{Locale, ShippedLocales},
     merge_readiness::MergeReadiness,
     open_target::OpenTarget,
     pull_request::{
         CheckRollup, ConflictState, MergeInputs, MergeState, PullRequestSnapshot,
         ReviewRequestTarget, Snapshot,
     },
-    settings::Settings,
+    settings::{AccessScope, Settings},
     time::Timestamp,
-    tracking::TrackedPullRequests,
 };
 
+pub(crate) fn english() -> ShippedLocales {
+    ShippedLocales::new(vec!["en".into()]).unwrap()
+}
+
+pub(crate) fn logged_out() -> Session {
+    Session::new(english())
+}
+
+pub(crate) fn signed_in_for(account: Account, locales: ShippedLocales) -> Session {
+    Session::restored(
+        locales,
+        SignedIn::new(
+            Settings::default_for(account),
+            None,
+            AccessScope::PrivateIncluded,
+            None,
+        ),
+    )
+}
+
 pub(crate) fn signed_in() -> Session {
+    signed_in_with_locales(english())
+}
+
+pub(crate) fn signed_in_with_locales(locales: ShippedLocales) -> Session {
     let account = Account::new(Host::new("github.com").unwrap(), Login::new("me").unwrap());
-    Session {
-        settings: Some(Settings::default_for(account.clone())),
-        account: Some(account),
-        ..Session::default()
-    }
+    signed_in_for(account, locales)
 }
 
 pub(crate) const READY: MergeReadiness = MergeReadiness::Ready {
@@ -61,12 +84,12 @@ pub(crate) fn with_requests(
     event: bool,
 ) -> Session {
     let mut session = signed_in();
-    let account = session.account.clone().unwrap();
+    let account = session.signed_in().unwrap().account().clone();
     let now = Timestamp::new(10);
     let references = requests.iter().map(|pr| pr.reference().clone());
     let readiness = references.clone().map(|r| (r, readiness.clone())).collect();
     let events = references.filter(|_| event).map(|r| (r, now)).collect();
-    let mut tracked = TrackedPullRequests::new(account.clone());
+    let tracked = session.signed_in_mut().unwrap().tracked_mut();
     tracked
         .record_sync(
             Snapshot::new(now, Viewer::new(account), requests).unwrap(),
@@ -74,7 +97,6 @@ pub(crate) fn with_requests(
             events,
         )
         .unwrap();
-    session.tracked = Some(tracked);
     session
 }
 
@@ -106,7 +128,7 @@ pub(crate) fn repository() -> RepositoryName {
 pub(crate) fn panel(session: &Session) -> PanelState {
     panel_state(
         session,
-        &Locale::new("en", &session.shipped_locales).unwrap(),
+        &Locale::new("en", session.shipped_locales()).unwrap(),
     )
 }
 

@@ -5,19 +5,21 @@ use crate::{
     view_state::{PanelAccess, PanelState, TrayState},
 };
 use grn_domain::{
-    attention::{self, MutedRepositories},
+    attention,
     display::{self, DisplayInput, DisplayItem, DisplayTree},
     identity::{PullRequestRef, Viewer},
     language::Locale,
     search::SearchQuery,
-    settings::{Settings, View},
+    settings::View,
 };
 use std::collections::BTreeMap;
 
 fn classified(session: &Session) -> BTreeMap<&PullRequestRef, DisplayItem<'_>> {
-    let (Some(settings), Some(tracked)) = (&session.settings, &session.tracked) else {
+    let Some(signed_in) = session.signed_in() else {
         return BTreeMap::new();
     };
+    let settings = signed_in.settings();
+    let tracked = signed_in.tracked();
     let Some(snapshot) = tracked.snapshot() else {
         return BTreeMap::new();
     };
@@ -47,12 +49,15 @@ fn classified(session: &Session) -> BTreeMap<&PullRequestRef, DisplayItem<'_>> {
 }
 
 pub fn panel_state(session: &Session, locale: &Locale) -> PanelState {
-    let access = match &session.login {
-        LoginState::Idle if session.account.is_some() => PanelAccess::LoggedIn,
-        login => PanelAccess::Login(login.clone()),
+    let signed_in = session.signed_in();
+    let access = match session.login_state() {
+        LoginState::Idle if signed_in.is_some() => PanelAccess::LoggedIn,
+        login => PanelAccess::Login(login),
     };
-    let (view, tree) = match (&session.account, &session.settings) {
-        (Some(account), Some(settings)) => {
+    let (view, tree) = match signed_in {
+        Some(current) => {
+            let settings = current.settings();
+            let account = current.account();
             let tree = display::build(&DisplayInput {
                 items: &classified(session),
                 viewer: &Viewer::new(account.clone()),
@@ -61,7 +66,7 @@ pub fn panel_state(session: &Session, locale: &Locale) -> PanelState {
                 muted: settings.muted_repositories(),
                 collapse: settings.collapse_state(),
                 view: settings.view(),
-                query: &session.query,
+                query: current.query(),
             });
             (settings.view(), tree)
         }
@@ -70,25 +75,27 @@ pub fn panel_state(session: &Session, locale: &Locale) -> PanelState {
     PanelState {
         locale: locale.clone(),
         access,
-        account: session.account.clone(),
-        avatar_url: session.avatar_url.clone(),
+        account: signed_in.map(|s| s.account().clone()),
+        avatar_url: signed_in.and_then(|s| s.avatar_url()).map(str::to_owned),
         view,
-        query: session.query.clone(),
+        query: signed_in.map_or_else(SearchQuery::empty, |s| s.query().clone()),
         tree,
-        sync: session.sync.clone(),
-        truncated: session.truncated,
+        sync: signed_in.map(|s| s.sync().clone()).unwrap_or_default(),
+        truncated: signed_in.is_some_and(|s| s.truncated()),
     }
 }
 
 pub fn tray_state(session: &Session) -> TrayState {
-    let muted = session.settings.as_ref().map(Settings::muted_repositories);
-    let new_activity = session.tracked.as_ref().is_some_and(|tracked| {
-        tracked.has_unmuted_new_activity(muted.unwrap_or(&MutedRepositories::default()))
+    let signed_in = session.signed_in();
+    let new_activity = signed_in.is_some_and(|current| {
+        current
+            .tracked()
+            .has_unmuted_new_activity(current.settings().muted_repositories())
     });
     TrayState {
         badge: attention::count(classified(session).values().map(|item| &item.attention)),
         new_activity,
-        cannot_fetch: session.sync.failure.is_some() || session.account.is_none(),
+        cannot_fetch: signed_in.is_none_or(|s| s.sync().failure.is_some()),
     }
 }
 
@@ -102,7 +109,9 @@ pub async fn publish(ports: &Ports, session: &Session) {
 }
 
 pub async fn set_query(ports: &Ports, session: &mut Session, text: &str) {
-    session.query = SearchQuery::parse(text);
+    if let Some(signed_in) = session.signed_in_mut() {
+        signed_in.set_query(SearchQuery::parse(text));
+    }
     publish(ports, session).await;
 }
 
@@ -153,7 +162,7 @@ mod tests {
             })
             .collect();
         let mut session = with_requests(requests, READY, true);
-        let settings = session.settings.as_mut().unwrap();
+        let settings = session.signed_in_mut().unwrap().settings_mut();
         settings.add_pattern(PatternRule::new(
             PatternKind::FillInTemplate,
             "P-{id}".into(),
@@ -205,7 +214,7 @@ mod tests {
 
     #[test]
     fn logged_out_panel_shows_login_and_an_empty_for_you_tree() {
-        let state = panel(&Session::default());
+        let state = panel(&crate::testing::logged_out());
         assert_eq!(state.access, PanelAccess::Login(LoginState::Idle));
         assert_eq!(state.view, View::ForYou);
         assert!(state.tree.sections().is_empty());
@@ -239,15 +248,15 @@ mod tests {
         let mut session = with_request("kai", true);
         check(&session, (1, true, false));
         session
-            .settings
-            .as_mut()
+            .signed_in_mut()
             .unwrap()
+            .settings_mut()
             .mute(Host::new("github.com").unwrap(), repository());
         check(&session, (0, false, false));
-        session.sync.failure = Some(SyncFailure::GitHubFailing);
+        session.signed_in_mut().unwrap().sync_mut().failure = Some(SyncFailure::GitHubFailing);
         check(&session, (0, false, true));
-        assert_eq!(panel(&session).sync, session.sync);
-        check(&Session::default(), (0, false, true));
+        assert_eq!(panel(&session).sync, *session.signed_in().unwrap().sync());
+        check(&crate::testing::logged_out(), (0, false, true));
         let uncategorized = with_request("me", true);
         assert!(panel(&uncategorized).tree.sections().is_empty());
         check(&uncategorized, (0, true, false));
@@ -258,22 +267,23 @@ mod tests {
         let doubles = Doubles::default();
         let ports = doubles.ports();
         doubles.system_languages.set(vec!["ja-JP".into()]);
-        let mut session = Session::default();
+        let session = crate::testing::logged_out();
         assert_eq!(current_locale(&ports, &session).await.tag(), "en");
-        session.shipped_locales = ShippedLocales::new(vec!["en".into(), "ja".into()]).unwrap();
-        let ja = Locale::new("ja", &session.shipped_locales).unwrap();
+        let mut session =
+            Session::new(ShippedLocales::new(vec!["en".into(), "ja".into()]).unwrap());
+        let ja = Locale::new("ja", session.shipped_locales()).unwrap();
         publish(&ports, &session).await;
         assert_eq!(
             doubles.screen_events.calls.get(),
             [ScreenEventsCall::PanelChanged(panel_state(&session, &ja))]
         );
         assert_eq!(doubles.tray.calls.get(), [(tray_state(&session), ja)]);
-        session.settings = signed_in().settings;
-        let en = Locale::new("en", &session.shipped_locales).unwrap();
+        session = crate::testing::signed_in_with_locales(session.shipped_locales().clone());
+        let en = Locale::new("en", session.shipped_locales()).unwrap();
         session
-            .settings
-            .as_mut()
+            .signed_in_mut()
             .unwrap()
+            .settings_mut()
             .set_language(LanguagePreference::Explicit(en.clone()));
         assert_eq!(current_locale(&ports, &session).await, en);
     }

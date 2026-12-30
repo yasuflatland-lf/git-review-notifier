@@ -8,18 +8,19 @@ pub async fn set_language(ports: &Ports, session: &mut Session, preference: Lang
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{Doubles, ScreenEventsCall, SettingsStoreCall, signed_in};
+    use crate::testing::{Doubles, ScreenEventsCall, SettingsStoreCall};
     use grn_domain::language::{Locale, ShippedLocales};
 
     #[tokio::test]
     async fn language_is_saved_and_applied_to_both_screens_and_the_tray() {
         let doubles = Doubles::default();
-        let mut session = signed_in();
-        session.shipped_locales = ShippedLocales::new(vec!["en".into(), "ja".into()]).unwrap();
-        let ja = Locale::new("ja", &session.shipped_locales).unwrap();
+        let mut session = crate::testing::signed_in_with_locales(
+            ShippedLocales::new(vec!["en".into(), "ja".into()]).unwrap(),
+        );
+        let ja = Locale::new("ja", session.shipped_locales()).unwrap();
         let preference = LanguagePreference::Explicit(ja.clone());
         set_language(&doubles.ports(), &mut session, preference.clone()).await;
-        let settings = session.settings.unwrap();
+        let settings = session.signed_in().unwrap().settings().clone();
         assert_eq!(settings.language(), &preference);
         assert!(matches!(doubles.screen_events.calls.get().as_slice(),
             [ScreenEventsCall::PanelChanged(panel), ScreenEventsCall::SettingsChanged(state)]

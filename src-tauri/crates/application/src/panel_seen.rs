@@ -1,10 +1,26 @@
-use crate::{build_display::publish, ports::Ports, session::Session};
+use crate::{
+    build_display::publish,
+    ports::Ports,
+    session::{LoginState, Session},
+    view_state::PanelAccess,
+};
 use grn_domain::{search::SearchQuery, time::Timestamp};
 
-/// The caller captures `closed_at` when the panel closes, before waiting for anything.
-pub async fn record_panel_seen(ports: &Ports, session: &mut Session, closed_at: Timestamp) {
-    session.query = SearchQuery::parse("");
-    if let Some(tracked) = &mut session.tracked {
+/// The caller captures `closed_at` and `seen` when the panel closes, before waiting for anything.
+pub async fn record_panel_seen(
+    ports: &Ports,
+    session: &mut Session,
+    closed_at: Timestamp,
+    seen: &PanelAccess,
+) {
+    if let PanelAccess::Login(login @ (LoginState::Done | LoginState::Failed(_))) = seen
+        && session.login_state() == *login
+    {
+        session.cancel_login();
+    }
+    if let Some(signed_in) = session.signed_in_mut() {
+        signed_in.set_query(SearchQuery::empty());
+        let tracked = signed_in.tracked_mut();
         tracked.record_panel_closed(closed_at);
         if let Err(error) = ports.snapshot_store.save(tracked).await {
             eprintln!("Failed to save snapshot: {error}");
@@ -24,11 +40,79 @@ mod tests {
     };
 
     #[tokio::test]
+    async fn closing_before_first_sync_saves_the_close_time_without_a_snapshot() {
+        let doubles = Doubles::default();
+        let mut session = crate::testing::signed_in();
+        let closed_at = Timestamp::new(20);
+        record_panel_seen(
+            &doubles.ports(),
+            &mut session,
+            closed_at,
+            &PanelAccess::LoggedIn,
+        )
+        .await;
+        let tracked = session.signed_in().unwrap().tracked();
+        assert_eq!(tracked.panel_closed_at(), Some(closed_at));
+        assert!(tracked.snapshot().is_none());
+        assert_eq!(
+            doubles.snapshot_store.calls.get(),
+            [SnapshotStoreCall::Save(Box::new(tracked.clone()))]
+        );
+    }
+
+    #[tokio::test]
+    async fn closing_leaves_only_the_login_screen_the_viewer_saw() {
+        use crate::{
+            session::{LoginCode, LoginFailure, LoginState::*},
+            testing::fixtures::device_login,
+            view_state::PanelAccess::{LoggedIn, Login},
+        };
+
+        let failed = Failed(LoginFailure::Offline);
+        let showing = ShowingCode(LoginCode::from(&device_login()));
+        for (seen, current, expected) in [
+            (Login(Done), Done, Idle),
+            (Login(failed.clone()), failed.clone(), Idle),
+            (Login(failed), Done, Done),
+            (Login(Idle), Done, Done),
+            (LoggedIn, showing.clone(), showing),
+        ] {
+            let doubles = Doubles::default();
+            let mut session = crate::testing::signed_in();
+            let current_account = session.signed_in().unwrap();
+            let scope = current_account.scope();
+            match current {
+                Done => session.complete_login(current_account.settings().clone(), scope, None),
+                Failed(error) => session.fail_login(error),
+                ShowingCode(_) => session.show_code(device_login(), scope),
+                Idle => session.cancel_login(),
+            }
+            let pending = session.pending_login().cloned();
+            record_panel_seen(&doubles.ports(), &mut session, Timestamp::new(20), &seen).await;
+            assert_eq!(session.login_state(), expected);
+            assert_eq!(
+                session.pending_login().cloned(),
+                if expected == Idle { None } else { pending }
+            );
+            assert!(matches!(
+                doubles.screen_events.calls.get().as_slice(),
+                [ScreenEventsCall::PanelChanged(_)]
+            ));
+        }
+    }
+
+    #[tokio::test]
     async fn delayed_panel_close_keeps_dots_for_later_activity() {
         let doubles = Doubles::default();
         let closed_at = Timestamp::new(5);
         let mut session = with_request("kai", true);
-        record_panel_seen(&doubles.ports(), &mut session, closed_at).await;
+        record_panel_seen(
+            &doubles.ports(),
+            &mut session,
+            closed_at,
+            &PanelAccess::LoggedIn,
+        )
+        .await;
         assert!(first_row_shows_dot(&session));
         assert!(doubles.tray.calls.get()[0].0.new_activity);
     }
@@ -38,10 +122,19 @@ mod tests {
         let doubles = Doubles::default();
         let closed_at = Timestamp::new(20);
         let mut session = with_request("kai", true);
-        session.query = SearchQuery::parse("retry");
+        session
+            .signed_in_mut()
+            .unwrap()
+            .set_query(SearchQuery::parse("retry"));
         assert!(first_row_shows_dot(&session));
-        record_panel_seen(&doubles.ports(), &mut session, closed_at).await;
-        assert!(session.query.is_empty());
+        record_panel_seen(
+            &doubles.ports(),
+            &mut session,
+            closed_at,
+            &PanelAccess::LoggedIn,
+        )
+        .await;
+        assert!(session.signed_in().unwrap().query().is_empty());
         let calls = doubles.screen_events.calls.get();
         let Some(ScreenEventsCall::PanelChanged(state)) = calls.last() else {
             panic!("Expected a panel update");
@@ -50,7 +143,7 @@ mod tests {
         assert_eq!(state.tree.match_count(), None);
         assert!(!first_row_shows_dot(&session));
         assert!(!doubles.tray.calls.get()[0].0.new_activity);
-        let saved = session.tracked.unwrap();
+        let saved = session.signed_in().unwrap().tracked().clone();
         assert_eq!(saved.panel_closed_at(), Some(closed_at));
         assert_eq!(
             doubles.snapshot_store.calls.get(),
@@ -68,9 +161,15 @@ mod tests {
             .save
             .push(Err(StoreError::Failed("full".into())));
 
-        record_panel_seen(&ports, &mut session, Timestamp::new(20)).await;
+        record_panel_seen(
+            &ports,
+            &mut session,
+            Timestamp::new(20),
+            &PanelAccess::LoggedIn,
+        )
+        .await;
         assert_eq!(
-            session.tracked.as_ref().unwrap().panel_closed_at(),
+            session.signed_in().unwrap().tracked().panel_closed_at(),
             Some(Timestamp::new(20))
         );
         assert!(matches!(

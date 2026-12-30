@@ -9,7 +9,7 @@ pub async fn set_collapsed(
     key: CollapseKey,
     collapsed: bool,
 ) {
-    if !session.query.is_empty() {
+    if session.signed_in().is_some_and(|s| !s.query().is_empty()) {
         publish(ports, session).await;
         return;
     }
@@ -48,9 +48,9 @@ mod tests {
         let ports = doubles.ports();
         let mut session = with_request("kai", false);
         session
-            .settings
-            .as_mut()
+            .signed_in_mut()
             .unwrap()
+            .settings_mut()
             .set_view(View::ByRepository);
         let key = SectionKey::Repository(repository());
         set_collapsed(
@@ -61,14 +61,14 @@ mod tests {
         )
         .await;
         assert!(panel(&session).tree.sections()[0].collapsed());
-        let collapsed = session.settings.clone().unwrap();
+        let collapsed = session.signed_in().unwrap().settings().clone();
         set_collapsed(&ports, &mut session, CollapseKey::Section(key), false).await;
         assert!(!panel(&session).tree.sections()[0].collapsed());
         assert_eq!(
             doubles.settings_store.calls.get(),
             [
                 SettingsStoreCall::Save(Box::new(collapsed)),
-                SettingsStoreCall::Save(Box::new(session.settings.unwrap())),
+                SettingsStoreCall::Save(Box::new(session.signed_in().unwrap().settings().clone())),
             ]
         );
         assert_eq!(doubles.screen_events.calls.get().len(), 2);

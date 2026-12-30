@@ -1,25 +1,20 @@
-use crate::{
-    ipc::screen_events::TauriScreenEvents, shell::ShellActions, shell_actions, state::AppState,
-    sync_loop, tray,
-};
+use crate::{ipc::screen_events::TauriScreenEvents, shell::ShellActions, shell_actions, tray};
 use grn_application::{
-    errors::StoreError,
     locale,
     ports::{Ports, Tray},
-    session::Session,
     view_state::TrayState,
 };
-use grn_domain::{
-    language::{Locale, ShippedLocales},
-    settings::Settings,
+use grn_desktop::{
+    browser::SystemBrowser, login_item::OsLoginItem, notifier::OsNotifier,
+    panel_shortcut::GlobalPanelShortcut, tray::TauriTray,
 };
+use grn_domain::language::Locale;
 use grn_infrastructure::{
-    auth::GitHubAuth, browser::SystemBrowser, clock::SystemClock,
-    credential_store::KeyringCredentialStore, github::GitHubSource, login_item::OsLoginItem,
-    messages::Messages, notifier::OsNotifier, os::Os, panel_shortcut::GlobalPanelShortcut,
-    settings_store::FileSettingsStore, snapshot_store::FileSnapshotStore,
-    system_languages::OsLanguages, tray::TauriTray,
+    auth::GitHubAuth, clock::SystemClock, credential_store::KeyringCredentialStore,
+    github::GitHubSource, messages::Messages, os::Os, settings_store::FileSettingsStore,
+    snapshot_store::FileSnapshotStore, system_languages::OsLanguages,
 };
+use grn_presentation::{restore::restore, state::AppState, sync_loop};
 use std::{sync::Arc, time::Duration};
 use tauri::{AppHandle, Manager, async_runtime};
 use tokio::sync::{Mutex, mpsc};
@@ -43,37 +38,6 @@ impl Tray for LocalizedTray {
             }
         }
     }
-}
-
-fn loaded<T>(item: &str, result: Result<Option<T>, StoreError>) -> Option<T> {
-    result.unwrap_or_else(|error| {
-        tracing::warn!(%error, item, "Could not restore saved data");
-        None
-    })
-}
-
-pub async fn restore(ports: &Ports, shipped_locales: ShippedLocales) -> (Session, bool) {
-    let mut session = Session {
-        shipped_locales,
-        ..Session::default()
-    };
-    let Some(account) = loaded("account", ports.settings_store.load_current_account().await) else {
-        return (session, false);
-    };
-    let settings = loaded("settings", ports.settings_store.load(&account).await);
-    let saved = settings.is_some();
-    session.settings = Some(settings.unwrap_or_else(|| Settings::default_for(account.clone())));
-    session.tracked = loaded("snapshot", ports.snapshot_store.load(&account).await);
-    session.sync.last_success = session
-        .tracked
-        .as_ref()
-        .and_then(|tracked| tracked.snapshot())
-        .map(|snapshot| snapshot.fetched_at());
-    if let Some(credentials) = loaded("credentials", ports.credential_store.load(&account).await) {
-        session.scope = credentials.scope;
-    }
-    session.account = Some(account);
-    (session, saved)
 }
 
 pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {

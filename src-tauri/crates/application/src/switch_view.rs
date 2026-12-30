@@ -28,7 +28,7 @@ mod tests {
             &SectionKey::Category(AttentionCategory::Review)
         );
         set_view(&ports, &mut session, View::ByRepository).await;
-        let by_repo = session.settings.clone().unwrap();
+        let by_repo = session.signed_in().unwrap().settings().clone();
         assert_eq!(by_repo.view(), View::ByRepository);
         let key = SectionKey::Repository(repository());
         assert_eq!(panel(&session).tree.sections()[0].key(), &key);
@@ -51,7 +51,7 @@ mod tests {
 
         set_view(&ports, &mut session, View::ByRepository).await;
         assert_eq!(
-            session.settings.as_ref().unwrap().view(),
+            session.signed_in().unwrap().settings().view(),
             View::ByRepository
         );
         assert!(matches!(
