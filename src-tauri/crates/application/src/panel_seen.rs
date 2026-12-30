@@ -19,7 +19,7 @@ pub async fn record_panel_seen(
         session.login = LoginState::Idle;
         session.pending_login = None;
     }
-    session.query = SearchQuery::parse("");
+    session.query = SearchQuery::empty();
     if let Some(tracked) = &mut session.tracked {
         tracked.record_panel_closed(closed_at);
         if let Err(error) = ports.snapshot_store.save(tracked).await {

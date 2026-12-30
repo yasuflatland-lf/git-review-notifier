@@ -44,10 +44,7 @@ pub async fn begin(ports: &Ports, session: &mut Session) -> Option<SyncRequest> 
     {
         session.tracked = None;
     }
-    let previous = session
-        .tracked
-        .as_ref()
-        .and_then(TrackedPullRequests::snapshot);
+    let previous = session.snapshot().cloned();
     session.sync.phase = if previous.is_some() {
         SyncPhase::Syncing
     } else {
@@ -55,10 +52,7 @@ pub async fn begin(ports: &Ports, session: &mut Session) -> Option<SyncRequest> 
     };
     publish(ports, session).await;
 
-    Some(SyncRequest {
-        account,
-        previous: previous.cloned(),
-    })
+    Some(SyncRequest { account, previous })
 }
 
 pub async fn fetch(ports: &Ports, request: &SyncRequest) -> SyncResponse {
@@ -151,7 +145,7 @@ async fn apply(ports: &Ports, session: &mut Session, account: Account, fetched: 
         .collect();
     let added_bot = settings.record_bots(&snapshot);
 
-    let previous_snapshot = tracked.and_then(TrackedPullRequests::snapshot);
+    let previous_snapshot = tracked.and_then(|tracked| tracked.snapshot());
     let previous = tracked
         .zip(previous_snapshot)
         .map(|(tracked, snapshot)| classify_previous(tracked, snapshot, settings))
