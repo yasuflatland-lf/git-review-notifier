@@ -3,7 +3,7 @@ type: Engineering Standard
 title: CI
 description: The checks, the builds for three operating systems, and the release run in GitHub Actions, and SonarQube Cloud checks code quality.
 tags: [engineering, ci, github-actions, build, release, sonarqube]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T04:05:33Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T04:25:27Z" }
 sources:
   - id: issue-3
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/3
@@ -14,6 +14,9 @@ sources:
   - id: build-triggers
     resource: Session with the user (2026-12-30)
     title: User decision on build triggers and OS-dependent inputs
+  - id: merge-checks
+    resource: Session with the user (2026-12-30)
+    title: User decision on required checks before a merge
   - id: code-quality-decision
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/86
     title: User decision of 2026-12-30 on code quality
@@ -133,10 +136,28 @@ The user reviews the release before publishing it. The first version does no cod
 
 A manual run is always a dry run that builds all four targets and saves the bundles as workflow artifacts for inspection without creating or changing a release (designer's call).
 
+# Merge requirements
+
+The repository owner configures the `main` ruleset on GitHub to protect the default branch. It requires these GitHub Actions checks to pass before a merge.[^merge-checks]
+
+| Workflow | Required check |
+|---|---|
+| Check | `typescript` |
+| Check | `rust` |
+| Check | `specification` |
+| Build | `Build result` |
+
+The ruleset excludes the four individual build jobs because the workflow skips them on pull requests with no OS-dependent changes. `Build result` runs on every pull request and fails if any needed build does not succeed.
+
+The SonarQube Cloud check is not required for a merge (designer's call).
+
+A branch must be up to date with the default branch before it can merge. The default branch cannot be deleted or force-pushed. Repository administrators can bypass the ruleset.
+
+The ruleset matches a check by its reported job name. A pull request that adds, renames, or removes a listed job must update the table, and the owner must update the ruleset before that pull request merges (designer's call).
+
 # Rules
 
-- Merging into the default branch requires the check and build workflows to succeed.
-- The SonarQube Cloud check is not required for a merge (designer's call).
+- Merging into the default branch requires the check and build workflows to succeed. See [Merge requirements](#merge-requirements).
 - Actions used in workflows and composite actions are pinned to a commit SHA, with the version in a comment (designer's call). Updates follow [Dependency updates](dependency-updates.md).
 - A newer push to a pull request cancels that pull request's running check and build runs (designer's call).
 - A newer push to the default branch does not cancel a run already in progress there (designer's call).
@@ -146,6 +167,7 @@ A manual run is always a dry run that builds all four targets and saves the bund
 [^issue-3]: Check workflow, issue #3
 [^design-session]: User decisions from the design session
 [^build-triggers]: User decision on build triggers and OS-dependent inputs
+[^merge-checks]: User decision on required checks before a merge
 [^code-quality-decision]: User decision of 2026-12-30 on code quality
 [^sonar-automatic-analysis]: SonarQube Cloud documentation, Automatic analysis
 [^sonar-project-gate]: Project quality gate and conditions
