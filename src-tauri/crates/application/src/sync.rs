@@ -6,6 +6,7 @@ use crate::{
     locale::current_locale,
     ports::Ports,
     session::{Session, SyncFailure, SyncOutcome, SyncPhase},
+    settings,
 };
 use grn_domain::{
     activity::{self, Evaluated, Previous},
@@ -15,6 +16,7 @@ use grn_domain::{
     notification::{self, Notification},
     pull_request::{PullRequestSnapshot, Snapshot},
     settings::{AccessScope, Settings},
+    time::Timestamp,
     tracking::TrackedPullRequests,
 };
 
@@ -42,10 +44,7 @@ pub async fn begin(ports: &Ports, session: &mut Session) -> Option<SyncRequest> 
     {
         session.tracked = None;
     }
-    let previous = session
-        .tracked
-        .as_ref()
-        .and_then(TrackedPullRequests::snapshot);
+    let previous = session.snapshot().cloned();
     session.sync.phase = if previous.is_some() {
         SyncPhase::Syncing
     } else {
@@ -53,10 +52,7 @@ pub async fn begin(ports: &Ports, session: &mut Session) -> Option<SyncRequest> 
     };
     publish(ports, session).await;
 
-    Some(SyncRequest {
-        account,
-        previous: previous.cloned(),
-    })
+    Some(SyncRequest { account, previous })
 }
 
 pub async fn fetch(ports: &Ports, request: &SyncRequest) -> SyncResponse {
@@ -101,6 +97,7 @@ pub async fn finish(
     session: &mut Session,
     request: SyncRequest,
     response: SyncResponse,
+    record: impl FnOnce(&SyncOutcome, Timestamp) -> Option<SyncFailure> + Send,
 ) -> Option<SyncOutcome> {
     let account = request.account;
     if session.account.as_ref() != Some(&account) {
@@ -119,8 +116,12 @@ pub async fn finish(
         }
         Err(failure) => SyncOutcome::Failed(failure),
     };
+    session.sync.failure = record(&outcome, ports.clock.now());
     session.sync.phase = SyncPhase::Idle;
     publish(ports, session).await;
+    if outcome == SyncOutcome::Succeeded {
+        settings::publish(ports, session).await;
+    }
     Some(outcome)
 }
 
@@ -144,7 +145,7 @@ async fn apply(ports: &Ports, session: &mut Session, account: Account, fetched: 
         .collect();
     let added_bot = settings.record_bots(&snapshot);
 
-    let previous_snapshot = tracked.and_then(TrackedPullRequests::snapshot);
+    let previous_snapshot = tracked.and_then(|tracked| tracked.snapshot());
     let previous = tracked
         .zip(previous_snapshot)
         .map(|(tracked, snapshot)| classify_previous(tracked, snapshot, settings))
@@ -189,7 +190,6 @@ async fn apply(ports: &Ports, session: &mut Session, account: Account, fetched: 
         eprintln!("save settings: {error}");
     }
     session.sync.last_success = Some(now);
-    session.sync.failure = None;
 }
 
 fn batch_notifications(

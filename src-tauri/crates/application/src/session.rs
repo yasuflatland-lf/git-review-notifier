@@ -3,6 +3,7 @@ use grn_domain::{
     identity::Account,
     language::ShippedLocales,
     open_target::OpenTarget,
+    pull_request::Snapshot,
     search::SearchQuery,
     settings::{AccessScope, Settings},
     time::Timestamp,
@@ -29,6 +30,15 @@ pub struct Session {
     pub truncated: bool,
 }
 
+impl Session {
+    /// The snapshot of the last successful sync, if any.
+    pub fn snapshot(&self) -> Option<&Snapshot> {
+        self.tracked
+            .as_ref()
+            .and_then(TrackedPullRequests::snapshot)
+    }
+}
+
 impl Default for Session {
     fn default() -> Self {
         Self {
@@ -38,7 +48,7 @@ impl Default for Session {
             settings: None,
             tracked: None,
             shipped_locales: ShippedLocales::new(vec!["en".into()]).expect("English is shipped"),
-            query: SearchQuery::parse(""),
+            query: SearchQuery::empty(),
             sync: SyncStatus::default(),
             login: LoginState::default(),
             pending_login: None,
@@ -118,4 +128,14 @@ pub enum LoginFailure {
     NotConfigured,
     Offline,
     Unavailable,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Session;
+
+    #[test]
+    fn snapshot_is_none_before_the_first_sync() {
+        assert!(Session::default().snapshot().is_none());
+    }
 }

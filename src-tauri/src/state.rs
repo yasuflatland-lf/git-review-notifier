@@ -3,14 +3,14 @@ use grn_application::sync_schedule::NextRun;
 use grn_application::{
     build_display,
     errors::StoreError,
-    locale, log_out, login, panel_seen,
+    locale, log_out, panel_seen,
     ports::{Ports, ScreenEvents},
-    session::{LoginState, Session, SyncFailure, SyncOutcome},
+    session::{Session, SyncFailure, SyncOutcome},
     settings, sync,
     sync_schedule::{Decision, SyncSchedule, Tick, Trigger},
     view_state::{PanelAccess, PanelState, SettingsState},
 };
-use grn_domain::{language::Locale, settings::Settings};
+use grn_domain::language::Locale;
 use std::sync::{Arc, Mutex};
 use tokio::sync::{Mutex as AsyncMutex, mpsc, watch};
 
@@ -162,64 +162,38 @@ impl AppState {
         if generation != self.schedule.lock().unwrap().generation {
             return;
         }
-        let Some(outcome) = sync::finish(&self.ports, &mut session, request, response).await else {
+        let Some(outcome) = sync::finish(
+            &self.ports,
+            &mut session,
+            request,
+            response,
+            |outcome, now| {
+                let mut schedule = self.schedule.lock().unwrap();
+                schedule.sync.on_finished(outcome, now);
+                guard.finished = true;
+                schedule.sync.visible_failure().cloned()
+            },
+        )
+        .await
+        else {
             self.reset_schedule();
             return;
         };
-        if let SyncOutcome::Failed(failure) = &outcome {
+        if let SyncOutcome::Failed(failure) = outcome {
             tracing::warn!(?failure, "Sync failed");
-        }
-        {
-            let mut schedule = self.schedule.lock().unwrap();
-            schedule.sync.on_finished(&outcome, self.ports.clock.now());
-            guard.finished = true;
-            session.sync.failure = schedule.sync.visible_failure().cloned();
-        }
-        build_display::publish(&self.ports, &session).await;
-        if outcome == SyncOutcome::Succeeded {
-            self.publish_settings(&session).await;
-        }
-    }
-
-    async fn publish_settings(&self, session: &Session) {
-        if let Some(settings) = settings::settings_state(&self.ports, session).await {
-            self.ports.screen_events.settings_changed(&settings).await;
         }
     }
 
     pub async fn startup(&self, saved: bool) {
         let session = self.session.lock().await;
         if saved && let Some(settings) = &session.settings {
-            self.apply_settings(settings).await;
+            settings::apply_to_system(&self.ports, settings).await;
         }
         build_display::publish(&self.ports, &session).await;
     }
 
-    async fn apply_settings(&self, settings: &Settings) {
-        if let Err(error) = self
-            .ports
-            .login_item
-            .set_enabled(settings.launch_at_login())
-            .await
-        {
-            tracing::warn!(%error, "Could not apply launch at login");
-        }
-        if let Err(error) = self
-            .ports
-            .panel_shortcut
-            .register(settings.shortcut())
-            .await
-        {
-            tracing::warn!(%error, "Could not apply panel shortcut");
-        }
-    }
-
-    pub async fn logged_in(&self, session: &Session) {
+    pub fn logged_in(&self) {
         self.reset_schedule();
-        if let Some(settings) = &session.settings {
-            self.apply_settings(settings).await;
-        }
-        self.publish_settings(session).await;
         self.trigger(Trigger::Refresh);
     }
 
@@ -234,19 +208,11 @@ impl AppState {
     // Capture what the viewer saw before a running sync can finish.
     pub fn panel_closed(self: &Arc<Self>) -> impl Future<Output = ()> + use<> {
         let closed_at = self.ports.clock.now();
-        let seen = match &*self.screens.last.lock().unwrap() {
-            PanelAccess::Login(login @ (LoginState::Done | LoginState::Failed(_))) => {
-                Some(login.clone())
-            }
-            _ => None,
-        };
+        let seen = self.screens.last.lock().unwrap().clone();
         let state = self.clone();
         async move {
             let mut session = state.session.lock().await;
-            if seen.as_ref() == Some(&session.login) {
-                login::cancel_login(&state.ports, &mut session).await;
-            }
-            panel_seen::record_panel_seen(&state.ports, &mut session, closed_at).await;
+            panel_seen::record_panel_seen(&state.ports, &mut session, closed_at, &seen).await;
         }
     }
 }

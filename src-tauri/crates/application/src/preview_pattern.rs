@@ -3,7 +3,6 @@ use grn_domain::{
     attention::MutedRepositories,
     display::{self, PreviewRows},
     grouping::{self, PatternPreview, PatternTemplate, Slot, TemplateError},
-    tracking::TrackedPullRequests,
 };
 
 use std::ops::Range;
@@ -27,9 +26,7 @@ pub enum PreviewOutcome {
 
 pub fn preview(session: &Session, source: &str) -> PatternPreviewState {
     let titles: Vec<_> = session
-        .tracked
-        .as_ref()
-        .and_then(TrackedPullRequests::snapshot)
+        .snapshot()
         .into_iter()
         .flat_map(|snapshot| snapshot.pull_requests())
         .map(|(reference, request)| (reference.clone(), request.title().to_owned()))

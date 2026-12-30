@@ -6,6 +6,7 @@ use crate::{
     errors::StoreError,
     ports::{CheckTokenError, PollLoginError, Ports, StartLoginError},
     session::{LoginCode, LoginFailure, LoginState, PendingLogin, Session},
+    settings,
 };
 use grn_domain::{
     identity::{Account, Host},
@@ -238,7 +239,7 @@ async fn complete_login(
         }
         session.tracked = None;
         session.truncated = false;
-        session.query = SearchQuery::parse("");
+        session.query = SearchQuery::empty();
         session.sync = Default::default();
     }
     session.account = Some(account);
@@ -249,6 +250,10 @@ async fn complete_login(
     session.pending_login = None;
     session.sync.failure = None;
     crate::build_display::publish(ports, session).await;
+    if let Some(settings) = &session.settings {
+        settings::apply_to_system(ports, settings).await;
+    }
+    settings::publish(ports, session).await;
     Ok(())
 }
 
