@@ -1,0 +1,58 @@
+---
+import * as github from "@fortawesome/free-brands-svg-icons/faGithub";
+import { catalogs, type Language } from "../locales";
+import { repo, sitePath } from "../paths";
+import Arrow from "./Arrow.astro";
+import BrandIcon from "./BrandIcon.astro";
+import "../styles/site.css";
+
+interface Props {
+  lang: Language;
+  title: string;
+  description: string;
+  /** Stretch the content so that the footer sits at the bottom of a tall window. */
+  fill?: boolean;
+}
+const { lang, title, description, fill = false } = Astro.props;
+const copy = catalogs[lang];
+const home = sitePath(lang === "ja" ? "" : "en/");
+const bell = sitePath("review-bell.svg");
+// The items in the nav slot leave no room for the name on a narrow screen.
+const nameClass = [Astro.slots.has("nav") && "max-[375px]:sr-only", "max-[410px]:text-[13px]"];
+---
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href={bell} />
+    <slot name="head" />
+  </head>
+  <body class={fill ? "flex min-h-dvh flex-col" : undefined}>
+    <header class="relative z-10 shadow-[0_5px_10px_-7px_#0003]">
+      <div class="wrap flex h-16 items-center justify-between md:h-18">
+        <a class="flex items-center gap-2 whitespace-nowrap text-sm font-bold md:gap-label md:text-lg" href={home}>
+          <img src={bell} alt="" class="size-8 md:size-[38px]" />
+          <span class:list={nameClass}>{copy.name}</span>
+        </a>
+        <nav class="flex items-center gap-label text-[13px] md:gap-copy lg:gap-action">
+          <slot name="nav" />
+          <a class="grid size-10 shrink-0 place-items-center rounded-full bg-white text-brand hover:bg-lavender" href={repo} aria-label={copy.nav.repo}>
+            <BrandIcon icon={github} />
+          </a>
+        </nav>
+      </div>
+    </header>
+    <main class={fill ? "grid flex-1" : undefined}>
+      <slot />
+    </main>
+    <footer class="bg-[#383838] py-8 text-[13px] text-white">
+      <div class="wrap flex flex-wrap justify-between gap-3">
+        <span>{copy.copyright}</span>
+        <a class="flex items-center gap-2 focus-visible:outline-white" href={`${repo}/blob/main/LICENSE`}>{copy.license}<Arrow /></a>
+      </div>
+    </footer>
+  </body>
+</html>

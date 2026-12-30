@@ -8,6 +8,8 @@ The panel comes first. The grouping example shows how three repositories contrib
 
 Use the Hiragino Kaku Gothic Pro stack, normal letter spacing and 16px body text on a 28px line. Desktop headings use 32px and 28px at weight 700. Use #333 for text and #4b1e78 for primary actions and links. Reserve light lavender for interaction states and matching group keys.
 
+The header’s GitHub link shows only the logo, with no outline, in a round 40px click target that turns light lavender on hover (user's decision).
+
 ## Spacing
 
 Keep the 60px corner radius on all primary actions. Separate the three grouping topics with two 1px rules in #e4e1e7. Leave equal space above and below each rule. Successive Fibonacci intervals approximate the golden ratio.
@@ -29,6 +31,26 @@ Keep the 60px corner radius on all primary actions. Separate the three grouping 
 | Download link to note | 21px | 13px |
 | Download section top and bottom | 89px | 55px |
 
+## 404 page
+
+GitHub Pages returns the same `404.html` for every missing address, in either language. The page is in English only. Its copy is in `src/locales/not-found.json`, because the Japanese and English catalogs must have the same keys.
+
+A panel sits in the middle of the wallpaper and holds the review bell, a `404` badge, the heading, one sentence and three link rows. The rows lead to the English product page, its downloads and the GitHub repository. The header shows only the logo and the GitHub icon. On a tall window the wallpaper stretches and the footer stays at the bottom.
+
+| Space | Desktop | Mobile |
+| --- | ---: | ---: |
+| Panel maximum width | 456px | 456px |
+| Minimum panel to window sides | 16px | 16px |
+| Minimum panel to header and footer | 55px | 34px |
+| Panel top and side padding | 34px | 21px |
+| Panel bottom padding | 21px | 13px |
+| Bell to heading | 13px | 13px |
+| Heading to body | 13px | 13px |
+| Body to link rows | 21px | 21px |
+| Link row padding | 13px | 13px |
+
+The heading is 28px on desktop and 22px on mobile. The bell is 55px. A row turns light lavender on hover.
+
 ## Behavior
 
 The Japanese page at `/` and the English page at `/en/` share a layout and use the catalogs in `src/locales/`. A link in the header switches between languages. Both interactive examples use fixed sample data.
@@ -47,7 +69,7 @@ pnpm dev
 
 ## Checks
 
-Run these commands in `site/`. Playwright starts Astro preview on port 4306, tests the fixture build in headless Chromium and stops the server.
+Run these commands in `site/`. Playwright starts Astro preview on port 4306, tests the product pages and the 404 page of the fixture build in headless Chromium and stops the server.
 
 ```sh
 pnpm check
