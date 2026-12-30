@@ -1,10 +1,11 @@
 use crate::{
-    attention::{self, Action, Attention, AttentionCategory, MutedRepositories},
+    attention::{self, Attention, AttentionCategory, Muted, MutedRepositories},
     error::ValueError,
     grouping::{
         GroupKey, PatternRule, PreviewGroup, Sequence, TitleMatch, apply_patterns, sequence_order,
     },
     identity::{Actor, KnownBots, PullRequestRef, RepositoryName, Viewer},
+    marked_text::MarkedText,
     merge_readiness::MergeReadiness,
     open_target::OpenTarget,
     pull_request::{PullRequestSnapshot, ReviewRequestTarget},
@@ -17,8 +18,61 @@ use crate::{
 use std::{
     cmp::Reverse,
     collections::{BTreeMap, BTreeSet},
-    ops::Range,
 };
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Collapsed {
+    Yes,
+    No,
+}
+
+impl From<bool> for Collapsed {
+    fn from(value: bool) -> Self {
+        if value { Self::Yes } else { Self::No }
+    }
+}
+
+impl Collapsed {
+    pub fn is_yes(self) -> bool {
+        self == Self::Yes
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NewActivity {
+    Yes,
+    No,
+}
+
+impl From<bool> for NewActivity {
+    fn from(value: bool) -> Self {
+        if value { Self::Yes } else { Self::No }
+    }
+}
+
+impl NewActivity {
+    pub fn is_yes(self) -> bool {
+        self == Self::Yes
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ViewerAuthored {
+    Yes,
+    No,
+}
+
+impl From<bool> for ViewerAuthored {
+    fn from(value: bool) -> Self {
+        if value { Self::Yes } else { Self::No }
+    }
+}
+
+impl ViewerAuthored {
+    pub fn is_yes(self) -> bool {
+        self == Self::Yes
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DisplayTree {
@@ -47,8 +101,8 @@ impl DisplayTree {
 pub struct Section {
     key: SectionKey,
     count: u32,
-    muted: bool,
-    collapsed: bool,
+    muted: Muted,
+    collapsed: Collapsed,
     entries: Vec<Entry>,
 }
 
@@ -56,8 +110,8 @@ impl Section {
     pub fn new(
         key: SectionKey,
         count: u32,
-        muted: bool,
-        collapsed: bool,
+        muted: Muted,
+        collapsed: Collapsed,
         entries: Vec<Entry>,
     ) -> Self {
         Self {
@@ -78,11 +132,11 @@ impl Section {
     }
 
     pub fn muted(&self) -> bool {
-        self.muted
+        self.muted.is_yes()
     }
 
     pub fn collapsed(&self) -> bool {
-        self.collapsed
+        self.collapsed.is_yes()
     }
 
     pub fn entries(&self) -> &[Entry] {
@@ -95,7 +149,15 @@ pub struct Group {
     key: GroupKey,
     shared_repository: Option<RepositoryName>,
     rows: Vec<Row>,
-    collapsed: bool,
+    collapsed: Collapsed,
+}
+
+fn check_unique_pull_requests(rows: &[Row]) -> Result<(), ValueError> {
+    let references: BTreeSet<_> = rows.iter().map(Row::pull_request).collect();
+    if references.len() != rows.len() {
+        return Err(ValueError::DuplicatePullRequest);
+    }
+    Ok(())
 }
 
 impl Group {
@@ -103,15 +165,12 @@ impl Group {
         key: GroupKey,
         shared_repository: Option<RepositoryName>,
         rows: Vec<Row>,
-        collapsed: bool,
+        collapsed: Collapsed,
     ) -> Result<Self, ValueError> {
         if rows.len() < 2 {
             return Err(ValueError::GroupTooSmall);
         }
-        let references: BTreeSet<_> = rows.iter().map(Row::pull_request).collect();
-        if references.len() != rows.len() {
-            return Err(ValueError::DuplicatePullRequest);
-        }
+        check_unique_pull_requests(&rows)?;
         Ok(Self {
             key,
             shared_repository,
@@ -128,11 +187,12 @@ impl Group {
         if rows.is_empty() {
             return Err(ValueError::GroupTooSmall);
         }
+        check_unique_pull_requests(&rows)?;
         Ok(Self {
             key,
             shared_repository,
             rows,
-            collapsed: false,
+            collapsed: Collapsed::No,
         })
     }
 
@@ -149,7 +209,7 @@ impl Group {
     }
 
     pub fn collapsed(&self) -> bool {
-        self.collapsed
+        self.collapsed.is_yes()
     }
 }
 
@@ -166,40 +226,16 @@ pub enum Emphasis {
     Dimmed,
 }
 
-/// Matches are half-open byte ranges into the UTF-8 text.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MarkedText {
-    text: String,
-    ranges: Vec<Range<usize>>,
-}
-
-impl MarkedText {
-    pub fn new(text: String, ranges: Vec<Range<usize>>) -> Result<Self, ValueError> {
-        if ranges.iter().any(|range| text.get(range.clone()).is_none()) {
-            return Err(ValueError::InvalidTextRange);
-        }
-        Ok(Self { text, ranges })
-    }
-
-    pub fn text(&self) -> &str {
-        &self.text
-    }
-
-    pub fn ranges(&self) -> &[Range<usize>] {
-        &self.ranges
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Row {
     pull_request: PullRequestRef,
     title: MarkedText,
     reference: MarkedText,
     emphasis: Emphasis,
-    new_activity: bool,
-    muted: bool,
+    new_activity: NewActivity,
+    muted: Muted,
     target: OpenTarget,
-    viewer_authored: bool,
+    viewer_authored: ViewerAuthored,
     sequence: Option<Sequence>,
     actor_lines: Vec<ActorLine>,
     status_line: Option<StatusLine>,
@@ -211,8 +247,8 @@ impl Row {
         title: MarkedText,
         reference: MarkedText,
         emphasis: Emphasis,
-        new_activity: bool,
-        muted: bool,
+        new_activity: NewActivity,
+        muted: Muted,
         target: OpenTarget,
     ) -> Self {
         Self {
@@ -223,14 +259,14 @@ impl Row {
             new_activity,
             muted,
             target,
-            viewer_authored: false,
+            viewer_authored: ViewerAuthored::No,
             sequence: Default::default(),
             actor_lines: Default::default(),
             status_line: Default::default(),
         }
     }
 
-    pub fn with_viewer_authored(self, viewer_authored: bool) -> Self {
+    pub fn with_viewer_authored(self, viewer_authored: ViewerAuthored) -> Self {
         Self {
             viewer_authored,
             ..self
@@ -238,7 +274,7 @@ impl Row {
     }
 
     pub fn viewer_authored(&self) -> bool {
-        self.viewer_authored
+        self.viewer_authored.is_yes()
     }
 
     pub fn activity_time(&self) -> Option<Timestamp> {
@@ -280,11 +316,11 @@ impl Row {
     }
 
     pub fn new_activity(&self) -> bool {
-        self.new_activity
+        self.new_activity.is_yes()
     }
 
     pub fn muted(&self) -> bool {
-        self.muted
+        self.muted.is_yes()
     }
 
     pub fn target(&self) -> &OpenTarget {
@@ -306,60 +342,128 @@ impl Row {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ActorLine {
-    actors: Vec<(Actor, MarkedText)>,
-    action: Action,
-    review_request_target: Option<ReviewRequestTarget>,
-    unanswered_comments: u32,
-    excerpt: Option<String>,
+    activity: ActorActivity,
     time: Timestamp,
     target: OpenTarget,
 }
 
+/// What one actor line says. Read it from `ActorLine::activity`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ActorActivity {
+    ReviewRequested {
+        by: (Actor, MarkedText),
+        from: ReviewRequestTarget,
+    },
+    Replied {
+        by: (Actor, MarkedText),
+        unanswered_comments: u32,
+        excerpt: Option<String>,
+    },
+    ChangesRequested {
+        by: (Actor, MarkedText),
+    },
+    Approved {
+        by: Vec<(Actor, MarkedText)>,
+    },
+}
+
 impl ActorLine {
-    pub fn new(
-        actors: Vec<(Actor, MarkedText)>,
-        action: Action,
-        review_request_target: Option<ReviewRequestTarget>,
+    fn plain_name(actor: Actor) -> (Actor, MarkedText) {
+        let name = MarkedText::plain(actor.login().as_str().into());
+        (actor, name)
+    }
+
+    pub fn review_requested(
+        by: Actor,
+        from: ReviewRequestTarget,
+        time: Timestamp,
+        target: OpenTarget,
+    ) -> Self {
+        Self {
+            activity: ActorActivity::ReviewRequested {
+                by: Self::plain_name(by),
+                from,
+            },
+            time,
+            target,
+        }
+    }
+
+    pub fn replied(
+        by: Actor,
         unanswered_comments: u32,
         excerpt: Option<String>,
         time: Timestamp,
         target: OpenTarget,
     ) -> Result<Self, ValueError> {
-        if actors.is_empty() {
-            return Err(ValueError::EmptyActorLine);
-        }
-        if actors.len() > 1 && action != Action::Approved {
-            return Err(ValueError::MultipleActorsWithoutApproval);
+        if unanswered_comments == 0 {
+            return Err(ValueError::NoUnansweredComments);
         }
         Ok(Self {
-            actors,
-            action,
-            review_request_target,
-            unanswered_comments,
-            excerpt,
+            activity: ActorActivity::Replied {
+                by: Self::plain_name(by),
+                unanswered_comments,
+                excerpt: excerpt.filter(|text| !text.is_empty()),
+            },
             time,
             target,
         })
     }
 
+    pub fn changes_requested(by: Actor, time: Timestamp, target: OpenTarget) -> Self {
+        Self {
+            activity: ActorActivity::ChangesRequested {
+                by: Self::plain_name(by),
+            },
+            time,
+            target,
+        }
+    }
+
+    pub fn approved(
+        approvers: Vec<Actor>,
+        time: Timestamp,
+        target: OpenTarget,
+    ) -> Result<Self, ValueError> {
+        if approvers.is_empty() {
+            return Err(ValueError::EmptyActorLine);
+        }
+        Ok(Self {
+            activity: ActorActivity::Approved {
+                by: approvers.into_iter().map(Self::plain_name).collect(),
+            },
+            time,
+            target,
+        })
+    }
+
+    pub fn activity(&self) -> &ActorActivity {
+        &self.activity
+    }
+
+    /// Every actor on the line, in order. One entry unless the line is an approval.
     pub fn actors(&self) -> &[(Actor, MarkedText)] {
-        &self.actors
+        match &self.activity {
+            ActorActivity::ReviewRequested { by, .. }
+            | ActorActivity::Replied { by, .. }
+            | ActorActivity::ChangesRequested { by } => std::slice::from_ref(by),
+            ActorActivity::Approved { by } => by,
+        }
     }
 
-    pub fn action(&self) -> Action {
-        self.action
-    }
-
-    pub fn review_request_target(&self) -> Option<ReviewRequestTarget> {
-        self.review_request_target
-    }
-
-    pub fn unanswered_comments(&self) -> u32 {
-        self.unanswered_comments
-    }
-
-    pub fn excerpt(&self) -> Option<&str> {
-        self.excerpt.as_deref()
+    /// Replaces each actor's name, in order. `names` has one entry per actor.
+    pub(crate) fn with_names(self, names: Vec<MarkedText>) -> Self {
+        let mut line = self;
+        let actors = match &mut line.activity {
+            ActorActivity::ReviewRequested { by, .. }
+            | ActorActivity::Replied { by, .. }
+            | ActorActivity::ChangesRequested { by } => std::slice::from_mut(by),
+            ActorActivity::Approved { by } => by.as_mut_slice(),
+        };
+        for ((_, name), replacement) in actors.iter_mut().zip(names) {
+            *name = replacement;
+        }
+        line
     }
 
     pub fn time(&self) -> Timestamp {
@@ -544,7 +648,7 @@ fn build_section(
     let section = Section::new(
         key,
         count,
-        muted,
+        Muted::from(muted),
         collapsed,
         entries.into_iter().map(|(_, entry)| entry).collect(),
     );
@@ -596,8 +700,8 @@ fn build_entry(
     )
 }
 
-fn is_collapsed(input: &DisplayInput<'_>, key: &CollapseKey) -> bool {
-    input.query.is_empty() && input.collapse.keys().contains(key)
+fn is_collapsed(input: &DisplayInput<'_>, key: &CollapseKey) -> Collapsed {
+    Collapsed::from(input.query.is_empty() && input.collapse.keys().contains(key))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -629,13 +733,20 @@ pub fn preview_rows(
                 Row::new(
                     reference.clone(),
                     title,
-                    reference_text(reference, true, vec![], vec![]),
+                    reference_text(
+                        true,
+                        MarkedText::plain(reference.repository().full_name()),
+                        MarkedText::plain(format!("#{}", reference.number())),
+                    ),
                     Emphasis::Normal,
-                    tracked.has_new_activity(reference),
-                    muted.contains(reference),
+                    NewActivity::from(tracked.has_new_activity(reference)),
+                    Muted::from(muted.contains(reference)),
                     request.target().clone(),
                 )
-                .with_viewer_authored(attention::viewer_is_author(request, snapshot.viewer()))
+                .with_viewer_authored(ViewerAuthored::from(attention::viewer_is_author(
+                    request,
+                    snapshot.viewer(),
+                )))
                 .with_sequence(member.sequence),
             )
         })
@@ -659,26 +770,12 @@ fn shared_repository<'a>(
         .then(|| repository.clone())
 }
 
-/// "owner/name #12" when `with_repository`, "#12" otherwise, with the marks shifted into place.
-fn reference_text(
-    reference: &PullRequestRef,
-    with_repository: bool,
-    mut repository: Vec<Range<usize>>,
-    number: Vec<Range<usize>>,
-) -> MarkedText {
-    let text = format!("#{}", reference.number());
-    if !with_repository {
-        return MarkedText {
-            text,
-            ranges: number,
-        };
-    }
-    let name = reference.repository().full_name();
-    let offset = name.len() + 1;
-    repository.extend(number.into_iter().map(|r| offset + r.start..offset + r.end));
-    MarkedText {
-        text: format!("{name} {text}"),
-        ranges: repository,
+/// `repository`, a space, then `number` when `with_repository`. `number` alone otherwise.
+fn reference_text(with_repository: bool, repository: MarkedText, number: MarkedText) -> MarkedText {
+    if with_repository {
+        repository.joined(" ", number)
+    } else {
+        number
     }
 }
 
@@ -694,7 +791,7 @@ fn build_row(
     let repository = repo.full_name();
     let number = format!("#{}", reference.number());
     let category = item.attention.category();
-    let mut lines = actor_lines(input, pr, category);
+    let lines = actor_lines(input, pr, category);
     let names: Vec<_> = lines
         .iter()
         .flat_map(ActorLine::actors)
@@ -709,23 +806,22 @@ fn build_row(
         },
         input.query,
     )?;
-    for ((_, name), ranges) in lines
-        .iter_mut()
-        .flat_map(|line| &mut line.actors)
-        .zip(matches.actor_names)
-    {
-        name.ranges = ranges;
-    }
+    let mut names = matches.actor_names.into_iter();
+    let lines = lines
+        .into_iter()
+        .map(|line| {
+            let names = names.by_ref().take(line.actors().len()).collect();
+            line.with_names(names)
+        })
+        .collect();
 
     let for_you = input.view == View::ForYou;
-    let reference_text = reference_text(reference, for_you, matches.repository, matches.number);
-    let mut title = MarkedText {
-        text: pr.title().into(),
-        ranges: matches.title,
+    let reference_text = reference_text(for_you, matches.repository, matches.number);
+    let title = if grouped && let Some(found) = &found {
+        matches.title.without_pattern(found.matched.clone())
+    } else {
+        matches.title
     };
-    if grouped && let Some(found) = &found {
-        title.remove_pattern(found.matched.clone());
-    }
     let emphasis = match category {
         AttentionCategory::TeamRequest => Emphasis::Dimmed,
         _ if !item.attention.counted() => Emphasis::Quiet,
@@ -737,91 +833,40 @@ fn build_row(
             title,
             reference_text,
             emphasis,
-            item.has_new_activity,
-            for_you && input.muted.contains(reference),
+            NewActivity::from(item.has_new_activity),
+            Muted::from(for_you && input.muted.contains(reference)),
             pr.target().clone(),
         )
-        .with_viewer_authored(attention::viewer_is_author(pr, input.viewer))
+        .with_viewer_authored(ViewerAuthored::from(attention::viewer_is_author(
+            pr,
+            input.viewer,
+        )))
         .with_sequence(found.and_then(|m| m.sequence))
         .with_actor_lines(lines)
         .with_status_line((category == AttentionCategory::Approved).then(|| status_line(item))),
     )
 }
 
-impl MarkedText {
-    fn remove_pattern(&mut self, matched: Range<usize>) {
-        let before = &self.text[..matched.start];
-        let mut after = &self.text[matched.end..];
-        if before.is_empty() || before.ends_with(char::is_whitespace) {
-            after = after.trim_start();
-        }
-        let joined = format!("{before}{after}");
-        let trimmed = joined.trim();
-        if trimmed.is_empty() {
-            return;
-        }
-
-        // Project both ends through the cut, then clip to the trimmed text.
-        let removed = before.len()..self.text.len() - after.len();
-        let leading = joined.len() - joined.trim_start().len();
-        let project = |i: usize| {
-            let cut = i.saturating_sub(removed.start).min(removed.len());
-            (i - cut).saturating_sub(leading).min(trimmed.len())
-        };
-        let mut ranges: Vec<Range<usize>> = Vec::new();
-        for range in &self.ranges {
-            let kept = project(range.start)..project(range.end);
-            if kept.is_empty() {
-                continue;
-            }
-            if let Some(last) = ranges.last_mut().filter(|r| r.end >= kept.start) {
-                last.end = last.end.max(kept.end);
-            } else {
-                ranges.push(kept);
-            }
-        }
-        self.text = trimmed.into();
-        self.ranges = ranges;
-    }
-}
-
-fn named(actor: &Actor) -> (Actor, MarkedText) {
-    (
-        actor.clone(),
-        MarkedText {
-            text: actor.login().as_str().into(),
-            ranges: Vec::new(),
-        },
-    )
-}
-
 fn unanswered_line(activity: attention::Unanswered<'_>) -> Option<ActorLine> {
     let latest = activity.comments.last();
-    let (action, count, excerpt, time, target) = if let Some(review) = activity.change_request {
+    if let Some(review) = activity.change_request {
         let time = latest.map_or(review.time(), |c| review.time().max(c.time()));
-        (Action::ChangesRequested, 0, None, time, review.target())
-    } else {
-        let comment = latest?;
-        let excerpt = (!comment.excerpt().is_empty()).then(|| comment.excerpt().to_owned());
-        (
-            Action::Replied,
-            activity.comments.len() as u32,
-            excerpt,
-            comment.time(),
-            comment.target(),
-        )
-    };
-    Some(
-        ActorLine::new(
-            vec![named(activity.by)],
-            action,
-            None,
-            count,
-            excerpt,
+        return Some(ActorLine::changes_requested(
+            activity.by.clone(),
             time,
-            target.clone(),
+            review.target().clone(),
+        ));
+    }
+    let comment = latest?;
+    Some(
+        ActorLine::replied(
+            activity.by.clone(),
+            activity.comments.len() as u32,
+            Some(comment.excerpt().to_owned()),
+            comment.time(),
+            comment.target().clone(),
         )
-        .expect("one actor"),
+        .expect("at least one unanswered comment"),
     )
 }
 
@@ -846,18 +891,12 @@ fn actor_lines(
             } else {
                 ReviewRequestTarget::Team
             };
-            vec![
-                ActorLine::new(
-                    vec![named(pr.author())],
-                    Action::ReviewRequested,
-                    Some(request),
-                    0,
-                    None,
-                    pr.updated_at(),
-                    pr.target().clone(),
-                )
-                .expect("one author"),
-            ]
+            vec![ActorLine::review_requested(
+                pr.author().clone(),
+                request,
+                pr.updated_at(),
+                pr.target().clone(),
+            )]
         }
         Approved => {
             let mut approvals = attention::standing_approvals(pr, input.bots);
@@ -865,21 +904,13 @@ fn actor_lines(
             let Some(newest) = approvals.first() else {
                 return Vec::new();
             };
-            let names = approvals
+            let approvers = approvals
                 .iter()
-                .map(|review| named(review.reviewer()))
+                .map(|review| review.reviewer().clone())
                 .collect();
             vec![
-                ActorLine::new(
-                    names,
-                    Action::Approved,
-                    None,
-                    0,
-                    None,
-                    newest.time(),
-                    newest.target().clone(),
-                )
-                .expect("at least one approver"),
+                ActorLine::approved(approvers, newest.time(), newest.target().clone())
+                    .expect("at least one approver"),
             ]
         }
     }
@@ -888,4 +919,31 @@ fn actor_lines(
 fn status_line(item: &DisplayItem<'_>) -> StatusLine {
     let target = item.readiness.open_target(item.pull_request);
     StatusLine::new(item.readiness.clone(), target.clone())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::identity::Host;
+
+    #[test]
+    fn filtered_group_rejects_duplicate_pull_requests() {
+        let host = Host::new("github.com").unwrap();
+        let repository = RepositoryName::new("acme".into(), "api".into()).unwrap();
+        let target = OpenTarget::new("https://github.com/acme/api/pull/1", &host).unwrap();
+        let row = Row::new(
+            PullRequestRef::new(host, repository, 1).unwrap(),
+            MarkedText::new("Title".into(), vec![]).unwrap(),
+            MarkedText::new("#1".into(), vec![]).unwrap(),
+            Emphasis::Normal,
+            NewActivity::No,
+            Muted::No,
+            target,
+        );
+        let key = GroupKey::new("A1".into()).unwrap();
+        assert_eq!(
+            Group::filtered(key, None, vec![row.clone(), row]),
+            Err(ValueError::DuplicatePullRequest)
+        );
+    }
 }

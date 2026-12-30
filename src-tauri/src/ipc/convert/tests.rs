@@ -4,9 +4,12 @@ use grn_application::session::{LoginCode, Session};
 use grn_domain::search::SearchQuery;
 use grn_domain::settings::Settings;
 use grn_domain::{
+    attention::Muted,
+    display::{Collapsed, NewActivity, ViewerAuthored},
     grouping::GroupKey,
     identity::{ActorKind, Host, Login},
     language::{Locale, ShippedLocales},
+    marked_text::MarkedText,
     merge_readiness::{Blockers, WaitReasons},
     open_target::OpenTarget,
     pull_request::{FailedCheck, FailedChecks},
@@ -30,16 +33,22 @@ fn marked(text: &str) -> MarkedText {
 }
 
 #[test]
+fn utf16_ranges_preserve_touching_offsets() {
+    assert_eq!(
+        json!(utf16_ranges("é🚀test", &[2..6, 6..10])),
+        json!([{"start": 1, "end": 3}, {"start": 3, "end": 7}])
+    );
+}
+
+#[test]
 fn row_preserves_optional_parts_and_converts_byte_offsets() {
     let actor = Actor::new(
         Login::new("ken").unwrap(),
         ActorKind::Human,
         "avatar".into(),
     );
-    let line = ActorLine::new(
-        vec![(actor, marked("ken"))],
-        Action::Replied,
-        Some(ReviewRequestTarget::Team),
+    let line = ActorLine::replied(
+        actor,
         2,
         Some("excerpt".into()),
         Timestamp::new(1234567890123),
@@ -54,14 +63,14 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
     );
     let row = Row::new(
         PullRequestRef::new(host(), repository(), 1).unwrap(),
-        MarkedText::new("é🚀test".into(), vec![2..6, 6..10]).unwrap(),
+        MarkedText::new("é🚀 test".into(), vec![2..6, 7..11]).unwrap(),
         marked("#1"),
         Emphasis::Quiet,
-        true,
-        true,
+        NewActivity::Yes,
+        Muted::Yes,
         target(),
     )
-    .with_viewer_authored(true)
+    .with_viewer_authored(ViewerAuthored::Yes)
     .with_sequence(Some(Sequence::new(2, Some(3)).unwrap()))
     .with_actor_lines(vec![line])
     .with_status_line(Some(status));
@@ -77,7 +86,7 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
                     "repository": {"owner": "acme", "name": "api"},
                     "number": 1
                 },
-                "title": {"text": "é🚀test", "ranges": [{"start": 1, "end": 3}, {"start": 3, "end": 7}]},
+                "title": {"text": "é🚀 test", "ranges": [{"start": 1, "end": 3}, {"start": 4, "end": 8}]},
                 "reference": {"text": "#1", "ranges": []},
                 "emphasis": "quiet",
                 "newActivity": true,
@@ -86,15 +95,16 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
                 "url": url,
                 "sequence": {"position": 2, "length": 3},
                 "actorLines": [{
-                    "actors": [{
-                        "login": "ken",
-                        "avatarUrl": "avatar",
-                        "name": {"text": "ken", "ranges": []}
-                    }],
-                    "action": "replied",
-                    "reviewRequestTarget": "team",
-                    "unansweredComments": 2,
-                    "excerpt": "excerpt",
+                    "activity": {
+                        "kind": "replied",
+                        "by": {
+                            "login": "ken",
+                            "avatarUrl": "avatar",
+                            "name": {"text": "ken", "ranges": []}
+                        },
+                        "unansweredComments": 2,
+                        "excerpt": "excerpt"
+                    },
                     "time": 1234567890123_i64,
                     "url": url
                 }],
@@ -110,15 +120,15 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
         marked("Follow-up"),
         marked("#2"),
         Emphasis::Quiet,
-        false,
-        false,
+        NewActivity::No,
+        Muted::No,
         OpenTarget::new("https://github.com/acme/api/pull/2", &host()).unwrap(),
     );
     let key = GroupKey::new("[PLA-1".into()).unwrap();
     let rows = vec![row, second];
-    let group = Group::new(key.clone(), None, rows.clone(), true).unwrap();
+    let group = Group::new(key.clone(), None, rows.clone(), Collapsed::Yes).unwrap();
     assert!(GroupDto::from(&group).repository.is_none());
-    let group = Group::new(key, Some(repository()), rows, true).unwrap();
+    let group = Group::new(key, Some(repository()), rows, Collapsed::Yes).unwrap();
     let entry = json!(EntryDto::from(&Entry::Group(group)));
     assert_eq!(entry["kind"], "group");
     assert_eq!(entry["group"]["key"], "[PLA-1");
@@ -477,22 +487,6 @@ fn every_variant_keeps_its_tag() {
     }
 
     for value in [
-        Action::ReviewRequested,
-        Action::Replied,
-        Action::ChangesRequested,
-        Action::Approved,
-    ] {
-        match value {
-            Action::ReviewRequested
-            | Action::Replied
-            | Action::ChangesRequested
-            | Action::Approved => {}
-        }
-        let expected = tag(&value);
-        assert_eq!(json!(ActionDto::from(&value)), expected);
-    }
-
-    for value in [
         AttentionCategory::Respond,
         AttentionCategory::Review,
         AttentionCategory::Approved,
@@ -560,6 +554,31 @@ fn every_variant_keeps_its_tag() {
         }
         let expected = tag(&value);
         assert_eq!(json!(SlotDto::from(value)), expected);
+    }
+
+    let actor = Actor::new(
+        Login::new("ken").unwrap(),
+        ActorKind::Human,
+        "avatar".into(),
+    );
+    let time = Timestamp::new(1);
+    for line in [
+        ActorLine::review_requested(actor.clone(), ReviewRequestTarget::Team, time, target()),
+        ActorLine::replied(actor.clone(), 1, None, time, target()).unwrap(),
+        ActorLine::changes_requested(actor.clone(), time, target()),
+        ActorLine::approved(vec![actor], time, target()).unwrap(),
+    ] {
+        match line.activity() {
+            ActorActivity::ReviewRequested { .. }
+            | ActorActivity::Replied { .. }
+            | ActorActivity::ChangesRequested { .. }
+            | ActorActivity::Approved { .. } => {}
+        }
+        let expected = tag(line.activity());
+        assert_eq!(
+            json!(ActorLineDto::from(&line))["activity"]["kind"],
+            expected
+        );
     }
 
     for value in [

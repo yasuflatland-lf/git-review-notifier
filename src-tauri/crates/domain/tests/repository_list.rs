@@ -1,7 +1,7 @@
 use grn_domain::{
     attention::MutedRepositories,
-    display::MarkedText,
     identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
+    marked_text::MarkedText,
     open_target::OpenTarget,
     pull_request::{
         CheckRollup, ConflictState, MergeInputs, MergeState, PullRequestSnapshot, Snapshot,

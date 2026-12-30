@@ -24,8 +24,8 @@ mod tests {
     use super::*;
     use crate::testing::with_review_requests;
     use grn_domain::{
-        display::MarkedText,
         identity::{Host, RepositoryName},
+        marked_text::MarkedText,
     };
 
     fn repo(owner: &str, name: &str) -> RepositoryName {
