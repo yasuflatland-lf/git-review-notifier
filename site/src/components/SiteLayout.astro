@@ -10,8 +10,10 @@ interface Props {
   lang: Language;
   title: string;
   description: string;
+  /** Stretch the content so that the footer sits at the bottom of a tall window. */
+  fill?: boolean;
 }
-const { lang, title, description } = Astro.props;
+const { lang, title, description, fill = false } = Astro.props;
 const copy = catalogs[lang];
 const home = sitePath(lang === "ja" ? "" : "en/");
 const bell = sitePath("review-bell.svg");
@@ -28,7 +30,7 @@ const nameClass = [Astro.slots.has("nav") && "max-[375px]:sr-only", "max-[410px]
     <link rel="icon" type="image/svg+xml" href={bell} />
     <slot name="head" />
   </head>
-  <body>
+  <body class={fill ? "flex min-h-dvh flex-col" : undefined}>
     <header class="relative z-10 shadow-[0_5px_10px_-7px_#0003]">
       <div class="wrap flex h-16 items-center justify-between md:h-18">
         <a class="flex items-center gap-2 whitespace-nowrap text-sm font-bold md:gap-label md:text-lg" href={home}>
@@ -37,13 +39,13 @@ const nameClass = [Astro.slots.has("nav") && "max-[375px]:sr-only", "max-[410px]
         </a>
         <nav class="flex items-center gap-label text-[13px] md:gap-copy lg:gap-action">
           <slot name="nav" />
-          <a class="grid size-10 shrink-0 place-items-center rounded-full border border-brand bg-white text-brand hover:bg-lavender" href={repo} aria-label={copy.nav.repo}>
+          <a class="grid size-10 shrink-0 place-items-center rounded-full bg-white text-brand hover:bg-lavender" href={repo} aria-label={copy.nav.repo}>
             <BrandIcon icon={github} />
           </a>
         </nav>
       </div>
     </header>
-    <main>
+    <main class={fill ? "grid flex-1" : undefined}>
       <slot />
     </main>
     <footer class="bg-[#383838] py-8 text-[13px] text-white">
