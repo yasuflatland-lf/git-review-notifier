@@ -3,7 +3,7 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T08:39:19Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T09:46:41Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -86,7 +86,7 @@ A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` c
 | `EventKind` | Review requested, replied (number of new comments), changes requested (number of new comments), approved (`MergeReadiness` at that moment), became mergeable, or became blocked (the `Blocker`) | A comment count is 0 or more |
 | `ActivityEvent` | `EventKind`, `PullRequestRef`, pull request title, actor when there is one, `OpenTarget`, `Timestamp` | None |
 | `OpenTarget` | A URL for the browser | An https URL on the same host as the `Host` |
-| `Notification` | A `NotificationContent`, a `NotificationIcon` and a `NotificationTarget` | None |
+| `Notification` | A `NotificationContent` and a `NotificationTarget`. The `NotificationIcon` is derived from the content. | Review requests and the absence summary open the panel. The other three open an `OpenTarget`. Pull request activity has at least one action. |
 | `NotificationContent` | One of the five cases below | None |
 | `NotificationIcon` | Approved, mergeable, reply, or pull request | None |
 | `NotificationTarget` | An `OpenTarget` or the panel | None |
@@ -115,7 +115,7 @@ A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` c
 
 | Type | Values | Invariant |
 |---|---|---|
-| `ShippedLocales` | The language tags the app ships | Not empty and contains `en` |
+| `ShippedLocales` | The language tags the app ships | Not empty, contains `en`, no empty tag, no tag twice |
 | `Locale` | A language tag, such as `en` or `ja` | Names a language the app ships |
 | `LanguagePreference` | Match system, or one `Locale` | Defined in [Languages](../ui/languages.md) |
 
@@ -156,9 +156,9 @@ Group and order returns a `DisplayTree` for the [Panel](../ui/panel.md).
 | `Collapsed` | Whether the section or group is collapsed |
 | `NewActivity` | Whether an event arrived since the panel was last closed |
 | `ViewerAuthored` | Whether the viewer wrote the pull request |
-| `ActorLine` | One `Actor` or every approver on an approval line, each with its name as `MarkedText`, `Action`, the review request target when there is one, the number of unanswered comments and an excerpt for a reply, `Timestamp`, `OpenTarget` |
+| `ActorLine` | One of four activities with a `Timestamp` and an `OpenTarget`. Review requested: the `Actor` and the `ReviewRequestTarget`. Replied: the `Actor`, the number of unanswered comments (1 or more) and an excerpt when there is one. Changes requested: the `Actor`. Approved: one or more approvers. Each actor's name is a `MarkedText`. |
 | `StatusLine` | `MergeReadiness` and the `OpenTarget` for the status |
-| `MarkedText` | Text and the ranges the query matched in it, used for titles, references and actor names |
+| `MarkedText` | Text and the ranges the query matched in it, used for titles, references and actor names. Each range lies on character boundaries and is not empty. The ranges are in ascending order and neither overlap nor touch (designer's call). |
 | `Emphasis` | Normal, quiet, or dimmed |
 
 During search the display tree keeps only matching rows in each group. The screen adapter counts the visible rows.
@@ -175,7 +175,7 @@ These functions take value objects and return value objects. A function that nee
 | Batch notifications | A list of `ActivityEvent`, the `AbsenceSummary` when present, `MutedRepositories`, and each pull request's `GroupKey` when it has one | A list of `Notification` | [Notifications](../ui/notifications.md) |
 | Resolve language | `LanguagePreference`, OS language tags in order, `ShippedLocales` | A `Locale` | [Languages](../ui/languages.md) |
 | List repositories | The current `Snapshot` when available, `MutedRepositories` and a `SearchQuery` | Repositories that are muted or have an open pull request, filtered by the query and sorted alphabetically by owner and then name, ignoring case. Each entry includes the name as `MarkedText`, the number of open pull requests and whether the repository is muted. | [Settings](../ui/settings.md) |
-| Match | A classified pull request's searchable fields (title, repository name, number, actor names) and a `SearchQuery` | Matched ranges in each field, or nothing | [Panel](../ui/panel.md) |
+| Match | A classified pull request's searchable fields (title, repository name, number, actor names) and a `SearchQuery` | Each field as `MarkedText`, or nothing | [Panel](../ui/panel.md) |
 | Group and order | Classified pull requests keyed by `PullRequestRef` (designer's call), each with its `PullRequestSnapshot`, `Attention`, `MergeReadiness` and [new-activity flag](activity-events.md#new-activity) from the tracked pull requests aggregate, plus `Viewer`, `KnownBots`, the ordered list of `PatternRule`, `MutedRepositories`, `CollapseState`, `View` and `SearchQuery` | A `DisplayTree` of ordered sections, groups and rows. Group and order forms groups before it applies Match and keeps only the pull requests that match the query. Each row carries its new-activity flag and marks matches in the title, reference and actor names. The tree includes a match count when the query has words. | [Grouping](grouping.md) |
 | Preview rows | One preview group, the tracked pull requests and `MutedRepositories` | The group key, the repository if all members share it, and a `Row` for each member in the snapshot, in group order. With no snapshot the rows are empty. Each row marks the pattern match in the title and shows `owner/name #number` without marks. It carries the sequence, new-activity and muted flags, whether the viewer is the author, and the pull request's open target. It has normal emphasis, no actor lines and no status line. | [Grouping](grouping.md) |
 | Count | Classified pull requests | `BadgeCount` | [Attention rules](attention.md) |

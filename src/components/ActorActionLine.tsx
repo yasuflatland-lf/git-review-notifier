@@ -20,7 +20,9 @@ type Props = {
 export function ActorActionLine({ line, selected, titleId, now, onOpen, onSelect }: Props) {
   const t = useT();
   const id = useId();
-  const { actors, excerpt } = line;
+  const { activity } = line;
+  const actors = activity.kind === "approved" ? activity.by : [activity.by];
+  const excerpt = activity.kind === "replied" ? activity.excerpt : null;
   const names = actors.map((actor) => <MarkedText key={actor.login} text={actor.name} />);
   return (
     <button

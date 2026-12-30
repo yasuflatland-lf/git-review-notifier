@@ -20,13 +20,13 @@ struct Schedule {
 
 struct Screens {
     events: Arc<dyn ScreenEvents>,
-    last: Mutex<PanelState>,
+    last: Mutex<PanelAccess>,
 }
 
 #[async_trait::async_trait]
 impl ScreenEvents for Screens {
     async fn panel_changed(&self, state: &PanelState) {
-        *self.last.lock().unwrap() = state.clone();
+        *self.last.lock().unwrap() = state.access.clone();
         self.events.panel_changed(state).await;
     }
 
@@ -79,7 +79,7 @@ impl AppState {
     ) -> (Arc<Self>, mpsc::UnboundedReceiver<u64>) {
         let screens = Arc::new(Screens {
             events: ports.screen_events.clone(),
-            last: Mutex::new(build_display::panel_state(&session, locale)),
+            last: Mutex::new(build_display::panel_state(&session, locale).access),
         });
         ports.screen_events = screens.clone();
         let schedule = Schedule {
@@ -102,9 +102,7 @@ impl AppState {
     }
 
     pub async fn panel(&self) -> PanelState {
-        let Ok(session) = self.session.try_lock() else {
-            return self.screens.last.lock().unwrap().clone();
-        };
+        let session = self.session.lock().await;
         let locale = locale::current_locale(&self.ports, &session).await;
         build_display::panel_state(&session, &locale)
     }
@@ -236,22 +234,14 @@ impl AppState {
     // Capture what the viewer saw before a running sync can finish.
     pub fn panel_closed(self: &Arc<Self>) -> impl Future<Output = ()> + use<> {
         let closed_at = self.ports.clock.now();
-        let mut last = self.screens.last.lock().unwrap();
-        let seen: Option<LoginState> = match &last.access {
+        let seen = match &*self.screens.last.lock().unwrap() {
             PanelAccess::Login(login @ (LoginState::Done | LoginState::Failed(_))) => {
                 Some(login.clone())
             }
             _ => None,
         };
-        let update = (seen.is_some() && last.account.is_some()).then(|| {
-            last.access = PanelAccess::LoggedIn;
-            last.clone()
-        });
         let state = self.clone();
         async move {
-            if let Some(panel) = update {
-                state.screens.events.panel_changed(&panel).await;
-            }
             let mut session = state.session.lock().await;
             if seen.as_ref() == Some(&session.login) {
                 login::cancel_login(&state.ports, &mut session).await;

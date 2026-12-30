@@ -37,7 +37,7 @@ The screens are assembled from a small set of shared components. The same look a
 | `GroupHeader` | A group heading with the group key, a count, and the repository name when all members share one | `GroupKey`, count, repository name when shared, collapsed or not | The panel, and the result area in settings |
 | `PullRequestRow` | A pull request row with title, reference, sequence, and child lines | Row data | The panel and the result area in settings |
 | `ActorActionLine` | An actor line with avatar, name, action badge, excerpt, and time | `Actor`, `Action`, count, excerpt, time | Inside `PullRequestRow` |
-| `ActionBadge` | The label for an action | The actor line | Inside `ActorActionLine` |
+| `ActionBadge` | The label for an action | The actor line. The badge reads `activity` from it: its kind, the target of a review request and the comment count of a reply. | Inside `ActorActionLine` |
 | `StatusLine` | The merge readiness line | `MergeReadiness` | Inside `PullRequestRow` |
 | `SequenceTag` | The sequence | `Sequence` | Inside `PullRequestRow` |
 | `NewDot` | The new-activity dot | Nothing | Inside `PullRequestRow` |
@@ -47,6 +47,7 @@ The screens are assembled from a small set of shared components. The same look a
 | `SearchField` | The search button, and the field it opens into with a match count and a close button | Query text, match count, open or closed | The panel and the muted repositories page |
 | `SegmentedControl` | The view switch | Options, selected value | The panel |
 | `Banner` | A message with an optional button | Kind, text, button | The panel and the [login screen](onboarding.md) |
+| `ErrorBoundary` | Shows a failure banner with "Reload" in place of a screen that failed while drawing | The screen | Around the panel and the settings window |
 | `UndoToast` | Offers "Undo" for a fixed time | Text, undo handler | Settings |
 | `PanelFooter` | Update time, then Refresh and Settings with their shortcuts | Time of last update, sync progress, locale on failure and shortcuts | The panel |
 | `EmptyState` | What is shown when a list is empty | Text, optional detail, icon and button | The panel and each list in settings |
@@ -79,6 +80,7 @@ The shared controls follow these rules in the panel and settings.[^issue-27]
 # Rules for components
 
 - Components make no decisions. Category, count, order, and merge readiness arrive in the display data and are drawn as given.
+- A component draws an empty list as nothing. It never fails on one. (designer's call)
 - `ActionBadge` and `StatusLine` never rely on color alone. A text label is always present.
 - `StatusLine` uses `status.join` to append the note about a failed non-required check to "Ready to merge" and to separate multiple blockers or reasons for waiting (designer's call).
 - The tokens below map actions and merge readiness to colors in one place. No component contains a color value.

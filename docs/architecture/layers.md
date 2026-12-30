@@ -101,7 +101,7 @@ A module has one job. These rules keep it that way.
 | Log out | Settings | Deletes the tokens and the snapshot |
 | Read and change settings | Settings | Reads and writes general settings and bot handling |
 
-A procedure that waits for the network runs in three steps. It reads what it needs from the session, releases the session while it waits, then applies the result only if the session still belongs to the same account.
+A procedure that waits for the network runs in three steps. It reads what it needs from the session, releases the session while it waits, then applies the result only if the session still belongs to the same account. A poll result is applied only while the login code it was made for is still the pending one.
 
 When a notification's target is the panel, the composition root has the Rust presentation code show the panel.
 

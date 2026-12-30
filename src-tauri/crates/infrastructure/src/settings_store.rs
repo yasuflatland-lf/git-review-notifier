@@ -15,11 +15,12 @@ use std::path::PathBuf;
 
 pub struct FileSettingsStore {
     dir: PathBuf,
+    shipped: ShippedLocales,
 }
 
 impl FileSettingsStore {
-    pub fn new(dir: PathBuf) -> Self {
-        Self { dir }
+    pub fn new(dir: PathBuf, shipped: ShippedLocales) -> Self {
+        Self { dir, shipped }
     }
     fn path(&self, account: &Account) -> PathBuf {
         account_file::path(&self.dir, "settings", account)
@@ -44,7 +45,7 @@ impl SettingsStore for FileSettingsStore {
             self.path(account),
             Some(account),
             Unreadable::KeepAside,
-            Preferences::restore,
+            |account, file| Preferences::restore(account, file, &self.shipped),
         )
         .await
     }
@@ -211,7 +212,11 @@ impl From<&Settings> for Preferences {
 }
 
 impl Preferences {
-    fn restore(account: Account, file: Self) -> Result<Settings, Invalid> {
+    fn restore(
+        account: Account,
+        file: Self,
+        shipped: &ShippedLocales,
+    ) -> Result<Settings, Invalid> {
         let patterns = file
             .patterns
             .into_iter()
@@ -237,14 +242,13 @@ impl Preferences {
         )?;
         let language = match file.language {
             None => LanguagePreference::MatchSystem,
-            Some(tag) => {
-                if tag.is_empty() {
-                    return Err("empty language tag".into());
+            Some(tag) => match Locale::new(&tag, shipped) {
+                Ok(locale) => LanguagePreference::Explicit(locale),
+                Err(error) => {
+                    tracing::warn!(%error, "Ignoring saved language tag {tag:?}");
+                    LanguagePreference::MatchSystem
                 }
-                // The store has only the saved tag, so it cannot consult the shipped catalog.
-                let shipped = ShippedLocales::new(vec!["en".into(), tag.clone()])?;
-                LanguagePreference::Explicit(Locale::new(&tag, &shipped)?)
-            }
+            },
         };
         let shortcut = match file.shortcut {
             Some(shortcut) => Some(Shortcut::new(

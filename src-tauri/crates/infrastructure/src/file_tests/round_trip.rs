@@ -63,7 +63,7 @@ fn shortcut() -> impl Strategy<Value = Shortcut> {
 fn settings() -> impl Strategy<Value = Settings> {
     let pattern = (text(0), any::<bool>())
         .prop_map(|(text, enabled)| PatternRule::new(PatternKind::FillInTemplate, text, enabled));
-    let shipped = ShippedLocales::new(vec!["en".into(), "ja".into()]).unwrap();
+    let shipped = shipped();
     let language = select(vec![
         LanguagePreference::MatchSystem,
         LanguagePreference::Explicit(Locale::new("en", &shipped).unwrap()),
@@ -296,7 +296,7 @@ proptest! {
     fn settings_round_trip(settings in settings()) {
         static RUNTIME: LazyLock<Runtime> = LazyLock::new(runtime);
         let dir = tempdir().unwrap();
-        let store = FileSettingsStore::new(dir.path().into());
+        let store = FileSettingsStore::new(dir.path().into(), shipped());
         let loaded = RUNTIME.block_on(async {
             store.save(&settings).await.unwrap();
             store.load(settings.account()).await.unwrap()

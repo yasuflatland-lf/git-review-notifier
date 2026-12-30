@@ -22,6 +22,30 @@ use grn_domain::{
     tracking::TrackedPullRequests,
 };
 
+async fn start_login(ports: &Ports, session: &mut Session, scope: AccessScope) {
+    let host = login_host(session);
+    let code = request_code(ports, &host, scope).await;
+    show_code(ports, session, scope, code).await;
+}
+
+async fn poll_login(ports: &Ports, session: &mut Session) -> LoginStep {
+    let Some(request) = begin_poll(session) else {
+        return Finished;
+    };
+    let response = poll(ports, &request).await;
+    finish_poll(ports, session, &request, response).await
+}
+
+async fn login_with_token(
+    ports: &Ports,
+    session: &mut Session,
+    token: SecretToken,
+) -> Result<(), LoginFailure> {
+    let check = begin_token_login(session, token);
+    let owner = check_token(ports, &check).await;
+    finish_token_login(ports, session, check, owner).await
+}
+
 fn owner(scope: TokenScope) -> TokenOwner {
     TokenOwner {
         login: account().login().clone(),
@@ -695,4 +719,78 @@ async fn cancel_login_publishes_the_tracked_review_request() {
     );
     assert!(matches!(section.entries(), [Entry::Row(_)]));
     assert_eq!(d.tray.calls.get()[0].0.badge.count(), 1);
+}
+
+#[tokio::test]
+async fn a_grant_for_a_cancelled_login_is_discarded() {
+    let d = Doubles::default();
+    let mut session = start(&d).await;
+    let request = begin_poll(&session).unwrap();
+    cancel_login(&d.ports(), &mut session).await;
+    let before = panels(&d);
+    let response = PollResponse::Granted {
+        credentials: credentials(),
+        owner: Ok(owner(TokenScope::Granted(AccessScope::PublicOnly))),
+    };
+    assert_eq!(
+        finish_poll(&d.ports(), &mut session, &request, response).await,
+        Finished
+    );
+    assert!(session.account.is_none());
+    assert_eq!(session.login, LoginState::Idle);
+    assert!(d.settings_store.calls.get().is_empty());
+    assert!(d.credential_store.calls.get().is_empty());
+    assert!(d.snapshot_store.calls.get().is_empty());
+    assert_eq!(panels(&d), before);
+}
+
+#[tokio::test]
+async fn a_response_for_a_replaced_code_is_discarded() {
+    let d = Doubles::default();
+    let mut session = start(&d).await;
+    let request = begin_poll(&session).unwrap();
+    let replacement = PendingLogin {
+        code: DeviceLogin {
+            device_code: SecretToken::new("replacement".into()),
+            ..device_login()
+        },
+        scope: request.scope,
+    };
+    session.pending_login = Some(replacement.clone());
+    let before = panels(&d);
+    assert_eq!(
+        finish_poll(&d.ports(), &mut session, &request, PollResponse::SlowDown).await,
+        Finished
+    );
+    assert_eq!(session.pending_login, Some(replacement));
+    assert_eq!(panels(&d), before);
+}
+
+#[tokio::test]
+async fn poll_checks_the_token_without_a_session() {
+    let d = Doubles::default();
+    let request = PollRequest {
+        host: account().host().clone(),
+        code: device_login(),
+        scope: AccessScope::PublicOnly,
+    };
+    let viewer = owner(TokenScope::Granted(request.scope));
+    d.authentication
+        .poll_device_login
+        .push(Ok(LoginPoll::Granted(credentials())));
+    d.authentication.check_token.push(Ok(viewer.clone()));
+    assert_eq!(
+        poll(&d.ports(), &request).await,
+        PollResponse::Granted {
+            credentials: credentials(),
+            owner: Ok(viewer),
+        }
+    );
+    assert_eq!(
+        d.authentication.calls.get(),
+        [
+            AuthenticationCall::PollDeviceLogin(request.code),
+            AuthenticationCall::CheckToken(request.host, credentials().access_token),
+        ]
+    );
 }

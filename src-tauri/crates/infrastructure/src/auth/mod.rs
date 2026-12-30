@@ -176,7 +176,7 @@ impl Tokens {
         {
             return Err(CredentialError::Unavailable);
         }
-        let scope = match self.scope {
+        let scope = match self.scope.filter(|scopes| !scopes.trim().is_empty()) {
             Some(scopes) => access_scope(&scopes),
             None => previous.map(|old| old.scope),
         }
