@@ -285,6 +285,41 @@ fn duplicate(value: &mut Value) {
 }
 
 #[tokio::test]
+async fn an_unreadable_settings_file_is_kept_aside_before_it_is_replaced() {
+    let temp = tempdir().unwrap();
+    let store = FileSettingsStore::new(temp.path().into());
+    let account = account("a");
+    let path = account_file::path(temp.path(), "settings", &account);
+    let bytes = br#"{"version":2}"#;
+    fs::write(&path, bytes).unwrap();
+
+    assert_eq!(store.load(&account).await.unwrap(), None);
+    let defaults = Settings::default_for(account.clone());
+    store.save(&defaults).await.unwrap();
+
+    let kept = path.with_added_extension("unreadable");
+    assert!(kept.is_file());
+    assert_eq!(fs::read(kept).unwrap(), bytes);
+    assert_eq!(store.load(&account).await.unwrap(), Some(defaults));
+}
+
+#[tokio::test]
+async fn settings_load_returns_none_and_preserves_the_file_when_rename_fails() {
+    let temp = tempdir().unwrap();
+    let store = FileSettingsStore::new(temp.path().into());
+    let account = account("a");
+    let path = account_file::path(temp.path(), "settings", &account);
+    let bytes = b"invalid JSON";
+    fs::write(&path, bytes).unwrap();
+    let kept = path.with_added_extension("unreadable");
+    fs::create_dir(&kept).unwrap();
+    fs::write(kept.join("blocker"), b"").unwrap();
+
+    assert_eq!(store.load(&account).await.unwrap(), None);
+    assert_eq!(fs::read(path).unwrap(), bytes);
+}
+
+#[tokio::test]
 async fn settings_reject_invalid_values_and_duplicate_keys() {
     let temp = tempdir().unwrap();
     let a = account("a");
@@ -521,7 +556,8 @@ async fn missing_files_are_silent_and_invalid_files_warn() {
         .save(&TrackedPullRequests::new(a.clone()))
         .await
         .unwrap();
-    let paths: Vec<_> = fs::read_dir(dir)
+    let kept = account_file::path(&dir, "settings", &a).with_added_extension("unreadable");
+    let paths: Vec<_> = fs::read_dir(&dir)
         .unwrap()
         .map(|entry| entry.unwrap().path())
         .collect();
@@ -535,9 +571,17 @@ async fn missing_files_are_silent_and_invalid_files_warn() {
             fs::write(path, raw).unwrap();
         }
         assert_eq!(settings.load(&a).await.unwrap(), None);
+        assert_eq!(fs::read(&kept).unwrap(), raw.as_bytes());
         assert_eq!(settings.load_current_account().await.unwrap(), None);
         assert_eq!(snapshots.load(&a).await.unwrap(), None);
     }
+    let unreadable: Vec<_> = fs::read_dir(dir)
+        .unwrap()
+        .map(Result::unwrap)
+        .filter(|entry| entry.file_name().to_string_lossy().ends_with(".unreadable"))
+        .map(|entry| entry.path())
+        .collect();
+    assert_eq!(unreadable, [kept]);
     let warnings = fs::read_to_string(log).unwrap();
     assert_eq!(warnings.matches("WARN").count(), 9);
     assert_eq!(warnings.matches("unknown format version").count(), 3);
