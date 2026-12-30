@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { Button } from "@/components/Button";
+import { Caption } from "@/components/Caption";
 import { useT } from "@/i18n";
 import type { AccessScopeDto } from "@/ipc/generated/AccessScopeDto";
 import { scopeName } from "./scopeName";
@@ -33,14 +34,14 @@ export function ChoosePermission({ scope, pending, onChange, onStart }: Props) {
                 className="size-13 shrink-0 accent-button-primary-bg"
               />
               {t(includePrivate ? "login.permission.private" : "login.permission.public")}{" "}
-              <code className="ml-auto text-11 text-row-secondary-text">
+              <Caption as="code" weight="medium" className="ml-auto">
                 {scopeName(choice, t)}
-              </code>
+              </Caption>
             </label>
             {includePrivate && (
-              <p id={note} className="pl-21 text-11 text-row-secondary-text">
+              <Caption id={note} className="pl-21">
                 {t("login.permission.write_access")}
-              </p>
+              </Caption>
             )}
           </div>
         );

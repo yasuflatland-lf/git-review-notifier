@@ -73,10 +73,10 @@ test("copies before opening GitHub and still opens it when copying fails", async
   await user.click(copy);
   expect(await navigator.clipboard.readText()).toBe("ABCD-EFGH");
   expect(write).toHaveBeenCalledBefore(open);
-  expect(client.openedUrls).toEqual([url]);
+  expect(open.mock.calls.flat()).toEqual([url]);
   write.mockRejectedValueOnce(new Error());
   await user.click(copy);
-  expect(client.openedUrls).toEqual([url, url]);
+  expect(open.mock.calls.flat()).toEqual([url, url]);
 });
 
 test("counts down to zero and starts a replacement code at its actual remaining time", async () => {
@@ -148,11 +148,12 @@ async function openTokenForm() {
 
 test("the token link follows the permission even after the form opens", async () => {
   const { client, user } = await openTokenForm();
+  const open = vi.spyOn(client, "openTarget");
   const create = button("Create a token on GitHub");
   await user.click(create);
   await user.click(screen.getByRole("radio", { name: /Public repositories only/ }));
   await user.click(create);
-  expect(client.openedUrls).toEqual([
+  expect(open.mock.calls.flat()).toEqual([
     "https://github.com/settings/tokens/new?scopes=repo",
     "https://github.com/settings/tokens/new?scopes=public_repo",
   ]);

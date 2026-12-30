@@ -268,6 +268,7 @@ pub async fn open_settings<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::{collection::vec, prelude::*, sample::select};
 
     #[test]
     fn places_panel_in_points_on_the_status_item_screen() {
@@ -310,28 +311,132 @@ mod tests {
     }
 
     #[test]
+    fn aligns_the_panel_with_the_right_edge_when_icon_and_monitor_scales_differ() {
+        let icon = PhysicalRect {
+            position: (1416.6358333333333, -2558.3333333333335).into(),
+            size: (64, 21).into(),
+        };
+        let monitor = PhysicalRect {
+            position: (-896, -2980).into(),
+            size: (2637, 691).into(),
+        };
+        let left = monitor.position.to_logical::<f64>(1.5).x;
+        let width = monitor.size.to_logical::<f64>(1.5).width;
+        let top = icon.position.to_logical::<f64>(1.25).y;
+        let height = icon.size.to_logical::<f64>(1.25).height;
+        let expected = tauri::LogicalPosition::new(left + (width - 377.), top + height);
+        assert_eq!(below_icon(icon, 1.25, [(monitor, 1.5)]), Some(expected));
+    }
+
+    type Monitor = (PhysicalRect<i32, u32>, f64);
+    type Icon = (PhysicalRect<f64, u32>, f64);
+
+    fn scale() -> impl Strategy<Value = f64> {
+        select(vec![1., 1.25, 1.5, 2.])
+    }
+
+    fn monitor() -> impl Strategy<Value = Monitor> {
+        let position = (-4000..=4000, -4000..=4000);
+        let size = (300..=4000u32, 300..=3000u32);
+        (position, size, scale()).prop_map(|(position, size, scale)| {
+            let bounds = PhysicalRect {
+                position: position.into(),
+                size: size.into(),
+            };
+            (bounds, scale)
+        })
+    }
+
+    fn placement() -> impl Strategy<Value = (Icon, Vec<Monitor>)> {
+        let size = (16..=64u32, 16..=64u32);
+        (vec(monitor(), 1..=3), size, scale()).prop_flat_map(|(monitors, size, scale)| {
+            let fraction = prop_oneof![0.0f64..=1.0, select(vec![0., 0.001, 0.5, 0.999, 1.])];
+            let offset = select(vec![-61.0f64, -60., -59., 0., 59., 60., 61.]);
+            let near = (select(monitors.clone()), fraction, offset).prop_map(
+                move |((bounds, factor), fraction, offset)| {
+                    let origin = bounds.position.to_logical::<f64>(factor);
+                    let width = bounds.size.to_logical::<f64>(factor).width;
+                    let x = (origin.x + fraction * width) * scale - f64::from(size.0) / 2.;
+                    let y = (origin.y + offset) * scale;
+                    (x.clamp(-4000., 8000.), y.clamp(-4000., 8000.))
+                },
+            );
+            let position = prop_oneof![
+                1 => (-4000.0..=8000.0, -4000.0..=8000.0),
+                4 => near,
+            ];
+            let icon = position.prop_map(move |position| {
+                let rect = PhysicalRect {
+                    position: position.into(),
+                    size: size.into(),
+                };
+                (rect, scale)
+            });
+            (icon, Just(monitors))
+        })
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig {
+            cases: 256,
+            failure_persistence: None,
+            ..ProptestConfig::default()
+        })]
+
+        #[test]
+        fn the_panel_goes_below_the_icon_on_the_icon_s_monitor(
+            ((icon, scale), monitors) in placement(),
+        ) {
+            let origin = icon.position.to_logical::<f64>(scale);
+            let size = icon.size.to_logical::<f64>(scale);
+            let center = origin.x + size.width / 2.;
+            let first = monitors.iter().find_map(|(bounds, factor)| {
+                let corner = bounds.position.to_logical::<f64>(*factor);
+                let width = bounds.size.to_logical::<f64>(*factor).width;
+                let inside = corner.x <= center && center < corner.x + width;
+                (inside && (origin.y - corner.y).abs() <= 60.).then_some((corner.x, width))
+            });
+
+            let result = below_icon(icon, scale, monitors);
+            if let Some((left, width)) = first {
+                prop_assert!(result.is_some());
+                let point = result.unwrap();
+                prop_assert_eq!(point.y, origin.y + size.height);
+                let right = left + width;
+                // Adding left first can round the upper bound down by one ulp.
+                prop_assert!(left <= point.x && point.x <= left.max(left + (width - 377.)));
+                if width >= 377. && center - left >= 188.5 && right - center >= 188.5 {
+                    prop_assert_eq!(point.x, center - 188.5);
+                }
+            } else {
+                prop_assert_eq!(result, None);
+            }
+        }
+
+        #[test]
+        fn panel_height_stays_within_the_limits(input in prop_oneof![
+            proptest::num::f64::ANY.prop_filter("finite", |x| x.is_finite()),
+            54.0..=611.0,
+            select(vec![54., 55., 56., 609., 610., 611.]),
+        ]) {
+            let height = panel_height(input).unwrap();
+            prop_assert!((55.0..=610.0).contains(&height));
+            if (55.0..=610.0).contains(&input) {
+                prop_assert_eq!(height, input);
+            }
+            for invalid in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+                prop_assert!(panel_height(invalid).is_err());
+            }
+        }
+    }
+
+    #[test]
     fn top_right_uses_the_scaled_panel_width_before_first_configure() {
         let area = PhysicalRect {
             position: (-1920, 48).into(),
             size: (1920, 1032).into(),
         };
         assert_eq!(top_right(&area, 2.), PhysicalPosition::new(-754, 48));
-    }
-
-    #[test]
-    fn bounds_content_height() {
-        for (input, expected) in [
-            (-1., 55.),
-            (0., 55.),
-            (377.5, 377.5),
-            (610., 610.),
-            (611., 610.),
-        ] {
-            assert_eq!(panel_height(input).unwrap(), expected);
-        }
-        for input in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-            assert!(panel_height(input).is_err());
-        }
     }
 
     #[test]

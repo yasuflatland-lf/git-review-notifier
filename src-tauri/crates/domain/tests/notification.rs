@@ -1,6 +1,8 @@
+mod strategies;
+
 use grn_domain::{
-    activity::{AbsenceSummary, ActivityEvent, EventKind::*},
-    attention::Action,
+    activity::{AbsenceSummary, ActivityEvent, EventKind::*, Previous, derive},
+    attention::{Action, MutedRepositories},
     grouping::GroupKey,
     identity::*,
     merge_readiness::*,
@@ -11,9 +13,10 @@ use grn_domain::{
         ReviewRequestScope as Scope, batch,
     },
     open_target::OpenTarget,
-    settings::MutedRepositories,
+    pull_request::{FailedCheck, FailedChecks},
     time::Timestamp,
 };
+use proptest::prelude::*;
 use std::collections::BTreeMap;
 
 fn reference(repo: &str, number: u32) -> PullRequestRef {
@@ -510,5 +513,69 @@ fn batches_one_sync() {
     ];
     for (name, events, summary, expected) in cases {
         assert_eq!(batch(&events, summary, &muted, &groups), expected, "{name}");
+    }
+}
+
+fn sync_events() -> impl Strategy<Value = (Vec<ActivityEvent>, MutedRepositories)> {
+    (
+        strategies::snapshot(),
+        strategies::snapshot(),
+        proptest::collection::vec(strategies::readiness(), 4),
+        proptest::collection::vec(strategies::readiness(), 4),
+        strategies::known_bots(),
+        strategies::muted(),
+    )
+        .prop_map(
+            |(previous, current, old_readiness, new_readiness, bots, muted)| {
+                let old = strategies::evaluated(&previous, &bots, &muted, &old_readiness);
+                let new = strategies::evaluated(&current, &bots, &muted, &new_readiness);
+                let now = current.fetched_at();
+                let fetched_at = Timestamp::new(now.millis() - 60_000);
+                let result = derive(
+                    Some(Previous {
+                        items: &old,
+                        fetched_at,
+                    }),
+                    &new,
+                    current.viewer(),
+                    &bots,
+                    &muted,
+                    now,
+                );
+                (result.events, muted)
+            },
+        )
+}
+
+proptest! {
+    #![proptest_config(strategies::config())]
+
+    #[test]
+    fn an_absence_summary_is_the_only_notification(
+        (events, muted) in sync_events(), count in 1u32..=u32::MAX,
+    ) {
+        let summary = AbsenceSummary::new(count).unwrap();
+        let notifications = batch(&events, Some(&summary), &muted, &BTreeMap::new());
+        prop_assert_eq!(notifications.len(), 1);
+        prop_assert_eq!(notifications[0].content(), &Content::AbsenceSummary(summary));
+    }
+
+    #[test]
+    fn muted_events_change_nothing((events, muted) in sync_events()) {
+        let visible: Vec<_> = events.iter().filter(|e| !muted.contains(e.reference())).cloned().collect();
+        prop_assume!(visible.len() < events.len());
+        let groups = BTreeMap::new();
+        prop_assert_eq!(batch(&events, None, &muted, &groups), batch(&visible, None, &muted, &groups));
+    }
+
+    #[test]
+    fn batches_are_no_larger_than_their_events((events, muted) in sync_events()) {
+        let notifications = batch(&events, None, &muted, &BTreeMap::new());
+        prop_assert!(notifications.len() <= events.len());
+        for notification in notifications {
+            if let Content::ReviewRequests { count, .. } = notification.content() {
+                prop_assert!(*count >= 2);
+            }
+        }
     }
 }

@@ -1,4 +1,5 @@
 use crate::{
+    attention::MutedRepositories,
     error::ValueError,
     identity::{Account, PullRequestRef},
     merge_readiness::MergeReadiness,
@@ -59,6 +60,13 @@ impl TrackedPullRequests {
         self.event_times
             .get(reference)
             .is_some_and(|time| self.panel_closed_at.is_none_or(|closed| *time > closed))
+    }
+
+    /// True when a pull request outside the muted repositories has new activity.
+    pub fn has_unmuted_new_activity(&self, muted: &MutedRepositories) -> bool {
+        self.event_times
+            .keys()
+            .any(|reference| self.has_new_activity(reference) && !muted.contains(reference))
     }
 
     pub fn account(&self) -> &Account {

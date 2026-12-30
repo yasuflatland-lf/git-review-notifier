@@ -133,10 +133,12 @@ export function createTrees(now: number) {
   };
   const blocked = row(platform, 882, "Add audit log export");
   blocked.actorLines = [line(blocked.url, 25, "approved", "sora")];
-  const checks = [{ name: "unit-test" }, { name: "lint" }];
   blocked.statusLine = {
     url: `${blocked.url}/checks?check_run=unit-test`,
-    readiness: { kind: "blocked", blockers: [{ kind: "failedChecks", checks }] },
+    readiness: {
+      kind: "blocked",
+      blockers: [{ kind: "failedChecks", names: ["unit-test", "lint"], more: 0 }],
+    },
   };
   const waiting = row(api, 1410, "Tighten rate limit");
   waiting.emphasis = "quiet";

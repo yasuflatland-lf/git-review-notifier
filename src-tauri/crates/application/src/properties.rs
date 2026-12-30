@@ -1,5 +1,6 @@
 use crate::{
-    build_display::{panel_state, set_collapsed, tray_state},
+    build_display::{panel_state, tray_state},
+    collapse::set_collapsed,
     list_repositories::repositories,
     mute_repository::set_muted,
     session::Session,
@@ -7,10 +8,11 @@ use crate::{
     update_patterns::save_patterns,
 };
 use grn_domain::{
-    display::{Section, SectionKey},
+    display::Section,
     identity::RepositoryName,
     language::Locale,
     search::SearchQuery,
+    section::SectionKey,
     settings::{CollapseKey, View},
 };
 use proptest::prelude::*;
@@ -40,13 +42,7 @@ fn expected_repositories(session: &Session) -> Vec<&RepositoryName> {
         .map(|reference| reference.repository())
         .chain(muted(session))
         .collect();
-    names.sort_unstable_by_key(|&repo| {
-        (
-            repo.owner().to_lowercase(),
-            repo.name().to_lowercase(),
-            repo,
-        )
-    });
+    names.sort_unstable_by_key(|&repo| (repo.alphabetical_key(), repo));
     names.dedup();
     names
 }
@@ -137,7 +133,8 @@ proptest! {
         prop_assert_eq!(total as usize, snapshot.pull_requests().len());
         for entry in entries {
             prop_assert_eq!(entry.muted, muted(&session).any(|repo| repo == &entry.repository));
-            prop_assert!(entry.matched.is_empty());
+            prop_assert_eq!(entry.name.text(), entry.repository.full_name());
+            prop_assert!(entry.name.ranges().is_empty());
         }
     }
 

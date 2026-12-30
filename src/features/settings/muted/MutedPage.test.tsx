@@ -72,7 +72,7 @@ test("typing supplies the first character once and shows the returned count and 
   await user.keyboard("pi");
   expect(input().value).toBe("api");
   await screen.findByText(matches(1));
-  expect(screen.getByText("api").classList.contains("bg-search-highlight-bg")).toBe(true);
+  expect(screen.getByText("api").tagName).toBe("MARK");
 });
 
 test("closed search ignores Escape, editing, composition, modifiers, space and handled keys", async () => {

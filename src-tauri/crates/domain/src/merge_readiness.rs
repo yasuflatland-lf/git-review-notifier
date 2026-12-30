@@ -2,7 +2,8 @@ use crate::{
     error::ValueError,
     open_target::OpenTarget,
     pull_request::{
-        CheckRollup, ConflictState, MergeInputs, MergeState, PullRequestSnapshot, ReviewDecision,
+        CheckRollup, ConflictState, FailedChecks, MergeInputs, MergeState, PullRequestSnapshot,
+        ReviewDecision,
     },
 };
 
@@ -31,6 +32,7 @@ pub fn evaluate(
     if state == MergeState::Behind {
         blockers.push(Blocker::BehindBase);
     }
+    blockers.sort_by_key(Blocker::rank);
     if let Ok(blockers) = Blockers::new(blockers) {
         return MergeReadiness::Blocked(blockers);
     }
@@ -64,6 +66,20 @@ pub enum MergeReadiness {
     Waiting(WaitReasons),
 }
 
+impl MergeReadiness {
+    /// What a status line opens: the failed-checks blocker's target when there is one, the pull request otherwise.
+    pub fn open_target<'a>(&'a self, pull_request: &'a PullRequestSnapshot) -> &'a OpenTarget {
+        if let Self::Blocked(blockers) = self {
+            for blocker in blockers.items() {
+                if matches!(blocker, Blocker::FailedChecks(_)) {
+                    return blocker.open_target(pull_request);
+                }
+            }
+        }
+        pull_request.target()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Blocker {
     Conflict,
@@ -72,10 +88,20 @@ pub enum Blocker {
 }
 
 impl Blocker {
-    pub fn open_target(&self, pull_request: &PullRequestSnapshot) -> OpenTarget {
+    /// Place in the "Blockers" table: conflict 0, failed checks 1, behind base 2.
+    pub fn rank(&self) -> u8 {
         match self {
-            Self::FailedChecks(checks) => checks.items()[0].target().clone(),
-            Self::Conflict | Self::BehindBase => pull_request.target().clone(),
+            Self::Conflict => 0,
+            Self::FailedChecks(_) => 1,
+            Self::BehindBase => 2,
+        }
+    }
+
+    /// The first failed check for failed checks, the pull request otherwise.
+    pub fn open_target<'a>(&'a self, pull_request: &'a PullRequestSnapshot) -> &'a OpenTarget {
+        match self {
+            Self::FailedChecks(checks) => checks.first().target(),
+            Self::Conflict | Self::BehindBase => pull_request.target(),
         }
     }
 }
@@ -87,29 +113,6 @@ pub enum WaitReason {
     Draft,
     Computing,
     Unknown,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct FailedCheck {
-    name: String,
-    target: OpenTarget,
-}
-
-impl FailedCheck {
-    pub fn new(name: String, target: OpenTarget) -> Result<Self, ValueError> {
-        if name.is_empty() {
-            return Err(ValueError::EmptyCheckName);
-        }
-        Ok(Self { name, target })
-    }
-
-    pub fn name(&self) -> &str {
-        &self.name
-    }
-
-    pub fn target(&self) -> &OpenTarget {
-        &self.target
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -144,24 +147,6 @@ impl WaitReasons {
     }
 
     pub fn items(&self) -> &[WaitReason] {
-        &self.items
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct FailedChecks {
-    items: Vec<FailedCheck>,
-}
-
-impl FailedChecks {
-    pub fn new(items: Vec<FailedCheck>) -> Result<Self, ValueError> {
-        if items.is_empty() {
-            return Err(ValueError::EmptyFailedChecks);
-        }
-        Ok(Self { items })
-    }
-
-    pub fn items(&self) -> &[FailedCheck] {
         &self.items
     }
 }

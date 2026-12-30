@@ -1,5 +1,6 @@
 use super::*;
 use AccessScope::{PrivateIncluded, PublicOnly};
+use proptest::{collection::vec, prelude::*, sample::select};
 use serde_json::{Value, json};
 use wiremock::{
     Mock, MockServer, ResponseTemplate,
@@ -112,7 +113,7 @@ async fn start(
     scope: AccessScope,
     name: &str,
     response: ResponseTemplate,
-) -> Result<DeviceLogin, AuthError> {
+) -> Result<DeviceLogin, StartLoginError> {
     let form = format!("client_id=client&scope={name}");
     let (server, auth) = mock("/login/device/code", Some(&form), response).await;
     let result = auth.start_device_login(&host(), scope).await;
@@ -146,7 +147,7 @@ async fn device_verification_target_on_another_host_is_unavailable() {
             reply(200, device_codes("https://example.org/login/device"))
         )
         .await,
-        Err(AuthError::Unavailable)
+        Err(StartLoginError::Unavailable)
     );
 }
 
@@ -158,12 +159,12 @@ async fn failed_device_code_response_is_unavailable() {
     ] {
         assert_eq!(
             start(PublicOnly, "public_repo", response).await,
-            Err(AuthError::Unavailable)
+            Err(StartLoginError::Unavailable)
         );
     }
 }
 
-async fn poll(response: ResponseTemplate) -> Result<LoginPoll, AuthError> {
+async fn poll(response: ResponseTemplate) -> Result<LoginPoll, PollLoginError> {
     let form = "client_id=client&device_code=device&grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code";
     let (server, auth) = mock("/login/oauth/access_token", Some(form), response).await;
     let result = auth.poll_device_login(&login()).await;
@@ -176,9 +177,13 @@ async fn poll_reads_oauth_errors_even_on_non_success_status() {
     for (status, code, expected) in [
         (200, "authorization_pending", Ok(LoginPoll::Pending)),
         (200, "slow_down", Ok(LoginPoll::SlowDown)),
-        (400, "expired_token", Err(AuthError::Expired)),
-        (200, "access_denied", Err(AuthError::Denied)),
-        (200, "incorrect_device_code", Err(AuthError::Unavailable)),
+        (400, "expired_token", Err(PollLoginError::Expired)),
+        (200, "access_denied", Err(PollLoginError::Denied)),
+        (
+            200,
+            "incorrect_device_code",
+            Err(PollLoginError::Unavailable),
+        ),
     ] {
         let mut body = json!({"error": code, "error_description": "Explanation", "error_uri": "https://docs.github.com/"});
         if code == "slow_down" {
@@ -231,7 +236,10 @@ async fn granted_with_and_without_expiry() {
 #[tokio::test]
 async fn grant_without_repository_access_is_denied() {
     let response = json!({"access_token":"new", "token_type":"bearer", "scope":"repo:status,gist"});
-    assert_eq!(poll(reply(200, response)).await, Err(AuthError::Denied));
+    assert_eq!(
+        poll(reply(200, response)).await,
+        Err(PollLoginError::Denied)
+    );
 }
 
 #[tokio::test]
@@ -244,16 +252,55 @@ async fn unexpected_status_body_and_overflow_are_unavailable() {
         ResponseTemplate::new(200).set_body_string("invalid"),
         reply(200, overflow),
     ] {
-        assert_eq!(poll(response).await, Err(AuthError::Unavailable));
+        assert_eq!(poll(response).await, Err(PollLoginError::Unavailable));
     }
 }
 
-async fn check(response: ResponseTemplate) -> Result<TokenOwner, AuthError> {
+async fn check(response: ResponseTemplate) -> Result<TokenOwner, CheckTokenError> {
     let (server, mut auth) = mock("/user", None, response).await;
     auth.client_id = None;
     let result = auth.check_token(&host(), &secret("pasted")).await;
     once(&server).await;
     result
+}
+
+proptest! {
+    #![proptest_config(crate::proptest_config::config(256))]
+
+    #[test]
+    fn scope_is_read_from_whole_comma_separated_names(
+        names in vec(
+            (
+                select(vec![
+                    "repo",
+                    "public_repo",
+                    "repo:status",
+                    "repo_deployment",
+                    "public_repo:x",
+                    "gist",
+                    "user",
+                    "",
+                ]),
+                0usize..=2,
+                0usize..=2,
+            ),
+            0..=6,
+        ),
+    ) {
+        let joined = names
+            .iter()
+            .map(|&(name, left, right)| format!("{}{name}{}", " ".repeat(left), " ".repeat(right)))
+            .collect::<Vec<_>>()
+            .join(",");
+        let expected = if names.iter().any(|&(name, _, _)| name == "repo") {
+            Some(PrivateIncluded)
+        } else if names.iter().any(|&(name, _, _)| name == "public_repo") {
+            Some(PublicOnly)
+        } else {
+            None
+        };
+        prop_assert_eq!(access_scope(&joined), expected);
+    }
 }
 
 #[tokio::test]
@@ -288,7 +335,7 @@ async fn profile_and_pasted_token_scopes() {
 async fn revoked_pasted_token() {
     assert_eq!(
         check(reply(401, Value::Null)).await,
-        Err(AuthError::Revoked)
+        Err(CheckTokenError::Revoked)
     );
 }
 
@@ -298,12 +345,12 @@ async fn unexpected_profile_status_is_unavailable() {
         let profile = json!({"login":"octocat","avatar_url":"https://github.com/avatar.png"});
         assert_eq!(
             check(reply(status, profile)).await,
-            Err(AuthError::Unavailable)
+            Err(CheckTokenError::Unavailable)
         );
     }
 }
 
-async fn renew(response: ResponseTemplate) -> Result<Credentials, AuthError> {
+async fn renew(response: ResponseTemplate) -> Result<Credentials, RenewError> {
     let (server, auth) = mock(
         "/login/oauth/access_token",
         Some("client_id=client&grant_type=refresh_token&refresh_token=refresh"),
@@ -337,7 +384,7 @@ async fn rejected_renewal_is_expired() {
     ] {
         assert_eq!(
             renew(reply(200, json!({"error":code}))).await,
-            Err(AuthError::Expired),
+            Err(RenewError::Expired),
             "{code}"
         );
     }
@@ -349,7 +396,7 @@ async fn unexpected_renewal_response_is_unavailable() {
         ResponseTemplate::new(503).set_body_string("invalid"),
         reply(200, json!({"error":"server_error"})),
     ] {
-        assert_eq!(renew(response).await, Err(AuthError::Unavailable));
+        assert_eq!(renew(response).await, Err(RenewError::Unavailable));
     }
 }
 
@@ -370,7 +417,7 @@ async fn renewal_timeout_is_unavailable() {
         .unwrap();
     assert_eq!(
         auth.renew(&host(), &credentials()).await,
-        Err(AuthError::Unavailable)
+        Err(RenewError::Unavailable)
     );
 }
 
@@ -403,7 +450,7 @@ async fn cut_renewal_response_is_unavailable() {
     });
     let result = auth.renew(&host(), &credentials()).await;
     server.join().unwrap();
-    assert_eq!(result, Err(AuthError::Unavailable));
+    assert_eq!(result, Err(RenewError::Unavailable));
 }
 
 #[tokio::test]
@@ -415,20 +462,20 @@ async fn missing_client_id_or_refresh_token_sends_no_request() {
         method: LoginMethod::PastedToken,
         ..credentials()
     };
-    assert_eq!(auth.renew(&host(), &pasted).await, Err(AuthError::Expired));
+    assert_eq!(auth.renew(&host(), &pasted).await, Err(RenewError::Expired));
     auth.client_id = None;
-    assert_eq!(auth.renew(&host(), &pasted).await, Err(AuthError::Expired));
+    assert_eq!(auth.renew(&host(), &pasted).await, Err(RenewError::Expired));
     assert_eq!(
         auth.start_device_login(&host(), PublicOnly).await,
-        Err(AuthError::NotConfigured)
+        Err(StartLoginError::NotConfigured)
     );
     assert_eq!(
         auth.poll_device_login(&login()).await,
-        Err(AuthError::NotConfigured)
+        Err(PollLoginError::NotConfigured)
     );
     assert_eq!(
         auth.renew(&host(), &credentials()).await,
-        Err(AuthError::NotConfigured)
+        Err(RenewError::NotConfigured)
     );
     assert!(server.received_requests().await.unwrap().is_empty());
 }
@@ -438,10 +485,10 @@ async fn connection_failure_is_offline() {
     let auth = auth("http://127.0.0.1:0".into());
     assert_eq!(
         auth.renew(&host(), &credentials()).await,
-        Err(AuthError::Offline)
+        Err(RenewError::Offline)
     );
     assert_eq!(
         auth.check_token(&host(), &secret("pasted")).await,
-        Err(AuthError::Offline)
+        Err(CheckTokenError::Offline)
     );
 }

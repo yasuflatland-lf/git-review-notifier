@@ -1,14 +1,10 @@
 use std::{
     cmp::Ordering,
-    collections::{BTreeSet, HashMap, HashSet},
+    collections::{HashMap, HashSet},
     ops::Range,
 };
 
-use crate::{
-    display::Row,
-    error::ValueError,
-    identity::{PullRequestRef, RepositoryName},
-};
+use crate::{error::ValueError, identity::PullRequestRef};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PatternKind {
@@ -47,6 +43,41 @@ impl PatternRule {
 
     pub fn enabled(&self) -> bool {
         self.enabled
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("invalid pattern at index {index}")]
+pub struct PatternError {
+    pub index: usize,
+    #[source]
+    pub error: TemplateError,
+}
+
+/// A pattern list the viewer may save: every enabled rule has a template that parses.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PatternList {
+    rules: Vec<PatternRule>,
+}
+
+impl PatternList {
+    /// Fails on the first enabled rule, from the top, whose template is rejected.
+    pub fn new(rules: Vec<PatternRule>) -> Result<Self, PatternError> {
+        for (index, rule) in rules.iter().enumerate() {
+            if rule.enabled() {
+                rule.parse()
+                    .map_err(|error| PatternError { index, error })?;
+            }
+        }
+        Ok(Self { rules })
+    }
+
+    pub fn rules(&self) -> &[PatternRule] {
+        &self.rules
+    }
+
+    pub fn into_rules(self) -> Vec<PatternRule> {
+        self.rules
     }
 }
 
@@ -121,69 +152,6 @@ impl Sequence {
 /// Orders positions largest first, with missing sequences last.
 pub fn sequence_order(left: Option<Sequence>, right: Option<Sequence>) -> Ordering {
     right.map(|s| s.position).cmp(&left.map(|s| s.position))
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Group {
-    key: GroupKey,
-    shared_repository: Option<RepositoryName>,
-    rows: Vec<Row>,
-    collapsed: bool,
-}
-
-impl Group {
-    pub fn new(
-        key: GroupKey,
-        shared_repository: Option<RepositoryName>,
-        rows: Vec<Row>,
-        collapsed: bool,
-    ) -> Result<Self, ValueError> {
-        if rows.len() < 2 {
-            return Err(ValueError::GroupTooSmall);
-        }
-        let references: BTreeSet<_> = rows.iter().map(Row::pull_request).collect();
-        if references.len() != rows.len() {
-            return Err(ValueError::DuplicatePullRequest);
-        }
-        Ok(Self {
-            key,
-            shared_repository,
-            rows,
-            collapsed,
-        })
-    }
-
-    pub(crate) fn filtered(
-        key: GroupKey,
-        shared_repository: Option<RepositoryName>,
-        rows: Vec<Row>,
-    ) -> Result<Self, ValueError> {
-        if rows.is_empty() {
-            return Err(ValueError::GroupTooSmall);
-        }
-        Ok(Self {
-            key,
-            shared_repository,
-            rows,
-            collapsed: false,
-        })
-    }
-
-    pub fn key(&self) -> &GroupKey {
-        &self.key
-    }
-
-    pub fn shared_repository(&self) -> Option<&RepositoryName> {
-        self.shared_repository.as_ref()
-    }
-
-    pub fn rows(&self) -> &[Row] {
-        &self.rows
-    }
-
-    pub fn collapsed(&self) -> bool {
-        self.collapsed
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -2,45 +2,27 @@ use super::*;
 use grn_domain::{
     activity::AbsenceSummary,
     grouping::GroupKey,
-    identity::{ActorKind, Host, Login, PullRequestRef},
-    merge_readiness::{Blockers, FailedCheck, FailedChecks, WaitReasons},
+    identity::{ActorKind, Host, Login, PullRequestRef, RepositoryName},
+    merge_readiness::{Blockers, WaitReasons},
     notification::{NotificationIcon, NotificationTarget},
     open_target::OpenTarget,
+    pull_request::{FailedCheck, FailedChecks},
 };
-use serde_json::Value;
-use std::{fs, sync::LazyLock};
-
-fn ja(key: &str, args: &[(&str, &str)]) -> String {
-    static CATALOG: LazyLock<Value> = LazyLock::new(|| {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../locales/ja.json");
-        serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap()
-    });
-    let message = &CATALOG[key];
-    let template = message
-        .as_str()
-        .unwrap_or_else(|| message["other"].as_str().unwrap());
-    args.iter().fold(template.to_owned(), |s, (name, value)| {
-        s.replace(&format!("{{{name}}}"), value)
-    })
-}
+use proptest::prelude::*;
 
 #[track_caller]
-fn check(content: NotificationContent, en: (&str, &str), japanese: (String, String)) {
+fn check(content: NotificationContent, en: (&str, &str)) {
     let notification = Notification::new(
         content,
         NotificationIcon::PullRequest,
         NotificationTarget::Panel,
     );
     let messages = Messages::load();
-    let lines = |tag| {
-        render(
-            &notification,
-            &Locale::new(tag, &messages.shipped()).unwrap(),
-            &messages,
-        )
-    };
-    assert_eq!(lines("en"), (en.0.into(), en.1.into()));
-    assert_eq!(lines("ja"), japanese);
+    let locale = Locale::new("en", &messages.shipped()).unwrap();
+    assert_eq!(
+        render(&notification, &locale, &messages),
+        (en.0.into(), en.1.into())
+    );
 }
 
 fn repo() -> RepositoryName {
@@ -99,20 +81,16 @@ fn escapes_markup_in_a_title() {
 
 #[test]
 fn failed_check_name_limit() {
-    let names = ja("status.check_names", &[("first", "a"), ("next", "b")]);
-    let names = ja("status.check_names", &[("first", &names), ("next", "c")]);
-    let more = ja("status.more_checks", &[("names", &names), ("count", "1")]);
     let checks = ["a", "b", "c", "d"];
-    for (count, english, japanese) in [
-        (3, "Fix · Checks failed: a, b, c", names),
-        (4, "Fix · Checks failed: a, b, c and 1 more", more),
+    for (count, english) in [
+        (3, "Fix · Checks failed: a, b, c"),
+        (4, "Fix · Checks failed: a, b, c and 1 more"),
     ] {
         approval(
             "ken",
             "Fix",
             MergeReadiness::Blocked(Blockers::new(vec![failed(&checks[..count])]).unwrap()),
             ("ken approved", english),
-            ja("status.blocker.failed_checks", &[("names", &japanese)]),
         );
     }
 }
@@ -130,13 +108,6 @@ fn review_requested() {
             "sora requested your review",
             "Extract backoff helper · acme/platform",
         ),
-        (
-            ja("notification.review_requested", &[("actor", "sora")]),
-            ja(
-                "notification.review_request.single",
-                &[("title", title), ("repository", "acme/platform")],
-            ),
-        ),
     );
 }
 
@@ -150,10 +121,6 @@ fn replies_and_change_requests() {
             ActivityDetail::CommentCount(2),
         ),
         ("ken replied", "Fix token refresh race · 2 comments"),
-        (
-            ja("notification.replied", &[("actor", "ken")]),
-            ja("notification.comments", &[("title", title), ("count", "2")]),
-        ),
     );
     check(
         activity(
@@ -165,21 +132,11 @@ fn replies_and_change_requests() {
             "mika requested changes",
             "Fix token refresh race · 8 comments",
         ),
-        (
-            ja("notification.changes_requested", &[("actor", "mika")]),
-            ja("notification.comments", &[("title", title), ("count", "8")]),
-        ),
     );
 }
 
 #[track_caller]
-fn approval(
-    login: &str,
-    title: &str,
-    value: MergeReadiness,
-    english: (&str, &str),
-    status: String,
-) {
+fn approval(login: &str, title: &str, value: MergeReadiness, english: (&str, &str)) {
     check(
         activity(
             title,
@@ -187,13 +144,6 @@ fn approval(
             ActivityDetail::MergeReadiness(value),
         ),
         english,
-        (
-            ja("notification.approved", &[("actor", login)]),
-            ja(
-                "notification.status",
-                &[("title", title), ("status", &status)],
-            ),
-        ),
     );
 }
 
@@ -206,11 +156,6 @@ fn approvals() {
             non_required_check_failed: false,
         },
         ("mika approved", "Bump retry default to 3 · Ready to merge"),
-        ja("status.ready", &[]),
-    );
-    let names = ja(
-        "status.check_names",
-        &[("first", "unit-test"), ("next", "lint")],
     );
     approval(
         "sora",
@@ -220,14 +165,12 @@ fn approvals() {
             "sora approved",
             "Add audit log export · Checks failed: unit-test, lint",
         ),
-        ja("status.blocker.failed_checks", &[("names", &names)]),
     );
     approval(
         "mika",
         "Tighten rate limit",
         MergeReadiness::Waiting(WaitReasons::new(vec![WaitReason::MoreApprovalsNeeded]).unwrap()),
         ("mika approved", "Tighten rate limit · Needs more approvals"),
-        ja("status.wait.more_approvals_needed", &[]),
     );
 }
 
@@ -239,10 +182,6 @@ fn readiness_changes_and_absence_summary() {
             title: "Add audit log export".into(),
         },
         ("Ready to merge", "Add audit log export"),
-        (
-            ja("notification.became_mergeable", &[]),
-            "Add audit log export".into(),
-        ),
     );
     check(
         NotificationContent::BecameBlocked {
@@ -251,56 +190,24 @@ fn readiness_changes_and_absence_summary() {
             blocker: Blocker::Conflict,
         },
         ("No longer mergeable", "Rename billing module · Conflicts"),
-        (
-            ja("notification.became_blocked", &[]),
-            ja(
-                "notification.status",
-                &[
-                    ("title", "Rename billing module"),
-                    ("status", &ja("status.blocker.conflict", &[])),
-                ],
-            ),
-        ),
     );
     check(
         NotificationContent::AbsenceSummary(AbsenceSummary::new(6).unwrap()),
         ("6 updates while you were away", "Click to open the list"),
-        (
-            ja("notification.absence_summary", &[("count", "6")]),
-            ja("notification.open_list", &[]),
-        ),
     );
 }
 
 #[test]
 fn several_people() {
     let mut actions = vec![("mika", Action::ChangesRequested), ("ken", Action::Replied)];
-    let comments = ja("notification.comments", &[("title", "Fix"), ("count", "1")]);
     check(
         activity("Fix", &actions, ActivityDetail::CommentCount(1)),
         ("mika requested changes, ken replied", "Fix · 1 comment"),
-        (
-            ja(
-                "notification.two_actors",
-                &[
-                    (
-                        "first",
-                        &ja("notification.changes_requested", &[("actor", "mika")]),
-                    ),
-                    ("second", &ja("notification.replied", &[("actor", "ken")])),
-                ],
-            ),
-            comments.clone(),
-        ),
     );
     actions.push(("sora", Action::Replied));
     check(
         activity("Fix", &actions, ActivityDetail::CommentCount(1)),
         ("mika and 2 others", "Fix · 1 comment"),
-        (
-            ja("notification.others", &[("actor", "mika"), ("count", "2")]),
-            comments,
-        ),
     );
 }
 
@@ -311,7 +218,6 @@ fn review_request_batches() {
         count,
         scope,
     };
-    let first = ja("notification.review_requested", &[("actor", "sora")]);
     check(
         batch(
             3,
@@ -321,30 +227,12 @@ fn review_request_batches() {
             "sora requested your review",
             "3 pull requests in PLA-482 · acme/platform",
         ),
-        (
-            first.clone(),
-            ja(
-                "notification.review_request.group",
-                &[
-                    ("count", "3"),
-                    ("group", "PLA-482"),
-                    ("repository", "acme/platform"),
-                ],
-            ),
-        ),
     );
     check(
         batch(4, ReviewRequestScope::Repository(repo())),
         (
             "sora requested your review",
             "4 pull requests · acme/platform",
-        ),
-        (
-            first.clone(),
-            ja(
-                "notification.review_request.repository",
-                &[("count", "4"), ("repository", "acme/platform")],
-            ),
         ),
     );
     check(
@@ -353,19 +241,11 @@ fn review_request_batches() {
             "sora requested your review",
             "4 pull requests in 2 repositories",
         ),
-        (
-            first,
-            ja(
-                "notification.review_request.repositories",
-                &[("count", "4"), ("repositories", "2")],
-            ),
-        ),
     );
 }
 
 #[test]
 fn all_status_details_in_order() {
-    let join = |first: &str, next: &str| ja("status.join", &[("first", first), ("next", next)]);
     approval(
         "ken",
         "Fix",
@@ -376,15 +256,7 @@ fn all_status_details_in_order() {
             "ken approved",
             "Fix · Ready to merge · a non-required check failed",
         ),
-        join(
-            &ja("status.ready", &[]),
-            &ja("status.non_required_check_failed", &[]),
-        ),
     );
-    let names = ja("status.check_names", &[("first", "a"), ("next", "b")]);
-    let names = ja("status.check_names", &[("first", &names), ("next", "c")]);
-    let names = ja("status.more_checks", &[("names", &names), ("count", "2")]);
-    let checks = ja("status.blocker.failed_checks", &[("names", &names)]);
     approval(
         "ken",
         "Fix",
@@ -400,10 +272,6 @@ fn all_status_details_in_order() {
             "ken approved",
             "Fix · Conflicts · Checks failed: a, b, c and 2 more · Branch out of date",
         ),
-        join(
-            &join(&ja("status.blocker.conflict", &[]), &checks),
-            &ja("status.blocker.behind_base", &[]),
-        ),
     );
     approval(
         "ken",
@@ -412,29 +280,132 @@ fn all_status_details_in_order() {
             WaitReasons::new(vec![WaitReason::ChecksRunning, WaitReason::Draft]).unwrap(),
         ),
         ("ken approved", "Fix · Checks running · Draft"),
-        join(
-            &ja("status.wait.checks_running", &[]),
-            &ja("status.wait.draft", &[]),
-        ),
     );
-    for (reason, line, key) in [
-        (
-            WaitReason::Computing,
-            "Fix · Checking merge readiness",
-            "status.wait.computing",
-        ),
-        (
-            WaitReason::Unknown,
-            "Fix · GitHub is blocking the merge",
-            "status.wait.unknown",
-        ),
+    for (reason, line) in [
+        (WaitReason::Computing, "Fix · Checking merge readiness"),
+        (WaitReason::Unknown, "Fix · GitHub is blocking the merge"),
     ] {
         approval(
             "ken",
             "Fix",
             MergeReadiness::Waiting(WaitReasons::new(vec![reason]).unwrap()),
             ("ken approved", line),
-            ja(key, &[]),
         );
+    }
+}
+
+const NAME: &str = "[aB1é日-]{1,8}";
+const COUNT: std::ops::RangeInclusive<u32> = 1..=1_000;
+
+fn repository_name() -> impl Strategy<Value = RepositoryName> {
+    (NAME, NAME).prop_map(|(owner, name)| RepositoryName::new(owner, name).unwrap())
+}
+
+fn pull_request() -> impl Strategy<Value = PullRequestRef> {
+    repository_name()
+        .prop_map(|repo| PullRequestRef::new(Host::new("github.com").unwrap(), repo, 1).unwrap())
+}
+
+fn blocker() -> impl Strategy<Value = Blocker> {
+    prop_oneof![
+        Just(Blocker::Conflict),
+        Just(Blocker::BehindBase),
+        prop::collection::vec(NAME, 1..=5)
+            .prop_map(|names| { failed(&names.iter().map(String::as_str).collect::<Vec<_>>()) }),
+    ]
+}
+
+fn merge_readiness() -> impl Strategy<Value = MergeReadiness> {
+    let reason = prop_oneof![
+        Just(WaitReason::MoreApprovalsNeeded),
+        Just(WaitReason::ChecksRunning),
+        Just(WaitReason::Draft),
+        Just(WaitReason::Computing),
+        Just(WaitReason::Unknown),
+    ];
+    prop_oneof![
+        any::<bool>().prop_map(|non_required_check_failed| MergeReadiness::Ready {
+            non_required_check_failed,
+        }),
+        prop::collection::vec(blocker(), 1..=3)
+            .prop_map(|items| MergeReadiness::Blocked(Blockers::new(items).unwrap())),
+        prop::collection::vec(reason, 1..=5)
+            .prop_map(|items| MergeReadiness::Waiting(WaitReasons::new(items).unwrap())),
+    ]
+}
+
+fn content() -> impl Strategy<Value = NotificationContent> {
+    let person = || NAME.prop_map(|login| actor(&login));
+    let action = prop_oneof![
+        Just(Action::ReviewRequested),
+        Just(Action::Replied),
+        Just(Action::ChangesRequested),
+        Just(Action::Approved),
+    ];
+    let actions = prop::collection::vec((person(), action), 1..=4);
+    let detail = prop_oneof![
+        repository_name().prop_map(ActivityDetail::Repository),
+        COUNT.prop_map(ActivityDetail::CommentCount),
+        merge_readiness().prop_map(ActivityDetail::MergeReadiness),
+    ];
+    let scope = prop_oneof![
+        (NAME, repository_name()).prop_map(|(name, repo)| {
+            ReviewRequestScope::Group(GroupKey::new(name).unwrap(), repo)
+        }),
+        repository_name().prop_map(ReviewRequestScope::Repository),
+        COUNT.prop_map(ReviewRequestScope::Repositories),
+    ];
+    prop_oneof![
+        (pull_request(), NAME, actions, detail).prop_map(|(reference, title, actions, detail)| {
+            NotificationContent::PullRequestActivity {
+                reference,
+                title,
+                actions,
+                detail,
+            }
+        }),
+        (pull_request(), NAME).prop_map(|(reference, title)| {
+            NotificationContent::BecameMergeable { reference, title }
+        }),
+        (pull_request(), NAME, blocker()).prop_map(|(reference, title, blocker)| {
+            NotificationContent::BecameBlocked {
+                reference,
+                title,
+                blocker,
+            }
+        }),
+        (person(), COUNT, scope).prop_map(|(actor, count, scope)| {
+            NotificationContent::ReviewRequests {
+                actor,
+                count,
+                scope,
+            }
+        }),
+        COUNT.prop_map(|count| NotificationContent::AbsenceSummary(
+            AbsenceSummary::new(count).unwrap()
+        )),
+    ]
+}
+
+proptest! {
+    #![proptest_config(crate::proptest_config::config(256))]
+
+    #[test]
+    fn every_shipped_language_fills_both_lines(content in content()) {
+        let notification = Notification::new(
+            content,
+            NotificationIcon::PullRequest,
+            NotificationTarget::Panel,
+        );
+        let messages = Messages::load();
+        let shipped = messages.shipped();
+        for tag in shipped.tags() {
+            let locale = Locale::new(tag, &shipped).unwrap();
+            let (first, second) = render(&notification, &locale, &messages);
+            prop_assert!(!first.is_empty(), "{} has an empty first line", tag);
+            for line in [first, second] {
+                prop_assert!(!line.contains(['{', '}']), "{}: {}", tag, line);
+            }
+        }
     }
 }

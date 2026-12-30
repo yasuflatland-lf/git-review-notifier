@@ -1,11 +1,10 @@
 use crate::{
     activity::{AbsenceSummary, ActivityEvent, EventKind},
-    attention::Action,
+    attention::{Action, MutedRepositories},
     grouping::GroupKey,
     identity::{Actor, PullRequestRef, RepositoryName},
     merge_readiness::{Blocker, MergeReadiness},
     open_target::OpenTarget,
-    settings::MutedRepositories,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -309,11 +308,7 @@ fn state_content(events: &[&ActivityEvent]) -> (NotificationContent, Notificatio
             EventKind::BecameBlocked(blocker) => Some(blocker),
             _ => None,
         })
-        .min_by_key(|blocker| match blocker {
-            Blocker::Conflict => 0,
-            Blocker::FailedChecks(_) => 1,
-            Blocker::BehindBase => 2,
-        });
+        .min_by_key(|blocker| blocker.rank());
     if let Some(blocker) = blocker {
         (
             NotificationContent::BecameBlocked {

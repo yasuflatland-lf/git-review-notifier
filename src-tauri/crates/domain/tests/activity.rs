@@ -1,3 +1,5 @@
+mod strategies;
+
 use grn_domain::{
     activity::{
         AbsenceSummary, ActivityEvent, Derivation, Evaluated,
@@ -7,20 +9,21 @@ use grn_domain::{
     attention::{
         Attention,
         AttentionCategory::{self, Approved as ApprovedCategory, Respond, Review, TeamRequest},
+        Counted, Muted, MutedRepositories,
     },
-    identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
-    merge_readiness::{
-        Blocker, Blockers, FailedCheck, FailedChecks, MergeReadiness, WaitReason, WaitReasons,
+    identity::{
+        Account, Actor, ActorKind, Host, KnownBots, Login, PullRequestRef, RepositoryName, Viewer,
     },
+    merge_readiness::{Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
     open_target::OpenTarget,
     pull_request::{
-        CheckRollup, Comment, CommentId, ConflictState, MergeInputs, MergeState,
-        PullRequestSnapshot, ReviewId, ReviewOpinion, ReviewVerdict, Snapshot,
+        CheckRollup, Comment, CommentId, ConflictState, FailedCheck, FailedChecks, MergeInputs,
+        MergeState, PullRequestSnapshot, ReviewId, ReviewOpinion, ReviewVerdict, Snapshot,
     },
-    settings::{KnownBots, MutedRepositories},
     time::Timestamp,
     tracking::TrackedPullRequests,
 };
+use proptest::prelude::*;
 use std::collections::BTreeMap;
 
 const NOW: i64 = 400_000;
@@ -101,7 +104,14 @@ fn item(pr: &PullRequestSnapshot, category: Option<AttentionCategory>) -> Evalua
     let muted = pr.reference().repository().name() == "quiet";
     Evaluated {
         pull_request: pr,
-        attention: category.map(|c| Attention::new(c, !muted && c != TeamRequest, muted).unwrap()),
+        attention: category.map(|c| {
+            Attention::new(
+                c,
+                Counted::from(!muted && c != TeamRequest),
+                Muted::from(muted),
+            )
+            .unwrap()
+        }),
         readiness: ready(),
     }
 }
@@ -442,5 +452,60 @@ fn absence_and_event_times() {
                 request(&app),
             ]
         );
+    }
+}
+
+fn absence_snapshots() -> impl Strategy<Value = (Snapshot, Snapshot)> {
+    // A readiness change needs a standing approval across both syncs.
+    let approved = strategies::timestamp().prop_map(|time| {
+        let approval = review("ken", "approval", ReviewVerdict::Approved);
+        let pull = pr("api", "mika")
+            .with_seen_ids(Default::default(), [approval.id().clone()].into())
+            .with_reviews(vec![], vec![approval]);
+        Snapshot::new(time, strategies::viewer(), vec![pull]).unwrap()
+    });
+    prop_oneof![
+        (strategies::snapshot(), strategies::snapshot()),
+        prop_oneof![strategies::snapshot(), approved].prop_map(|s| (s.clone(), s)),
+    ]
+}
+
+proptest! {
+    #![proptest_config(strategies::config())]
+
+    #[test]
+    fn a_snapshot_compared_with_itself_has_no_events(
+        snapshot in strategies::snapshot(), readiness in proptest::collection::vec(strategies::readiness(), 4),
+        bots in strategies::known_bots(), muted in strategies::muted(), elapsed in 1i64..300_000,
+    ) {
+        let items = strategies::evaluated(&snapshot, &bots, &muted, &readiness);
+        let fetched_at = snapshot.fetched_at();
+        let now = Timestamp::new(fetched_at.millis() + elapsed);
+        let result = derive(Some(Previous { items: &items, fetched_at }), &items,
+            snapshot.viewer(), &bots, &muted, now);
+        prop_assert!(result.events.is_empty());
+        prop_assert_eq!(result.summary, None);
+        prop_assert!(result.event_times.is_empty());
+    }
+
+    #[test]
+    fn an_absence_keeps_the_times_and_counts_the_events(
+        (previous, current) in absence_snapshots(),
+        old_readiness in proptest::collection::vec(strategies::readiness(), 4),
+        new_readiness in proptest::collection::vec(strategies::readiness(), 4),
+        bots in strategies::known_bots(), muted in strategies::muted(), now in strategies::timestamp(),
+    ) {
+        let old = strategies::evaluated(&previous, &bots, &muted, &old_readiness);
+        let new = strategies::evaluated(&current, &bots, &muted, &new_readiness);
+        let after = |minutes: i64| {
+            let fetched_at = Timestamp::new(now.millis() - minutes * 60_000);
+            derive(Some(Previous { items: &old, fetched_at }), &new, current.viewer(), &bots, &muted, now)
+        };
+        let recent = after(1);
+        let absent = after(10);
+        let count = recent.events.iter().filter(|e| !muted.contains(e.reference())).count();
+        prop_assert!(absent.events.is_empty());
+        prop_assert_eq!(absent.event_times, recent.event_times);
+        prop_assert_eq!(absent.summary.map(|s| s.event_count()), (count > 0).then_some(count as u32));
     }
 }

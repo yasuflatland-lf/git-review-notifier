@@ -1,11 +1,11 @@
 import { GripVertical, Plus, Trash2 } from "lucide-react";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/Button";
+import { Card } from "@/components/Card";
 import { EmptyState } from "@/components/EmptyState";
 import { ToggleRow } from "@/components/ToggleRow";
 import { UndoToast } from "@/components/UndoToast";
 import { useT } from "@/i18n";
-import { Card } from "../Card";
 import type { usePatterns } from "./usePatterns";
 
 type Props = { patterns: ReturnType<typeof usePatterns>; onAdd: () => void };
@@ -76,9 +76,7 @@ export function PatternList({ patterns, onAdd }: Props) {
               <ToggleRow
                 beforeName={
                   <Button
-                    variant="ghost"
-                    size="icon"
-                    className="touch-none cursor-grab active:cursor-grabbing"
+                    variant="handle"
                     aria-label={t("settings.grouping.drag")}
                     aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
                     onClick={(event) => {
@@ -96,10 +94,8 @@ export function PatternList({ patterns, onAdd }: Props) {
                 }
                 name={
                   <Button
-                    variant="ghost"
-                    size="sm"
+                    variant="row"
                     ref={active ? current : undefined}
-                    className="w-full justify-start p-0 -outline-offset-2 font-mono text-13 text-row-primary-text"
                     onClick={(event) => {
                       event.currentTarget.focus();
                       select(row.id);
