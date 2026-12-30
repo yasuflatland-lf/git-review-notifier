@@ -99,7 +99,7 @@ for (const lang of ["ja", "en"] as const) {
         const link = page.locator(`header a[hreflang="${next}"]`);
         await expect(link).toHaveText(catalogs[next].language);
         await link.click();
-        await expect(page).toHaveURL(new URL(routes[next], baseURL).href);
+        await page.waitForURL(new URL(routes[next], baseURL).href);
         await expect(page.locator("h1 span")).toHaveText(catalogs[next].hero.headline);
       }
     });
