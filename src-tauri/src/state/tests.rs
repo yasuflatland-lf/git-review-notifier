@@ -340,6 +340,35 @@ async fn timer_uses_the_restored_account_and_the_clock_port() {
     timer.abort();
 }
 
+struct PanickingSource;
+
+#[async_trait::async_trait]
+impl grn_application::ports::PullRequestSource for PanickingSource {
+    async fn fetch(
+        &self,
+        _: &Account,
+        _: &SecretToken,
+        _: Option<&Snapshot>,
+    ) -> Result<Fetched, SourceError> {
+        panic!("fetch panicked")
+    }
+}
+
+#[tokio::test]
+async fn a_sync_that_panics_does_not_stop_later_syncs() {
+    let (_, mut state, mut runs) = setup();
+    Arc::get_mut(&mut state).unwrap().ports.pull_request_source = Arc::new(PanickingSource);
+    state.login_with_token(token()).await.unwrap();
+    let generation = runs.try_recv().unwrap();
+    let worker = state.clone();
+    let task = tokio::spawn(async move { worker.run_sync(generation).await });
+    assert!(task.await.unwrap_err().is_panic());
+
+    state.trigger(Trigger::Refresh);
+    assert!(runs.try_recv().is_ok());
+    assert_eq!(state.next_run(), NextRun::At(Timestamp::new(60_000)));
+}
+
 #[derive(Default)]
 struct GatedSource {
     started: tokio::sync::Notify,

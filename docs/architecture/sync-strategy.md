@@ -3,7 +3,7 @@ type: Architecture Decision
 title: Sync strategy
 description: How the app learns about activity on GitHub, with the fetch interval, the fetch steps, and failure handling.
 tags: [architecture, sync, polling, rate-limit]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T06:18:10Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T06:33:16Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -93,6 +93,8 @@ If GitHub fails every detail request, the sync fails unless exactly one request 
 | Authentication failure | The app tries one token renewal. If the app renewed the token at the start of the same sync because it was about to expire, that counts as the one renewal (designer's call). If GitHub rejects the refresh token or the renewed access token, sync stops and the app asks the viewer to log in again. Rejection of the renewed access token counts as revocation. Network and GitHub outages during renewal follow the network failure rule above, as described in [GitHub integration](github-integration.md) (designer's call). |
 | The fetched snapshot belongs to a different account | The app discards the result and treats the sync as a GitHub failure (designer's call). |
 | Individual detail requests fail but the sync succeeds | The app keeps previous entries, omits new pull requests whose details failed, and updates the others. |
+
+A sync that stops without a result because of a fault in the app counts as GitHub failing (designer's call).
 
 If the reset time GitHub reports is at or before the current time, the next timed sync is 60 seconds later (designer's call). A network or GitHub failure during a rate limit wait does not end the wait (designer's call). The next timed sync runs when the rate limit resets or the doubled wait ends, whichever comes later (designer's call).
 
