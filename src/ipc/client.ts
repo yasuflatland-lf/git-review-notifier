@@ -6,7 +6,6 @@ import type { PatternPreviewDto } from "./generated/PatternPreviewDto";
 import type { PatternRuleDto } from "./generated/PatternRuleDto";
 import type { RepositoryListDto } from "./generated/RepositoryListDto";
 import type { RepositoryNameDto } from "./generated/RepositoryNameDto";
-import type { SettingsPageDto } from "./generated/SettingsPageDto";
 import type { SettingsStateDto } from "./generated/SettingsStateDto";
 import type { ShortcutDto } from "./generated/ShortcutDto";
 import type { ViewDto } from "./generated/ViewDto";
@@ -20,7 +19,7 @@ export interface IpcClient {
   openTarget(url: string): Promise<void>;
   panelClosed(): Promise<void>;
   resizePanel(height: number): Promise<void>;
-  openSettings(page?: SettingsPageDto): Promise<void>;
+  openSettings(): Promise<void>;
   startLogin(scope: AccessScopeDto): Promise<void>;
   cancelLogin(): Promise<void>;
   loginWithToken(token: string): Promise<void>;
