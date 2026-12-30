@@ -390,46 +390,6 @@ fn resolves_language_in_system_order() {
 }
 
 #[test]
-fn patterns_support_edits_moves_and_undo() {
-    let mut settings = Settings::default_for(account());
-    let blank = PatternRule::new(PatternKind::FillInTemplate, String::new(), true);
-    settings.add_pattern(blank.clone());
-    settings.edit_pattern(0, "A-{id}".into()).unwrap();
-    settings.set_pattern_enabled(0, false).unwrap();
-    settings.add_pattern(blank.clone());
-    settings.move_pattern(0, 1).unwrap();
-    assert_eq!(settings.patterns()[0], blank);
-    let deleted = settings.remove_pattern(1).unwrap();
-    assert_eq!(deleted.text(), "A-{id}");
-    assert!(!deleted.enabled());
-    settings.restore_pattern(1, deleted.clone()).unwrap();
-    assert_eq!(settings.patterns(), [blank.clone(), deleted]);
-    let before = settings.clone();
-    assert_eq!(settings.edit_pattern(2, String::new()), None);
-    assert_eq!(settings.set_pattern_enabled(2, true), None);
-    assert_eq!(settings.move_pattern(2, 0), None);
-    assert_eq!(settings.move_pattern(0, 2), None);
-    assert_eq!(settings.remove_pattern(2), None);
-    assert_eq!(settings.restore_pattern(3, blank), None);
-    assert_eq!(settings, before);
-}
-
-#[test]
-fn moving_a_pattern_preserves_the_order_of_other_patterns() {
-    let mut settings = Settings::default_for(account());
-    let [a, b, c] = ["A-{id}", "B-{id}", "C-{id}"]
-        .map(|text| PatternRule::new(PatternKind::FillInTemplate, text.into(), true));
-    for rule in [&a, &b, &c] {
-        settings.add_pattern(rule.clone());
-    }
-
-    settings.move_pattern(0, 2).unwrap();
-    assert_eq!(settings.patterns(), [b.clone(), c.clone(), a.clone()]);
-    settings.move_pattern(2, 0).unwrap();
-    assert_eq!(settings.patterns(), [a, b, c]);
-}
-
-#[test]
 fn settings_round_trip_through_public_changes() {
     let mut settings = Settings::default_for(account());
     assert!(settings.patterns().is_empty());

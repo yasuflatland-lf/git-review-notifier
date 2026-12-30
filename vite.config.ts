@@ -29,7 +29,14 @@ export default defineConfig({
     setupFiles: ["./src/test-setup.ts"],
     coverage: {
       provider: "v8",
-      exclude: ["src/ipc/generated/**"],
+      exclude: [
+        "src/ipc/generated/**",
+        "src/ipc/fixtures/**",
+        "src/ipc/mockClient.ts",
+        "src/components/listFixtures.ts",
+        "src/test-setup.ts",
+        "src/webview-globals.ts",
+      ],
       include: ["src/**/*.{ts,tsx}"],
       reporter: ["text", "lcov"],
       reportsDirectory: "coverage",
