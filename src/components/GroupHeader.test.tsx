@@ -11,6 +11,7 @@ test("omits the badge when the heading includes the count", () => {
   );
   const button = screen.getByRole("button", { name: heading });
   expect(button.textContent?.trim()).toBe(heading);
+  expect(button.querySelector('[data-slot="count"]')).toBeNull();
 });
 
 test("draws the shared repository only when supplied", () => {
@@ -28,11 +29,8 @@ test("draws the shared repository only when supplied", () => {
       Visible
     </GroupHeader>,
   );
-  expect(screen.getByRole("button", { name: "PLA-482 7 acme/api" }).className).toContain(
-    "bg-row-selected-bg",
-  );
-  const count = screen.getByText("7");
-  expect(count.classList.contains("font-normal")).toBe(true);
-  expect(count.classList.contains("bg-count-pill-selected-bg")).toBe(true);
+  const button = screen.getByRole("button", { name: "PLA-482 7 acme/api" });
+  expect(button.hasAttribute("data-selected")).toBe(true);
+  expect(button.querySelector('[data-slot="count"]')?.textContent).toBe("7");
   expect(screen.getByText("Visible")).toBeTruthy();
 });

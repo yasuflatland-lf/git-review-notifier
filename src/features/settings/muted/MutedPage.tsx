@@ -1,12 +1,12 @@
 import { BellOff, BookMarked } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Card } from "@/components/Card";
 import { EmptyState } from "@/components/EmptyState";
 import { MarkedText } from "@/components/MarkedText";
 import { SearchField, type SearchFieldHandle } from "@/components/SearchField";
 import { SettingsPage } from "@/components/SettingsPage";
 import { ToggleRow } from "@/components/ToggleRow";
 import { useT } from "@/i18n";
-import { Card } from "../Card";
 import { useRepositories } from "./useRepositories";
 
 function isEditing(target: EventTarget | null) {
