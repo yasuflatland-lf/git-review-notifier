@@ -3,7 +3,7 @@ type: UI Spec
 title: Languages
 description: How the app picks its display language, and what adding a language takes.
 tags: [ui, localization, settings]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:28:41Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T09:46:41Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -17,6 +17,8 @@ The viewer chooses the display language in [Settings](settings.md), and the desi
 The setting is a list. "Match system" comes first and is the default. Each language follows under its own name, such as "English" and "日本語", so a viewer who cannot read the current language can still find theirs. The row carries a globe icon for the same reason. The languages are ordered by language tag, so the list reads the same in every language.
 
 "Match system" walks the OS's preferred languages in order and takes the first one the app ships, comparing the language part of the tag. When none matches, the app uses English.
+
+If the app does not ship the saved language, it uses "Match system" and keeps the other settings (designer's call).
 
 A change applies at once to the panel, the settings window, the tray menu, the tray tooltip, and every later notification. Notifications already delivered keep their text.
 
