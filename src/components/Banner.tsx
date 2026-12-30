@@ -1,7 +1,6 @@
 import { CircleAlert, Info } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "./Button";
-import { selection } from "./listStyles";
 import { Alert, AlertDescription } from "./ui/alert";
 
 type Props = {
@@ -22,7 +21,6 @@ export function Banner({ kind, text, button }: Props) {
           size="sm"
           data-selected={button.selected || undefined}
           onPointerMove={button.onSelect}
-          className={button.selected ? `${selection} hover:bg-row-selected-bg` : undefined}
           onClick={button.onClick}
         >
           {button.label}

@@ -32,7 +32,7 @@ pub fn reference(node: &Value, host: &Host) -> Result<PullRequestRef> {
     Ok(PullRequestRef::new(host.clone(), name, number)?)
 }
 
-fn timestamp(value: &str) -> Result<Timestamp> {
+pub(super) fn timestamp(value: &str) -> Result<Timestamp> {
     let date = OffsetDateTime::parse(value, &Rfc3339).map_err(|_| "invalid timestamp")?;
     Ok(Timestamp::new(
         date.unix_timestamp_nanos().div_euclid(1_000_000) as i64,
