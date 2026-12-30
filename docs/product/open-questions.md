@@ -3,7 +3,7 @@ type: Open Questions
 title: Open questions
 description: Facts to confirm at the start of implementation and decisions not yet made.
 tags: [product, risk]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T03:35:49Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T04:21:55Z" }
 sources:
   - id: sonar-project-analysis
     resource: SonarQube Cloud API and organization page (2026-12-30)
@@ -27,6 +27,9 @@ This document lists what the specification states without confirmation and what 
 | Opening the search field by typing with an input method | Composition has to start while the field is still closed. How each OS webview handles that is untested. | The viewer opens the field with the search button or the shortcut before typing. |
 | A notification icon that differs by kind (green for approved and mergeable, the reply arrow for a reply), per OS | It is not confirmed that each OS lets one notification carry its own icon. | On that OS the notification keeps the app icon, and its text alone says the pull request can merge. |
 | Global shortcuts under Wayland | The documentation says nothing about Wayland. | Where the shortcut does not work, the settings screen says so under the shortcut field. |
+| The app's own origin | It is unverified whether `'self'` in the [screen policy](../architecture/layers.md#what-the-screens-may-load-and-call) covers `tauri://localhost` on macOS and Linux and `http://tauri.localhost` on Windows. | The webview may block the bundled script or stylesheet. If the panel stays empty, check the origin first. |
+| The `ipc:` scheme in WebKitGTK | It is unverified whether WebKitGTK accepts `ipc:` in `connect-src` on Linux. | Tauri is expected to log a warning and fall back to its message channel so the screens keep working. |
+| GitHub avatar host | It is unverified whether GitHub serves all avatars from `https://avatars.githubusercontent.com`, including those of enterprise managed users. | The policy blocks avatars from other hosts, such as `private-avatars.githubusercontent.com`. The row shows initials instead. |
 
 # Confirm in official documentation during implementation
 
