@@ -1,10 +1,18 @@
 use crate::session::{SyncFailure, SyncOutcome};
 use grn_domain::time::Timestamp;
 
+const WAKE_GAP_MS: u64 = 10_000;
 const SYNC_INTERVAL_MS: i64 = 60_000;
 const PANEL_INTERVAL_MS: i64 = 15_000;
 const MAX_BACKOFF_MS: i64 = 15 * 60_000;
 const BANNER_THRESHOLD: u32 = 3;
+
+/// What the loop observed at one check of the clock.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Tick {
+    pub now: Timestamp,
+    pub online: bool,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Trigger {
@@ -37,15 +45,15 @@ fn retry_at(now: Timestamp, delay_ms: i64) -> Timestamp {
     Timestamp::new(now.millis().saturating_add(delay_ms))
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Phase {
-    #[default]
     Idle,
     Running,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SyncSchedule {
+    next: NextRun,
     phase: Phase,
     last_finished: Option<Timestamp>,
     rate_limit_reset: Option<Timestamp>,
@@ -54,8 +62,44 @@ pub struct SyncSchedule {
 }
 
 impl SyncSchedule {
-    pub fn new() -> Self {
-        Self::default()
+    /// A schedule whose first timed sync is due at `now`.
+    pub fn starting_at(now: Timestamp) -> Self {
+        Self {
+            next: NextRun::At(now),
+            ..Self::waiting_for_login()
+        }
+    }
+
+    /// A schedule with no timed sync until a login.
+    pub fn waiting_for_login() -> Self {
+        Self {
+            next: NextRun::WhenLoggedIn,
+            phase: Phase::Idle,
+            last_finished: None,
+            rate_limit_reset: None,
+            transient_failures_since_success: 0,
+            visible_failure: None,
+        }
+    }
+
+    pub fn next_run(&self) -> NextRun {
+        self.next
+    }
+
+    /// Decides from two consecutive ticks whether a sync starts.
+    pub fn on_tick(&mut self, previous: Option<Tick>, current: Tick) -> Decision {
+        if let Some(last) = previous {
+            if current.now.millis().abs_diff(last.now.millis()) > WAKE_GAP_MS {
+                return self.on_trigger(Trigger::Wake, current.now);
+            }
+            if current.online && !last.online {
+                return self.on_trigger(Trigger::NetworkBack, current.now);
+            }
+        }
+        if matches!(self.next, NextRun::At(due) if current.now >= due) {
+            return self.on_trigger(Trigger::Timer, current.now);
+        }
+        Decision::Skip
     }
 
     pub fn on_trigger(&mut self, trigger: Trigger, now: Timestamp) -> Decision {
@@ -77,6 +121,7 @@ impl SyncSchedule {
         Decision::Start
     }
 
+    /// Stores the next run and returns it.
     pub fn on_finished(&mut self, outcome: &SyncOutcome, now: Timestamp) -> NextRun {
         self.phase = Phase::Idle;
         self.last_finished = Some(now);
@@ -85,7 +130,8 @@ impl SyncSchedule {
         let SyncOutcome::Failed(failure) = outcome else {
             self.transient_failures_since_success = 0;
             self.visible_failure = None;
-            return NextRun::after(now, SYNC_INTERVAL_MS);
+            self.next = NextRun::after(now, SYNC_INTERVAL_MS);
+            return self.next;
         };
 
         let (next, visible) = match failure {
@@ -116,6 +162,7 @@ impl SyncSchedule {
         if visible {
             self.visible_failure = Some(failure.clone());
         }
+        self.next = next;
         next
     }
 
@@ -132,11 +179,78 @@ mod tests {
     use SyncFailure::{GitHubFailing, LoginExpired, LoginRevoked, Offline, RateLimited};
     use SyncOutcome::{Failed, Succeeded};
     use Trigger::{NetworkBack, PanelOpened, Refresh, Timer, Wake};
+    use proptest::{prelude::*, sample::select};
 
     const TRIGGERS: [Trigger; 5] = [Timer, Wake, NetworkBack, PanelOpened, Refresh];
 
     fn at(ms: i64) -> Timestamp {
         Timestamp::new(ms)
+    }
+
+    fn times() -> impl Strategy<Value = (i64, i64, i64)> {
+        (-30_000i64..=30_000).prop_flat_map(|now| {
+            let at_offset = move |offset: i64| (now + offset).clamp(-30_000, 30_000);
+            let previous = prop_oneof![
+                1 => -30_000i64..=30_000,
+                3 => select(vec![0, -9999, 9999, -10_000, 10_000, -10_001, 10_001]).prop_map(at_offset),
+            ];
+            let due = prop_oneof![
+                1 => -30_000i64..=30_000,
+                3 => select(vec![-1, 0, 1]).prop_map(at_offset),
+            ];
+            (Just(now), previous, due)
+        })
+    }
+
+    proptest! {
+        #![proptest_config(crate::testing::strategies::config())]
+
+        #[test]
+        fn a_tick_starts_a_sync_when_a_rule_matches(
+            (now, last, due) in times(),
+            online in any::<bool>(),
+            was_online in any::<bool>(),
+            has_previous in any::<bool>(),
+            scheduled in any::<bool>(),
+        ) {
+            let current = Tick { now: Timestamp::new(now), online };
+            let previous = has_previous.then_some(Tick {
+                now: Timestamp::new(last),
+                online: was_online,
+            });
+            let mut schedule = if scheduled {
+                SyncSchedule::starting_at(Timestamp::new(due))
+            } else {
+                SyncSchedule::waiting_for_login()
+            };
+            let expected = match () {
+                _ if has_previous && (now - last).abs() > 10_000 => Start,
+                _ if has_previous && !was_online && online => Start,
+                _ if scheduled && now >= due => Start,
+                _ => Skip,
+            };
+            prop_assert_eq!(schedule.on_tick(previous, current), expected);
+        }
+    }
+
+    #[test]
+    fn a_finished_sync_sets_the_next_run() {
+        for outcome in [
+            Succeeded,
+            Failed(Offline),
+            Failed(RateLimited(at(90_000))),
+            Failed(LoginExpired),
+        ] {
+            let mut schedule = SyncSchedule::starting_at(at(0));
+            assert_eq!(schedule.on_trigger(Refresh, at(0)), Start);
+            let next = schedule.on_finished(&outcome, at(1_000));
+            assert_eq!(schedule.next_run(), next);
+            let now = match next {
+                At(due) => at(due.millis() - 1),
+                WhenLoggedIn => at(i64::MAX),
+            };
+            assert_eq!(schedule.on_tick(None, Tick { now, online: true }), Skip);
+        }
     }
 
     #[derive(Clone, Default)]
@@ -275,7 +389,7 @@ mod tests {
 
     #[test]
     fn every_short_history_follows_the_schedule_rules() {
-        let schedule = SyncSchedule::new();
+        let schedule = SyncSchedule::starting_at(Timestamp::new(0));
         let now = 5_000_000;
         assert_eq!(schedule.visible_failure(), None, "empty history");
         for trigger in TRIGGERS {
@@ -291,7 +405,7 @@ mod tests {
     #[test]
     fn transient_failures_double_the_wait_until_the_cap_and_recover() {
         for failure in [Offline, GitHubFailing] {
-            let mut schedule = SyncSchedule::new();
+            let mut schedule = SyncSchedule::starting_at(Timestamp::new(0));
             let mut now = 1_000;
             for (delay, visible) in [
                 (60_000, false),
@@ -327,7 +441,7 @@ mod tests {
 
     #[test]
     fn rate_limits_and_login_failures_preserve_the_transient_failure_count() {
-        let mut schedule = SyncSchedule::new();
+        let mut schedule = SyncSchedule::starting_at(Timestamp::new(0));
         let limit = RateLimited(at(900_000));
         for (outcome, next, banner) in [
             (Failed(limit.clone()), At(at(900_000)), Some(limit.clone())),
@@ -354,7 +468,7 @@ mod tests {
 
     #[test]
     fn seventy_transient_failures_stay_at_the_cap() {
-        let mut schedule = SyncSchedule::new();
+        let mut schedule = SyncSchedule::starting_at(Timestamp::new(0));
         for round in 1..=70 {
             let now = round * 1_000;
             assert_eq!(schedule.on_trigger(Timer, at(now)), Start);
@@ -367,7 +481,7 @@ mod tests {
 
     #[test]
     fn the_last_representable_time_saturates() {
-        let mut schedule = SyncSchedule::new();
+        let mut schedule = SyncSchedule::starting_at(Timestamp::new(0));
         let now = Timestamp::new(i64::MAX);
         assert_eq!(schedule.on_trigger(Timer, now), Start);
         assert_eq!(schedule.on_finished(&Succeeded, now), At(now));

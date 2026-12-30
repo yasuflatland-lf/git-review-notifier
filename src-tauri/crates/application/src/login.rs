@@ -1,9 +1,12 @@
 use crate::{
     access_token::delete_credentials,
-    credentials::{Credentials, LoginMethod, LoginPoll, SecretToken, TokenScope},
+    credentials::{
+        Credentials, DeviceLogin, LoginMethod, LoginPoll, SecretToken, TokenOwner, TokenScope,
+    },
     errors::StoreError,
     ports::{CheckTokenError, PollLoginError, Ports, StartLoginError},
     session::{LoginCode, LoginFailure, LoginState, PendingLogin, Session},
+    settings,
 };
 use grn_domain::{
     identity::{Account, Host},
@@ -18,7 +21,8 @@ pub enum LoginStep {
     Finished,
 }
 
-fn host(session: &Session) -> Host {
+/// The host a login talks to: the account's host, or github.com while logged out.
+pub fn login_host(session: &Session) -> Host {
     session
         .account
         .as_ref()
@@ -26,16 +30,21 @@ fn host(session: &Session) -> Host {
         .unwrap_or_else(|| Host::new("github.com").expect("github.com is supported"))
 }
 
-pub async fn start_login(ports: &Ports, session: &mut Session, scope: AccessScope) {
-    request_code(ports, session, scope).await;
+pub async fn request_code(
+    ports: &Ports,
+    host: &Host,
+    scope: AccessScope,
+) -> Result<DeviceLogin, StartLoginError> {
+    ports.authentication.start_device_login(host, scope).await
 }
 
-async fn request_code(ports: &Ports, session: &mut Session, scope: AccessScope) -> LoginStep {
-    match ports
-        .authentication
-        .start_device_login(&host(session), scope)
-        .await
-    {
+pub async fn show_code(
+    ports: &Ports,
+    session: &mut Session,
+    scope: AccessScope,
+    code: Result<DeviceLogin, StartLoginError>,
+) -> LoginStep {
+    match code {
         Ok(code) => {
             let interval = code.interval;
             session.login = LoginState::ShowingCode(LoginCode::from(&code));
@@ -47,34 +56,91 @@ async fn request_code(ports: &Ports, session: &mut Session, scope: AccessScope) 
     }
 }
 
-pub async fn poll_login(ports: &Ports, session: &mut Session) -> LoginStep {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PollRequest {
+    host: Host,
+    code: DeviceLogin,
+    scope: AccessScope,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PollResponse {
+    /// The code expired, so a new one was requested.
+    NewCode(Result<DeviceLogin, StartLoginError>),
+    Waiting,
+    SlowDown,
+    Granted {
+        credentials: Credentials,
+        owner: Result<TokenOwner, CheckTokenError>,
+    },
+    Failed(LoginFailure),
+}
+
+pub fn begin_poll(session: &Session) -> Option<PollRequest> {
+    let pending = session.pending_login.as_ref()?;
+    Some(PollRequest {
+        host: login_host(session),
+        code: pending.code.clone(),
+        scope: pending.scope,
+    })
+}
+
+pub async fn poll(ports: &Ports, request: &PollRequest) -> PollResponse {
+    let result = if ports.clock.now() >= request.code.expires_at {
+        Err(PollLoginError::Expired)
+    } else {
+        ports.authentication.poll_device_login(&request.code).await
+    };
+    match result {
+        Err(PollLoginError::Expired) => {
+            PollResponse::NewCode(request_code(ports, &request.host, request.scope).await)
+        }
+        Ok(LoginPoll::Pending) | Err(PollLoginError::Offline | PollLoginError::Unavailable) => {
+            PollResponse::Waiting
+        }
+        Ok(LoginPoll::SlowDown) => PollResponse::SlowDown,
+        Ok(LoginPoll::Granted(credentials)) => {
+            let owner = ports
+                .authentication
+                .check_token(&request.host, &credentials.access_token)
+                .await;
+            PollResponse::Granted { credentials, owner }
+        }
+        Err(PollLoginError::Denied) => PollResponse::Failed(LoginFailure::Denied),
+        Err(PollLoginError::NotConfigured) => PollResponse::Failed(LoginFailure::NotConfigured),
+    }
+}
+
+pub async fn finish_poll(
+    ports: &Ports,
+    session: &mut Session,
+    request: &PollRequest,
+    response: PollResponse,
+) -> LoginStep {
     let Some(pending) = &mut session.pending_login else {
         return LoginStep::Finished;
     };
-    let scope = pending.scope;
-    let code = &mut pending.code;
-    if ports.clock.now() >= code.expires_at {
-        return request_code(ports, session, scope).await;
+    if pending.code.device_code != request.code.device_code {
+        return LoginStep::Finished;
     }
-    match ports.authentication.poll_device_login(code).await {
-        Ok(LoginPoll::Pending) | Err(PollLoginError::Offline | PollLoginError::Unavailable) => {
-            LoginStep::PollAgainAfter(code.interval)
+    match response {
+        PollResponse::NewCode(code) => show_code(ports, session, request.scope, code).await,
+        PollResponse::Waiting => LoginStep::PollAgainAfter(pending.code.interval),
+        PollResponse::SlowDown => {
+            pending.code.interval += Duration::from_secs(5);
+            LoginStep::PollAgainAfter(pending.code.interval)
         }
-        Ok(LoginPoll::SlowDown) => {
-            code.interval += Duration::from_secs(5);
-            LoginStep::PollAgainAfter(code.interval)
-        }
-        Ok(LoginPoll::Granted(credentials)) => {
-            match complete_login(ports, session, credentials).await {
+        PollResponse::Granted { credentials, owner } => {
+            let owner = match owner {
+                Ok(owner) => owner,
+                Err(error) => return fail_login(ports, session, error.into()).await,
+            };
+            match complete_login(ports, session, request.host.clone(), credentials, owner).await {
                 Ok(()) => LoginStep::Finished,
                 Err(error) => fail_login(ports, session, error).await,
             }
         }
-        Err(PollLoginError::Expired) => request_code(ports, session, scope).await,
-        Err(PollLoginError::Denied) => fail_login(ports, session, LoginFailure::Denied).await,
-        Err(PollLoginError::NotConfigured) => {
-            fail_login(ports, session, LoginFailure::NotConfigured).await
-        }
+        PollResponse::Failed(failure) => fail_login(ports, session, failure).await,
     }
 }
 
@@ -91,31 +157,48 @@ pub async fn cancel_login(ports: &Ports, session: &mut Session) {
     crate::build_display::publish(ports, session).await;
 }
 
-pub async fn login_with_token(
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TokenCheck {
+    host: Host,
+    credentials: Credentials,
+}
+
+pub fn begin_token_login(session: &Session, token: SecretToken) -> TokenCheck {
+    TokenCheck {
+        host: login_host(session),
+        credentials: Credentials {
+            access_token: token,
+            refresh_token: None,
+            expires_at: None,
+            scope: session.scope,
+            method: LoginMethod::PastedToken,
+        },
+    }
+}
+
+pub async fn check_token(ports: &Ports, check: &TokenCheck) -> Result<TokenOwner, CheckTokenError> {
+    ports
+        .authentication
+        .check_token(&check.host, &check.credentials.access_token)
+        .await
+}
+
+pub async fn finish_token_login(
     ports: &Ports,
     session: &mut Session,
-    token: SecretToken,
+    check: TokenCheck,
+    owner: Result<TokenOwner, CheckTokenError>,
 ) -> Result<(), LoginFailure> {
-    let credentials = Credentials {
-        access_token: token,
-        refresh_token: None,
-        expires_at: None,
-        scope: session.scope,
-        method: LoginMethod::PastedToken,
-    };
-    complete_login(ports, session, credentials).await
+    complete_login(ports, session, check.host, check.credentials, owner?).await
 }
 
 async fn complete_login(
     ports: &Ports,
     session: &mut Session,
+    host: Host,
     mut credentials: Credentials,
+    owner: TokenOwner,
 ) -> Result<(), LoginFailure> {
-    let host = host(session);
-    let owner = ports
-        .authentication
-        .check_token(&host, &credentials.access_token)
-        .await?;
     credentials.scope = match owner.scope {
         TokenScope::Granted(scope) => scope,
         TokenScope::Missing(scope) => return Err(LoginFailure::MissingScope(scope)),
@@ -167,6 +250,10 @@ async fn complete_login(
     session.pending_login = None;
     session.sync.failure = None;
     crate::build_display::publish(ports, session).await;
+    if let Some(settings) = &session.settings {
+        settings::apply_to_system(ports, settings).await;
+    }
+    settings::publish(ports, session).await;
     Ok(())
 }
 

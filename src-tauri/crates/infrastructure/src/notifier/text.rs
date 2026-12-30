@@ -7,7 +7,7 @@ use grn_domain::{
     identity::Actor,
     language::Locale,
     merge_readiness::{Blocker, MergeReadiness, WaitReason},
-    notification::{ActivityDetail, Notification, NotificationContent, ReviewRequestScope},
+    notification::{ActivityDetail, NotificationContent, ReviewRequestScope},
 };
 
 #[cfg(any(all(unix, not(target_os = "macos")), test))]
@@ -18,7 +18,7 @@ pub(super) fn escape_markup(body: &str) -> String {
 }
 
 pub fn render(
-    notification: &Notification,
+    content: &NotificationContent,
     locale: &Locale,
     messages: &Messages,
 ) -> (String, String) {
@@ -39,7 +39,7 @@ pub fn render(
         )
     };
 
-    match notification.content() {
+    match content {
         NotificationContent::PullRequestActivity {
             title,
             actions,

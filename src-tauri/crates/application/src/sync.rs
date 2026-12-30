@@ -6,6 +6,7 @@ use crate::{
     locale::current_locale,
     ports::Ports,
     session::{Session, SyncFailure, SyncOutcome, SyncPhase},
+    settings,
 };
 use grn_domain::{
     activity::{self, Evaluated, Previous},
@@ -15,6 +16,7 @@ use grn_domain::{
     notification::{self, Notification},
     pull_request::{PullRequestSnapshot, Snapshot},
     settings::{AccessScope, Settings},
+    time::Timestamp,
     tracking::TrackedPullRequests,
 };
 
@@ -101,6 +103,7 @@ pub async fn finish(
     session: &mut Session,
     request: SyncRequest,
     response: SyncResponse,
+    record: impl FnOnce(&SyncOutcome, Timestamp) -> Option<SyncFailure> + Send,
 ) -> Option<SyncOutcome> {
     let account = request.account;
     if session.account.as_ref() != Some(&account) {
@@ -119,8 +122,12 @@ pub async fn finish(
         }
         Err(failure) => SyncOutcome::Failed(failure),
     };
+    session.sync.failure = record(&outcome, ports.clock.now());
     session.sync.phase = SyncPhase::Idle;
     publish(ports, session).await;
+    if outcome == SyncOutcome::Succeeded {
+        settings::publish(ports, session).await;
+    }
     Some(outcome)
 }
 
@@ -176,7 +183,7 @@ async fn apply(ports: &Ports, session: &mut Session, account: Account, fetched: 
         .map(|item| (item.pull_request.reference().clone(), item.readiness))
         .collect();
     tracked
-        .record_sync(snapshot, readiness, activity.event_times)
+        .record_sync(snapshot, readiness, activity.into_event_times())
         .expect("snapshot and tracking both match the session account");
     session.truncated = fetched.truncated;
     if let Err(error) = ports.snapshot_store.save(tracked).await {
@@ -189,7 +196,6 @@ async fn apply(ports: &Ports, session: &mut Session, account: Account, fetched: 
         eprintln!("save settings: {error}");
     }
     session.sync.last_success = Some(now);
-    session.sync.failure = None;
 }
 
 fn batch_notifications(
@@ -206,8 +212,8 @@ fn batch_notifications(
         })
         .collect();
     notification::batch(
-        &activity.events,
-        activity.summary.as_ref(),
+        activity.events(),
+        activity.summary(),
         settings.muted_repositories(),
         &groups,
     )
