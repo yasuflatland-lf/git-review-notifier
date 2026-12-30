@@ -72,16 +72,11 @@ fn resize_panel<R: tauri::Runtime>(
 }
 
 #[tauri::command]
-async fn open_settings<R: tauri::Runtime>(
-    app: tauri::AppHandle<R>,
-    page: Option<SettingsPageDto>,
-) -> Result<(), CommandErrorDto> {
-    crate::windows::open_settings(&app, page)
-        .await
-        .map_err(|error| {
-            eprintln!("Could not open settings: {error}");
-            CommandErrorDto::WindowFailed
-        })
+async fn open_settings<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<(), CommandErrorDto> {
+    crate::windows::open_settings(&app).await.map_err(|error| {
+        eprintln!("Could not open settings: {error}");
+        CommandErrorDto::WindowFailed
+    })
 }
 
 #[tauri::command]
@@ -533,7 +528,6 @@ mod tests {
             .unwrap();
         for (cmd, body) in [
             ("resize_panel", json!({"height":377.5})),
-            ("open_settings", json!({"page":"grouping"})),
             ("open_settings", json!({})),
         ] {
             invoke(&webview, cmd, body).unwrap();

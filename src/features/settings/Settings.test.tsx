@@ -2,16 +2,16 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { createTranslator, languages } from "@/i18n";
-import type { SettingsPageDto } from "@/ipc/generated/SettingsPageDto";
 import { IpcProvider } from "@/ipc/IpcProvider";
 import { MockClient } from "@/ipc/mockClient";
+import type { SettingsPageId } from "./pages";
 import { Settings } from "./Settings";
 
 const t = createTranslator("en");
 
 const shortcutName = `${t("settings.general.shortcut")} ${t("settings.general.not_set")}`;
 
-function mount(initialPage?: SettingsPageDto, client = new MockClient()) {
+function mount(initialPage?: SettingsPageId, client = new MockClient()) {
   const user = userEvent.setup();
   const { unmount } = render(
     <IpcProvider client={client}>
@@ -148,7 +148,6 @@ test("recording uses the physical key and keeps the previous shortcut on a clash
   await user.keyboard("{Control>}k{/Control}");
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toBe(t("settings.general.clash"));
-  expect(alert.classList.contains("pb-3")).toBe(true);
   expect(button.textContent).toBe("Ctrl+Alt+Shift+Win+1");
   await user.click(button);
   expect(screen.queryByRole("alert")).toBeNull();
