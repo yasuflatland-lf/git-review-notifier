@@ -1,0 +1,22 @@
+---
+import { sitePath } from "../paths";
+
+interface Props {
+  count: number;
+}
+const { count } = Astro.props;
+---
+<div class="menu flex items-center gap-4" aria-hidden="true">
+  <span data-tray class="tray relative flex items-center gap-1">
+    <img src={sitePath("review-bell-invert.svg")} width="24" height="24" alt="" />
+    <span data-count>{count}</span>
+  </span>
+  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6">
+    <path d="M1 8Q12 0 23 8M5 12Q12 7 19 12M8 16Q12 13 16 16M11 19h2" />
+  </svg>
+  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+    <circle cx="10" cy="10" r="6.5" />
+    <path d="m15 15 6 6" />
+  </svg>
+  <time datetime="09:41">9:41</time>
+</div>
