@@ -1,5 +1,5 @@
 mod icons;
 mod os;
-pub mod text;
+mod text;
 
 pub use os::OsNotifier;

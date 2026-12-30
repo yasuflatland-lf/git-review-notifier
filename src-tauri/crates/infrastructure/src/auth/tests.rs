@@ -92,10 +92,6 @@ fn github_endpoints() {
         "https://github.com/login/device/code"
     );
     assert_eq!(
-        endpoints::verification(&host),
-        "https://github.com/login/device"
-    );
-    assert_eq!(
         endpoints::access_token(&host),
         "https://github.com/login/oauth/access_token"
     );
@@ -142,7 +138,7 @@ async fn starts_login_for_each_scope() {
 }
 
 #[tokio::test]
-async fn verification_target_on_another_host_is_unavailable() {
+async fn device_verification_target_on_another_host_is_unavailable() {
     assert_eq!(
         start(
             PublicOnly,

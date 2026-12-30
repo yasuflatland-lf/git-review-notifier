@@ -4,7 +4,7 @@ title: Manual checks
 description: How to check the app by hand on macOS, Windows, and Linux and record the results.
 tags: [engineering, testing, platform]
 status: draft
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-30T01:29:31Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T04:03:00Z" }
 sources:
   - id: issue-37
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/37
@@ -18,7 +18,7 @@ A person can run these checks on macOS, Windows, and Linux at any time. A releas
 
 # Preparation
 
-- Install matching bundles from one [Build workflow](ci.md) run (Apple silicon or Intel on macOS, x86_64 on Windows and Linux). To check a version before it is published, use the Release workflow's draft release bundles or its manual dry run artifacts.
+- For each manual check, install bundles from a single run (Apple silicon or Intel on macOS, x86_64 on Windows and Linux). Use the latest weekly [Build workflow](ci.md#build) run on the default branch or a pull request's Build run if it produced bundles. For a chosen commit, use the Release workflow's draft release bundles or manual dry run artifacts.
 - The bundles are not signed. On macOS, copy the app to Applications and run `xattr -dr com.apple.quarantine /Applications/git-review-notifier.app`. On Windows, if SmartScreen blocks the installer, choose "More info", then "Run anyway". On Linux, make the AppImage executable before starting it (designer's call).
 - Include a Linux Wayland session. Note the desktop, session type, tray extension if any (especially on GNOME), and notification server. Check [Platform constraints](../architecture/platform-constraints.md) when comparing desktops.
 - Have an input method and screen reader ready. Allow notifications and turn off Focus or Do Not Disturb.
