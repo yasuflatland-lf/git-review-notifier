@@ -2,12 +2,15 @@
 type: Engineering Standard
 title: Toolchain
 description: The languages, frameworks, lint and test tools, and how coverage is measured.
-tags: [engineering, tauri, rust, typescript, tailwind, shadcn, biome, vitest, codecov]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T11:20:00Z" }
+tags: [engineering, tauri, rust, typescript, tailwind, shadcn, biome, vitest, codecov, sonarqube]
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T01:56:26Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
+  - id: code-quality-decision
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/86
+    title: User decision of 2026-12-30 on code quality
   - id: npm-registry
     resource: https://www.npmjs.com/
     title: npm registry, package versions read on 2026-12-29
@@ -17,7 +20,7 @@ This document lists the tools used to build the app. [Layers](../architecture/la
 
 # Tools the user chose
 
-The user specified these.[^design-session]
+The user specified these.[^design-session] [^code-quality-decision]
 
 | Purpose | Tool |
 |---|---|
@@ -30,6 +33,7 @@ The user specified these.[^design-session]
 | Builds | GitHub Actions |
 | Dependency updates | Renovate |
 | Coverage reporting | Codecov |
+| Code quality and quality gate | SonarQube Cloud |
 
 On 2026-12-29 the npm registry listed `tailwindcss` 4.3.5 and the `shadcn` command line tool 4.24.1.[^npm-registry] The project starts on the newest versions published when it is scaffolded, and Renovate keeps them current under the rules in [Dependency updates](dependency-updates.md). [Shared components](../ui/components.md) says how the two are used.
 
@@ -76,6 +80,8 @@ Domain tests are written as tables copied from the tables in the rule documents.
 
 # Coverage
 
+Codecov owns coverage, and SonarQube Cloud owns code quality and the quality gate.[^code-quality-decision] SonarQube Cloud receives no coverage data. [CI](ci.md#code-quality) describes how the analysis runs.
+
 Rust and TypeScript coverage are measured separately and both go to Codecov. Codecov flags (`rust`, `frontend`) keep the two apart so that each has its own trend.
 
 The first version uses Codecov's default threshold, which fails a change that lowers coverage. The user sets a fixed target once real numbers exist.
@@ -83,4 +89,5 @@ The first version uses Codecov's default threshold, which fails a change that lo
 The domain layer has no input or output, so tests cover every branch of every rule. OS-dependent infrastructure code (notifications, the tray icon, the credential store) may be left out of automated tests. Code left out is excluded in the Codecov configuration, with the reason written next to it.
 
 [^design-session]: User decisions from the design session
+[^code-quality-decision]: User decision of 2026-12-30 on code quality
 [^npm-registry]: npm registry, package versions read on 2026-12-29
