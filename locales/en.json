@@ -56,6 +56,8 @@
   "banner.github_failing": "GitHub isn't responding. Retrying shortly.",
   "banner.log_in_again": "Log in again",
   "banner.refresh": "Refresh",
+  "banner.screen_failed": "This window couldn't be shown.",
+  "banner.reload": "Reload",
   "login.permission.title": "Choose a permission",
   "login.permission.private": "Include private repositories",
   "login.permission.private_scope": "repo",

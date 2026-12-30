@@ -6,8 +6,15 @@ export function messageSlots(template: string, slots: Record<string, ReactNode>)
     .split(/(\{\w+\})/)
     .map((part) => (Object.hasOwn(slots, part) ? slots[part] : part));
 }
-export function joinMessages(template: string, items: ReactNode[]) {
-  return items.reduce((first, next) =>
+
+export function joinWith<T>(items: readonly T[], join: (first: T, next: T) => T): T | null {
+  if (items.length === 0) return null;
+  const [first, ...rest] = items;
+  return rest.reduce(join, first);
+}
+
+export function joinMessages(template: string, items: readonly ReactNode[]): ReactNode {
+  return joinWith(items, (first, next) =>
     messageSlots(template, { "{first}": first, "{next}": next }),
   );
 }

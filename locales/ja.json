@@ -53,6 +53,8 @@
   "banner.github_failing": "GitHub が応答しません。まもなく再試行します。",
   "banner.log_in_again": "再ログイン",
   "banner.refresh": "更新",
+  "banner.screen_failed": "この画面を表示できませんでした。",
+  "banner.reload": "再読み込み",
   "login.permission.title": "権限を選択",
   "login.permission.private": "非公開リポジトリも含む",
   "login.permission.private_scope": "repo",
