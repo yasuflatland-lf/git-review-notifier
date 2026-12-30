@@ -2,23 +2,25 @@ use super::dto::*;
 use grn_application::{
     errors::ShortcutError,
     list_repositories::RepositoryEntry,
-    session::{LoginFailure, LoginState, Session, SyncFailure, SyncPhase, SyncStatus},
+    preview_pattern::{PatternPreviewState, PreviewOutcome},
+    session::{LoginFailure, LoginState, SyncFailure, SyncPhase, SyncStatus},
     update_patterns::PatternError,
     view_state::{PanelAccess, PanelState, SettingsState},
 };
 use grn_domain::{
-    attention::{Action, AttentionCategory, ReviewRequestTarget},
+    attention::AttentionCategory,
     display::{
-        ActorLine, DisplayTree, Emphasis, Entry, MarkedText, Row, Section, SectionKey, StatusLine,
+        ActorActivity, ActorLine, DisplayTree, Emphasis, Entry, Group, PreviewRows, Row, Section,
+        StatusLine,
     },
     error::ValueError,
-    grouping::{
-        Group, GroupKey, PatternKind, PatternPreview, PatternRule, PatternTemplate, PreviewMember,
-        Sequence, Slot, TemplateError,
-    },
+    grouping::{GroupKey, PatternKind, PatternRule, Sequence, Slot, TemplateError},
     identity::{Account, Actor, PullRequestRef, RepositoryName},
     language::{LanguagePreference, Locale, ShippedLocales},
-    merge_readiness::{Blocker, FailedCheck, MergeReadiness, WaitReason},
+    marked_text::MarkedText,
+    merge_readiness::{Blocker, MergeReadiness, WaitReason},
+    pull_request::ReviewRequestTarget,
+    section::SectionKey,
     settings::{AccessScope, CollapseKey, Modifier, Shortcut, View},
 };
 
@@ -36,17 +38,6 @@ impl From<&AccessScope> for AccessScopeDto {
         match value {
             AccessScope::PrivateIncluded => Self::PrivateIncluded,
             AccessScope::PublicOnly => Self::PublicOnly,
-        }
-    }
-}
-
-impl From<&Action> for ActionDto {
-    fn from(value: &Action) -> Self {
-        match value {
-            Action::ReviewRequested => Self::ReviewRequested,
-            Action::Replied => Self::Replied,
-            Action::ChangesRequested => Self::ChangesRequested,
-            Action::Approved => Self::Approved,
         }
     }
 }
@@ -245,11 +236,27 @@ impl From<&MarkedText> for MarkedTextDto {
 impl From<&ActorLine> for ActorLineDto {
     fn from(value: &ActorLine) -> Self {
         Self {
-            actors: value.actors().iter().map(Into::into).collect(),
-            action: (&value.action()).into(),
-            review_request_target: value.review_request_target().as_ref().map(Into::into),
-            unanswered_comments: value.unanswered_comments(),
-            excerpt: value.excerpt().map(Into::into),
+            activity: match value.activity() {
+                ActorActivity::ReviewRequested { by, from } => ActorActivityDto::ReviewRequested {
+                    by: by.into(),
+                    from: from.into(),
+                },
+                ActorActivity::Replied {
+                    by,
+                    unanswered_comments,
+                    excerpt,
+                } => ActorActivityDto::Replied {
+                    by: by.into(),
+                    unanswered_comments: *unanswered_comments,
+                    excerpt: excerpt.clone(),
+                },
+                ActorActivity::ChangesRequested { by } => {
+                    ActorActivityDto::ChangesRequested { by: by.into() }
+                }
+                ActorActivity::Approved { by } => ActorActivityDto::Approved {
+                    by: by.iter().map(Into::into).collect(),
+                },
+            },
             time: value.time().millis(),
             url: value.target().as_str().into(),
         }
@@ -261,14 +268,6 @@ impl From<&StatusLine> for StatusLineDto {
         Self {
             readiness: value.readiness().into(),
             url: value.target().as_str().into(),
-        }
-    }
-}
-
-impl From<&FailedCheck> for FailedCheckDto {
-    fn from(value: &FailedCheck) -> Self {
-        Self {
-            name: value.name().into(),
         }
     }
 }
@@ -301,15 +300,6 @@ impl From<&(Actor, MarkedText)> for ActorDto {
             name: name.into(),
         }
     }
-}
-
-fn shared_repository<'a>(
-    mut references: impl Iterator<Item = &'a PullRequestRef>,
-) -> Option<RepositoryNameDto> {
-    let repository = references.next()?.repository();
-    references
-        .all(|reference| reference.repository() == repository)
-        .then(|| repository.into())
 }
 
 impl From<&Group> for GroupDto {
@@ -453,9 +443,13 @@ impl From<&Blocker> for BlockerDto {
     fn from(value: &Blocker) -> Self {
         match value {
             Blocker::Conflict => Self::Conflict,
-            Blocker::FailedChecks(checks) => Self::FailedChecks {
-                checks: checks.items().iter().map(Into::into).collect(),
-            },
+            Blocker::FailedChecks(checks) => {
+                let (named, more) = checks.listed();
+                Self::FailedChecks {
+                    names: named.iter().map(|check| check.name().to_owned()).collect(),
+                    more,
+                }
+            }
             Blocker::BehindBase => Self::BehindBase,
         }
     }
@@ -635,12 +629,9 @@ fn utf16_ranges(text: &str, ranges: &[std::ops::Range<usize>]) -> Vec<Utf16Range
 
 impl From<RepositoryEntry> for RepositoryEntryDto {
     fn from(value: RepositoryEntry) -> Self {
-        let repository = RepositoryNameDto::from(&value.repository);
-        let text = format!("{}/{}", repository.owner, repository.name);
-        let ranges = utf16_ranges(&text, &value.matched);
         Self {
-            repository,
-            name: MarkedTextDto { text, ranges },
+            repository: (&value.repository).into(),
+            name: (&value.name).into(),
             open_pull_requests: value.open_pull_requests,
             muted: value.muted,
         }
@@ -648,82 +639,38 @@ impl From<RepositoryEntry> for RepositoryEntryDto {
 }
 
 // Preview includes every matching snapshot entry, even when the panel filters it out.
-fn preview_row(session: &Session, member: PreviewMember) -> Result<RowDto, CommandErrorDto> {
-    let tracked = session
-        .tracked
-        .as_ref()
-        .ok_or(CommandErrorDto::InvalidInput)?;
-    let reference = member.pull_request;
-    let snapshot = tracked.snapshot().ok_or(CommandErrorDto::InvalidInput)?;
-    let request = snapshot
-        .pull_requests()
-        .get(&reference)
-        .ok_or(CommandErrorDto::InvalidInput)?;
-    let repo = reference.repository();
-    let text = format!("{}/{} #{}", repo.owner(), repo.name(), reference.number());
-    let muted = session
-        .settings
-        .as_ref()
-        .is_some_and(|s| s.muted_repositories().contains(&reference));
-    let row = Row::new(
-        reference.clone(),
-        MarkedText::new(request.title().into(), vec![member.matched])?,
-        MarkedText::new(text, vec![])?,
-        Emphasis::Normal,
-        tracked.has_new_activity(&reference),
-        muted,
-        request.target().clone(),
-    )
-    .with_viewer_authored(grn_domain::attention::viewer_is_author(
-        request,
-        snapshot.viewer(),
-    ))
-    .with_sequence(member.sequence);
-    Ok((&row).into())
+impl From<&PreviewRows> for PreviewGroupDto {
+    fn from(group: &PreviewRows) -> Self {
+        Self {
+            key: group.key.name().into(),
+            label: group.key.display().into(),
+            count: group.rows.len(),
+            repository: group.shared_repository.as_ref().map(Into::into),
+            members: group.rows.iter().map(Into::into).collect(),
+        }
+    }
 }
 
-impl PatternPreviewDto {
-    pub fn new(
-        source: &str,
-        preview: PatternPreview,
-        session: &Session,
-    ) -> Result<Self, CommandErrorDto> {
-        let slots = PatternTemplate::slots(source)
-            .into_iter()
+impl From<&PatternPreviewState> for PatternPreviewDto {
+    fn from(preview: &PatternPreviewState) -> Self {
+        let slots = preview
+            .slots
+            .iter()
             .map(|(slot, range)| PatternSlotDto {
-                slot: slot.into(),
-                range: utf16(source, &range),
+                slot: (*slot).into(),
+                range: utf16(&preview.source, range),
             })
             .collect();
-        let outcome = match preview {
-            PatternPreview::Rejected(error) => PatternOutcomeDto::Rejected {
-                error: error.into(),
+        let outcome = match &preview.outcome {
+            PreviewOutcome::Rejected(error) => PatternOutcomeDto::Rejected {
+                error: error.clone().into(),
             },
-            PatternPreview::Result { groups, unmatched } => {
-                let mut previews = Vec::new();
-                for group in groups {
-                    let repository =
-                        shared_repository(group.members.iter().map(|member| &member.pull_request));
-                    let members: Vec<_> = group
-                        .members
-                        .into_iter()
-                        .map(|m| preview_row(session, m))
-                        .collect::<Result<_, _>>()?;
-                    previews.push(PreviewGroupDto {
-                        key: group.key.name().into(),
-                        label: group.key.display().into(),
-                        count: members.len(),
-                        repository,
-                        members,
-                    });
-                }
-                PatternOutcomeDto::Result {
-                    groups: previews,
-                    unmatched,
-                }
-            }
+            PreviewOutcome::Result { groups, unmatched } => PatternOutcomeDto::Result {
+                groups: groups.iter().map(Into::into).collect(),
+                unmatched: *unmatched,
+            },
         };
-        Ok(Self { slots, outcome })
+        Self { slots, outcome }
     }
 }
 

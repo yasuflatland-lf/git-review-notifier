@@ -9,17 +9,17 @@ use grn_domain::{
     attention::{
         Attention,
         AttentionCategory::{self, Approved as ApprovedCategory, Respond, Review, TeamRequest},
+        Counted, Muted, MutedRepositories,
     },
-    identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
-    merge_readiness::{
-        Blocker, Blockers, FailedCheck, FailedChecks, MergeReadiness, WaitReason, WaitReasons,
+    identity::{
+        Account, Actor, ActorKind, Host, KnownBots, Login, PullRequestRef, RepositoryName, Viewer,
     },
+    merge_readiness::{Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
     open_target::OpenTarget,
     pull_request::{
-        CheckRollup, Comment, CommentId, ConflictState, MergeInputs, MergeState,
-        PullRequestSnapshot, ReviewId, ReviewOpinion, ReviewVerdict, Snapshot,
+        CheckRollup, Comment, CommentId, ConflictState, FailedCheck, FailedChecks, MergeInputs,
+        MergeState, PullRequestSnapshot, ReviewId, ReviewOpinion, ReviewVerdict, Snapshot,
     },
-    settings::{KnownBots, MutedRepositories},
     time::Timestamp,
     tracking::TrackedPullRequests,
 };
@@ -104,7 +104,14 @@ fn item(pr: &PullRequestSnapshot, category: Option<AttentionCategory>) -> Evalua
     let muted = pr.reference().repository().name() == "quiet";
     Evaluated {
         pull_request: pr,
-        attention: category.map(|c| Attention::new(c, !muted && c != TeamRequest, muted).unwrap()),
+        attention: category.map(|c| {
+            Attention::new(
+                c,
+                Counted::from(!muted && c != TeamRequest),
+                Muted::from(muted),
+            )
+            .unwrap()
+        }),
         readiness: ready(),
     }
 }
@@ -163,7 +170,7 @@ fn review_requests_and_silent_categories() {
         let old = before.map(|c| item(&pull, Some(c)));
         let result = sync(Some((old.as_slice(), NOW)), &[item(&pull, Some(after))]);
         assert_eq!(
-            result.events,
+            result.events(),
             emits.then(|| request(&pull)).as_slice(),
             "{author} {before:?} {after:?}"
         );
@@ -216,8 +223,8 @@ fn comments_and_reviews_on_the_viewers_pull_request() {
             ..item(&current, Some(Respond))
         }],
     );
-    assert_eq!(result.events.len(), expected.len());
-    for (event, (kind, name, link, time)) in result.events.iter().zip(expected) {
+    assert_eq!(result.events().len(), expected.len());
+    for (event, (kind, name, link, time)) in result.events().iter().zip(expected) {
         assert_eq!(event.kind(), &kind);
         assert_eq!(event.reference(), pull.reference());
         assert_eq!(event.title(), pull.title());
@@ -226,8 +233,8 @@ fn comments_and_reviews_on_the_viewers_pull_request() {
         assert_eq!(event.time(), Timestamp::new(time));
     }
     assert_eq!(
-        result.event_times,
-        BTreeMap::from([(pull.reference().clone(), Timestamp::new(NOW))])
+        result.event_times(),
+        &BTreeMap::from([(pull.reference().clone(), Timestamp::new(NOW))])
     );
 }
 
@@ -242,7 +249,7 @@ fn another_review_from_the_same_reviewer_is_new() {
     let current = pull.with_reviews(vec![], vec![review("ken", "R2", ReviewVerdict::Approved)]);
     let result = sync(Some((&[item(&old, None)], NOW)), &[item(&current, None)]);
     assert_eq!(
-        result.events,
+        result.events(),
         [event(
             &current,
             Approved(ready()),
@@ -268,7 +275,7 @@ fn comment_fetched_after_panel_close_shows_new_activity() {
     )
     .unwrap();
     tracked
-        .record_sync(snapshot, BTreeMap::new(), result.event_times)
+        .record_sync(snapshot, BTreeMap::new(), result.into_event_times())
         .unwrap();
     assert!(tracked.has_new_activity(pull.reference()));
 }
@@ -303,7 +310,7 @@ fn actor_filtering_on_new_pull_requests() {
         } else {
             vec![]
         };
-        assert_eq!(result.events, expected, "{author} {name}");
+        assert_eq!(result.events(), expected, "{author} {name}");
     }
 }
 
@@ -362,7 +369,7 @@ fn readiness_changes_while_approved() {
         };
         let result = sync(Some((&[old], NOW)), &[new]);
         assert_eq!(
-            result.events,
+            result.events(),
             expected
                 .map(|(kind, link)| event(&pull, kind, None, link, NOW))
                 .as_slice()
@@ -375,7 +382,7 @@ fn readiness_changes_while_approved() {
         };
         assert!(
             sync(Some((&[old], NOW)), &[item(&pull, Some(after))])
-                .events
+                .events()
                 .is_empty()
         );
     }
@@ -403,14 +410,14 @@ fn absence_and_event_times() {
     ]);
     for (previous, count) in [(None, 2), (Some(100_000), 3), (Some(i64::MIN), 3)] {
         let result = sync(previous.map(|t| (&[][..], t)), &current);
-        assert!(result.events.is_empty());
+        assert!(result.events().is_empty());
         assert_eq!(
-            result.summary.as_ref().map(AbsenceSummary::event_count),
+            result.summary().map(AbsenceSummary::event_count),
             Some(count)
         );
         assert_eq!(
-            result.event_times,
-            if previous.is_some() {
+            result.event_times(),
+            &if previous.is_some() {
                 times.clone()
             } else {
                 BTreeMap::new()
@@ -419,19 +426,19 @@ fn absence_and_event_times() {
     }
     for previous in [None, Some((&[][..], 0))] {
         let result = sync(previous, &current[..1]);
-        assert!(result.events.is_empty());
-        assert_eq!(result.summary, None);
-        assert_eq!(result.event_times.len(), usize::from(previous.is_some()));
+        assert!(result.events().is_empty());
+        assert_eq!(result.summary(), None);
+        assert_eq!(result.event_times().len(), usize::from(previous.is_some()));
     }
     for fetched in [100_001, NOW + 1] {
         let result = sync(
             Some((&[item(&pr("other", "ken"), Some(Review))], fetched)),
             &current,
         );
-        assert_eq!(result.summary, None);
-        assert_eq!(result.event_times, times);
+        assert_eq!(result.summary(), None);
+        assert_eq!(result.event_times(), &times);
         assert_eq!(
-            result.events,
+            result.events(),
             [
                 event(&mine, Replied(1), Some(actor("ken")), target("reply"), 10),
                 event(
@@ -476,9 +483,9 @@ proptest! {
         let now = Timestamp::new(fetched_at.millis() + elapsed);
         let result = derive(Some(Previous { items: &items, fetched_at }), &items,
             snapshot.viewer(), &bots, &muted, now);
-        prop_assert!(result.events.is_empty());
-        prop_assert_eq!(result.summary, None);
-        prop_assert!(result.event_times.is_empty());
+        prop_assert!(result.events().is_empty());
+        prop_assert_eq!(result.summary(), None);
+        prop_assert!(result.event_times().is_empty());
     }
 
     #[test]
@@ -496,9 +503,9 @@ proptest! {
         };
         let recent = after(1);
         let absent = after(10);
-        let count = recent.events.iter().filter(|e| !muted.contains(e.reference())).count();
-        prop_assert!(absent.events.is_empty());
-        prop_assert_eq!(absent.event_times, recent.event_times);
-        prop_assert_eq!(absent.summary.map(|s| s.event_count()), (count > 0).then_some(count as u32));
+        let count = recent.events().iter().filter(|e| !muted.contains(e.reference())).count();
+        prop_assert!(absent.events().is_empty());
+        prop_assert_eq!(absent.event_times(), recent.event_times());
+        prop_assert_eq!(absent.summary().map(|s| s.event_count()), (count > 0).then_some(count as u32));
     }
 }

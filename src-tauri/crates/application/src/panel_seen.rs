@@ -1,9 +1,25 @@
-use crate::{build_display::publish, ports::Ports, session::Session};
+use crate::{
+    build_display::publish,
+    ports::Ports,
+    session::{LoginState, Session},
+    view_state::PanelAccess,
+};
 use grn_domain::{search::SearchQuery, time::Timestamp};
 
-/// The caller captures `closed_at` when the panel closes, before waiting for anything.
-pub async fn record_panel_seen(ports: &Ports, session: &mut Session, closed_at: Timestamp) {
-    session.query = SearchQuery::parse("");
+/// The caller captures `closed_at` and `seen` when the panel closes, before waiting for anything.
+pub async fn record_panel_seen(
+    ports: &Ports,
+    session: &mut Session,
+    closed_at: Timestamp,
+    seen: &PanelAccess,
+) {
+    if let PanelAccess::Login(login @ (LoginState::Done | LoginState::Failed(_))) = seen
+        && session.login == *login
+    {
+        session.login = LoginState::Idle;
+        session.pending_login = None;
+    }
+    session.query = SearchQuery::empty();
     if let Some(tracked) = &mut session.tracked {
         tracked.record_panel_closed(closed_at);
         if let Err(error) = ports.snapshot_store.save(tracked).await {
@@ -11,4 +27,129 @@ pub async fn record_panel_seen(ports: &Ports, session: &mut Session, closed_at: 
         }
     }
     publish(ports, session).await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        errors::StoreError,
+        testing::{
+            Doubles, ScreenEventsCall, SnapshotStoreCall, first_row_shows_dot, with_request,
+        },
+    };
+
+    #[tokio::test]
+    async fn closing_leaves_only_the_login_screen_the_viewer_saw() {
+        use crate::{
+            session::{LoginCode, LoginFailure, LoginState::*, PendingLogin},
+            testing::fixtures::device_login,
+            view_state::PanelAccess::{LoggedIn, Login},
+        };
+
+        let failed = Failed(LoginFailure::Offline);
+        let showing = ShowingCode(LoginCode::from(&device_login()));
+        for (seen, current, expected) in [
+            (Login(Done), Done, Idle),
+            (Login(failed.clone()), failed.clone(), Idle),
+            (Login(failed), Done, Done),
+            (Login(Idle), Done, Done),
+            (LoggedIn, showing.clone(), showing),
+        ] {
+            let doubles = Doubles::default();
+            let mut session = Session {
+                login: current,
+                ..Session::default()
+            };
+            session.pending_login = Some(PendingLogin {
+                code: device_login(),
+                scope: session.scope,
+            });
+            let pending = session.pending_login.clone();
+            record_panel_seen(&doubles.ports(), &mut session, Timestamp::new(20), &seen).await;
+            assert_eq!(session.login, expected);
+            assert_eq!(
+                session.pending_login,
+                if expected == Idle { None } else { pending }
+            );
+            assert!(matches!(
+                doubles.screen_events.calls.get().as_slice(),
+                [ScreenEventsCall::PanelChanged(_)]
+            ));
+        }
+    }
+
+    #[tokio::test]
+    async fn delayed_panel_close_keeps_dots_for_later_activity() {
+        let doubles = Doubles::default();
+        let closed_at = Timestamp::new(5);
+        let mut session = with_request("kai", true);
+        record_panel_seen(
+            &doubles.ports(),
+            &mut session,
+            closed_at,
+            &PanelAccess::LoggedIn,
+        )
+        .await;
+        assert!(first_row_shows_dot(&session));
+        assert!(doubles.tray.calls.get()[0].0.new_activity);
+    }
+
+    #[tokio::test]
+    async fn closing_saves_the_time_and_clears_search_and_both_dots() {
+        let doubles = Doubles::default();
+        let closed_at = Timestamp::new(20);
+        let mut session = with_request("kai", true);
+        session.query = SearchQuery::parse("retry");
+        assert!(first_row_shows_dot(&session));
+        record_panel_seen(
+            &doubles.ports(),
+            &mut session,
+            closed_at,
+            &PanelAccess::LoggedIn,
+        )
+        .await;
+        assert!(session.query.is_empty());
+        let calls = doubles.screen_events.calls.get();
+        let Some(ScreenEventsCall::PanelChanged(state)) = calls.last() else {
+            panic!("Expected a panel update");
+        };
+        assert!(state.query.is_empty());
+        assert_eq!(state.tree.match_count(), None);
+        assert!(!first_row_shows_dot(&session));
+        assert!(!doubles.tray.calls.get()[0].0.new_activity);
+        let saved = session.tracked.unwrap();
+        assert_eq!(saved.panel_closed_at(), Some(closed_at));
+        assert_eq!(
+            doubles.snapshot_store.calls.get(),
+            [SnapshotStoreCall::Save(Box::new(saved))]
+        );
+    }
+
+    #[tokio::test]
+    async fn failed_save_still_records_the_panel_close_and_publishes() {
+        let doubles = Doubles::default();
+        let ports = doubles.ports();
+        let mut session = with_request("kai", true);
+        doubles
+            .snapshot_store
+            .save
+            .push(Err(StoreError::Failed("full".into())));
+
+        record_panel_seen(
+            &ports,
+            &mut session,
+            Timestamp::new(20),
+            &PanelAccess::LoggedIn,
+        )
+        .await;
+        assert_eq!(
+            session.tracked.as_ref().unwrap().panel_closed_at(),
+            Some(Timestamp::new(20))
+        );
+        assert!(matches!(
+            doubles.screen_events.calls.get().as_slice(),
+            [ScreenEventsCall::PanelChanged(_)]
+        ));
+    }
 }

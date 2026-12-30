@@ -1,7 +1,8 @@
 use super::*;
 use crate::{
     credentials::{Credentials, SecretToken},
-    errors::{AuthError, StoreError},
+    errors::StoreError,
+    ports::RenewError,
     session::SyncStatus,
     testing::{
         AuthenticationCall, Doubles, ScreenEventsCall, SettingsStoreCall, SnapshotStoreCall,
@@ -10,19 +11,38 @@ use crate::{
 };
 use grn_domain::{
     activity::AbsenceSummary,
-    attention::ReviewRequestTarget,
     grouping::{GroupKey, PatternKind, PatternRule},
-    identity::{Actor, Login, PullRequestRef, RepositoryName, Viewer},
+    identity::{Actor, ActorKind, Login, PullRequestRef, RepositoryName, Viewer},
     language::ShippedLocales,
     merge_readiness::{Blocker, WaitReason, WaitReasons},
     notification::{NotificationContent, NotificationTarget, ReviewRequestScope},
     open_target::OpenTarget,
     pull_request::{
         CheckRollup, Comment, CommentId, ConflictState, MergeInputs, MergeState, ReviewDecision,
-        ReviewId, ReviewOpinion, ReviewVerdict,
+        ReviewId, ReviewOpinion, ReviewRequestTarget, ReviewVerdict,
     },
     time::Timestamp,
 };
+
+async fn sync(ports: &Ports, session: &mut Session) -> SyncOutcome {
+    let Some(request) = begin(ports, session).await else {
+        return SyncOutcome::Failed(SyncFailure::LoginRevoked);
+    };
+    let response = fetch(ports, &request).await;
+    let previous = session.sync.failure.clone();
+    finish(
+        ports,
+        session,
+        request,
+        response,
+        |outcome, _| match outcome {
+            SyncOutcome::Succeeded => None,
+            SyncOutcome::Failed(_) => previous,
+        },
+    )
+    .await
+    .unwrap()
+}
 
 fn signed_in() -> Session {
     Session {
@@ -106,6 +126,19 @@ fn previous_with_readiness(
     session.sync.last_success = Some(Timestamp::new(10_000));
 }
 
+fn success_phases(d: &Doubles) -> [SyncPhase; 2] {
+    let calls = d.screen_events.calls.get();
+    let [
+        ScreenEventsCall::PanelChanged(start),
+        ScreenEventsCall::PanelChanged(end),
+        ScreenEventsCall::SettingsChanged(_),
+    ] = calls.as_slice()
+    else {
+        panic!("expected two panel updates followed by settings");
+    };
+    [start.sync.phase.clone(), end.sync.phase.clone()]
+}
+
 fn phases(d: &Doubles) -> Vec<SyncPhase> {
     d.screen_events
         .calls
@@ -128,7 +161,7 @@ async fn first_sync_summarizes_counted_requests_and_publishes_success() {
     result.truncated = true;
     d.pull_request_source.fetch.push(Ok(result.clone()));
     assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);
-    assert_eq!(phases(&d), [SyncPhase::FirstSync, SyncPhase::Idle]);
+    assert_eq!(success_phases(&d), [SyncPhase::FirstSync, SyncPhase::Idle]);
     let calls = d.notifier.calls.get();
     assert_eq!(calls.len(), 1);
     assert_eq!(
@@ -170,7 +203,7 @@ async fn later_sync_keeps_computing_readiness_and_notifies_once_per_new_request(
         new[1].clone(),
     ])));
     assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);
-    assert_eq!(phases(&d), [SyncPhase::Syncing, SyncPhase::Idle]);
+    assert_eq!(success_phases(&d), [SyncPhase::Syncing, SyncPhase::Idle]);
     let tracked = session.tracked.unwrap();
     assert_eq!(
         tracked.readiness()[old.reference()],
@@ -398,7 +431,7 @@ async fn missing_settings_use_temporary_defaults_even_when_a_bot_is_new() {
     assert!(d.settings_store.calls.get().is_empty());
 }
 
-fn reject(d: &Doubles, renewal: Result<Credentials, AuthError>) {
+fn reject(d: &Doubles, renewal: Result<Credentials, RenewError>) {
     d.pull_request_source
         .fetch
         .push(Err(SourceError::Unauthorized));
@@ -519,7 +552,7 @@ async fn tracking_for_another_viewer_is_replaced_on_first_sync() {
         truncated: false,
     }));
     assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);
-    assert_eq!(phases(&d), [SyncPhase::FirstSync, SyncPhase::Idle]);
+    assert_eq!(success_phases(&d), [SyncPhase::FirstSync, SyncPhase::Idle]);
     assert_eq!(d.pull_request_source.calls.get()[0].2, None);
     let tracked = session.tracked.unwrap();
     assert_eq!(tracked.account(), &other_account());
@@ -560,7 +593,7 @@ async fn token_failures_preserve_the_last_success() {
     assert!(d.pull_request_source.calls.get().is_empty());
 
     let (d, _) = setup();
-    reject(&d, Err(AuthError::Offline));
+    reject(&d, Err(RenewError::Offline));
     assert_failure(&d, SyncFailure::Offline).await;
 
     let (d, _) = setup();
@@ -595,18 +628,31 @@ async fn failed_saves_leave_the_success_in_memory() {
         d.settings_store.calls.get(),
         [SettingsStoreCall::Save(Box::new(session.settings.unwrap()))]
     );
-    assert_eq!(phases(&d), [SyncPhase::FirstSync, SyncPhase::Idle]);
+    assert_eq!(success_phases(&d), [SyncPhase::FirstSync, SyncPhase::Idle]);
 }
 
-#[tokio::test]
-async fn no_account_returns_without_using_ports() {
-    let d = Doubles::default();
-    let mut session = Session::default();
-    assert_eq!(
-        sync(&d.ports(), &mut session).await,
-        SyncOutcome::Failed(SyncFailure::LoginRevoked)
-    );
-    assert_eq!(session, Session::default());
+struct UnexpectedLanguages;
+
+#[async_trait::async_trait]
+impl crate::ports::SystemLanguages for UnexpectedLanguages {
+    async fn preferred(&self) -> Vec<String> {
+        panic!("unexpected language lookup")
+    }
+}
+
+fn unused_ports(d: &Doubles) -> Ports {
+    Ports {
+        system_languages: std::sync::Arc::new(UnexpectedLanguages),
+        ..d.ports()
+    }
+}
+
+fn assert_no_calls(d: &Doubles) {
+    assert!(d.authentication.calls.get().is_empty());
+    assert!(d.browser.calls.get().is_empty());
+    assert!(d.clock.calls.get().is_empty());
+    assert!(d.login_item.calls.get().is_empty());
+    assert!(d.panel_shortcut.calls.get().is_empty());
     assert!(d.credential_store.calls.get().is_empty());
     assert!(d.pull_request_source.calls.get().is_empty());
     assert!(d.screen_events.calls.get().is_empty());
@@ -614,4 +660,108 @@ async fn no_account_returns_without_using_ports() {
     assert!(d.snapshot_store.calls.get().is_empty());
     assert!(d.settings_store.calls.get().is_empty());
     assert!(d.notifier.calls.get().is_empty());
+}
+
+#[tokio::test]
+async fn begin_without_an_account_uses_no_port() {
+    let d = Doubles::default();
+    let mut session = Session::default();
+    assert_eq!(begin(&unused_ports(&d), &mut session).await, None);
+    assert_eq!(session, Session::default());
+    assert_no_calls(&d);
+}
+
+#[tokio::test]
+async fn finish_writes_the_recorded_failure_and_publishes_once() {
+    let mut session = signed_in();
+    let request = begin(&Doubles::default().ports(), &mut session)
+        .await
+        .unwrap();
+    let d = Doubles::default();
+    let response = SyncResponse {
+        granted: None,
+        result: Err(SyncFailure::GitHubFailing),
+    };
+    let expected = SyncOutcome::Failed(SyncFailure::GitHubFailing);
+    let result = finish(&d.ports(), &mut session, request, response, |outcome, _| {
+        assert_eq!(outcome, &expected);
+        Some(SyncFailure::Offline)
+    })
+    .await;
+    assert_eq!(result, Some(expected));
+    assert_eq!(session.sync.failure, Some(SyncFailure::Offline));
+    assert_eq!(session.sync.phase, SyncPhase::Idle);
+    assert!(matches!(d.screen_events.calls.get().as_slice(),
+        [ScreenEventsCall::PanelChanged(panel)] if panel.sync == session.sync));
+}
+
+#[tokio::test]
+async fn a_successful_finish_publishes_the_settings_once() {
+    let mut session = signed_in();
+    let request = begin(&Doubles::default().ports(), &mut session)
+        .await
+        .unwrap();
+    let d = Doubles::default();
+    let response = SyncResponse {
+        granted: None,
+        result: Ok(fetched(vec![])),
+    };
+    assert_eq!(
+        finish(&d.ports(), &mut session, request, response, |_, _| None).await,
+        Some(SyncOutcome::Succeeded)
+    );
+    assert!(matches!(d.screen_events.calls.get().as_slice(),
+        [ScreenEventsCall::PanelChanged(_), ScreenEventsCall::SettingsChanged(state)] if Some(&state.settings) == session.settings.as_ref()));
+}
+
+#[tokio::test]
+async fn finish_discards_a_response_for_another_account() {
+    let (d, mut session) = setup();
+    let request = begin(&d.ports(), &mut session).await.unwrap();
+    session.account = Some(other_account());
+    let before = session.clone();
+    let response = SyncResponse {
+        granted: Some(AccessScope::PublicOnly),
+        result: Ok(fetched(vec![review(1, "kai")])),
+    };
+    let after_begin = Doubles::default();
+    assert_eq!(
+        finish(
+            &unused_ports(&after_begin),
+            &mut session,
+            request,
+            response,
+            |_, _| panic!("stale response")
+        )
+        .await,
+        None
+    );
+    assert_eq!(session, before);
+    assert_no_calls(&after_begin);
+}
+
+#[tokio::test]
+async fn finish_applies_to_the_session_as_it_is_now() {
+    let (d, mut session) = setup();
+    let first = review(1, "kai");
+    previous(&mut session, vec![first.clone()]);
+    let request = begin(&d.ports(), &mut session).await.unwrap();
+    session.settings.as_mut().unwrap().mute(
+        account().host().clone(),
+        first.reference().repository().clone(),
+    );
+    let result = fetched(vec![first, review(2, "lee")]);
+    d.pull_request_source.fetch.push(Ok(result.clone()));
+    let response = fetch(&d.ports(), &request).await;
+    assert_eq!(
+        finish(&d.ports(), &mut session, request, response, |_, _| None).await,
+        Some(SyncOutcome::Succeeded)
+    );
+    assert!(d.notifier.calls.get().is_empty());
+    let tracked = session.tracked.unwrap();
+    assert_eq!(tracked.snapshot(), Some(&result.snapshot));
+    assert_eq!(
+        d.snapshot_store.calls.get(),
+        [SnapshotStoreCall::Save(Box::new(tracked))]
+    );
 }

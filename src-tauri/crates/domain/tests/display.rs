@@ -2,33 +2,35 @@ mod strategies;
 
 use grn_domain::{
     attention::{
-        Action, Attention,
+        Attention,
         AttentionCategory::{self, *},
-        ReviewRequestTarget::{Me, Team},
+        Counted, Muted, MutedRepositories,
     },
     display::{
-        DisplayInput, DisplayItem, DisplayTree,
-        Emphasis::*,
-        Entry, Row,
-        SectionKey::{Category, Repository},
-        build,
+        ActorActivity, DisplayInput, DisplayItem, DisplayTree, Emphasis::*, Entry, Row, build,
+        preview_rows,
     },
-    grouping::{GroupKey, PatternKind, PatternRule},
-    identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
-    merge_readiness::{
-        Blocker, Blockers, FailedCheck, FailedChecks, MergeReadiness, WaitReason, WaitReasons,
+    grouping::{GroupKey, PatternKind, PatternRule, PreviewGroup, PreviewMember, Sequence},
+    identity::{
+        Account, Actor, ActorKind, Host, KnownBots, Login, PullRequestRef, RepositoryName, Viewer,
     },
+    marked_text::MarkedText,
+    merge_readiness::{Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
     open_target::OpenTarget,
     pull_request::{
-        CheckRollup, Comment, CommentId, ConflictState, MergeInputs, MergeState,
-        PullRequestSnapshot, ReviewId, ReviewOpinion, ReviewVerdict, Snapshot,
+        CheckRollup, Comment, CommentId, ConflictState, FailedCheck, FailedChecks, MergeInputs,
+        MergeState, PullRequestSnapshot, ReviewId, ReviewOpinion,
+        ReviewRequestTarget::{Me, Team},
+        ReviewVerdict, Snapshot,
     },
     search::SearchQuery,
+    section::SectionKey::{Category, Repository},
     settings::{
-        CollapseKey, CollapseState, KnownBots, MutedRepositories,
+        CollapseKey, CollapseState,
         View::{self, *},
     },
     time::Timestamp,
+    tracking::TrackedPullRequests,
 };
 use proptest::prelude::*;
 use std::collections::BTreeMap;
@@ -87,7 +89,7 @@ const READY: MergeReadiness = MergeReadiness::Ready {
 fn item(pr: &PullRequestSnapshot, category: AttentionCategory, counted: bool) -> DisplayItem<'_> {
     DisplayItem {
         pull_request: pr,
-        attention: Attention::new(category, counted, false).unwrap(),
+        attention: Attention::new(category, Counted::from(counted), Muted::No).unwrap(),
         readiness: &READY,
         has_new_activity: false,
     }
@@ -137,6 +139,83 @@ fn order(tree: &DisplayTree) -> Vec<Vec<u32>> {
         .iter()
         .map(|e| rows(e).iter().map(|r| r.pull_request().number()).collect())
         .collect()
+}
+
+#[test]
+fn preview_rows_reuse_the_panel_row_rules() {
+    let first = pr("silent", 12, "Fix P-7 2/2", 10);
+    let second = pr("silent", 11, "P-7 1/2 Add tests", 11);
+    let mine = pr("mine", 3, "P-7 0/2 Draft", 12);
+    let missing = pr("silent", 4, "P-7 1/2 Gone", 9);
+    let account = Account::new(host(), Login::new("me").unwrap());
+    let mut tracked = TrackedPullRequests::new(account.clone());
+    let muted = MutedRepositories::new(vec![(host(), repo("silent"))]).unwrap();
+    let member = |request: &PullRequestSnapshot, position: Option<u32>, matched| PreviewMember {
+        pull_request: request.reference().clone(),
+        sequence: position.map(|n| Sequence::new(n, Some(2)).unwrap()),
+        matched,
+    };
+    let mut group = PreviewGroup {
+        key: GroupKey::new("P-7".into()).unwrap(),
+        members: vec![
+            member(&first, Some(2), 4..11),
+            member(&missing, Some(1), 0..7),
+            member(&second, Some(1), 0..7),
+        ],
+    };
+    assert!(preview_rows(&group, &tracked, &muted).rows.is_empty());
+
+    let snapshot = Snapshot::new(
+        Timestamp::new(20),
+        Viewer::new(account),
+        vec![first.clone(), second.clone(), mine.clone()],
+    )
+    .unwrap();
+    tracked
+        .record_sync(
+            snapshot,
+            BTreeMap::new(),
+            BTreeMap::from([(second.reference().clone(), Timestamp::new(20))]),
+        )
+        .unwrap();
+
+    let preview = preview_rows(&group, &tracked, &muted);
+    assert_eq!(preview.key, group.key);
+    assert_eq!(preview.shared_repository, Some(repo("silent")));
+    assert_eq!(preview.rows.len(), 2);
+
+    group.members.push(member(&mine, None, 0..7));
+    let mixed = preview_rows(&group, &tracked, &muted);
+    assert_eq!(mixed.shared_repository, None);
+    assert_eq!(mixed.rows.len(), 3);
+    assert_eq!(mixed.rows[..2], preview.rows);
+    for (row, (request, reference, matched, sequence, new_activity, muted, authored)) in
+        mixed.rows.iter().zip([
+            (&first, "org/silent #12", 4..11, Some(2), false, true, false),
+            (&second, "org/silent #11", 0..7, Some(1), true, true, false),
+            (&mine, "org/mine #3", 0..7, None, false, false, true),
+        ])
+    {
+        assert_eq!(row.pull_request(), request.reference());
+        assert_eq!(row.reference().text(), reference);
+        assert!(row.reference().ranges().is_empty());
+        assert_eq!(row.title().text(), request.title());
+        assert_eq!(row.title().ranges(), [matched]);
+        assert_eq!(row.emphasis(), Normal);
+        assert_eq!(row.new_activity(), new_activity);
+        assert_eq!(row.muted(), muted);
+        assert_eq!(row.viewer_authored(), authored);
+        assert_eq!(row.target(), request.target());
+        assert_eq!(
+            row.sequence(),
+            sequence.map(|n| Sequence::new(n, Some(2)).unwrap())
+        );
+        assert!(row.actor_lines().is_empty());
+        assert!(row.status_line().is_none());
+    }
+
+    group.members = vec![member(&first, Some(2), 4..12)];
+    assert!(preview_rows(&group, &tracked, &muted).rows.is_empty());
 }
 
 #[test]
@@ -257,23 +336,31 @@ fn unanswered_lines_keep_the_review_target_even_when_a_comment_is_newer() {
     assert!(row.status_line().is_none());
     let lines = row.actor_lines();
     assert_eq!(lines.len(), 3);
-    for (line, (name, action, time, count, excerpt, path)) in lines.iter().zip([
-        ("zoe", Action::ChangesRequested, 8, 0, None, "zoe"),
-        ("ann", Action::Replied, 5, 2, Some("latest"), "comment-5"),
-        ("ben", Action::Replied, 5, 1, None, "comment-5"),
+    let by = |name: &str| (actor(name), MarkedText::plain(name.into()));
+    for (line, (activity, time, path)) in lines.iter().zip([
+        (ActorActivity::ChangesRequested { by: by("zoe") }, 8, "zoe"),
+        (
+            ActorActivity::Replied {
+                by: by("ann"),
+                unanswered_comments: 2,
+                excerpt: Some("latest".into()),
+            },
+            5,
+            "comment-5",
+        ),
+        (
+            ActorActivity::Replied {
+                by: by("ben"),
+                unanswered_comments: 1,
+                excerpt: None,
+            },
+            5,
+            "comment-5",
+        ),
     ]) {
-        assert_eq!(line.actors()[0].1.text(), name);
-        assert_eq!(
-            (
-                line.action(),
-                line.time().millis(),
-                line.unanswered_comments(),
-                line.excerpt()
-            ),
-            (action, time, count, excerpt)
-        );
+        assert_eq!(line.activity(), &activity);
+        assert_eq!(line.time().millis(), time);
         assert_eq!(line.target(), &target(path));
-        assert_eq!(line.review_request_target(), None);
     }
     for query in ["pat", "me", "latest"] {
         assert_eq!(tree(&items, ForYou, query).match_count(), Some(0));
@@ -298,7 +385,10 @@ fn change_requests_set_activity_with_or_without_an_earlier_comment() {
         assert_eq!(order(&result), [vec![1], vec![2]]);
         let row = first(&result);
         let [line] = row.actor_lines() else { panic!() };
-        assert_eq!(line.action(), Action::ChangesRequested);
+        assert!(matches!(
+            line.activity(),
+            ActorActivity::ChangesRequested { .. }
+        ));
         assert_eq!(line.time(), Timestamp::new(8));
         assert_eq!(row.activity_time(), Some(Timestamp::new(8)));
     }
@@ -311,13 +401,18 @@ fn enabled_bots_get_change_request_and_approval_lines() {
         ActorKind::Bot,
         String::new(),
     );
-    for (category, verdict, action) in [
+    let by = (bot.clone(), MarkedText::plain("ci[bot]".into()));
+    for (category, verdict, activity) in [
         (
             Respond,
             ReviewVerdict::ChangesRequested,
-            Action::ChangesRequested,
+            ActorActivity::ChangesRequested { by: by.clone() },
         ),
-        (Approved, ReviewVerdict::Approved, Action::Approved),
+        (
+            Approved,
+            ReviewVerdict::Approved,
+            ActorActivity::Approved { by: vec![by] },
+        ),
     ] {
         let opinion = ReviewOpinion::new(
             ReviewId::new("ci".into()),
@@ -332,7 +427,7 @@ fn enabled_bots_get_change_request_and_approval_lines() {
             panic!()
         };
         assert_eq!(line.actors()[0].0, bot);
-        assert_eq!(line.action(), action);
+        assert_eq!(line.activity(), &activity);
     }
 }
 
@@ -381,11 +476,11 @@ fn request_lines_and_reference_highlights() {
             let [line] = row.actor_lines() else { panic!() };
             assert_eq!(line.actors()[0].0, actor("lee"));
             assert_eq!(line.actors()[0].1.ranges(), std::slice::from_ref(&(0..3)));
-            assert_eq!(line.action(), Action::ReviewRequested);
-            assert_eq!(line.review_request_target(), Some(who));
+            assert!(
+                matches!(line.activity(), ActorActivity::ReviewRequested { from, .. } if *from == who)
+            );
             assert_eq!(line.time(), request.updated_at());
             assert_eq!(line.target(), request.target());
-            assert_eq!((line.excerpt(), line.unanswered_comments()), (None, 0));
         }
     }
 }
@@ -437,15 +532,7 @@ fn shared_approval_line_and_status_targets() {
         );
         assert!(line.actors()[0].1.ranges().is_empty());
         assert_eq!(line.actors()[1].1.ranges(), std::slice::from_ref(&(0..2)));
-        assert_eq!(line.action(), Action::Approved);
-        assert_eq!(
-            (
-                line.review_request_target(),
-                line.unanswered_comments(),
-                line.excerpt()
-            ),
-            (None, 0, None)
-        );
+        assert!(matches!(line.activity(), ActorActivity::Approved { .. }));
         assert_eq!(line.target(), &target("ben"));
         assert_eq!(row.activity_time(), Some(Timestamp::new(9)));
         let status = row.status_line().unwrap();

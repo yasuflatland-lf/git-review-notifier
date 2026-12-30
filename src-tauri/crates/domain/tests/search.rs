@@ -2,10 +2,7 @@ mod strategies;
 
 use std::ops::Range;
 
-use grn_domain::identity::RepositoryName;
-use grn_domain::search::{
-    FieldMatches, SearchQuery, SearchableFields, match_fields, match_repository,
-};
+use grn_domain::search::{FieldMatches, SearchQuery, SearchableFields, match_fields, match_text};
 use proptest::{collection::vec, prelude::*};
 
 fn one(range: Range<usize>) -> Vec<Range<usize>> {
@@ -20,39 +17,43 @@ fn words_can_match_different_fields_and_multiple_actors() {
         number: "#1412",
         actor_names: &["Mika", "Ken", "api-bot"],
     };
-    let empty = FieldMatches {
-        title: vec![],
-        repository: vec![],
-        number: vec![],
-        actor_names: vec![vec![], vec![], vec![]],
-    };
+    // Title, repository, number, then one entry per actor.
+    let empty = vec![vec![]; 6];
     let cases = [
         ("", Some(empty.clone())),
-        ("  \t ", Some(empty.clone())),
+        ("  \t ", Some(empty)),
         ("fix missing", None),
         ("ap ia", None),
         (
             "aPi",
-            Some(FieldMatches {
-                title: one(4..7),
-                repository: one(5..8),
-                actor_names: vec![vec![], vec![], one(0..3)],
-                ..empty
-            }),
+            Some(vec![
+                one(4..7),
+                one(5..8),
+                vec![],
+                vec![],
+                vec![],
+                one(0..3),
+            ]),
         ),
         (
             "KEN #14 acme fix mi",
-            Some(FieldMatches {
-                title: one(0..3),
-                repository: one(0..4),
-                number: one(0..3),
-                actor_names: vec![one(0..2), one(0..3), vec![]],
-            }),
+            Some(vec![
+                one(0..3),
+                one(0..4),
+                one(0..3),
+                one(0..2),
+                one(0..3),
+                vec![],
+            ]),
         ),
     ];
 
     for (query, expected) in cases {
-        let actual = match_fields(&fields, &SearchQuery::parse(query));
+        let actual = match_fields(&fields, &SearchQuery::parse(query)).map(|matches| {
+            ranges(&matches)
+                .map(|marks| marks.to_vec())
+                .collect::<Vec<_>>()
+        });
         assert_eq!(actual, expected, "{query:?}");
     }
 }
@@ -83,13 +84,12 @@ fn highlights_use_original_byte_offsets_and_join_connected_matches() {
             actor_names: &[],
         };
         let matches = match_fields(&fields, &SearchQuery::parse(query)).unwrap();
-        assert_eq!(matches.title, expected, "{title:?}, {query:?}");
+        assert_eq!(matches.title.ranges(), expected, "{title:?}, {query:?}");
     }
 }
 
 #[test]
-fn repository_ranges_include_the_owner_and_slash() {
-    let name = RepositoryName::new("İce".into(), "ice-api".into()).unwrap();
+fn text_ranges_cover_every_match() {
     for (query, expected) in [
         ("", Some(vec![])),
         ("api missing", None),
@@ -97,7 +97,8 @@ fn repository_ranges_include_the_owner_and_slash() {
         ("ce/ /ic ice", Some(one(2..8))),
         ("i", Some(vec![0..2, 5..6, 11..12])),
     ] {
-        let actual = match_repository(&name, &SearchQuery::parse(query));
+        let actual = match_text("İce/ice-api", &SearchQuery::parse(query))
+            .map(|marked| marked.ranges().to_vec());
         assert_eq!(actual, expected, "{query:?}");
     }
 }
@@ -150,10 +151,11 @@ impl SearchCase {
     }
 }
 
-fn ranges(matches: &FieldMatches) -> impl Iterator<Item = &Vec<Range<usize>>> {
+fn ranges(matches: &FieldMatches) -> impl Iterator<Item = &[Range<usize>]> {
     [&matches.title, &matches.repository, &matches.number]
         .into_iter()
         .chain(&matches.actor_names)
+        .map(|field| field.ranges())
 }
 
 fn folded(text: &str) -> String {
@@ -214,7 +216,7 @@ proptest! {
                 for (offset, ch) in word[start..].char_indices() {
                     let query = &word[start..start + offset + ch.len_utf8()];
                     let matches = match_fields(&fields, &SearchQuery::parse(query));
-                    prop_assert!(matches.is_some_and(|m| !m.title.is_empty()), "{:?}", query);
+                    prop_assert!(matches.is_some_and(|m| !m.title.ranges().is_empty()), "{:?}", query);
                 }
             }
         }

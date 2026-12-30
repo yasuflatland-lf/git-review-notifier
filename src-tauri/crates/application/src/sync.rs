@@ -1,26 +1,42 @@
 use crate::{
     access_token::{renew_after_rejection, usable_token},
-    build_display::{current_locale, publish},
+    build_display::publish,
     errors::SourceError,
     fetched::Fetched,
+    locale::current_locale,
     ports::Ports,
     session::{Session, SyncFailure, SyncOutcome, SyncPhase},
+    settings,
 };
 use grn_domain::{
     activity::{self, Evaluated, Previous},
     attention, grouping,
-    identity::{Account, ActorKind},
+    identity::Account,
     merge_readiness::{self, MergeReadiness},
     notification::{self, Notification},
     pull_request::{PullRequestSnapshot, Snapshot},
     settings::{AccessScope, Settings},
+    time::Timestamp,
     tracking::TrackedPullRequests,
 };
 
-pub async fn sync(ports: &Ports, session: &mut Session) -> SyncOutcome {
-    let Some(account) = session.account.clone() else {
-        return SyncOutcome::Failed(SyncFailure::LoginRevoked);
-    };
+/// What one sync takes out of the session before it fetches.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SyncRequest {
+    account: Account,
+    previous: Option<Snapshot>,
+}
+
+/// What the fetch step brings back.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SyncResponse {
+    /// The scope read from the stored credentials, when they could be read.
+    granted: Option<AccessScope>,
+    result: Result<Fetched, SyncFailure>,
+}
+
+pub async fn begin(ports: &Ports, session: &mut Session) -> Option<SyncRequest> {
+    let account = session.account.clone()?;
     if session
         .tracked
         .as_ref()
@@ -28,10 +44,7 @@ pub async fn sync(ports: &Ports, session: &mut Session) -> SyncOutcome {
     {
         session.tracked = None;
     }
-    let previous = session
-        .tracked
-        .as_ref()
-        .and_then(TrackedPullRequests::snapshot);
+    let previous = session.snapshot().cloned();
     session.sync.phase = if previous.is_some() {
         SyncPhase::Syncing
     } else {
@@ -39,34 +52,34 @@ pub async fn sync(ports: &Ports, session: &mut Session) -> SyncOutcome {
     };
     publish(ports, session).await;
 
-    let outcome = match fetch(ports, &account, previous, &mut session.scope).await {
-        Ok(fetched) if fetched.snapshot.viewer().account() != &account => {
-            SyncOutcome::Failed(SyncFailure::GitHubFailing)
-        }
-        Ok(fetched) => {
-            apply(ports, session, account, fetched).await;
-            SyncOutcome::Succeeded
-        }
-        Err(failure) => SyncOutcome::Failed(failure),
-    };
-    session.sync.phase = SyncPhase::Idle;
-    publish(ports, session).await;
-    outcome
+    Some(SyncRequest { account, previous })
 }
 
-async fn fetch(
+pub async fn fetch(ports: &Ports, request: &SyncRequest) -> SyncResponse {
+    let mut granted = None;
+    let result = fetch_snapshot(
+        ports,
+        &request.account,
+        request.previous.as_ref(),
+        &mut granted,
+    )
+    .await;
+    SyncResponse { granted, result }
+}
+
+async fn fetch_snapshot(
     ports: &Ports,
     account: &Account,
     previous: Option<&Snapshot>,
-    scope: &mut AccessScope,
+    scope: &mut Option<AccessScope>,
 ) -> Result<Fetched, SyncFailure> {
     let source = &ports.pull_request_source;
     let usable = usable_token(ports, account).await?;
-    *scope = usable.scope;
+    *scope = Some(usable.scope);
     let result = match source.fetch(account, &usable.token, previous).await {
         Err(SourceError::Unauthorized) if !usable.renewed => {
             let (renewed, granted) = renew_after_rejection(ports, account).await?;
-            *scope = granted;
+            *scope = Some(granted);
             source.fetch(account, &renewed, previous).await
         }
         result => result,
@@ -77,6 +90,39 @@ async fn fetch(
         SourceError::Unavailable => SyncFailure::GitHubFailing,
         SourceError::Unauthorized => SyncFailure::LoginRevoked,
     })
+}
+
+pub async fn finish(
+    ports: &Ports,
+    session: &mut Session,
+    request: SyncRequest,
+    response: SyncResponse,
+    record: impl FnOnce(&SyncOutcome, Timestamp) -> Option<SyncFailure> + Send,
+) -> Option<SyncOutcome> {
+    let account = request.account;
+    if session.account.as_ref() != Some(&account) {
+        return None;
+    }
+    if let Some(granted) = response.granted {
+        session.scope = granted;
+    }
+    let outcome = match response.result {
+        Ok(fetched) if fetched.snapshot.viewer().account() != &account => {
+            SyncOutcome::Failed(SyncFailure::GitHubFailing)
+        }
+        Ok(fetched) => {
+            apply(ports, session, account, fetched).await;
+            SyncOutcome::Succeeded
+        }
+        Err(failure) => SyncOutcome::Failed(failure),
+    };
+    session.sync.failure = record(&outcome, ports.clock.now());
+    session.sync.phase = SyncPhase::Idle;
+    publish(ports, session).await;
+    if outcome == SyncOutcome::Succeeded {
+        settings::publish(ports, session).await;
+    }
+    Some(outcome)
 }
 
 async fn apply(ports: &Ports, session: &mut Session, account: Account, fetched: Fetched) {
@@ -97,9 +143,9 @@ async fn apply(ports: &Ports, session: &mut Session, account: Account, fetched: 
             classify(pr, &snapshot, settings, readiness)
         })
         .collect();
-    let added_bot = record_bots(&snapshot, settings);
+    let added_bot = settings.record_bots(&snapshot);
 
-    let previous_snapshot = tracked.and_then(TrackedPullRequests::snapshot);
+    let previous_snapshot = tracked.and_then(|tracked| tracked.snapshot());
     let previous = tracked
         .zip(previous_snapshot)
         .map(|(tracked, snapshot)| classify_previous(tracked, snapshot, settings))
@@ -131,7 +177,7 @@ async fn apply(ports: &Ports, session: &mut Session, account: Account, fetched: 
         .map(|item| (item.pull_request.reference().clone(), item.readiness))
         .collect();
     tracked
-        .record_sync(snapshot, readiness, activity.event_times)
+        .record_sync(snapshot, readiness, activity.into_event_times())
         .expect("snapshot and tracking both match the session account");
     session.truncated = fetched.truncated;
     if let Err(error) = ports.snapshot_store.save(tracked).await {
@@ -144,7 +190,6 @@ async fn apply(ports: &Ports, session: &mut Session, account: Account, fetched: 
         eprintln!("save settings: {error}");
     }
     session.sync.last_success = Some(now);
-    session.sync.failure = None;
 }
 
 fn batch_notifications(
@@ -161,8 +206,8 @@ fn batch_notifications(
         })
         .collect();
     notification::batch(
-        &activity.events,
-        activity.summary.as_ref(),
+        activity.events(),
+        activity.summary(),
         settings.muted_repositories(),
         &groups,
     )
@@ -201,24 +246,6 @@ fn classify<'a>(
         attention,
         readiness,
     }
-}
-
-fn record_bots(snapshot: &Snapshot, settings: &mut Settings) -> bool {
-    let before = settings.known_bots().bots().len();
-    for pr in snapshot.pull_requests().values() {
-        let actors = std::iter::once(pr.author())
-            .chain(pr.opinions().iter().map(|review| review.reviewer()))
-            .chain(
-                pr.unresolved_thread_comments()
-                    .iter()
-                    .chain(pr.top_level_comments())
-                    .map(|comment| comment.author()),
-            );
-        for actor in actors.filter(|actor| actor.kind() == ActorKind::Bot) {
-            settings.record_bot(actor.login().clone());
-        }
-    }
-    settings.known_bots().bots().len() > before
 }
 
 #[cfg(test)]

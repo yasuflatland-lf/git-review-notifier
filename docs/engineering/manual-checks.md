@@ -4,8 +4,11 @@ title: Manual checks
 description: How to check the app by hand on macOS, Windows, and Linux and record the results.
 tags: [engineering, testing, platform]
 status: draft
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T04:03:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T09:02:42Z" }
 sources:
+  - id: issue-159
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/159
+    title: Content security policy and a narrower capability for the screens
   - id: issue-37
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/37
     title: "[37/37] Manual checks on three operating systems"
@@ -32,7 +35,7 @@ Start with empty cells for each run. Enter the outcome and OS version in each ce
 
 | Check | macOS | Windows | Linux |
 |---|---|---|---|
-| The tray icon shows the count, the dot, and `!` | | | |
+| The tray icon shows the count, new activity and `!` | | | |
 | The panel opens in the right place and hides on blur | | | |
 | A notification appears for each kind, with its icon | | | |
 | A click on a notification opens its target | | | |
@@ -42,6 +45,7 @@ Start with empty cells for each run. Enter the outcome and OS version in each ce
 | The whole panel can be used with the keyboard and a screen reader | | | |
 | "Reduce motion" stops every animation, and a larger text size cuts nothing off | | | |
 | Light and dark appearance match the reference mock | | | |
+| The screens work under the content security policy | | | |
 
 # Checks
 
@@ -49,7 +53,21 @@ The linked specifications give the expected behavior.
 
 ## 1. Tray states
 
-Close the panel and have someone request your review directly on a new pull request. After sync, look for a higher [tray count](../ui/tray-icon.md#states) beside the icon on macOS and Linux or drawn into it on Windows, plus a dot. Open and close the panel to clear the dot. Disconnect and use "Refresh" until [three consecutive fetches fail](../ui/onboarding.md#messages-when-fetching-fails). Expect `!` in place of the count and dot. Reconnect and refresh.
+On macOS, run this check in both light and dark appearances. At launch and after a sync, look for a black bell on a light rounded square. The bell should never show a dot. For new activity, check that the badge beside the bell has white digits on black with a thin light outline. Expect a circle for one digit and a pill for two digits or `99+`. Check that the count appears only once.
+
+| macOS state | Image | Text beside the image |
+|---|---|---|
+| Zero without new activity | Bell alone | None |
+| Zero with new activity | Bell alone | None |
+| 1 through 99 without new activity | Bell alone | Exact count |
+| 1 through 99 with new activity | Bell and badge with the exact count | None |
+| 100 or more without new activity | Bell alone | `99+` |
+| 100 or more with new activity | Bell and `99+` badge | None |
+| Cannot fetch, even with new activity | Bell alone | `!` |
+
+On each OS, close the panel and have someone request your review directly on a new pull request. After sync, look for a higher [tray count](../ui/tray-icon.md#states). On macOS, check the badge. On Windows, look for the count in the icon and a small dot. On Linux, look for the count beside the icon and a small dot on it. Open and close the panel. Check that the count returns to plain text on macOS and the dot clears on Windows and Linux.
+
+Trigger new activity again. With the badge or dot visible, disconnect and use "Refresh" until [three consecutive fetches fail](../ui/onboarding.md#messages-when-fetching-fails). Expect `!` in place of the count, with no badge or dot. Reconnect and refresh. After a successful sync, check that `!` disappears and the icon and count match the current activity.
 
 ## 2. Panel position and focus
 
@@ -103,9 +121,17 @@ Enable the OS "Reduce motion" setting. Open and close search, switch views, expa
 
 Restore normal text size. Open the [reference mock](../ui/assets/prototype.html) in a browser and select the matching OS. Set both the OS and mock to light, then dark. Compare the panel, selection, badges, search highlights, settings and notifications with the mock. The mock has no login screen. Check the login screens against the sizes and colors in [Visual style](../ui/visual-style.md) (designer's call).
 
+## 11. Screen restrictions
+
+Install a bundle built from this change or a later revision.[^issue-159] Log in and check that the panel lists pull requests with avatar pictures. Scroll the list and check that it has a single scroll bar. Click a row and check that the pull request opens in the browser.
+
+Open Settings. On the General page, open the language select, change the language and change it back. Mute a repository and unmute it. Check that the panel reflects each change immediately. Log out and log in again.
+
+If anything stays empty or does not respond, build with `pnpm tauri build --debug`. Open the web inspector and record any console lines that mention the content security policy or a missing permission.
+
 # Wake and network return
 
-Try each [sync trigger](../architecture/sync-strategy.md#triggers) separately on each OS. Before each trial, wait for a successful sync, then open and close the panel. Confirm that the tray icon shows no dot. First put the machine to sleep for more than ten seconds, then wake it. In a second trial, disconnect all network routes, wait a few seconds and reconnect. In each trial, while the machine is asleep or offline, have the second account post a new comment on a pull request you wrote. Return well before the next 60-second sync. Watch for a notification or tray dot without opening the panel or refreshing. Expect an immediate sync. Record both outcomes and OS versions below the table.
+Try each [sync trigger](../architecture/sync-strategy.md#triggers) separately on each OS. Before each trial, wait for a successful sync, then open and close the panel. Confirm that the macOS badge or the Windows or Linux dot has cleared. First put the machine to sleep for more than ten seconds, then wake it. In a second trial, disconnect all network routes, wait a few seconds and reconnect. In each trial, while the machine is asleep or offline, have the second account post a new comment on a pull request you wrote. Return well before the next 60-second sync. Without opening the panel or refreshing, watch for a notification or a sign of new activity in the tray. On Windows and Linux, look for a dot. On macOS, look for a badge only if the count is above zero. Expect an immediate sync. Record both outcomes and OS versions below the table.
 
 # Applying the results
 
@@ -123,9 +149,11 @@ Record OS limitations in [Platform constraints](../architecture/platform-constra
 | 8. Keyboard and screen reader | [Panel](../ui/panel.md#keyboard) | None |
 | 9. Motion and text size | [Shared components](../ui/components.md#accessibility) | None |
 | 10. Appearance | [Visual style](../ui/visual-style.md#reference-mock) | None |
+| 11. Screen restrictions | [Layers](../architecture/layers.md#what-the-screens-may-load-and-call) | The app's own origin; The `ipc:` scheme in WebKitGTK; GitHub avatar host |
 | Wake and network return | [Sync strategy](../architecture/sync-strategy.md#triggers) | Wake and network return |
 
 For each confirmed behavior, state what worked and on which OS versions in the owning document. Where a capability is unavailable, apply the fallback in that row, document it and open a follow-up issue if code must change. Remove each row once all affected platforms have a confirmed result or an applied fallback. Leave code signing, notarization and the product name in Open questions.[^issue-37]
 
 [^issue-37]: Manual checks on three operating systems, issue #37
 [^optional-checks]: User decision that a release does not need the manual checks
+[^issue-159]: Content security policy and a narrower capability for the screens, issue #159

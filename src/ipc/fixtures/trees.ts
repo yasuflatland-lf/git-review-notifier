@@ -68,38 +68,22 @@ function repo(
 }
 
 export function createTrees(now: number) {
-  function line(
-    url: string,
-    minutes: number,
-    action: ActorLineDto["action"],
-    ...logins: string[]
-  ): ActorLineDto {
-    return {
-      url,
-      time: now - minutes * 60000,
-      action,
-      actors: logins.map((login) => ({
-        login,
-        avatarUrl: `https://github.com/${login}.png`,
-        name: marked(login),
-      })),
-      reviewRequestTarget: null,
-      unansweredComments: 0,
-      excerpt: null,
-    };
+  function actor(login: string) {
+    return { login, avatarUrl: `https://github.com/${login}.png`, name: marked(login) };
+  }
+  function line(url: string, minutes: number, activity: ActorLineDto["activity"]): ActorLineDto {
+    return { url, time: now - minutes * 60000, activity };
   }
   const fix = row(api, 1412, "Fix token refresh race");
   fix.newActivity = true;
   fix.actorLines = [
-    {
-      ...line(`${fix.url}#pullrequestreview-2201`, 5, "changesRequested", "mika"),
-      unansweredComments: 8,
-    },
-    {
-      ...line(`${fix.url}#discussion_r7741`, 18, "replied", "ken"),
+    line(`${fix.url}#pullrequestreview-2201`, 5, { kind: "changesRequested", by: actor("mika") }),
+    line(`${fix.url}#discussion_r7741`, 18, {
+      kind: "replied",
+      by: actor("ken"),
       unansweredComments: 2,
       excerpt: '"Can this return null here?"',
-    },
+    }),
   ];
 
   function review(
@@ -111,7 +95,7 @@ export function createTrees(now: number) {
   ) {
     pr.sequence = { position, length };
     pr.actorLines = [
-      { ...line(pr.url, minutes, "reviewRequested", login), reviewRequestTarget: "me" },
+      line(pr.url, minutes, { kind: "reviewRequested", by: actor(login), from: "me" }),
     ];
     return pr;
   }
@@ -126,21 +110,25 @@ export function createTrees(now: number) {
   }
 
   const ready = row(api, 1398, "Bump retry default to 3");
-  ready.actorLines = [line(ready.url, 120, "approved", "mika", "ken")];
+  ready.actorLines = [
+    line(ready.url, 120, { kind: "approved", by: [actor("mika"), actor("ken")] }),
+  ];
   ready.statusLine = {
     url: ready.url,
     readiness: { kind: "ready", nonRequiredCheckFailed: false },
   };
   const blocked = row(platform, 882, "Add audit log export");
-  blocked.actorLines = [line(blocked.url, 25, "approved", "sora")];
-  const checks = [{ name: "unit-test" }, { name: "lint" }];
+  blocked.actorLines = [line(blocked.url, 25, { kind: "approved", by: [actor("sora")] })];
   blocked.statusLine = {
     url: `${blocked.url}/checks?check_run=unit-test`,
-    readiness: { kind: "blocked", blockers: [{ kind: "failedChecks", checks }] },
+    readiness: {
+      kind: "blocked",
+      blockers: [{ kind: "failedChecks", names: ["unit-test", "lint"], more: 0 }],
+    },
   };
   const waiting = row(api, 1410, "Tighten rate limit");
   waiting.emphasis = "quiet";
-  waiting.actorLines = [line(waiting.url, 10, "approved", "mika")];
+  waiting.actorLines = [line(waiting.url, 10, { kind: "approved", by: [actor("mika")] })];
   waiting.statusLine = {
     url: waiting.url,
     readiness: { kind: "waiting", reasons: [{ kind: "moreApprovalsNeeded" }] },
@@ -148,7 +136,7 @@ export function createTrees(now: number) {
   const team = row(api, 1420, "Update deploy pipeline");
   team.emphasis = "dimmed";
   team.actorLines = [
-    { ...line(team.url, 200, "reviewRequested", "yuto"), reviewRequestTarget: "team" },
+    line(team.url, 200, { kind: "reviewRequested", by: actor("yuto"), from: "team" }),
   ];
 
   const trees: Record<ViewDto, DisplayTreeDto> = {

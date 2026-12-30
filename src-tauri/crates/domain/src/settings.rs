@@ -1,11 +1,13 @@
 use crate::{
-    display::SectionKey,
+    attention::MutedRepositories,
     error::ValueError,
-    grouping::{GroupKey, PatternRule},
-    identity::{Account, Host, Login, PullRequestRef, RepositoryName},
+    grouping::{GroupKey, PatternList, PatternRule},
+    identity::{Account, ActorKind, Host, KnownBots, Login, RepositoryName},
     language::LanguagePreference,
+    pull_request::Snapshot,
+    section::SectionKey,
 };
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum View {
@@ -63,32 +65,6 @@ pub enum CollapseKey {
 }
 
 #[derive(Clone, Default, Debug, PartialEq, Eq)]
-pub struct MutedRepositories {
-    repositories: BTreeSet<(Host, RepositoryName)>,
-}
-
-impl MutedRepositories {
-    pub fn new(entries: Vec<(Host, RepositoryName)>) -> Result<Self, ValueError> {
-        let mut repositories = BTreeSet::new();
-        for entry in entries {
-            if !repositories.insert(entry) {
-                return Err(ValueError::DuplicateRepository);
-            }
-        }
-        Ok(Self { repositories })
-    }
-
-    pub fn contains(&self, reference: &PullRequestRef) -> bool {
-        self.repositories
-            .contains(&(reference.host().clone(), reference.repository().clone()))
-    }
-
-    pub fn repositories(&self) -> &BTreeSet<(Host, RepositoryName)> {
-        &self.repositories
-    }
-}
-
-#[derive(Clone, Default, Debug, PartialEq, Eq)]
 pub struct CollapseState {
     keys: BTreeSet<CollapseKey>,
 }
@@ -107,26 +83,17 @@ impl CollapseState {
     pub fn keys(&self) -> &BTreeSet<CollapseKey> {
         &self.keys
     }
-}
 
-#[derive(Clone, Default, Debug, PartialEq, Eq)]
-pub struct KnownBots {
-    bots: BTreeMap<Login, bool>,
-}
-
-impl KnownBots {
-    pub fn new(entries: Vec<(Login, bool)>) -> Result<Self, ValueError> {
-        let mut bots = BTreeMap::new();
-        for (login, treated_as_human) in entries {
-            if bots.insert(login, treated_as_human).is_some() {
-                return Err(ValueError::DuplicateBot);
-            }
-        }
-        Ok(Self { bots })
+    pub fn with(self, key: CollapseKey) -> Self {
+        let Self { mut keys } = self;
+        keys.insert(key);
+        Self { keys }
     }
 
-    pub fn bots(&self) -> &BTreeMap<Login, bool> {
-        &self.bots
+    pub fn without(self, key: &CollapseKey) -> Self {
+        let Self { mut keys } = self;
+        keys.remove(key);
+        Self { keys }
     }
 }
 
@@ -143,7 +110,48 @@ pub struct Settings {
     shortcut: Option<Shortcut>,
 }
 
+/// Every field of `Settings`. Building it names each field, so a new field cannot be left out.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SettingsParts {
+    pub account: Account,
+    pub patterns: Vec<PatternRule>,
+    pub muted_repositories: MutedRepositories,
+    pub known_bots: KnownBots,
+    pub language: LanguagePreference,
+    pub view: View,
+    pub collapse_state: CollapseState,
+    pub launch_at_login: bool,
+    pub shortcut: Option<Shortcut>,
+}
+
 impl Settings {
+    /// Rebuilds saved settings. The parts are value objects and already hold their invariants.
+    /// Patterns are taken as saved, enabled or not, parseable or not.
+    pub fn restore(parts: SettingsParts) -> Self {
+        let SettingsParts {
+            account,
+            patterns,
+            muted_repositories,
+            known_bots,
+            language,
+            view,
+            collapse_state,
+            launch_at_login,
+            shortcut,
+        } = parts;
+        Self {
+            account,
+            patterns,
+            muted_repositories,
+            known_bots,
+            language,
+            view,
+            collapse_state,
+            launch_at_login,
+            shortcut,
+        }
+    }
+
     pub fn default_for(account: Account) -> Self {
         Self {
             account,
@@ -158,8 +166,8 @@ impl Settings {
         }
     }
 
-    pub fn set_patterns(&mut self, patterns: Vec<PatternRule>) {
-        self.patterns = patterns;
+    pub fn set_patterns(&mut self, patterns: PatternList) {
+        self.patterns = patterns.into_rules();
     }
 
     pub fn add_pattern(&mut self, rule: PatternRule) {
@@ -167,32 +175,45 @@ impl Settings {
     }
 
     pub fn mute(&mut self, host: Host, repository: RepositoryName) {
-        self.muted_repositories
-            .repositories
-            .insert((host, repository));
+        self.muted_repositories =
+            std::mem::take(&mut self.muted_repositories).with(host, repository);
     }
 
     pub fn unmute(&mut self, host: Host, repository: RepositoryName) {
-        self.muted_repositories
-            .repositories
-            .remove(&(host, repository));
+        self.muted_repositories =
+            std::mem::take(&mut self.muted_repositories).without(&host, &repository);
+    }
+
+    /// Records every bot among the snapshot's actors. Returns whether a login was added.
+    pub fn record_bots(&mut self, snapshot: &Snapshot) -> bool {
+        let before = self.known_bots.bots().len();
+        for pr in snapshot.pull_requests().values() {
+            for actor in pr.actors().filter(|actor| actor.kind() == ActorKind::Bot) {
+                self.record_bot(actor.login().clone());
+            }
+        }
+        self.known_bots.bots().len() > before
     }
 
     pub fn record_bot(&mut self, login: Login) {
-        self.known_bots.bots.entry(login).or_insert(false);
+        self.known_bots = std::mem::take(&mut self.known_bots).with_seen(login);
     }
 
     pub fn set_bot_treatment(&mut self, login: &Login, treat_as_human: bool) -> Option<()> {
-        *self.known_bots.bots.get_mut(login)? = treat_as_human;
+        self.known_bots = self
+            .known_bots
+            .clone()
+            .with_treatment(login, treat_as_human)?;
         Some(())
     }
 
     pub fn set_collapsed(&mut self, key: CollapseKey, collapsed: bool) {
-        if collapsed {
-            self.collapse_state.keys.insert(key);
+        let state = std::mem::take(&mut self.collapse_state);
+        self.collapse_state = if collapsed {
+            state.with(key)
         } else {
-            self.collapse_state.keys.remove(&key);
-        }
+            state.without(&key)
+        };
     }
 
     pub fn set_language(&mut self, language: LanguagePreference) {

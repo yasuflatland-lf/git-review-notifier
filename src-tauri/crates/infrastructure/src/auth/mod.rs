@@ -9,8 +9,7 @@ use grn_application::{
     credentials::{
         Credentials, DeviceLogin, LoginMethod, LoginPoll, SecretToken, TokenOwner, TokenScope,
     },
-    errors::AuthError,
-    ports::Authentication,
+    ports::{Authentication, CheckTokenError, PollLoginError, RenewError, StartLoginError},
 };
 use grn_domain::{
     identity::{Host, Login},
@@ -21,6 +20,58 @@ use grn_domain::{
 use reqwest::{Client, RequestBuilder, Response, StatusCode, Url, header};
 use serde::{Deserialize, de::DeserializeOwned};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+#[derive(Debug)]
+struct MissingClientId;
+
+#[derive(Debug)]
+struct Unavailable;
+
+#[derive(Debug)]
+enum RequestError {
+    Offline,
+    Unavailable,
+}
+
+#[derive(Debug)]
+enum CredentialError {
+    Denied,
+    Unavailable,
+}
+
+macro_rules! single_failure {
+    ($source:ty => $variant:ident for $($target:ty),+) => {
+        $(
+            impl From<$source> for $target {
+                fn from(_: $source) -> Self {
+                    Self::$variant
+                }
+            }
+        )+
+    };
+}
+
+single_failure!(MissingClientId => NotConfigured for StartLoginError, PollLoginError, RenewError);
+single_failure!(Unavailable => Unavailable for RequestError, CredentialError, StartLoginError, CheckTokenError);
+
+macro_rules! shared_errors {
+    ($source:ident { $($variant:ident),+ } => $target:ty) => {
+        impl From<$source> for $target {
+            fn from(error: $source) -> Self {
+                match error {
+                    $($source::$variant => Self::$variant,)+
+                }
+            }
+        }
+    };
+}
+
+shared_errors!(RequestError { Offline, Unavailable } => StartLoginError);
+shared_errors!(RequestError { Offline, Unavailable } => PollLoginError);
+shared_errors!(RequestError { Offline, Unavailable } => CheckTokenError);
+shared_errors!(RequestError { Offline, Unavailable } => RenewError);
+shared_errors!(CredentialError { Denied, Unavailable } => PollLoginError);
+shared_errors!(CredentialError { Denied, Unavailable } => RenewError);
 
 pub struct GitHubAuth {
     http: Client,
@@ -40,8 +91,8 @@ impl GitHubAuth {
         }
     }
 
-    fn client_id(&self) -> Result<&str, AuthError> {
-        self.client_id.as_deref().ok_or(AuthError::NotConfigured)
+    fn client_id(&self) -> Result<&str, MissingClientId> {
+        self.client_id.as_deref().ok_or(MissingClientId)
     }
 
     fn endpoint(&self, url: String) -> String {
@@ -52,7 +103,11 @@ impl GitHubAuth {
         url
     }
 
-    async fn post_form(&self, url: String, form: &[(&str, &str)]) -> Result<Response, AuthError> {
+    async fn post_form(
+        &self,
+        url: String,
+        form: &[(&str, &str)],
+    ) -> Result<Response, RequestError> {
         send(self.http.post(self.endpoint(url)).form(form)).await
     }
 
@@ -60,32 +115,32 @@ impl GitHubAuth {
         &self,
         host: &Host,
         form: &[(&str, &str)],
-    ) -> Result<TokenResponse, AuthError> {
+    ) -> Result<TokenResponse, RequestError> {
         let response = self.post_form(endpoints::access_token(host), form).await?;
         let status = response.status();
         let result = decode(response).await?;
         if status != StatusCode::OK && matches!(result, TokenResponse::Granted(_)) {
-            return Err(AuthError::Unavailable);
+            return Err(RequestError::Unavailable);
         }
         Ok(result)
     }
 }
 
-async fn send(request: RequestBuilder) -> Result<Response, AuthError> {
+async fn send(request: RequestBuilder) -> Result<Response, RequestError> {
     request
         .header(header::USER_AGENT, "git-review-notifier")
         .header(header::ACCEPT, "application/json")
         .send()
         .await
         .map_err(|error| match classify(&error) {
-            HttpFailure::Offline => AuthError::Offline,
-            HttpFailure::Unavailable => AuthError::Unavailable,
+            HttpFailure::Offline => RequestError::Offline,
+            HttpFailure::Unavailable => RequestError::Unavailable,
         })
 }
 
-async fn decode<T: DeserializeOwned>(response: Response) -> Result<T, AuthError> {
-    let bytes = response.bytes().await.map_err(|_| AuthError::Unavailable)?;
-    serde_json::from_slice(&bytes).map_err(|_| AuthError::Unavailable)
+async fn decode<T: DeserializeOwned>(response: Response) -> Result<T, Unavailable> {
+    let bytes = response.bytes().await.map_err(|_| Unavailable)?;
+    serde_json::from_slice(&bytes).map_err(|_| Unavailable)
 }
 
 #[derive(Deserialize)]
@@ -113,16 +168,19 @@ struct Tokens {
 }
 
 impl Tokens {
-    fn into_credentials(self, previous: Option<&Credentials>) -> Result<Credentials, AuthError> {
+    fn into_credentials(
+        self,
+        previous: Option<&Credentials>,
+    ) -> Result<Credentials, CredentialError> {
         if self.access_token.is_empty() || self.refresh_token.as_ref().is_some_and(String::is_empty)
         {
-            return Err(AuthError::Unavailable);
+            return Err(CredentialError::Unavailable);
         }
-        let scope = match self.scope {
+        let scope = match self.scope.filter(|scopes| !scopes.trim().is_empty()) {
             Some(scopes) => access_scope(&scopes),
             None => previous.map(|old| old.scope),
         }
-        .ok_or(AuthError::Denied)?;
+        .ok_or(CredentialError::Denied)?;
         Ok(Credentials {
             access_token: SecretToken::new(self.access_token),
             refresh_token: self.refresh_token.map(SecretToken::new),
@@ -139,14 +197,14 @@ struct Profile {
     avatar_url: String,
 }
 
-fn expiry(seconds: u64) -> Result<Timestamp, AuthError> {
+fn expiry(seconds: u64) -> Result<Timestamp, Unavailable> {
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_err(|_| AuthError::Unavailable)?;
+        .map_err(|_| Unavailable)?;
     let expires = now
         .checked_add(Duration::from_secs(seconds))
-        .ok_or(AuthError::Unavailable)?;
-    let millis = i64::try_from(expires.as_millis()).map_err(|_| AuthError::Unavailable)?;
+        .ok_or(Unavailable)?;
+    let millis = i64::try_from(expires.as_millis()).map_err(|_| Unavailable)?;
     Ok(Timestamp::new(millis))
 }
 
@@ -173,51 +231,58 @@ impl Authentication for GitHubAuth {
         &self,
         host: &Host,
         scope: AccessScope,
-    ) -> Result<DeviceLogin, AuthError> {
+    ) -> Result<DeviceLogin, StartLoginError> {
         let form = [
             ("client_id", self.client_id()?),
             ("scope", scope_name(scope)),
         ];
         let response = self.post_form(endpoints::device_code(host), &form).await?;
         if response.status() != StatusCode::OK {
-            return Err(AuthError::Unavailable);
+            return Err(StartLoginError::Unavailable);
         }
         let codes: DeviceCodes = decode(response).await?;
         if codes.device_code.is_empty() || codes.user_code.is_empty() {
-            return Err(AuthError::Unavailable);
+            return Err(StartLoginError::Unavailable);
         }
         Ok(DeviceLogin {
             user_code: codes.user_code,
             verification: OpenTarget::new(&codes.verification_uri, host)
-                .map_err(|_| AuthError::Unavailable)?,
+                .map_err(|_| StartLoginError::Unavailable)?,
             expires_at: expiry(codes.expires_in)?,
             interval: Duration::from_secs(codes.interval),
             device_code: SecretToken::new(codes.device_code),
         })
     }
 
-    async fn poll_device_login(&self, login: &DeviceLogin) -> Result<LoginPoll, AuthError> {
+    async fn poll_device_login(&self, login: &DeviceLogin) -> Result<LoginPoll, PollLoginError> {
         let form = [
             ("client_id", self.client_id()?),
             ("device_code", login.device_code.expose()),
             ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
         ];
-        let url = Url::parse(login.verification.as_str()).map_err(|_| AuthError::Unavailable)?;
-        let host = Host::new(url.host_str().ok_or(AuthError::Unavailable)?)
-            .map_err(|_| AuthError::Unavailable)?;
+        let url =
+            Url::parse(login.verification.as_str()).map_err(|_| PollLoginError::Unavailable)?;
+        let host = Host::new(url.host_str().ok_or(PollLoginError::Unavailable)?)
+            .map_err(|_| PollLoginError::Unavailable)?;
         match self.exchange(&host, &form).await? {
-            TokenResponse::Granted(tokens) => tokens.into_credentials(None).map(LoginPoll::Granted),
+            TokenResponse::Granted(tokens) => {
+                Ok(LoginPoll::Granted(tokens.into_credentials(None)?))
+            }
             TokenResponse::Error { error } => match error.as_str() {
                 "authorization_pending" => Ok(LoginPoll::Pending),
                 "slow_down" => Ok(LoginPoll::SlowDown),
-                "expired_token" => Err(AuthError::Expired),
-                "access_denied" => Err(AuthError::Denied),
-                _ => Err(AuthError::Unavailable),
+                "expired_token" => Err(PollLoginError::Expired),
+                "access_denied" => Err(PollLoginError::Denied),
+                _ => Err(PollLoginError::Unavailable),
             },
         }
     }
 
-    async fn check_token(&self, host: &Host, token: &SecretToken) -> Result<TokenOwner, AuthError> {
+    async fn check_token(
+        &self,
+        host: &Host,
+        token: &SecretToken,
+    ) -> Result<TokenOwner, CheckTokenError> {
         let response = send(
             self.http
                 .get(self.endpoint(endpoints::user_profile(host)))
@@ -225,9 +290,9 @@ impl Authentication for GitHubAuth {
         )
         .await?;
         match response.status() {
-            StatusCode::UNAUTHORIZED => return Err(AuthError::Revoked),
+            StatusCode::UNAUTHORIZED => return Err(CheckTokenError::Revoked),
             StatusCode::OK => {}
-            _ => return Err(AuthError::Unavailable),
+            _ => return Err(CheckTokenError::Unavailable),
         }
         let scope = response
             .headers()
@@ -240,7 +305,7 @@ impl Authentication for GitHubAuth {
             );
         let profile: Profile = decode(response).await?;
         Ok(TokenOwner {
-            login: Login::new(&profile.login).map_err(|_| AuthError::Unavailable)?,
+            login: Login::new(&profile.login).map_err(|_| CheckTokenError::Unavailable)?,
             avatar_url: profile.avatar_url,
             scope,
         })
@@ -250,27 +315,27 @@ impl Authentication for GitHubAuth {
         &self,
         host: &Host,
         credentials: &Credentials,
-    ) -> Result<Credentials, AuthError> {
+    ) -> Result<Credentials, RenewError> {
         let refresh_token = credentials
             .refresh_token
             .as_ref()
-            .ok_or(AuthError::Expired)?;
+            .ok_or(RenewError::Expired)?;
         let form = [
             ("client_id", self.client_id()?),
             ("grant_type", "refresh_token"),
             ("refresh_token", refresh_token.expose()),
         ];
         match self.exchange(host, &form).await? {
-            TokenResponse::Granted(tokens) => tokens.into_credentials(Some(credentials)),
+            TokenResponse::Granted(tokens) => Ok(tokens.into_credentials(Some(credentials))?),
             TokenResponse::Error { error }
                 if matches!(
                     error.as_str(),
                     "bad_refresh_token" | "incorrect_client_credentials" | "unsupported_grant_type"
                 ) =>
             {
-                Err(AuthError::Expired)
+                Err(RenewError::Expired)
             }
-            TokenResponse::Error { .. } => Err(AuthError::Unavailable),
+            TokenResponse::Error { .. } => Err(RenewError::Unavailable),
         }
     }
 }

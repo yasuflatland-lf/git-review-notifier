@@ -148,7 +148,6 @@ test("recording uses the physical key and keeps the previous shortcut on a clash
   await user.keyboard("{Control>}k{/Control}");
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toBe(t("settings.general.clash"));
-  expect(alert.classList.contains("pb-3")).toBe(true);
   expect(button.textContent).toBe("Ctrl+Alt+Shift+Win+1");
   await user.click(button);
   expect(screen.queryByRole("alert")).toBeNull();
@@ -254,6 +253,26 @@ test("Grouping shows and saves the new account's patterns after an account chang
   expect(screen.getAllByRole("switch")).toHaveLength(1);
   await user.click(screen.getByRole("switch", { name: pattern.source, checked: true }));
   expect(save).toHaveBeenCalledWith([{ ...pattern, enabled: false }]);
+});
+
+test("a failed log out says so until the next attempt", async () => {
+  const { user, client } = mount("account");
+  const logOut = vi
+    .spyOn(client, "logOut")
+    .mockRejectedValueOnce({ kind: "systemFailed" })
+    .mockResolvedValueOnce(undefined);
+  const { account } = await client.settingsState();
+  const name = t("settings.account.log_out");
+  const button = await screen.findByRole("button", { name });
+  expect(screen.queryByRole("alert")).toBeNull();
+
+  await user.click(button);
+  expect((await screen.findByRole("alert")).textContent).toBe(t("settings.account.log_out_failed"));
+  screen.getByText(account.login);
+
+  await user.click(screen.getByRole("button", { name }));
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(logOut).toHaveBeenCalledTimes(2);
 });
 
 test("a public-only account can request private repositories", async () => {

@@ -3,12 +3,17 @@
 //! may also depend on the domain and infrastructure layers.
 
 mod compose;
+#[cfg(test)]
+mod fixtures;
+mod generation;
 mod ipc;
 mod login_loop;
+mod seen_panel;
 mod shell;
 mod shell_actions;
 mod state;
 mod sync_loop;
+mod sync_runner;
 mod tray;
 mod windows;
 
@@ -32,4 +37,50 @@ pub fn run() {
         .setup(compose::setup)
         .run(context())
         .expect("failed to run the Tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    #[test]
+    fn screens_run_under_the_documented_policy() {
+        let config: Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        assert_eq!(
+            config["app"]["security"],
+            json!({
+                "csp": {
+                    "default-src": "'self'",
+                    "script-src": "'self'",
+                    "style-src": "'self' 'unsafe-inline'",
+                    "img-src": "'self' https://avatars.githubusercontent.com",
+                    "connect-src": "ipc: http://ipc.localhost",
+                    "object-src": "'none'",
+                    "base-uri": "'none'",
+                    "form-action": "'none'"
+                },
+                "devCsp": {
+                    "default-src": "'self'",
+                    "script-src": "'self' 'unsafe-inline'",
+                    "style-src": "'self' 'unsafe-inline'",
+                    "img-src": "'self' https://avatars.githubusercontent.com",
+                    "connect-src": "'self' ipc: http://ipc.localhost ws://localhost:1420",
+                    "object-src": "'none'",
+                    "base-uri": "'none'",
+                    "form-action": "'none'"
+                }
+            })
+        );
+    }
+
+    #[test]
+    fn screens_may_only_listen_for_events() {
+        let capability: Value =
+            serde_json::from_str(include_str!("../capabilities/default.json")).unwrap();
+        assert_eq!(
+            capability["permissions"],
+            json!(["core:event:allow-listen", "core:event:allow-unlisten"])
+        );
+        assert_eq!(capability["windows"], json!(["panel", "settings"]));
+    }
 }

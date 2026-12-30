@@ -13,7 +13,10 @@ The number in your tray is how many GitHub pull requests are waiting for you. No
 
 git-review-notifier is a desktop tray app for macOS, Windows, and Linux. It watches the pull requests you opened and the ones you were asked to review, and shows who did what and what you need to do next.
 
-<img src="docs/screenshots/panel.png" width="377" alt="The panel, with one pull request to fix, two groups of review requests, and approved pull requests that show why they cannot merge yet">
+<p>
+  <img src="docs/screenshots/panel.png" width="49%" alt="The panel in light mode, with one pull request to fix, two groups of review requests, and approved pull requests that show why they cannot merge yet">
+  <img src="docs/screenshots/panel-dark.png" width="49%" alt="The same panel in dark mode, with one pull request to fix, two groups of review requests, and approved pull requests that show why they cannot merge yet">
+</p>
 
 ## Why use it
 

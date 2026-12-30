@@ -4,10 +4,10 @@ use crate::messages::{
 };
 use grn_domain::{
     attention::Action,
-    identity::{Actor, RepositoryName},
+    identity::Actor,
     language::Locale,
     merge_readiness::{Blocker, MergeReadiness, WaitReason},
-    notification::{ActivityDetail, Notification, NotificationContent, ReviewRequestScope},
+    notification::{ActivityDetail, NotificationContent, ReviewRequestScope},
 };
 
 #[cfg(any(all(unix, not(target_os = "macos")), test))]
@@ -18,7 +18,7 @@ pub(super) fn escape_markup(body: &str) -> String {
 }
 
 pub fn render(
-    notification: &Notification,
+    content: &NotificationContent,
     locale: &Locale,
     messages: &Messages,
 ) -> (String, String) {
@@ -39,7 +39,7 @@ pub fn render(
         )
     };
 
-    match notification.content() {
+    match content {
         NotificationContent::PullRequestActivity {
             title,
             actions,
@@ -69,7 +69,7 @@ pub fn render(
                     "notification.review_request.single",
                     &[
                         ("title", Text(title)),
-                        ("repository", Text(&repository(repo))),
+                        ("repository", Text(&repo.full_name())),
                     ],
                 ),
                 ActivityDetail::CommentCount(count) => text(
@@ -101,12 +101,12 @@ pub fn render(
                     &[
                         count,
                         ("group", Text(group.name())),
-                        ("repository", Text(&repository(repo))),
+                        ("repository", Text(&repo.full_name())),
                     ],
                 ),
                 ReviewRequestScope::Repository(repo) => text(
                     "notification.review_request.repository",
-                    &[count, ("repository", Text(&repository(repo)))],
+                    &[count, ("repository", Text(&repo.full_name()))],
                 ),
                 ReviewRequestScope::Repositories(n) => text(
                     "notification.review_request.repositories",
@@ -123,10 +123,6 @@ pub fn render(
             text("notification.open_list", &[]),
         ),
     }
-}
-
-fn repository(repo: &RepositoryName) -> String {
-    format!("{}/{}", repo.owner(), repo.name())
 }
 
 fn readiness(value: &MergeReadiness, locale: &Locale, messages: &Messages) -> String {
@@ -180,11 +176,9 @@ fn blocker_text(blocker: &Blocker, locale: &Locale, messages: &Messages) -> Stri
         Blocker::Conflict => messages.text(locale, "status.blocker.conflict", &[]),
         Blocker::BehindBase => messages.text(locale, "status.blocker.behind_base", &[]),
         Blocker::FailedChecks(checks) => {
-            const LIMIT: usize = 3;
-            let checks = checks.items();
-            let mut names = checks
+            let (named, more) = checks.listed();
+            let mut names = named
                 .iter()
-                .take(LIMIT)
                 .map(|check| check.name().to_owned())
                 .reduce(|first, next| {
                     messages.text(
@@ -194,14 +188,11 @@ fn blocker_text(blocker: &Blocker, locale: &Locale, messages: &Messages) -> Stri
                     )
                 })
                 .unwrap_or_default();
-            if checks.len() > LIMIT {
+            if more > 0 {
                 names = messages.text(
                     locale,
                     "status.more_checks",
-                    &[
-                        ("names", Text(&names)),
-                        ("count", Number((checks.len() - LIMIT) as u64)),
-                    ],
+                    &[("names", Text(&names)), ("count", Number(u64::from(more)))],
                 );
             }
             messages.text(

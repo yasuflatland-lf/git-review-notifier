@@ -1,18 +1,10 @@
 import { Check, Diff, Eye, MessageSquare, Users } from "lucide-react";
 import { useT } from "@/i18n";
-import type { ActionDto } from "@/ipc/generated/ActionDto";
-import type { ReviewRequestTargetDto } from "@/ipc/generated/ReviewRequestTargetDto";
+import type { ActorLineDto } from "@/ipc/generated/ActorLineDto";
 import { cn } from "@/lib/class-names";
-import { selectedBadge } from "./listStyles";
 import { Badge } from "./ui/badge";
 
-type Props = {
-  action: ActionDto;
-  count: number;
-  look: "pill" | "plain";
-  selected: boolean;
-  reviewRequestTarget: ReviewRequestTargetDto | null;
-};
+type Props = { line: ActorLineDto };
 const icons = {
   approved: Check,
   reviewRequested: Eye,
@@ -38,21 +30,28 @@ const labels = {
   teamRequest: "action.team_request",
 } as const;
 
-export function ActionBadge({ action, count, look, selected, reviewRequestTarget }: Props) {
+const selectedPill =
+  "in-data-selected:bg-action-badge-selected-bg in-data-selected:text-action-badge-selected-text in-data-selected:inset-ring-action-badge-selected-ring";
+const selectedColors = {
+  approved: selectedPill,
+  replied: selectedPill,
+  changesRequested:
+    "in-data-selected:bg-action-badge-selected-changes-requested-bg in-data-selected:text-action-badge-selected-changes-requested-text in-data-selected:inset-ring-action-badge-selected-changes-requested-ring",
+  reviewRequested: "in-data-selected:text-action-badge-selected-text",
+};
+
+export function ActionBadge({ line }: Props) {
   const t = useT();
-  const kind = reviewRequestTarget === "team" ? "teamRequest" : action;
+  const { activity } = line;
+  const kind =
+    activity.kind === "reviewRequested" && activity.from === "team" ? "teamRequest" : activity.kind;
+  const count = activity.kind === "replied" ? activity.unansweredComments : 0;
   const Icon = icons[kind];
-  let color: string = colors[kind];
-  if (selected && action === "changesRequested") {
-    color =
-      "bg-action-badge-selected-changes-requested-bg text-action-badge-selected-changes-requested-text inset-ring-action-badge-selected-changes-requested-ring";
-  } else if (selected && look === "plain") {
-    color = "text-action-badge-selected-text";
-  } else if (selected) {
-    color = selectedBadge;
-  }
   return (
-    <Badge variant={look} className={cn("min-w-0", color)}>
+    <Badge
+      variant={activity.kind === "reviewRequested" ? "plain" : "pill"}
+      className={cn("min-w-0", colors[kind], selectedColors[activity.kind])}
+    >
       <Icon aria-hidden />
       {t(labels[kind], { count })}
     </Badge>

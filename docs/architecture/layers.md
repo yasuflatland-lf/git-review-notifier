@@ -3,8 +3,11 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T04:55:02Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T09:33:37Z" }
 sources:
+  - id: issue-159
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/159
+    title: Content security policy and a narrower capability for the screens
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -87,16 +90,18 @@ A module has one job. These rules keep it that way.
 | Build the display | The panel opens, a sync finishes, settings change, the search query changes | Classifies pull requests and checks which ones had activity detected by a sync since the panel last closed. Passes the results and query to Group and order, which forms groups before filtering and sorts the matching rows, groups and sections. Sends the display tree to the screen. |
 | Switch the view | The view switch or Tab | Saves the view and redraws |
 | Collapse or expand | A section or group heading, or Left and Right while the search field is closed | Saves the collapse state and redraws |
-| Record that the panel was seen | The panel closes | Updates the reference time for new activity |
+| Record that the panel was seen | The panel closes | Updates the reference time for new activity and leaves a Done or failed login screen that the viewer saw |
 | Open a target | A click on a row, or on a notification whose target is an `OpenTarget` | Opens only HTTPS URLs on the account's host (github.com while logged out) in the browser (designer's call) |
 | List repositories for muting | The Muted page opens or its query changes | Returns the repositories listed in [Settings](../ui/settings.md), filtered by the query, with open pull request counts and matched ranges |
 | Mute or unmute a repository | Settings | Updates the muted repositories |
 | Change the language | Settings | Saves the preference and redraws every surface in the new language |
 | Update patterns | Settings | Validates and saves |
 | Preview a pattern | Typing in settings | Returns the result of applying it to the current snapshot. Saves nothing. |
-| Start login, wait for completion | The login screen | Gets a code, waits for approval, stores the tokens |
+| Start login, wait for completion | The login screen | Gets a code, waits for approval, stores the tokens, and applies the account's saved settings to the OS |
 | Log out | Settings | Deletes the tokens and the snapshot |
 | Read and change settings | Settings | Reads and writes general settings and bot handling |
+
+A procedure that waits for the network runs in three steps. It reads what it needs from the session, releases the session while it waits, then applies the result only if the session still belongs to the same account. A poll result is applied only while the login code it was made for is still the pending one.
 
 When a notification's target is the panel, the composition root has the Rust presentation code show the panel.
 
@@ -126,7 +131,22 @@ The clock is a port so that tests can fix the time when they exercise rules that
 
 The screen draws the display tree defined in [Value objects](../domain/value-objects.md). The tree holds sections, groups, rows, actor lines, and status lines, with every value the copy needs and every open target. The screen does not compute category, count, order, merge readiness, or search matches. It sends the search query as the viewer types and receives a filtered tree with the matched ranges marked.
 
+For a failed-checks blocker, the screen receives the names to show and the number of checks left out. The [merge readiness rule](../domain/merge-readiness.md#blockers) chooses which checks to name. The screen only formats the list.
+
 Relative times ("5m ago") change as time passes. The screen writes them itself and can refresh them without a new tree.
+
+# What the screens may load and call
+
+The content security policy for the panel and settings screens sets these limits (designer's call).
+
+- Scripts, stylesheets and fonts may load only from the app bundle (`'self'`). The screens use system fonts and load no font files.
+- Images may come from the bundle or `https://avatars.githubusercontent.com`. If an avatar fails to load, the row shows initials.
+- The scroll area and select control in [Shared components](../ui/components.md) insert style elements at run time,[^issue-159] so the policy allows inline styles. It blocks inline scripts.
+- The screens may connect only to Rust through `ipc:` or `http://ipc.localhost`. They make no requests to the GitHub API.
+
+The screens may call the app's commands and start or stop listening for its events (designer's call). They have no other permissions, including access to windows, the tray, menus, paths or the URL opener. Rust opens a URL only after [`OpenTarget`](../domain/value-objects.md) accepts it.
+
+The development policy also allows inline scripts, connections to the page's own origin and `ws://localhost:1420` so the Vite development server can reload modules (designer's call).
 
 # Where text is produced
 
@@ -159,3 +179,4 @@ No screen or setting is built for these in the first version. The preparation is
 In any layer, a test can state a property that a rule or pure function must satisfy for every input. The test can generate inputs or list every input in a finite set. A property can replace example rows only if it states the whole rule. Keep rows that mirror a table in a rule document. Property tests follow the same limits as other tests in their layer, including a fixed clock and no real network calls.
 
 [^design-session]: User decisions from the design session
+[^issue-159]: Content security policy and a narrower capability for the screens, issue #159

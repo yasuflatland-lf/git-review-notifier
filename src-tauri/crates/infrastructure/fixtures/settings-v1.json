@@ -9,7 +9,7 @@
     ],
     "muted_repositories": [["github.com", { "owner": "owner", "name": "project" }]],
     "known_bots": [["build", true], ["lint", false]],
-    "language": "fr",
+    "language": "ja",
     "view": "ByRepository",
     "collapse_state": [
       { "section": { "Category": "Respond" }, "group": null },

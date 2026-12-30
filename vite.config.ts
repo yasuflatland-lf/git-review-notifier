@@ -34,6 +34,7 @@ export default defineConfig({
         "src/ipc/fixtures/**",
         "src/ipc/mockClient.ts",
         "src/components/listFixtures.ts",
+        "src/components/listArbitraries.ts",
         "src/test-setup.ts",
         "src/webview-globals.ts",
       ],

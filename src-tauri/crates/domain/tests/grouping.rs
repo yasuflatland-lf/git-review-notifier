@@ -180,6 +180,29 @@ fn invalid_numbers_keep_the_match() {
 }
 
 #[test]
+fn pattern_lists_reject_the_first_enabled_rejected_template() {
+    let rule = |source: &str, enabled| {
+        PatternRule::new(PatternKind::FillInTemplate, source.into(), enabled)
+    };
+    assert_eq!(
+        PatternList::new(vec![
+            rule("", false),
+            rule("Fix-{id}", true),
+            rule("{id}", true)
+        ]),
+        Err(PatternError {
+            index: 2,
+            error: TemplateError::NothingBeforeId,
+        })
+    );
+
+    let rules = vec![rule("{bad}", false), rule("Fix-{id}", true)];
+    let list = PatternList::new(rules.clone()).unwrap();
+    assert_eq!(list.rules(), rules);
+    assert_eq!(list.into_rules(), rules);
+}
+
+#[test]
 fn first_enabled_valid_match_wins() {
     let rule = |source: &str, enabled| {
         PatternRule::new(PatternKind::FillInTemplate, source.into(), enabled)

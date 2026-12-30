@@ -3,8 +3,11 @@ type: UI Spec
 title: Settings
 description: The settings window for grouping, muted repositories, bots, language, startup, and the shortcut.
 tags: [ui, settings, grouping]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T00:00:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T05:26:30Z" }
 sources:
+  - id: issue-175
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/175
+    title: "Settings: say when log out fails"
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -75,7 +78,7 @@ With no patterns, nothing is grouped. The app ships with no patterns registered.
 
 # Muted
 
-The viewer picks the repositories that send no notifications and add nothing to the count.[^design-session] A muted repository also lights no dot on the tray icon. Its pull requests stay in the panel, drawn like every other row that is not counted. [Notifications](notifications.md) lists everything that stays silent.
+The viewer picks the repositories that send no notifications and add nothing to the count.[^design-session] The tray icon shows no new activity from a muted repository. Its pull requests stay in the panel, drawn like every other row that is not counted. [Notifications](notifications.md) lists everything that stays silent.
 
 The page lists every repository that has an open pull request involving the viewer, plus every muted repository, in alphabetical order by owner and then name, ignoring case (designer's call). Each row has the repository name, the number of its open pull requests, and a switch. Switching it on mutes the repository. A row keeps its place when its switch changes, so it never moves away from the pointer.
 
@@ -120,6 +123,9 @@ The sync interval is not a setting. [Sync strategy](../architecture/sync-strateg
 
 The page has two rows. The first shows the avatar, login name, and host of the logged-in account, with "Log out" beside them. The second shows the granted permission (private repositories included, or public only), with "Log in again with a different permission" beside it. Pressing that button starts a new login that asks for the permission the account does not currently have (designer's call). Starting this login opens the panel, which shows the code (designer's call).
 
+If the system does not delete the login tokens, log out fails and the viewer stays logged in.[^issue-175] A line under the first row says so. It disappears when the viewer presses "Log out" again or leaves the page (designer's call).
+
 The first version handles one account. There is no action to add another.[^design-session]
 
 [^design-session]: User decisions from the design session
+[^issue-175]: Settings: say when log out fails, issue #175

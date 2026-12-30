@@ -4,19 +4,18 @@ use grn_application::{
     ports::{SettingsStore, SnapshotStore},
 };
 use grn_domain::{
-    attention::{AttentionCategory, ReviewRequestTarget},
-    display::SectionKey,
+    attention::AttentionCategory,
     grouping::{GroupKey, PatternKind, PatternRule},
     identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
     language::{LanguagePreference, Locale, ShippedLocales},
-    merge_readiness::{
-        Blocker, Blockers, FailedCheck, FailedChecks, MergeReadiness, WaitReason, WaitReasons,
-    },
+    merge_readiness::{Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
     open_target::OpenTarget,
     pull_request::{
-        CheckRollup, Comment, CommentId, ConflictState, DiscussionCounts, MergeInputs, MergeState,
-        PullRequestSnapshot, ReviewDecision, ReviewId, ReviewOpinion, ReviewVerdict, Snapshot,
+        CheckRollup, Comment, CommentId, ConflictState, DiscussionCounts, FailedCheck,
+        FailedChecks, MergeInputs, MergeState, PullRequestSnapshot, ReviewDecision, ReviewId,
+        ReviewOpinion, ReviewRequestTarget, ReviewVerdict, Snapshot,
     },
+    section::SectionKey,
     settings::{CollapseKey, Modifier, Settings, Shortcut, View},
     time::Timestamp,
     tracking::TrackedPullRequests,
@@ -24,6 +23,8 @@ use grn_domain::{
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, fs, path::Path};
 use tempfile::tempdir;
+
+mod round_trip;
 
 fn host() -> Host {
     Host::new("github.com").unwrap()
@@ -36,6 +37,10 @@ fn account(s: &str) -> Account {
 }
 fn repository() -> RepositoryName {
     RepositoryName::new("owner".into(), "project".into()).unwrap()
+}
+
+fn shipped() -> ShippedLocales {
+    ShippedLocales::new(vec!["en".into(), "ja".into()]).unwrap()
 }
 
 fn preferences(account: &Account) -> Settings {
@@ -51,9 +56,8 @@ fn preferences(account: &Account) -> Settings {
     s.record_bot(login("build"));
     s.record_bot(login("lint"));
     s.set_bot_treatment(&login("build"), true).unwrap();
-    let shipped = ShippedLocales::new(vec!["en".into(), "fr".into()]).unwrap();
     s.set_language(LanguagePreference::Explicit(
-        Locale::new("fr", &shipped).unwrap(),
+        Locale::new("ja", &shipped()).unwrap(),
     ));
     s.set_view(View::ByRepository);
     for category in [
@@ -227,7 +231,7 @@ async fn accounts_and_stores_share_a_directory_without_overwriting_each_other() 
     let temp = tempdir().unwrap();
     let dir = temp.path().join("nested");
     let snapshots = FileSnapshotStore::new(dir.clone());
-    let settings = FileSettingsStore::new(dir.clone());
+    let settings = FileSettingsStore::new(dir.clone(), shipped());
     let a = account("octocat");
     let b = account("Octocat");
     let full = tracked_with_counts(&a, Some(DiscussionCounts::new(7, 2)));
@@ -287,7 +291,7 @@ fn duplicate(value: &mut Value) {
 #[tokio::test]
 async fn an_unreadable_settings_file_is_kept_aside_before_it_is_replaced() {
     let temp = tempdir().unwrap();
-    let store = FileSettingsStore::new(temp.path().into());
+    let store = FileSettingsStore::new(temp.path().into(), shipped());
     let account = account("a");
     let path = account_file::path(temp.path(), "settings", &account);
     let bytes = br#"{"version":2}"#;
@@ -306,7 +310,7 @@ async fn an_unreadable_settings_file_is_kept_aside_before_it_is_replaced() {
 #[tokio::test]
 async fn settings_load_returns_none_and_preserves_the_file_when_rename_fails() {
     let temp = tempdir().unwrap();
-    let store = FileSettingsStore::new(temp.path().into());
+    let store = FileSettingsStore::new(temp.path().into(), shipped());
     let account = account("a");
     let path = account_file::path(temp.path(), "settings", &account);
     let bytes = b"invalid JSON";
@@ -320,16 +324,38 @@ async fn settings_load_returns_none_and_preserves_the_file_when_rename_fails() {
 }
 
 #[tokio::test]
+async fn unshipped_or_empty_language_falls_back_to_match_system() {
+    let temp = tempdir().unwrap();
+    let a = account("a");
+    let store = FileSettingsStore::new(temp.path().into(), shipped());
+    let mut expected = preferences(&a);
+    store.save(&expected).await.unwrap();
+    expected.set_language(LanguagePreference::MatchSystem);
+    let path = account_file::path(temp.path(), "settings", &a);
+    let mut file = read(&path);
+    for tag in ["fr", ""] {
+        file["data"]["language"] = json!(tag);
+        write(&path, &file);
+        let saved = fs::read(&path).unwrap();
+        assert_eq!(
+            store.load(&a).await.unwrap(),
+            Some(expected.clone()),
+            "{tag:?}"
+        );
+        assert_eq!(fs::read(&path).unwrap(), saved);
+    }
+}
+
+#[tokio::test]
 async fn settings_reject_invalid_values_and_duplicate_keys() {
     let temp = tempdir().unwrap();
     let a = account("a");
-    let store = FileSettingsStore::new(temp.path().into());
+    let store = FileSettingsStore::new(temp.path().into(), shipped());
     store.save(&preferences(&a)).await.unwrap();
     let path = account_file::path(temp.path(), "settings", &a);
     let original = read(&path);
     for (pointer, bad) in [
         ("/login", json!("other")),
-        ("/data/language", json!("")),
         ("/data/shortcut/modifiers", json!([])),
         ("/data/shortcut/key", json!(" ")),
         ("/data/known_bots/0/0", json!("")),
@@ -433,17 +459,6 @@ async fn unreadable_files_are_ignored_but_write_and_delete_errors_propagate() {
 }
 
 #[tokio::test]
-async fn panel_close_before_first_sync_round_trips() {
-    let temp = tempdir().unwrap();
-    let store = FileSnapshotStore::new(temp.path().into());
-    let a = account("a");
-    let mut tracked = TrackedPullRequests::new(a.clone());
-    tracked.record_panel_closed(Timestamp::new(23));
-    store.save(&tracked).await.unwrap();
-    assert_eq!(store.load(&a).await.unwrap(), Some(tracked));
-}
-
-#[tokio::test]
 async fn delete_cleans_up_only_this_accounts_temporary_files() {
     let temp = tempdir().unwrap();
     let dir = temp.path().join("files");
@@ -468,7 +483,7 @@ async fn delete_cleans_up_only_this_accounts_temporary_files() {
 async fn save_replaces_the_file_without_modifying_existing_links() {
     let temp = tempdir().unwrap();
     let dir = temp.path();
-    let store = FileSettingsStore::new(dir.into());
+    let store = FileSettingsStore::new(dir.into(), shipped());
     let target = dir.join("current-account.json");
     let old = dir.join("old");
     store
@@ -489,7 +504,7 @@ async fn loads_version_one_files() {
     let temp = tempdir().unwrap();
     let dir = temp.path();
     let a = account("a");
-    let settings = FileSettingsStore::new(dir.into());
+    let settings = FileSettingsStore::new(dir.into(), shipped());
     let snapshots = FileSnapshotStore::new(dir.into());
     fs::write(
         dir.join("current-account.json"),
@@ -534,7 +549,7 @@ async fn missing_files_are_silent_and_invalid_files_warn() {
     let temp = tempdir().unwrap();
     let dir = temp.path().join("files");
     let a = account("a");
-    let settings = FileSettingsStore::new(dir.clone());
+    let settings = FileSettingsStore::new(dir.clone(), shipped());
     let snapshots = FileSnapshotStore::new(dir.clone());
     let log = temp.path().join("warnings");
     let subscriber = tracing_subscriber::fmt()

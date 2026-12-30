@@ -2,16 +2,18 @@ mod strategies;
 
 use grn_domain::{
     activity::AbsenceSummary,
-    attention::{Action, Attention, AttentionCategory},
-    display::{ActorLine, Emphasis, MarkedText, Row, SectionKey},
+    attention::{Attention, AttentionCategory, Counted, Muted, MutedRepositories},
+    display::{ActorLine, Collapsed, Emphasis, Group, NewActivity, Row},
     error::ValueError,
     grouping::*,
     identity::*,
     language::*,
+    marked_text::MarkedText,
     merge_readiness::*,
     open_target::OpenTarget,
     pull_request::*,
     search::SearchQuery,
+    section::SectionKey,
     settings::*,
     time::Timestamp,
     tracking::TrackedPullRequests,
@@ -47,10 +49,6 @@ fn target() -> OpenTarget {
     OpenTarget::new("https://github.com", &host()).unwrap()
 }
 
-fn actor_line(actors: Vec<(Actor, MarkedText)>, action: Action) -> Result<ActorLine, ValueError> {
-    ActorLine::new(actors, action, None, 0, None, Timestamp::new(0), target())
-}
-
 fn shipped_locales(tags: &[&str]) -> ShippedLocales {
     ShippedLocales::new(tags.iter().map(|&tag| tag.into()).collect()).unwrap()
 }
@@ -60,11 +58,18 @@ fn collapse_key() -> CollapseKey {
 }
 
 fn request(number: u32) -> PullRequestSnapshot {
-    PullRequestSnapshot::new(
+    request_with(
         reference(number),
+        Actor::new(login(), ActorKind::Human, String::new()),
+    )
+}
+
+fn request_with(reference: PullRequestRef, author: Actor) -> PullRequestSnapshot {
+    PullRequestSnapshot::new(
+        reference,
         "Title".into(),
         target(),
-        Actor::new(login(), ActorKind::Human, String::new()),
+        author,
         false,
         Timestamp::new(1),
         MergeInputs::new(
@@ -109,11 +114,11 @@ fn constructors_reject_invalid_values() {
             DuplicateBot,
         ),
         (
-            Attention::new(AttentionCategory::TeamRequest, true, false).err(),
+            Attention::new(AttentionCategory::TeamRequest, Counted::Yes, Muted::No).err(),
             CountedTeamRequest,
         ),
         (
-            Attention::new(AttentionCategory::Review, true, true).err(),
+            Attention::new(AttentionCategory::Review, Counted::Yes, Muted::Yes).err(),
             CountedMutedRepository,
         ),
         (
@@ -140,6 +145,14 @@ fn constructors_reject_invalid_values() {
         (ShippedLocales::new(vec![]).err(), EmptyShippedLocales),
         (ShippedLocales::new(vec!["ja".into()]).err(), MissingEnglish),
         (
+            ShippedLocales::new(vec!["en".into(), "".into()]).err(),
+            EmptyLocaleTag,
+        ),
+        (
+            ShippedLocales::new(vec!["en".into(), "ja".into(), "ja".into()]).err(),
+            DuplicateLocaleTag,
+        ),
+        (
             Locale::new("fr", &shipped_locales(&["en"])).err(),
             UnshippedLocale,
         ),
@@ -152,10 +165,62 @@ fn constructors_reject_invalid_values() {
             CollapseState::new(vec![collapse_key(), collapse_key()]).err(),
             DuplicateCollapseKey,
         ),
-        (actor_line(vec![], Action::Approved).err(), EmptyActorLine),
+        (
+            ActorLine::approved(vec![], Timestamp::new(0), target()).err(),
+            EmptyActorLine,
+        ),
+        (
+            ActorLine::replied(
+                Actor::new(login(), ActorKind::Human, String::new()),
+                0,
+                None,
+                Timestamp::new(0),
+                target(),
+            )
+            .err(),
+            NoUnansweredComments,
+        ),
     ] {
         assert_eq!(actual.as_ref(), Some(&expected), "{expected:?}");
     }
+}
+
+#[test]
+fn adding_twice_keeps_one_entry() {
+    let muted = MutedRepositories::default()
+        .with(host(), repo())
+        .with(host(), repo());
+    let collapsed = CollapseState::default()
+        .with(collapse_key())
+        .with(collapse_key());
+
+    assert_eq!(
+        muted,
+        MutedRepositories::new(vec![(host(), repo())]).unwrap()
+    );
+    assert_eq!(collapsed, CollapseState::new(vec![collapse_key()]).unwrap());
+}
+
+#[test]
+fn removing_an_absent_entry_preserves_the_value() {
+    let muted = MutedRepositories::default().with(host(), repo());
+    let other = RepositoryName::new("acme".into(), "other".into()).unwrap();
+    let collapsed = CollapseState::default().with(collapse_key());
+    let other_key = CollapseKey::Section(SectionKey::Repository(other.clone()));
+
+    assert_eq!(muted.clone().without(&host(), &other), muted);
+    assert_eq!(collapsed.clone().without(&other_key), collapsed);
+}
+
+#[test]
+fn with_seen_keeps_an_existing_treatment() {
+    let bots = KnownBots::new(vec![(login(), true)]).unwrap();
+    assert_eq!(bots.clone().with_seen(login()), bots);
+}
+
+#[test]
+fn with_treatment_returns_none_for_an_unknown_login() {
+    assert_eq!(KnownBots::default().with_treatment(&login(), true), None);
 }
 
 #[test]
@@ -174,8 +239,8 @@ fn group_row() -> Row {
         text.clone(),
         text,
         Emphasis::Normal,
-        false,
-        false,
+        NewActivity::No,
+        Muted::No,
         target(),
     )
 }
@@ -185,7 +250,7 @@ fn group_rejects_duplicate_pull_requests() {
     let key = GroupKey::new("A1".into()).unwrap();
     let row = group_row();
     assert_eq!(
-        Group::new(key, None, vec![row.clone(), row], false),
+        Group::new(key, None, vec![row.clone(), row], Collapsed::No),
         Err(ValueError::DuplicatePullRequest)
     );
 }
@@ -195,7 +260,7 @@ fn group_requires_two_rows() {
     let key = GroupKey::new("A1".into()).unwrap();
     for rows in [vec![], vec![group_row()]] {
         assert_eq!(
-            Group::new(key.clone(), None, rows, false),
+            Group::new(key.clone(), None, rows, Collapsed::No),
             Err(ValueError::GroupTooSmall)
         );
     }
@@ -208,6 +273,51 @@ fn ranges_must_slice_the_text() {
             MarkedText::new("\u{e9}".into(), vec![range]),
             Err(ValueError::InvalidTextRange)
         );
+    }
+}
+
+#[test]
+fn marked_text_rejects_bad_ranges() {
+    use ValueError::{EmptyTextRange, InvalidTextRange, UnorderedTextRanges};
+
+    let one = |range| vec![range];
+    for (text, ranges, error) in [
+        ("abc", vec![1..2, 0..3], Some(UnorderedTextRanges)),
+        ("abc", vec![0..2, 1..3], Some(UnorderedTextRanges)),
+        ("abc", vec![0..1, 1..2], Some(UnorderedTextRanges)),
+        ("abc", one(1..1), Some(EmptyTextRange)),
+        ("abc", one(0..4), Some(InvalidTextRange)),
+        ("é", one(0..1), Some(InvalidTextRange)),
+        ("abc", vec![0..1, 2..3], None),
+    ] {
+        let result = MarkedText::new(text.into(), ranges.clone());
+        assert_eq!(result.err(), error, "{text:?} {ranges:?}");
+    }
+}
+
+#[test]
+fn joined_shifts_marks_by_byte_length_and_merges_touching_marks() {
+    let left = MarkedText::new("é".into(), std::iter::once(0..2).collect()).unwrap();
+    let right = MarkedText::new("abc".into(), vec![0..1, 2..3]).unwrap();
+    let spaced = left.clone().joined(" / ", right.clone());
+    assert_eq!(spaced.text(), "é / abc");
+    assert_eq!(spaced.ranges(), [0..2, 5..6, 7..8]);
+
+    let adjacent = left.joined("", right);
+    assert_eq!(adjacent.text(), "éabc");
+    assert_eq!(adjacent.ranges(), [0..3, 4..5]);
+}
+
+#[test]
+fn without_pattern_keeps_the_title_when_the_range_cannot_slice_it() {
+    let title = MarkedText::new(" é x ".into(), vec![1..3, 4..5]).unwrap();
+    for removed in [
+        0..usize::MAX,
+        2..3,
+        1..2,
+        std::ops::Range { start: 4, end: 3 },
+    ] {
+        assert_eq!(title.clone().without_pattern(removed), title);
     }
 }
 
@@ -299,6 +409,154 @@ fn recording_a_known_bot_keeps_its_treatment() {
 }
 
 #[test]
+fn bots_are_recorded_from_every_actor_source() {
+    let bot = |name: &str| Actor::new(Login::new(name).unwrap(), ActorKind::Bot, String::new());
+    let time = Timestamp::new(10);
+    let comment = |name: &str| {
+        Comment::new(
+            CommentId::new(name.into()),
+            bot(name),
+            time,
+            String::new(),
+            target(),
+        )
+    };
+    let pr = request_with(reference(1), bot("author"))
+        .with_reviews(
+            vec![],
+            vec![ReviewOpinion::new(
+                ReviewId::new("review".into()),
+                bot("reviewer"),
+                ReviewVerdict::Approved,
+                time,
+                target(),
+            )],
+        )
+        .with_comments(vec![comment("thread")], vec![comment("top")]);
+    let snapshot = Snapshot::new(time, Viewer::new(account()), vec![pr, request(2)]).unwrap();
+    let mut settings = Settings::default_for(account());
+    assert!(settings.record_bots(&snapshot));
+    let mut expected = BTreeMap::from([
+        (Login::new("author").unwrap(), false),
+        (Login::new("reviewer").unwrap(), false),
+        (Login::new("thread").unwrap(), false),
+        (Login::new("top").unwrap(), false),
+    ]);
+    assert_eq!(settings.known_bots().bots(), &expected);
+
+    let reviewer = Login::new("reviewer").unwrap();
+    settings.set_bot_treatment(&reviewer, true).unwrap();
+    expected.insert(reviewer, true);
+    assert!(!settings.record_bots(&snapshot));
+    assert_eq!(settings.known_bots().bots(), &expected);
+}
+
+#[test]
+fn known_bots_decide_who_counts_as_human() {
+    let bots = KnownBots::new(vec![
+        (Login::new("off").unwrap(), false),
+        (Login::new("on").unwrap(), true),
+    ])
+    .unwrap();
+    for (name, kind, expected) in [
+        ("human", ActorKind::Human, true),
+        ("unknown", ActorKind::Bot, false),
+        ("off", ActorKind::Bot, false),
+        ("on", ActorKind::Bot, true),
+    ] {
+        let actor = Actor::new(Login::new(name).unwrap(), kind, String::new());
+        assert_eq!(bots.treats_as_human(&actor), expected, "{name}");
+    }
+}
+
+#[test]
+fn unmuted_new_activity_ignores_muted_repositories() {
+    let muted = MutedRepositories::new(vec![(host(), repo())]).unwrap();
+    let mut tracked = TrackedPullRequests::new(account());
+    tracked
+        .record_sync(
+            snapshot(&[1]),
+            BTreeMap::new(),
+            BTreeMap::from([(reference(1), Timestamp::new(10))]),
+        )
+        .unwrap();
+    assert!(!tracked.has_unmuted_new_activity(&muted));
+
+    let other = RepositoryName::new("acme".into(), "other".into()).unwrap();
+    let reference = PullRequestRef::new(host(), other, 1).unwrap();
+    let pr = request_with(
+        reference.clone(),
+        Actor::new(login(), ActorKind::Human, String::new()),
+    );
+    let time = Timestamp::new(20);
+    let current = Snapshot::new(time, Viewer::new(account()), vec![request(1), pr]).unwrap();
+    tracked
+        .record_sync(
+            current,
+            BTreeMap::new(),
+            BTreeMap::from([(reference, time)]),
+        )
+        .unwrap();
+    assert!(tracked.has_unmuted_new_activity(&muted));
+
+    tracked.record_panel_closed(time);
+    assert!(!tracked.has_unmuted_new_activity(&muted));
+}
+
+#[test]
+fn restore_rebuilds_settings_from_their_parts() {
+    let mut settings = Settings::default_for(account());
+    settings.add_pattern(PatternRule::new(
+        PatternKind::FillInTemplate,
+        "PLA-{id}".into(),
+        false,
+    ));
+    settings.mute(host(), repo());
+    let bot = Login::new("helper[bot]").unwrap();
+    settings.record_bot(bot.clone());
+    settings.set_bot_treatment(&bot, true).unwrap();
+    settings.set_collapsed(collapse_key(), true);
+    settings.set_view(View::ByRepository);
+    settings.set_launch_at_login(false);
+    settings.set_shortcut(Shortcut::new(vec![Modifier::Control], "K".into()).unwrap());
+    let locale = Locale::new("ja", &shipped_locales(&["en", "ja"])).unwrap();
+    settings.set_language(LanguagePreference::Explicit(locale));
+
+    let parts = SettingsParts {
+        account: settings.account().clone(),
+        patterns: settings.patterns().to_vec(),
+        muted_repositories: settings.muted_repositories().clone(),
+        known_bots: settings.known_bots().clone(),
+        language: settings.language().clone(),
+        view: settings.view(),
+        collapse_state: settings.collapse_state().clone(),
+        launch_at_login: settings.launch_at_login(),
+        shortcut: settings.shortcut().cloned(),
+    };
+    assert_eq!(Settings::restore(parts), settings);
+}
+
+#[test]
+fn restore_keeps_patterns_as_saved() {
+    let patterns = vec![
+        PatternRule::new(PatternKind::FillInTemplate, "{id}".into(), true),
+        PatternRule::new(PatternKind::FillInTemplate, "PLA-{id}".into(), false),
+    ];
+    let settings = Settings::restore(SettingsParts {
+        account: account(),
+        patterns: patterns.clone(),
+        muted_repositories: MutedRepositories::default(),
+        known_bots: KnownBots::default(),
+        language: LanguagePreference::MatchSystem,
+        view: View::ForYou,
+        collapse_state: CollapseState::default(),
+        launch_at_login: true,
+        shortcut: None,
+    });
+    assert_eq!(settings.patterns(), patterns);
+}
+
+#[test]
 fn sync_rejects_another_viewer_without_changing_tracked_pull_requests() {
     let mut tracked = TrackedPullRequests::new(account());
     tracked
@@ -374,22 +632,6 @@ fn sync_preserves_history_only_for_current_requests() {
         .record_sync(snapshot(&[1]), BTreeMap::new(), BTreeMap::new())
         .unwrap();
     assert_eq!(tracked, restored);
-}
-
-#[test]
-fn only_approvers_can_share_a_line() {
-    let actors = ["sora", "ken"].map(|name| {
-        (
-            Actor::new(Login::new(name).unwrap(), ActorKind::Human, String::new()),
-            MarkedText::new(name.into(), vec![]).unwrap(),
-        )
-    });
-    let line = |action| actor_line(actors.to_vec(), action);
-    assert_eq!(
-        line(Action::ChangesRequested),
-        Err(ValueError::MultipleActorsWithoutApproval)
-    );
-    assert_eq!(line(Action::Approved).unwrap().actors(), &actors);
 }
 
 proptest! {

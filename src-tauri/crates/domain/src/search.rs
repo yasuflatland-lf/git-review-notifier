@@ -1,6 +1,5 @@
+use crate::marked_text::MarkedText;
 use std::ops::Range;
-
-use crate::identity::RepositoryName;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SearchQuery {
@@ -8,6 +7,11 @@ pub struct SearchQuery {
 }
 
 impl SearchQuery {
+    /// The query that filters nothing. Equal to `SearchQuery::parse("")`.
+    pub fn empty() -> Self {
+        Self { words: Vec::new() }
+    }
+
     pub fn parse(text: &str) -> Self {
         Self {
             words: text.split_whitespace().map(str::to_lowercase).collect(),
@@ -33,35 +37,35 @@ pub struct SearchableFields<'a> {
     pub actor_names: &'a [&'a str],
 }
 
-/// Sorted, merged byte ranges into each input string; actor_names follows the input order.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FieldMatches {
-    pub title: Vec<Range<usize>>,
-    pub repository: Vec<Range<usize>>,
-    pub number: Vec<Range<usize>>,
-    pub actor_names: Vec<Vec<Range<usize>>>,
+    pub title: MarkedText,
+    pub repository: MarkedText,
+    pub number: MarkedText,
+    /// In the order of `SearchableFields::actor_names`.
+    pub actor_names: Vec<MarkedText>,
 }
 
 pub fn match_fields(fields: &SearchableFields<'_>, query: &SearchQuery) -> Option<FieldMatches> {
     let mut matcher = Matcher::new(query);
     let matches = FieldMatches {
-        title: matcher.mark(fields.title),
-        repository: matcher.mark(fields.repository),
-        number: matcher.mark(fields.number),
+        title: matcher.mark(fields.title)?,
+        repository: matcher.mark(fields.repository)?,
+        number: matcher.mark(fields.number)?,
         actor_names: fields
             .actor_names
             .iter()
             .map(|name| matcher.mark(name))
-            .collect(),
+            .collect::<Option<_>>()?,
     };
     matcher.found_every_word().then_some(matches)
 }
 
-/// Ranges index into "{owner}/{name}".
-pub fn match_repository(name: &RepositoryName, query: &SearchQuery) -> Option<Vec<Range<usize>>> {
+/// `text` with the query's matches marked, or nothing when a query word is missing from it.
+pub fn match_text(text: &str, query: &SearchQuery) -> Option<MarkedText> {
     let mut matcher = Matcher::new(query);
-    let ranges = matcher.mark(&format!("{}/{}", name.owner(), name.name()));
-    matcher.found_every_word().then_some(ranges)
+    let marked = matcher.mark(text)?;
+    matcher.found_every_word().then_some(marked)
 }
 
 fn fold(c: char) -> impl Iterator<Item = char> {
@@ -85,7 +89,7 @@ impl Matcher {
         Self { words, found }
     }
 
-    fn mark(&mut self, text: &str) -> Vec<Range<usize>> {
+    fn mark(&mut self, text: &str) -> Option<MarkedText> {
         let mut ranges: Vec<Range<usize>> = Vec::new();
         let (chars, origins): (Vec<_>, Vec<_>) = text
             .char_indices()
@@ -108,10 +112,20 @@ impl Matcher {
                 }
             }
         }
-        ranges
+        MarkedText::new(text.into(), ranges).ok()
     }
 
     fn found_every_word(&self) -> bool {
         self.found.iter().all(|&seen| seen)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SearchQuery;
+
+    #[test]
+    fn empty_equals_parsing_nothing() {
+        assert_eq!(SearchQuery::empty(), SearchQuery::parse(""));
     }
 }

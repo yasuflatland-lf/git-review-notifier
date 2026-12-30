@@ -3,8 +3,14 @@ type: Open Questions
 title: Open questions
 description: Facts to confirm at the start of implementation and decisions not yet made.
 tags: [product, risk]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T03:35:49Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T08:07:41Z" }
 sources:
+  - id: gh-oauth-authorizing
+    resource: https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps
+    title: GitHub Docs, Authorizing OAuth apps
+  - id: gh-app-refresh
+    resource: https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/refreshing-user-access-tokens
+    title: GitHub Docs, Refreshing user access tokens
   - id: sonar-project-analysis
     resource: SonarQube Cloud API and organization page (2026-12-30)
     title: Pull request quality gate results and organization plan
@@ -27,12 +33,16 @@ This document lists what the specification states without confirmation and what 
 | Opening the search field by typing with an input method | Composition has to start while the field is still closed. How each OS webview handles that is untested. | The viewer opens the field with the search button or the shortcut before typing. |
 | A notification icon that differs by kind (green for approved and mergeable, the reply arrow for a reply), per OS | It is not confirmed that each OS lets one notification carry its own icon. | On that OS the notification keeps the app icon, and its text alone says the pull request can merge. |
 | Global shortcuts under Wayland | The documentation says nothing about Wayland. | Where the shortcut does not work, the settings screen says so under the shortcut field. |
+| The app's own origin | It is unverified whether `'self'` in the [screen policy](../architecture/layers.md#what-the-screens-may-load-and-call) covers `tauri://localhost` on macOS and Linux and `http://tauri.localhost` on Windows. | The webview may block the bundled script or stylesheet. If the panel stays empty, check the origin first. |
+| The `ipc:` scheme in WebKitGTK | It is unverified whether WebKitGTK accepts `ipc:` in `connect-src` on Linux. | Tauri is expected to log a warning and fall back to its message channel so the screens keep working. |
+| GitHub avatar host | It is unverified whether GitHub serves all avatars from `https://avatars.githubusercontent.com`, including those of enterprise managed users. | The policy blocks avatars from other hosts, such as `private-avatars.githubusercontent.com`. The row shows initials instead. |
 
 # Confirm in official documentation during implementation
 
 | Item | Current state |
 |---|---|
 | OAuth endpoints on GitHub Enterprise | Unconfirmed. Out of scope for the first version; confirm when support is added. |
+| Whether GitHub returns an empty `scope` when an OAuth app renews an expiring token | Unconfirmed; no renewal has been tried against GitHub. The OAuth app documentation says the new token has the same scopes as the previous one, and its example response lists them. It does not say whether `scope` can be empty.[^gh-oauth-authorizing] For GitHub Apps, `scope` is always an empty string.[^gh-app-refresh] The app [keeps the stored scope](../architecture/github-integration.md#token-expiry) when the response reports none, so nothing depends on the answer. |
 | Whether a team's name can be read with the `repo` scope alone | Unconfirmed. The first version does not read team data, so nothing depends on the answer. |
 | Whether the Sonar way coverage condition fails a pull request with 20 or more new lines | Unconfirmed. The gate results for the two pull requests analyzed so far listed no coverage or duplication condition.[^sonar-project-analysis] Automatic Analysis does not support coverage.[^sonar-automatic-analysis] If the coverage condition fails, removing it requires a custom quality gate. The organization uses the Free plan.[^sonar-project-analysis] Only the Team and Enterprise plans list custom quality gates.[^sonar-subscription-plans] Check the quality gate result for the first pull request with 20 or more new lines. See [Code quality](../engineering/ci.md#code-quality). |
 
@@ -54,6 +64,8 @@ This document lists what the specification states without confirmation and what 
 | How a disabled control looks | The parts show only a not-allowed cursor. A disabled button takes no hover or pressed style. |
 | Text contrast | The app keeps the approved mock colors. Some pairs fall below the [4.5 to 1 minimum](../ui/components.md#accessibility). These include white text on selected badges, status lines, sequence tags and count pills, secondary text on selected status lines, and text on search highlights, including those on the soft row fill. Approved badges and Ready status lines also fall short on the soft fill in light appearance. Slot chips fall short in selected pattern rows in both appearances, and slot chips and preview matches fall short in light settings cards. `src/tokens/theme.test.ts` checks the ratios for each pair. The user needs to decide whether to change the colors. |
 
+[^gh-oauth-authorizing]: GitHub Docs, Authorizing OAuth apps
+[^gh-app-refresh]: GitHub Docs, Refreshing user access tokens
 [^sonar-project-analysis]: Pull request quality gate results and organization plan
 [^sonar-automatic-analysis]: SonarQube Cloud documentation, Automatic analysis
 [^sonar-subscription-plans]: SonarQube Cloud documentation, Subscription plans

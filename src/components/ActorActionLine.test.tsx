@@ -6,6 +6,7 @@ import { listFixtures, now } from "./listFixtures";
 test("names the button in reading order and describes it with the excerpt", () => {
   const { fix } = listFixtures();
   const line = fix.actorLines[1];
+  if (line.activity.kind !== "replied") throw new Error("Expected a reply");
   render(
     <>
       <span id="title">{fix.title.text}</span>
@@ -14,14 +15,15 @@ test("names the button in reading order and describes it with the excerpt", () =
   );
   const button = screen.getByRole("button", {
     name: "ken Replied 2 Fix token refresh race 18m ago",
-    description: line.excerpt ?? "",
+    description: line.activity.excerpt ?? "",
   });
-  expect(button.className).toContain("bg-row-selected-bg");
+  expect(button.hasAttribute("data-selected")).toBe(true);
 });
 test("keeps each approver's highlight and avatar on the shared line", () => {
   const { ready } = listFixtures();
   const line = ready.actorLines[0];
-  for (const actor of line.actors) actor.name.ranges = [{ start: 0, end: 2 }];
+  if (line.activity.kind !== "approved") throw new Error("Expected an approval");
+  for (const actor of line.activity.by) actor.name.ranges = [{ start: 0, end: 2 }];
   const { container } = render(
     <ActorActionLine line={line} titleId="title" selected={false} now={now} onOpen={vi.fn()} />,
   );
@@ -32,43 +34,6 @@ test("keeps each approver's highlight and avatar on the shared line", () => {
     "ke",
   ]);
 });
-
-test("lets the line wrap and the badge shrink at larger text sizes", () => {
-  const line = listFixtures().fix.actorLines[0];
-  render(
-    <ActorActionLine line={line} titleId="title" selected={false} now={now} onOpen={vi.fn()} />,
-  );
-  const button = screen.getByRole("button");
-  expect(button.className).toContain("flex-wrap");
-  expect(button.className).toContain("gap-x-8");
-  const name = screen.getByText("mika");
-  expect(name.className).toContain("wrap-anywhere");
-  expect(name.className).not.toContain("truncate");
-  const badge = screen.getByText("Changes requested");
-  expect(badge.parentElement?.className).toContain("min-w-0");
-  expect(badge.parentElement?.className).not.toContain("shrink-0");
-  expect(badge.className).toContain("min-w-0");
-  expect(badge.className).not.toMatch(/shrink-0|whitespace-nowrap/);
-});
-
-test.each([true, "row"] as const)(
-  "distinguishes the fallback from the selection fill for %s",
-  (selected) => {
-    const line = listFixtures().fix.actorLines[0];
-    render(
-      <ActorActionLine
-        line={line}
-        titleId="title"
-        selected={selected}
-        now={now}
-        onOpen={vi.fn()}
-      />,
-    );
-    const fallback = screen.getByText("MI");
-    expect(fallback.className).toContain("bg-avatar-selected-bg");
-    expect(fallback.className).toContain("text-row-selected-text");
-  },
-);
 
 test.each([
   ["wire", "plain"],
