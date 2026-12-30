@@ -2,8 +2,8 @@
 pub enum ValueError {
     #[error("actor line requires an actor")]
     EmptyActorLine,
-    #[error("only approvals can share an actor line")]
-    MultipleActorsWithoutApproval,
+    #[error("a reply requires at least one unanswered comment")]
+    NoUnansweredComments,
     #[error("empty host")]
     EmptyHost,
     #[error("unsupported GitHub host")]
@@ -70,4 +70,8 @@ pub enum ValueError {
     DuplicateCollapseKey,
     #[error("invalid UTF-8 byte range")]
     InvalidTextRange,
+    #[error("empty text range")]
+    EmptyTextRange,
+    #[error("text ranges must be ordered and separated")]
+    UnorderedTextRanges,
 }

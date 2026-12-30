@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 
 use crate::{
     attention::MutedRepositories,
-    display::MarkedText,
     identity::{Host, RepositoryName},
+    marked_text::MarkedText,
     pull_request::Snapshot,
     search::{self, SearchQuery},
 };
@@ -39,12 +39,10 @@ pub fn repository_list(
     let mut entries: Vec<_> = counts
         .into_iter()
         .filter_map(|((host, repository), (open_pull_requests, muted))| {
-            let text = repository.full_name();
-            let ranges = search::match_text(&text, query)?;
             Some(RepositoryEntry {
                 host: host.clone(),
                 repository: repository.clone(),
-                name: MarkedText::new(text, ranges).ok()?,
+                name: search::match_text(&repository.full_name(), query)?,
                 open_pull_requests,
                 muted,
             })
