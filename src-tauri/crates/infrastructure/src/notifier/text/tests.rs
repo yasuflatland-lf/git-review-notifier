@@ -2,7 +2,7 @@ use super::*;
 use grn_domain::{
     activity::AbsenceSummary,
     grouping::GroupKey,
-    identity::{ActorKind, Host, Login, PullRequestRef},
+    identity::{ActorKind, Host, Login, PullRequestRef, RepositoryName},
     merge_readiness::{Blockers, FailedCheck, FailedChecks, WaitReasons},
     notification::{NotificationIcon, NotificationTarget},
     open_target::OpenTarget,

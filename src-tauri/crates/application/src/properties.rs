@@ -1,0 +1,179 @@
+use crate::{
+    build_display::{panel_state, set_collapsed, tray_state},
+    list_repositories::repositories,
+    mute_repository::set_muted,
+    session::Session,
+    testing::{Doubles, SettingsStoreCall, strategies},
+    update_patterns::save_patterns,
+};
+use grn_domain::{
+    display::{Section, SectionKey},
+    identity::RepositoryName,
+    language::Locale,
+    search::SearchQuery,
+    settings::{CollapseKey, View},
+};
+use proptest::prelude::*;
+use std::sync::LazyLock;
+use tokio::runtime::{Builder, Runtime};
+
+fn runtime() -> Runtime {
+    Builder::new_current_thread().build().unwrap()
+}
+
+fn muted(session: &Session) -> impl Iterator<Item = &RepositoryName> {
+    session
+        .settings
+        .as_ref()
+        .unwrap()
+        .muted_repositories()
+        .repositories()
+        .iter()
+        .map(|(_, repository)| repository)
+}
+
+fn expected_repositories(session: &Session) -> Vec<&RepositoryName> {
+    let snapshot = session.tracked.as_ref().unwrap().snapshot().unwrap();
+    let mut names: Vec<_> = snapshot
+        .pull_requests()
+        .keys()
+        .map(|reference| reference.repository())
+        .chain(muted(session))
+        .collect();
+    names.sort_unstable_by_key(|&repo| (repo.alphabetical_key(), repo));
+    names.dedup();
+    names
+}
+
+proptest! {
+    #![proptest_config(strategies::config())]
+
+    #[test]
+    fn search_does_not_change_the_tray(
+        mut session in strategies::session(),
+        query in strategies::query(),
+    ) {
+        let before = tray_state(&session);
+        session.query = SearchQuery::parse(&query);
+        prop_assert_eq!(tray_state(&session), before);
+    }
+
+    #[test]
+    fn repository_sections_add_up_to_the_badge(mut session in strategies::session()) {
+        session.settings.as_mut().unwrap().set_view(View::ByRepository);
+        session.query = SearchQuery::parse("");
+        let locale = Locale::new("en", &session.shipped_locales).unwrap();
+        let panel = panel_state(&session, &locale);
+        let total: u32 = panel.tree.sections().iter().map(Section::count).sum();
+        prop_assert_eq!(total, tray_state(&session).badge.count());
+    }
+
+    #[test]
+    fn muting_twice_equals_muting_once(
+        mut session in strategies::session(),
+        repository in strategies::repository(),
+    ) {
+        static RUNTIME: LazyLock<Runtime> = LazyLock::new(runtime);
+        let ports = Doubles::default().ports();
+        RUNTIME.block_on(set_muted(&ports, &mut session, repository.clone(), true));
+        prop_assert!(muted(&session).any(|repo| repo == &repository));
+        let once = session.settings.clone();
+        RUNTIME.block_on(set_muted(&ports, &mut session, repository, true));
+        prop_assert_eq!(session.settings, once);
+    }
+
+    #[test]
+    fn unmuting_restores_an_unmuted_repository(
+        mut session in strategies::session(),
+        repository in strategies::repository(),
+    ) {
+        static RUNTIME: LazyLock<Runtime> = LazyLock::new(runtime);
+        prop_assume!(!muted(&session).any(|repo| repo == &repository));
+        let ports = Doubles::default().ports();
+        let before = session.settings.clone();
+        RUNTIME.block_on(set_muted(&ports, &mut session, repository.clone(), true));
+        prop_assert!(muted(&session).any(|repo| repo == &repository));
+        RUNTIME.block_on(set_muted(&ports, &mut session, repository, false));
+        prop_assert_eq!(session.settings, before);
+    }
+
+    #[test]
+    fn collapse_is_idempotent_and_not_saved_while_searching(
+        mut session in strategies::session(),
+        repository in strategies::repository(),
+        collapsed in any::<bool>(),
+    ) {
+        static RUNTIME: LazyLock<Runtime> = LazyLock::new(runtime);
+        let ports = Doubles::default().ports();
+        let key = CollapseKey::Section(SectionKey::Repository(repository));
+        session.query = SearchQuery::parse("");
+        RUNTIME.block_on(set_collapsed(&ports, &mut session, key.clone(), collapsed));
+        let once = session.settings.clone();
+        prop_assert_eq!(once.as_ref().unwrap().collapse_state().keys().contains(&key), collapsed);
+        RUNTIME.block_on(set_collapsed(&ports, &mut session, key.clone(), collapsed));
+        prop_assert_eq!(&session.settings, &once);
+
+        let search = Doubles::default();
+        session.query = SearchQuery::parse("fix");
+        RUNTIME.block_on(set_collapsed(&search.ports(), &mut session, key, !collapsed));
+        prop_assert_eq!(session.settings, once);
+        prop_assert!(search.settings_store.calls.get().is_empty());
+    }
+
+    #[test]
+    fn repository_list_matches_the_snapshot_and_the_muted_set(session in strategies::session()) {
+        let entries = repositories(&session, "");
+        let names: Vec<_> = entries.iter().map(|entry| &entry.repository).collect();
+        prop_assert_eq!(names, expected_repositories(&session));
+
+        let snapshot = session.tracked.as_ref().unwrap().snapshot().unwrap();
+        let total: u32 = entries.iter().map(|entry| entry.open_pull_requests).sum();
+        prop_assert_eq!(total as usize, snapshot.pull_requests().len());
+        for entry in entries {
+            prop_assert_eq!(entry.muted, muted(&session).any(|repo| repo == &entry.repository));
+            prop_assert_eq!(entry.name.text(), entry.repository.full_name());
+            prop_assert!(entry.name.ranges().is_empty());
+        }
+    }
+
+    #[test]
+    fn a_query_keeps_the_order_of_the_full_list(
+        session in strategies::session(),
+        query in strategies::query(),
+    ) {
+        let mut remaining = repositories(&session, "").into_iter();
+        for entry in repositories(&session, &query) {
+            prop_assert!(remaining.any(|candidate| candidate.repository == entry.repository));
+        }
+    }
+
+    #[test]
+    fn patterns_are_saved_exactly_when_every_enabled_rule_parses(
+        mut session in strategies::session(),
+        rules in strategies::pattern_rules(),
+    ) {
+        static RUNTIME: LazyLock<Runtime> = LazyLock::new(runtime);
+        let doubles = Doubles::default();
+        let before = session.clone();
+        let invalid = rules.iter().position(|rule| rule.enabled() && rule.parse().is_err());
+        let result = RUNTIME.block_on(save_patterns(&doubles.ports(), &mut session, rules.clone()));
+        prop_assert_eq!(result.is_ok(), invalid.is_none());
+        match result {
+            Ok(()) => {
+                let settings = session.settings.unwrap();
+                prop_assert_eq!(settings.patterns(), rules);
+                prop_assert_eq!(
+                    doubles.settings_store.calls.get(),
+                    [SettingsStoreCall::Save(Box::new(settings))]
+                );
+            }
+            Err(error) => {
+                prop_assert_eq!(Some(error.index), invalid);
+                prop_assert_eq!(session, before);
+                prop_assert!(doubles.settings_store.calls.get().is_empty());
+                prop_assert!(doubles.screen_events.calls.get().is_empty());
+                prop_assert!(doubles.tray.calls.get().is_empty());
+            }
+        }
+    }
+}
