@@ -1,4 +1,5 @@
 use crate::error::ValueError;
+use std::collections::BTreeSet;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ShippedLocales {
@@ -6,12 +7,22 @@ pub struct ShippedLocales {
 }
 
 impl ShippedLocales {
+    /// Rejects an empty list, a list without `en`, an empty tag, and a tag that appears twice.
     pub fn new(tags: Vec<String>) -> Result<Self, ValueError> {
         if tags.is_empty() {
             return Err(ValueError::EmptyShippedLocales);
         }
         if !tags.iter().any(|tag| tag == "en") {
             return Err(ValueError::MissingEnglish);
+        }
+        let mut seen = BTreeSet::new();
+        for tag in &tags {
+            if tag.is_empty() {
+                return Err(ValueError::EmptyLocaleTag);
+            }
+            if !seen.insert(tag) {
+                return Err(ValueError::DuplicateLocaleTag);
+            }
         }
         Ok(Self { tags })
     }
@@ -31,7 +42,7 @@ impl Locale {
         if !shipped.tags.iter().any(|t| t == tag) {
             return Err(ValueError::UnshippedLocale);
         }
-        Ok(Self { tag: tag.into() })
+        Ok(Locale { tag: tag.into() })
     }
 
     pub fn tag(&self) -> &str {
@@ -56,10 +67,11 @@ impl LanguagePreference {
                 .iter()
                 .find(|tag| primary_language(system).eq_ignore_ascii_case(primary_language(tag)))
             {
-                return Locale { tag: tag.clone() };
+                return Locale::new(tag, shipped)
+                    .expect("the matched tag comes from shipped locales");
             }
         }
-        Locale { tag: "en".into() }
+        Locale::new("en", shipped).expect("shipped locales always include en")
     }
 }
 

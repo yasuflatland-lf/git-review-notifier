@@ -3,7 +3,7 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T08:58:06Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T09:46:41Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -115,7 +115,7 @@ A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` c
 
 | Type | Values | Invariant |
 |---|---|---|
-| `ShippedLocales` | The language tags the app ships | Not empty and contains `en` |
+| `ShippedLocales` | The language tags the app ships | Not empty, contains `en`, no empty tag, no tag twice |
 | `Locale` | A language tag, such as `en` or `ja` | Names a language the app ships |
 | `LanguagePreference` | Match system, or one `Locale` | Defined in [Languages](../ui/languages.md) |
 

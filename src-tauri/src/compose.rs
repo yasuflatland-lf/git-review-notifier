@@ -82,6 +82,7 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let app = app.handle();
     let os = Os::current();
     let messages = Arc::new(Messages::load());
+    let shipped = messages.shipped();
     let (clicks, clicked) = mpsc::channel(32);
     let (presses, pressed) = mpsc::channel(32);
     let http = reqwest::Client::builder()
@@ -98,7 +99,10 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         authentication: Arc::new(GitHubAuth::new(http, client_id)),
         credential_store: Arc::new(KeyringCredentialStore),
         snapshot_store: Arc::new(FileSnapshotStore::new(app.path().app_data_dir()?)),
-        settings_store: Arc::new(FileSettingsStore::new(app.path().app_config_dir()?)),
+        settings_store: Arc::new(FileSettingsStore::new(
+            app.path().app_config_dir()?,
+            shipped.clone(),
+        )),
         notifier: Arc::new(OsNotifier::new(app.clone(), messages.clone(), clicks, os)),
         tray: Arc::new(TauriTray::new(app.clone(), messages.clone(), os)),
         screen_events: Arc::new(TauriScreenEvents::new(app.clone())),
@@ -108,7 +112,7 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         panel_shortcut: Arc::new(GlobalPanelShortcut::new(app.clone(), presses, os)),
         clock: Arc::new(SystemClock),
     };
-    let (session, saved) = async_runtime::block_on(restore(&ports, messages.shipped()));
+    let (session, saved) = async_runtime::block_on(restore(&ports, shipped));
     let locale = async_runtime::block_on(locale::current_locale(&ports, &session));
     ports.tray = Arc::new(LocalizedTray {
         app: app.clone(),

@@ -60,6 +60,10 @@ pub enum ValueError {
     EmptyShippedLocales,
     #[error("missing en locale")]
     MissingEnglish,
+    #[error("empty locale tag")]
+    EmptyLocaleTag,
+    #[error("locale tag listed twice")]
+    DuplicateLocaleTag,
     #[error("locale is not shipped")]
     UnshippedLocale,
     #[error("shortcut requires a modifier")]
