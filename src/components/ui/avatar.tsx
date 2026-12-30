@@ -45,14 +45,4 @@ function AvatarFallback({
   );
 }
 
-function AvatarGroup({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="avatar-group"
-      className={cn("flex -space-x-8 *:ring-2 *:ring-avatar-ring", className)}
-      {...props}
-    />
-  );
-}
-
-export { Avatar, AvatarFallback, AvatarGroup, AvatarImage };
+export { Avatar, AvatarFallback, AvatarImage };

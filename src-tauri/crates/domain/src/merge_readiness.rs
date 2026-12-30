@@ -42,7 +42,7 @@ pub fn evaluate(
     if matches!(inputs.check_rollup(), CheckRollup::Pending) {
         reasons.push(WaitReason::ChecksRunning);
     }
-    if is_draft {
+    if is_draft || state == MergeState::Draft {
         reasons.push(WaitReason::Draft);
     }
     if reasons.is_empty() && state == MergeState::Blocked {

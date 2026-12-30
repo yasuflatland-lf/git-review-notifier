@@ -1,13 +1,23 @@
 use crate::{
     credentials::{LoginMethod, SecretToken},
-    errors::AuthError,
+    errors::{AuthError, StoreError},
     ports::Ports,
     session::SyncFailure,
 };
 use grn_domain::{identity::Account, settings::AccessScope};
 
-const SAVE_ATTEMPTS: usize = 3;
+const STORE_ATTEMPTS: usize = 3;
 const RENEWAL_WINDOW_MS: i64 = 5 * 60 * 1000;
+
+/// Deletes the account's credentials, trying up to `STORE_ATTEMPTS` times.
+pub(crate) async fn delete_credentials(ports: &Ports, account: &Account) -> Result<(), StoreError> {
+    for _ in 1..STORE_ATTEMPTS {
+        if ports.credential_store.delete(account).await.is_ok() {
+            return Ok(());
+        }
+    }
+    ports.credential_store.delete(account).await
+}
 
 pub async fn usable_token(
     ports: &Ports,
@@ -69,10 +79,10 @@ async fn access_token(
                 SyncFailure::LoginExpired
             }
         })?;
-    for attempt in 1..=SAVE_ATTEMPTS {
+    for attempt in 1..=STORE_ATTEMPTS {
         match ports.credential_store.save(account, &renewed).await {
             Ok(()) => break,
-            Err(error) if attempt == SAVE_ATTEMPTS => {
+            Err(error) if attempt == STORE_ATTEMPTS => {
                 eprintln!("save renewed credentials: {error}")
             }
             Err(_) => continue,

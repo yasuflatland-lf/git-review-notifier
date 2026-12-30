@@ -3,7 +3,7 @@ type: Domain Rule
 title: Attention rules
 description: Rules that place a pull request in a category and decide whether it is counted.
 tags: [domain, attention, badge]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:27:55Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T04:56:01Z" }
 sources:
   - id: gh-search
     resource: https://docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests
@@ -50,7 +50,7 @@ A review request is different, because the request is addressed to the viewer wh
 
 # Standing approvals
 
-A standing approval is a reviewer's latest opinion when that opinion is an approval. If a reviewer approves and later requests changes, their approval no longer stands.
+A standing approval is a reviewer's latest opinion when that opinion is an approval. If a reviewer approves and later requests changes, their approval no longer stands. When a reviewer's approval and change request carry the same time, the change request is the latest (designer's call).
 
 If any reviewer's change request is newer than the viewer's latest push, condition 1 applies and the pull request goes to "Reply or fix".
 
