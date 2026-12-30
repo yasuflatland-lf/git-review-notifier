@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useT } from "@/i18n";
 import type { PatternPreviewDto } from "@/ipc/generated/PatternPreviewDto";
 import type { PreviewGroupDto } from "@/ipc/generated/PreviewGroupDto";
+import { Caption } from "./Caption";
 import { GroupHeader } from "./GroupHeader";
 import { PullRequestRow } from "./PullRequestRow";
 import { rowId } from "./rowIds";
@@ -30,9 +31,9 @@ export function PatternPreview({ preview, dimmed, onOpen }: Props) {
           onOpen={onOpen}
         />
       ))}
-      <div className="px-8 py-5 text-11 text-row-secondary-text">
+      <Caption as="div" className="px-8 py-5">
         {t("settings.grouping.unmatched", { count: outcome.unmatched })}
-      </div>
+      </Caption>
     </div>
   );
 }
@@ -65,7 +66,6 @@ function PreviewGroup({
         <PullRequestRow
           key={rowId(row)}
           row={row}
-          emphasis={row.emphasis}
           indent
           selectedPart={selectedId}
           onSelect={onSelect}
