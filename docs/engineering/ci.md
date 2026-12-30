@@ -3,7 +3,7 @@ type: Engineering Standard
 title: CI
 description: GitHub Actions runs checks, builds the app, manages releases and publishes the site.
 tags: [engineering, ci, github-actions, build, release, sonarqube]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-30T12:34:17Z" }
+generated: { by: "codex/gpt-6", at: "2026-12-30T13:03:25Z" }
 sources:
   - id: issue-171
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/171
@@ -177,7 +177,9 @@ The build job checks out current `main` even for a release event. It requests `r
 
 For a release event, the returned ID must match the event ID. The job skips publication if a newer stable release has replaced the event release. If the API lags, the job retries up to five times at 15-second intervals. An unresolved mismatch fails the job.[^issue-267] The job treats a higher stable version as newer and retries a 404 only for release events (designer's call). Other lookup errors fail the job.[^issue-267]
 
-The job validates all four installers before saving the response outside the site (designer's call). It installs dependencies with the frozen site lockfile (designer's call). It builds with `SITE_PUBLISH=1` and `SITE_RELEASE_FILE` pointing to the saved response.[^issue-267] It appends `/` to the base path from `configure-pages` for `SITE_BASE` (designer's call). Both HTML files must link to exactly the four expected downloads before the job uploads only `site/dist`.[^issue-267]
+The job validates all four installers before saving the response to `$RUNNER_TEMP/release.json` (designer's call). The fetch, build and verification steps require an absolute path that resolves to a `.json` file under `site/`, the OS temporary directory or `RUNNER_TEMP` when set (designer's call). They follow symlinks and reject dangling links. For a new file, the fetch step resolves the parent directory before writing (designer's call).
+
+The job installs dependencies with the frozen site lockfile (designer's call). It builds with `SITE_PUBLISH=1` and `SITE_RELEASE_FILE` pointing to the saved response.[^issue-267] It appends `/` to the base path from `configure-pages` for `SITE_BASE` (designer's call). Both HTML files must link to exactly the four expected downloads before the job uploads only `site/dist`.[^issue-267]
 
 The deploy job requires a successful build with `publish=true` (designer's call). Only this job gets `pages: write` and `id-token: write`. It deploys the artifact and reports the deployment URL in the `github-pages` environment.[^issue-267] [^pages-workflow]
 

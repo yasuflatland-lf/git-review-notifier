@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
-import { isAbsolute } from "node:path";
 import type { InstallerLinks } from "./installers.ts";
 import { repo } from "./paths.ts";
+import { releaseFilePath } from "./release-file.ts";
 import { resolveInstallers } from "./releases.ts";
 
 export function loadInstallers(file: string): InstallerLinks {
-  const source = readFileSync(file, "utf8");
+  const source = readFileSync(releaseFilePath(file), "utf8");
   let release: unknown;
   try {
     release = JSON.parse(source);
@@ -18,7 +18,6 @@ export function loadInstallers(file: string): InstallerLinks {
 export function buildInstallerLinks(env: NodeJS.ProcessEnv): InstallerLinks {
   const file = env.SITE_RELEASE_FILE;
   if (file !== undefined) {
-    if (!isAbsolute(file)) throw new Error("SITE_RELEASE_FILE must be an absolute path");
     return loadInstallers(file);
   }
   if (env.SITE_PUBLISH === "1") {
