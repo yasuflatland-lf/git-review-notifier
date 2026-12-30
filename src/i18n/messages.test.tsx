@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import * as fc from "fast-check";
 import { expect, it } from "vitest";
 import en from "../../locales/en.json";
 import ja from "../../locales/ja.json";
@@ -8,6 +9,7 @@ import {
   I18nProvider,
   languages,
   type MessageKey,
+  type Translator,
   useT,
 } from ".";
 import { type Catalog, catalogs } from "./messages";
@@ -91,17 +93,54 @@ it("rejects a key that is also a prefix of another key", () => {
   expect(() => checkCatalog(catalog, catalog)).toThrow();
 });
 
+it("substitutes supplied placeholders once and preserves the rest", async () => {
+  for (const [tag, catalog] of catalogs) {
+    const translate = createTranslator(tag);
+    for (const [key, message] of Object.entries(catalog)) {
+      if (typeof message !== "string") continue;
+      const parts = message.split(/(\{\w+\})/);
+      const slots = parts.filter((_, i) => i % 2 === 1);
+      const names = slots.map((slot) => slot.slice(1, -1));
+      const value = fc.oneof(fc.string(), fc.constantFrom("{count}", "$&", "$1", "$$", ...slots));
+      const parameters = fc
+        .subarray([...new Set(names)])
+        .chain((keys) => fc.record(Object.fromEntries(keys.map((name) => [name, value]))));
+      await fc.assert(
+        fc.property(parameters, (params) => {
+          const expected = parts
+            .map((part, i) => (i % 2 === 0 ? part : (params[part.slice(1, -1)] ?? part)))
+            .join("");
+          expect(translate(key as MessageKey, params), `${tag}: ${key}`).toBe(expected);
+        }),
+        { numRuns: names.length ? 100 : 1 },
+      );
+    }
+  }
+});
+
+const counts = fc.integer({ min: 0, max: 1_000_000 });
+
+it("selects the plural form for the count", async () => {
+  for (const [tag, catalog] of catalogs) {
+    const translate = createTranslator(tag);
+    const rules = new Intl.PluralRules(tag);
+    for (const [key, message] of Object.entries(catalog)) {
+      if (typeof message === "string") continue;
+      await fc.assert(
+        fc.property(counts, (count) => {
+          const form = message[rules.select(count)] ?? message.other;
+          const expected = form.split("{count}").join(String(count));
+          expect(translate(key as MessageKey, { count }), `${tag}: ${key}`).toBe(expected);
+        }),
+        { examples: [[0], [1], [2]] },
+      );
+    }
+  }
+});
+
 const t = createTranslator("en");
-it("uses a numeric count only and preserves missing arguments", () => {
-  expect(t("tray.tooltip", { count: 1 })).toBe("1 needs you");
-  expect(t("tray.tooltip", { count: 2 })).toBe("2 need you");
+it("uses the other form for a string count", () => {
   expect(t("tray.tooltip", { count: "1" })).toBe("1 need you");
-  expect(t("tray.tooltip")).toBe(en["tray.tooltip"].other);
-  expect(t("settings.grouping.hint")).toBe(en["settings.grouping.hint"]);
-  expect(t("notification.comments", { title: "{count}", count: 1 })).toBe("{count} · 1 comment");
-  expect(createTranslator("ja")("tray.tooltip", { count: 1 })).toBe(
-    ja["tray.tooltip"].other.replace("{count}", "1"),
-  );
 });
 
 it("falls back by tag and by key, including English plural rules", () => {
@@ -118,16 +157,69 @@ it("falls back by tag and by key, including English plural rules", () => {
   }
 });
 
+const record: Translator = (key, params) => `${key}:${params?.count ?? ""}`;
+const nowMs = fc.integer({ min: 0, max: 4_000_000_000_000 });
+const elapsedMs = fc.oneof(
+  fc.integer({ min: -1_000_000_000, max: 59_999 }),
+  fc.integer({ min: 60_000, max: 3_599_999 }),
+  fc.integer({ min: 3_600_000, max: 86_399_999 }),
+  fc.integer({ min: 86_400_000, max: 100_000_000_000 }),
+  fc
+    .constantFrom(60_000, 3_600_000, 86_400_000)
+    .chain((boundary) => fc.integer({ min: boundary - 1, max: boundary + 1 })),
+);
+
+const units = new Map([
+  ["time.minute", 60_000],
+  ["time.hour", 3_600_000],
+  ["time.day", 86_400_000],
+]);
+
+it("reports whole units of elapsed time, starting at one minute", async () => {
+  await fc.assert(
+    fc.property(nowMs, elapsedMs, (now, elapsed) => {
+      const result = formatRelativeTime(now - elapsed, now, record);
+      if (elapsed < 60_000) {
+        expect(result).toBe("time.now:");
+        return;
+      }
+      const [key, rawCount] = result.split(":");
+      const unit = units.get(key);
+      if (!unit) throw new Error(`Unexpected unit in ${result}`);
+      const count = Number(rawCount);
+      expect(Number.isInteger(count)).toBe(true);
+      expect(count).toBeGreaterThanOrEqual(1);
+      if (key === "time.minute") expect(count).toBeLessThan(60);
+      if (key === "time.hour") expect(count).toBeLessThan(24);
+      expect(count * unit).toBeLessThanOrEqual(elapsed);
+      expect((count + 1) * unit).toBeGreaterThan(elapsed);
+    }),
+  );
+});
+
+it("keeps relative times in order as elapsed time increases", async () => {
+  const ranks = ["time.now", ...units.keys()];
+  function pair(now: number, elapsed: number) {
+    const [key, count] = formatRelativeTime(now - elapsed, now, record).split(":");
+    return [ranks.indexOf(key), Number(count)];
+  }
+  await fc.assert(
+    fc.property(nowMs, elapsedMs, elapsedMs, (now, a, b) => {
+      const [rankA, countA] = pair(now, Math.min(a, b));
+      const [rankB, countB] = pair(now, Math.max(a, b));
+      if (rankA === rankB) expect(countA).toBeLessThanOrEqual(countB);
+      else expect(rankA).toBeLessThan(rankB);
+    }),
+  );
+});
+
 it.each([
-  [-1, "now"],
-  [0, "now"],
   [59_999, "now"],
   [60_000, "1m ago"],
   [3_599_999, "59m ago"],
   [3_600_000, "1h ago"],
   [86_399_999, "23h ago"],
   [86_400_000, "1d ago"],
-  [180_000_000, "2d ago"],
 ] as const)("formats %i milliseconds", (elapsed, expected) => {
   const now = 1_700_000_000_000;
   expect(formatRelativeTime(now - elapsed, now, t)).toBe(expected);
