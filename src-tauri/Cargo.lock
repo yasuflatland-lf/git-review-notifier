@@ -1489,13 +1489,14 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "grn-application",
+ "grn-desktop",
  "grn-domain",
  "grn-infrastructure",
+ "grn-presentation",
  "objc2",
  "objc2-app-kit",
  "proptest",
  "reqwest",
- "serde",
  "serde_json",
  "tauri",
  "tauri-build",
@@ -1506,7 +1507,6 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
- "ts-rs",
 ]
 
 [[package]]
@@ -1599,6 +1599,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "grn-desktop"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "global-hotkey",
+ "grn-application",
+ "grn-domain",
+ "grn-infrastructure",
+ "notify-rust",
+ "proptest",
+ "tauri",
+ "tauri-plugin-autostart",
+ "tauri-plugin-global-shortcut",
+ "tauri-plugin-opener",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "grn-domain"
 version = "0.1.0"
 dependencies = [
@@ -1612,21 +1631,15 @@ name = "grn-infrastructure"
 version = "0.1.0"
 dependencies = [
  "async-trait",
- "global-hotkey",
  "grn-application",
  "grn-domain",
  "intl_pluralrules",
  "keyring",
- "notify-rust",
  "proptest",
  "reqwest",
  "serde",
  "serde_json",
  "sys-locale",
- "tauri",
- "tauri-plugin-autostart",
- "tauri-plugin-global-shortcut",
- "tauri-plugin-opener",
  "tempfile",
  "time",
  "tokio",
@@ -1635,6 +1648,21 @@ dependencies = [
  "unic-langid",
  "url",
  "wiremock",
+]
+
+[[package]]
+name = "grn-presentation"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "grn-application",
+ "grn-domain",
+ "proptest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "ts-rs",
 ]
 
 [[package]]

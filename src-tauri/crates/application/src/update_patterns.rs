@@ -46,15 +46,15 @@ mod tests {
         let doubles = Doubles::default();
         let mut session = signed_in();
         session
-            .settings
-            .as_mut()
+            .signed_in_mut()
             .unwrap()
+            .settings_mut()
             .add_pattern(rule("Old-{id}", true));
         let rules = vec![rule("{bad}", false), rule("Fix-{id}", true)];
         save_patterns(&doubles.ports(), &mut session, rules.clone())
             .await
             .unwrap();
-        let settings = session.settings.unwrap();
+        let settings = session.signed_in().unwrap().settings().clone();
         assert_eq!(settings.patterns(), rules);
         assert_eq!(
             doubles.settings_store.calls.get(),

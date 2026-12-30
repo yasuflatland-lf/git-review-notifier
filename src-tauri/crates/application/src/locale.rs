@@ -1,16 +1,19 @@
 use crate::{ports::Ports, session::Session};
-use grn_domain::{
-    language::{LanguagePreference, Locale},
-    settings::Settings,
-};
+use grn_domain::language::{LanguagePreference, Locale, ShippedLocales};
 
 pub async fn current_locale(ports: &Ports, session: &Session) -> Locale {
     let preference = session
-        .settings
-        .as_ref()
-        .map_or(&LanguagePreference::MatchSystem, Settings::language);
-    preference.resolve(
-        &ports.system_languages.preferred().await,
-        &session.shipped_locales,
-    )
+        .signed_in()
+        .map_or(&LanguagePreference::MatchSystem, |s| {
+            s.settings().language()
+        });
+    resolve_locale(ports, preference, session.shipped_locales()).await
+}
+
+pub(crate) async fn resolve_locale(
+    ports: &Ports,
+    preference: &LanguagePreference,
+    shipped: &ShippedLocales,
+) -> Locale {
+    preference.resolve(&ports.system_languages.preferred().await, shipped)
 }
