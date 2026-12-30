@@ -131,6 +131,7 @@
   "settings.general.clash": "このショートカットは別のアプリが使用しています。",
   "settings.general.unsupported": "このシステムではショートカットを使えません。",
   "settings.account.log_out": "ログアウト",
+  "settings.account.log_out_failed": "ログアウトできませんでした。ログインしたままです。",
   "settings.account.permission": "権限",
   "settings.account.private": "非公開リポジトリも含む",
   "settings.account.public": "公開リポジトリのみ",
