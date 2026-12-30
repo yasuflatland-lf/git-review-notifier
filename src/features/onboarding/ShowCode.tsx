@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/Button";
+import { Caption } from "@/components/Caption";
 import { ProgressMark } from "@/components/ProgressMark";
 import { useT } from "@/i18n";
 import type { LoginStateDto } from "@/ipc/generated/LoginStateDto";
@@ -30,14 +31,12 @@ export function ShowCode({ state }: { state: CodeState }) {
   return (
     <>
       <div className="flex flex-col items-center gap-8">
-        <p className="text-11 text-row-secondary-text">{t("login.code.title")}</p>
+        <Caption>{t("login.code.title")}</Caption>
         <code className="font-mono text-18 font-semibold">{state.userCode}</code>
         <Button variant="primary" onClick={copyAndOpen}>
           {t("login.code.copy")}
         </Button>
-        <p className="text-11 text-row-secondary-text tabular-nums">
-          {t("login.code.time_left", { time })}
-        </p>
+        <Caption className="tabular-nums">{t("login.code.time_left", { time })}</Caption>
       </div>
       <div className="flex flex-col items-center gap-8">
         <p className="flex items-center gap-5">

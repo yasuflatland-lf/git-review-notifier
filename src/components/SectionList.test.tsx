@@ -171,13 +171,13 @@ test("highlights the selected section, group, row, actor or status in the tree",
   const props = { tree, onSelect: vi.fn(), onToggle: vi.fn(), onOpen: vi.fn(), now };
   const { rerender } = render(<SectionList {...props} selectedId={section} />);
   const button = (name: string | RegExp) => screen.getByRole("button", { name });
-  expect(button("Review 2").className).toContain("bg-row-selected-bg");
+  expect(button("Review 2").hasAttribute("data-selected")).toBe(true);
   rerender(<SectionList {...props} selectedId={group} />);
-  expect(button("PLA-482 2 acme/platform").className).toContain("bg-row-selected-bg");
+  expect(button("PLA-482 2 acme/platform").hasAttribute("data-selected")).toBe(true);
   rerender(<SectionList {...props} selectedId={row} />);
-  expect(button("Wire retry into webhook sender").closest(".bg-row-selected-bg")).toBeTruthy();
+  expect(button("Wire retry into webhook sender").closest("[data-selected]")).not.toBeNull();
   rerender(<SectionList {...props} selectedId={actor} />);
-  expect(button(/sora Review requested Wire/).className).toContain("bg-row-selected-bg");
+  expect(button(/sora Review requested Wire/).hasAttribute("data-selected")).toBe(true);
   rerender(<SectionList {...props} selectedId={status} />);
-  expect(button(/Ready to merge/).className).toContain("bg-row-selected-bg");
+  expect(button(/Ready to merge/).hasAttribute("data-selected")).toBe(true);
 });

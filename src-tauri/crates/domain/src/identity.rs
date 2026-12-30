@@ -92,6 +92,16 @@ impl RepositoryName {
     pub fn name(&self) -> &str {
         &self.name
     }
+
+    /// "owner/name"
+    pub fn full_name(&self) -> String {
+        format!("{}/{}", self.owner, self.name)
+    }
+
+    /// Sort key that ignores case: the lowercased owner, then the lowercased name.
+    pub fn alphabetical_key(&self) -> (String, String) {
+        (self.owner.to_lowercase(), self.name.to_lowercase())
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]

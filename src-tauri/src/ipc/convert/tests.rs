@@ -1,13 +1,13 @@
 use super::*;
 use grn_application::credentials::{DeviceLogin, SecretToken};
-use grn_application::session::LoginCode;
+use grn_application::session::{LoginCode, Session};
 use grn_domain::search::SearchQuery;
 use grn_domain::settings::Settings;
 use grn_domain::{
     grouping::GroupKey,
     identity::{ActorKind, Host, Login},
     language::{Locale, ShippedLocales},
-    merge_readiness::{Blockers, FailedChecks, WaitReasons},
+    merge_readiness::{Blockers, FailedCheck, FailedChecks, WaitReasons},
     open_target::OpenTarget,
     time::Timestamp,
 };
@@ -139,7 +139,7 @@ fn readiness_keeps_all_blockers_and_wait_reasons() {
     );
     assert_eq!(
         json!(MergeReadinessDto::from(&blocked)),
-        json!({"kind":"blocked","blockers":[{"kind":"conflict"},{"kind":"failedChecks","checks":[{"name":"lint"}]},{"kind":"behindBase"}]})
+        json!({"kind":"blocked","blockers":[{"kind":"conflict"},{"kind":"failedChecks","names":["lint"],"more":0},{"kind":"behindBase"}]})
     );
     let waiting = MergeReadiness::Waiting(
         WaitReasons::new(vec![
@@ -210,10 +210,11 @@ fn settings_keys_preserve_their_scope() {
 #[test]
 fn repository_and_preview_use_utf16_offsets() {
     let entry = RepositoryEntry {
+        host: host(),
         repository: RepositoryName::new("🚀".into(), "api".into()).unwrap(),
         open_pull_requests: 2,
         muted: true,
-        matched: std::iter::once(5..8).collect(),
+        name: MarkedText::new("🚀/api".into(), std::iter::once(5..8).collect()).unwrap(),
     };
     assert_eq!(
         json!(RepositoryEntryDto::from(entry))["name"],
@@ -222,9 +223,7 @@ fn repository_and_preview_use_utf16_offsets() {
     let source = "🚀{id}{id}";
     let session = Session::default();
     let preview = grn_application::preview_pattern::preview(&session, source);
-    let result = PatternPreviewDto::new(source, preview, &session)
-        .ok()
-        .unwrap();
+    let result = PatternPreviewDto::from(&preview);
     assert_eq!(
         json!(result)["slots"][0],
         json!({"slot":"id","range":{"start":2,"end":6}})

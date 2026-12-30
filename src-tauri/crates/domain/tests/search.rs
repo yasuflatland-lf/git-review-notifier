@@ -2,10 +2,7 @@ mod strategies;
 
 use std::ops::Range;
 
-use grn_domain::identity::RepositoryName;
-use grn_domain::search::{
-    FieldMatches, SearchQuery, SearchableFields, match_fields, match_repository,
-};
+use grn_domain::search::{FieldMatches, SearchQuery, SearchableFields, match_fields, match_text};
 use proptest::{collection::vec, prelude::*};
 
 fn one(range: Range<usize>) -> Vec<Range<usize>> {
@@ -88,8 +85,7 @@ fn highlights_use_original_byte_offsets_and_join_connected_matches() {
 }
 
 #[test]
-fn repository_ranges_include_the_owner_and_slash() {
-    let name = RepositoryName::new("İce".into(), "ice-api".into()).unwrap();
+fn text_ranges_cover_every_match() {
     for (query, expected) in [
         ("", Some(vec![])),
         ("api missing", None),
@@ -97,7 +93,7 @@ fn repository_ranges_include_the_owner_and_slash() {
         ("ce/ /ic ice", Some(one(2..8))),
         ("i", Some(vec![0..2, 5..6, 11..12])),
     ] {
-        let actual = match_repository(&name, &SearchQuery::parse(query));
+        let actual = match_text("İce/ice-api", &SearchQuery::parse(query));
         assert_eq!(actual, expected, "{query:?}");
     }
 }
