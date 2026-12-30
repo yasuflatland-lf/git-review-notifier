@@ -1,0 +1,153 @@
+import { test as base, expect, type Page } from "@playwright/test";
+import { type Copy, catalogs } from "../src/locales/index.ts";
+import { repo } from "../src/paths.ts";
+import release from "./fixtures/release.json" with { type: "json" };
+
+const test = base.extend({
+  page: async ({ page, context, baseURL }, use) => {
+    const origin = new URL(baseURL ?? "").origin;
+    const failures: string[] = [];
+    await context.route("**/*", (route) =>
+      new URL(route.request().url()).origin === origin ? route.continue() : route.abort(),
+    );
+    context.on("requestfailed", (request) => failures.push(request.url()));
+    context.on("response", (response) => {
+      if (response.status() >= 400) failures.push(`${response.status()} ${response.url()}`);
+    });
+    await use(page);
+    expect(failures).toEqual([]);
+  },
+});
+
+async function checkInstallers(page: Page, copy: Copy) {
+  await expect(page.locator("a[data-bundle]")).toHaveCount(4);
+  const suffixes = {
+    silicon: "aarch64.dmg",
+    intel: "x64.dmg",
+    windows: "x64-setup.exe",
+    linux: "amd64.AppImage",
+  };
+  for (const key of ["silicon", "intel", "windows", "linux"] as const) {
+    const asset = release.assets.find(({ name }) => name.endsWith(suffixes[key]));
+    if (!asset) throw new Error(`Missing ${key} fixture`);
+    const link = page.locator(`a[data-bundle="${key}"]`);
+    const { os, variant } = copy.downloads[key];
+    await expect(link).toHaveAccessibleName(`${os} ${variant} ${copy.downloads.title}`);
+    await expect(link).toHaveAttribute("href", asset.browser_download_url);
+  }
+}
+
+const routes = { ja: "./", en: "en/" };
+for (const lang of ["ja", "en"] as const) {
+  const copy = catalogs[lang];
+  const path = routes[lang];
+
+  for (const width of [320, 375, 768, 1360]) {
+    test(`${lang} at ${width}px`, async ({ page, baseURL }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(path);
+      await expect(page.locator("html")).toHaveAttribute("lang", lang);
+      await expect(page.locator("h1 span")).toHaveText(copy.hero.headline);
+      await expect(page.locator(".intro p")).toHaveText(copy.hero.intro);
+      await expect(page.locator("#group-title")).toHaveText(copy.grouping.title);
+      await expect(page.locator("#demo-title")).toHaveText(copy.demo.title);
+      await expect(page.locator("#install-title")).toHaveText(
+        copy.install.title.replace("{name}", copy.name),
+      );
+      const download = page.locator('.intro a[href="#download"]');
+      await expect(download).toHaveCount(1);
+      await expect(download).toHaveAccessibleName(copy.downloads.title);
+      await checkInstallers(page, copy);
+      await expect(page.locator("footer")).toContainText(copy.copyright);
+      await expect(
+        page.getByRole("contentinfo").getByRole("link", { name: copy.license }),
+      ).toHaveAttribute("href", `${repo}/blob/main/LICENSE`);
+
+      await expect(page.getByAltText(copy.hero.panel)).toBeVisible();
+      expect(
+        await page
+          .locator("img")
+          .evaluateAll((images: HTMLImageElement[]) =>
+            images
+              .filter((image) => !image.complete || !image.naturalWidth)
+              .map((image) => image.src),
+          ),
+      ).toEqual([]);
+      expect(
+        await page.evaluate(() =>
+          [...document.styleSheets].some((sheet) => sheet.href && sheet.cssRules.length),
+        ),
+      ).toBe(true);
+      await expect(page.locator(".scene .desktop")).toHaveCSS(
+        "background-image",
+        /url\("?(data:image\/svg\+xml|.*wallpaper\.svg)/,
+      );
+      expect(
+        await page
+          .locator('a[href^="#"]')
+          .evaluateAll((links: HTMLAnchorElement[]) =>
+            links
+              .map((link) => link.hash)
+              .filter((hash) => !document.getElementById(hash.slice(1))),
+          ),
+      ).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width,
+      );
+
+      for (const next of [lang === "ja" ? "en" : "ja", lang] as const) {
+        const link = page.locator(`header a[hreflang="${next}"]`);
+        await expect(link).toHaveText(catalogs[next].language);
+        await link.click();
+        await page.waitForURL(new URL(routes[next], baseURL).href);
+        await expect(page.locator("h1 span")).toHaveText(catalogs[next].hero.headline);
+      }
+    });
+  }
+
+  test.describe(`${lang} without JavaScript`, () => {
+    test.use({ javaScriptEnabled: false });
+    test("static installer links", async ({ page }) => {
+      await page.goto(path);
+      await checkInstallers(page, copy);
+    });
+  });
+
+  test(`${lang} keyboard grouping and reduced motion`, async ({ page }) => {
+    await page.goto(path);
+    const pulse = () =>
+      page
+        .locator(".topic-link .topic-number")
+        .evaluateAll((numbers) =>
+          numbers.map((number) => getComputedStyle(number, "::after").animationName),
+        );
+    for (const animation of await pulse()) expect(animation).toContain("topic-pulse");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    expect(await pulse()).toEqual(["none", "none", "none"]);
+    for (const id of ["for-you", "by-repository", "group-settings"]) {
+      const card = page.locator(`#${id}`);
+      const marker = page.locator(`#example-${id}`);
+      await card.press("Enter");
+      await expect(marker).toBeFocused();
+      await expect(marker).toHaveAttribute("aria-current", "location");
+      await page.keyboard.press("Enter");
+      await expect(card).toBeFocused();
+      await expect(card).toHaveAttribute("aria-current", "location");
+    }
+  });
+
+  test(`${lang} notification sequence`, async ({ page }) => {
+    await page.goto(path);
+    const demo = page.locator("[data-demo]");
+    for (const [index, count] of ["3", "2", "1", ""].entries()) {
+      const step = copy.demo.steps[index];
+      const button = demo.getByRole("button", { name: `${index + 1} ${step.action}` });
+      if (index > 0) await button.click();
+      await expect(button).toHaveAttribute("aria-pressed", "true");
+      await expect(demo.locator("[data-count]")).toHaveText(count);
+      await expect(demo.locator("[data-heading]")).toHaveText(step.heading);
+      await expect(demo.locator("[data-message]")).toHaveText(step.message);
+      await expect(demo.locator("[data-detail]")).toHaveText(step.detail);
+    }
+  });
+}

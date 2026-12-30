@@ -7,6 +7,11 @@
   "cargo": { "minimumReleaseAgePackageManagerSync": true },
   "packageRules": [
     {
+      "matchManagers": ["npm"],
+      "matchFileNames": ["site/package.json"],
+      "rangeStrategy": "pin"
+    },
+    {
       "matchUpdateTypes": ["major"],
       "dependencyDashboardApproval": true
     }

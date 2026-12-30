@@ -33,7 +33,9 @@ Keep the 60px corner radius on all primary actions. Separate the three grouping 
 
 The Japanese page at `/` and the English page at `/en/` share a layout and use the catalogs in `src/locales/`. A link in the header switches between languages. Both interactive examples use fixed sample data.
 
-The hero download button jumps to the installer choices. The build resolves all four installer links from one GitHub release file. Without that file, a local build links to the latest release page. Publishing requires a valid release file.
+The hero download button jumps to the installer choices. Both languages use the same GitHub release JSON file. Set `SITE_RELEASE_FILE` to its absolute path. The build validates the release and writes the four installer URLs into the HTML. A relative path, an unreadable file or an invalid release stops the build.
+
+With no file, local builds link all four installers to the latest GitHub release page. `SITE_PUBLISH=1` requires a file. Keep release JSON and credentials out of `public/` and `dist/`.
 
 ## Local preview
 
@@ -41,9 +43,17 @@ The hero download button jumps to the installer choices. The build resolves all 
 cd site/
 pnpm install --frozen-lockfile
 pnpm dev
+```
+
+## Checks
+
+Run these commands in `site/`. Playwright starts Astro preview on port 4306, tests the fixture build in headless Chromium and stops the server.
+
+```sh
 pnpm check
 pnpm typecheck
 pnpm test
-pnpm build
-SITE_BASE=/git-review-notifier/ pnpm build
+SITE_PUBLISH=1 SITE_BASE=/git-review-notifier/ SITE_RELEASE_FILE="$PWD/tests/fixtures/release.json" pnpm build
+pnpm exec playwright install chromium
+pnpm test:e2e
 ```

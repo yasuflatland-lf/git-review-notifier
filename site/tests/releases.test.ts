@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { loadInstallers } from "../src/load-installers.ts";
+import { buildInstallerLinks, loadInstallers } from "../src/load-installers.ts";
+import { repo } from "../src/paths.ts";
 import { resolveInstallers } from "../src/releases.ts";
 import release from "./fixtures/release.json" with { type: "json" };
 
@@ -26,6 +27,30 @@ const expected = {
 test("loads the four installers alongside MSI, DEB, RPM and macOS tarballs", () => {
   const file = fileURLToPath(new URL("./fixtures/release.json", import.meta.url));
   assert.deepEqual(loadInstallers(file), expected);
+  assert.deepEqual(buildInstallerLinks({ SITE_RELEASE_FILE: file }), expected);
+  assert.deepEqual(buildInstallerLinks({ SITE_RELEASE_FILE: file, SITE_PUBLISH: "1" }), expected);
+});
+
+test("only local builds may omit the release file", () => {
+  const latest = new URL(`${repo}/releases/latest`);
+  assert.deepEqual(buildInstallerLinks({}), {
+    silicon: latest,
+    intel: latest,
+    windows: latest,
+    linux: latest,
+  });
+  assert.throws(() => buildInstallerLinks({ SITE_PUBLISH: "1" }), /SITE_RELEASE_FILE is required/);
+});
+
+test("a supplied release file must be absolute, readable and valid", () => {
+  for (const SITE_PUBLISH of [undefined, "1"]) {
+    const build = (SITE_RELEASE_FILE: string) =>
+      buildInstallerLinks({ SITE_PUBLISH, SITE_RELEASE_FILE });
+    assert.throws(() => build("tests/fixtures/release.json"), /absolute path/);
+    assert.throws(() => build(join(import.meta.dirname, "missing.json")), /ENOENT/);
+    assert.throws(() => build(import.meta.filename), /Invalid JSON/);
+    assert.throws(() => build(join(import.meta.dirname, "../package.json")), /release tag/);
+  }
 });
 
 test("resolves another version with the assets in reverse order", () => {

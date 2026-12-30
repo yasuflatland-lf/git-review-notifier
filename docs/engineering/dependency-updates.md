@@ -3,8 +3,11 @@ type: Engineering Standard
 title: Dependency updates
 description: The rules Renovate follows when it updates dependencies.
 tags: [engineering, renovate, dependencies]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:10:40Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T11:03:20Z" }
 sources:
+  - id: issue-266
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/266
+    title: Build both product pages and test them on pull requests
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -35,6 +38,7 @@ The user set two rules.[^design-session]
 | Dependencies | Managed in |
 |---|---|
 | TypeScript side | `package.json` |
+| Product pages | `site/package.json`[^issue-266] |
 | Rust side | `Cargo.toml` |
 | GitHub Actions | The workflow files |
 
@@ -49,6 +53,7 @@ shadcn/ui parts are source files copied into the repository, so Renovate does no
 | Wait three days after release | Set `minimumReleaseAge` to `"3 days"`. |
 | Create no branch or pull request until the age check passes | Set `internalChecksFilter` to `"strict"`. |
 | Require approval for major updates | In `packageRules`, set `matchUpdateTypes` to `["major"]` and `dependencyDashboardApproval` to `true`. |
+| Pin site dependencies to exact versions | Set `rangeStrategy` to `"pin"` for the npm manager in `site/package.json`.[^issue-266] |
 | Show pending approvals | Set `dependencyDashboard.enabled` to `true`. |
 | Leave merging to the user | Omit `automerge`. It defaults to `false`. |
 | Apply both rules to security fixes | Set `vulnerabilityAlerts.enabled` to `false` (designer's call). |
@@ -69,3 +74,4 @@ Minor and patch updates get a pull request without approval once they pass the t
 [^renovate-options]: Renovate configuration options
 [^release-age]: Renovate minimum release age, "What happens to transitive dependencies?"
 [^renovate-source]: Renovate 45.53.0 source
+[^issue-266]: Build both product pages and test them on pull requests, issue #266

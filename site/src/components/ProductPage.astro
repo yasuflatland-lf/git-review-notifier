@@ -1,9 +1,13 @@
 ---
 import * as github from "@fortawesome/free-brands-svg-icons/faGithub";
+import { buildInstallerLinks } from "../load-installers";
 import { catalogs, type Language } from "../locales";
 import { repo, sitePath } from "../paths";
 import Arrow from "./Arrow.astro";
 import BrandIcon from "./BrandIcon.astro";
+import CountDemo from "./CountDemo.astro";
+import Downloads from "./Downloads.astro";
+import Grouping from "./Grouping.astro";
 import MenuBar from "./MenuBar.astro";
 import PhraseText from "./PhraseText.astro";
 import "../styles/site.css";
@@ -13,6 +17,7 @@ interface Props {
 }
 const { lang } = Astro.props;
 const copy = catalogs[lang];
+const links = buildInstallerLinks(process.env);
 const { hero, nav } = copy;
 const languages = ["ja", "en"] as const;
 const routes = { ja: sitePath(""), en: sitePath("en/") };
@@ -86,7 +91,9 @@ const bell = sitePath("review-bell.svg");
           </div>
         </div>
       </div>
-      <slot />
+      <Grouping grouping={copy.grouping} />
+      <CountDemo demo={copy.demo} />
+      <Downloads copy={copy} links={links} />
     </main>
     <footer class="bg-[#383838] py-8 text-[13px] text-white">
       <div class="wrap flex flex-wrap justify-between gap-3">

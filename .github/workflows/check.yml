@@ -27,6 +27,9 @@ jobs:
         with:
           node-version: "26.15.1"
           cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            site/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm typecheck
@@ -39,6 +42,26 @@ jobs:
           files: coverage/lcov.info
           flags: frontend
           disable_search: true
+
+      - name: Check the product pages
+        working-directory: site
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm check
+          pnpm typecheck
+          pnpm test
+      - name: Build both pages with the release fixture
+        working-directory: site
+        env:
+          SITE_PUBLISH: "1"
+          SITE_BASE: /git-review-notifier/
+          SITE_RELEASE_FILE: ${{ github.workspace }}/site/tests/fixtures/release.json
+        run: pnpm build
+      - name: Test the product pages in Chromium
+        working-directory: site
+        run: |
+          pnpm exec playwright install --with-deps chromium
+          pnpm test:e2e
 
   rust:
     runs-on: ubuntu-24.04
