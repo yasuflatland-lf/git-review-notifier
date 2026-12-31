@@ -1,4 +1,7 @@
+mod latest_version;
 pub mod store;
+
+pub use latest_version::SiteLatestVersion;
 
 use async_trait::async_trait;
 use grn_application::{

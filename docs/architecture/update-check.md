@@ -4,7 +4,7 @@ title: Update check
 description: How the app checks for a newer stable version and remembers which version it announced.
 tags: [architecture, updates, notifications]
 status: draft
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:14:43Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:23:04Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-31)
@@ -44,12 +44,12 @@ The banner appears only when the last successful check found a version higher th
 |---|---|
 | 200 with `{"format":1,"version":"0.3.0"}` | `Ok` with version `0.3.0` |
 | 200 with extra keys | Ignore the extra keys and accept an otherwise valid response |
-| 200 with a missing `format` or a value other than the number 1 | `Invalid` |
+| 200 with a missing `format` or any value other than the JSON integer `1`, including `"1"` and `1.0` | `Invalid` |
 | 200 with a missing `version`, a non-string value or a string that `AppVersion::parse` rejects | `Invalid` |
 | 200 with invalid JSON | `Invalid` |
 | Body longer than 1024 bytes | Stop reading as soon as the limit is exceeded and return `Invalid` |
 | Any other status, including a redirect | `Unavailable` |
-| Connection failure or timeout | `Offline` or `Unavailable`, as determined by `http_failure::classify` |
+| Connection failure or timeout, including while reading the body | `Offline` or `Unavailable`, as determined by `http_failure::classify` |
 
 # Remembered state
 
