@@ -60,7 +60,7 @@ impl From<&Shortcut> for ShortcutDto {
     fn from(value: &Shortcut) -> Self {
         Self {
             modifiers: value.modifiers().iter().map(Into::into).collect(),
-            key: value.key().into(),
+            key_label: value.key_label().into(),
         }
     }
 }

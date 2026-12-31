@@ -288,12 +288,20 @@ pub struct KnownBotDto {
     pub trusted: bool,
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct ShortcutDto {
     pub modifiers: Vec<ModifierDto>,
-    pub key: String,
+    pub key_label: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub struct KeyPressDto {
+    pub modifiers: Vec<ModifierDto>,
+    pub code: String,
 }
 
 #[derive(Clone, Serialize, Deserialize)]

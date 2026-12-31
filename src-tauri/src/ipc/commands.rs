@@ -241,7 +241,7 @@ async fn set_launch_at_login(
 #[tauri::command]
 async fn set_shortcut(
     state: State<'_, Arc<AppState>>,
-    keys: ShortcutDto,
+    keys: KeyPressDto,
 ) -> Result<(), ShortcutErrorDto> {
     let mut session = state.session.lock().await;
     settings::set_shortcut(&state.ports, &mut session, keys.try_into()?)
@@ -399,7 +399,7 @@ mod tests {
             ("set_launch_at_login", json!({"enabled":false})),
             (
                 "set_shortcut",
-                json!({"keys":{"modifiers":["control"],"key":"K"}}),
+                json!({"keys":{"modifiers":["control"],"code":"KeyK"}}),
             ),
             (
                 "save_patterns",
@@ -461,7 +461,7 @@ mod tests {
         for (cmd, body, kind) in [
             (
                 "set_shortcut",
-                json!({"keys":{"modifiers":[],"key":"A"}}),
+                json!({"keys":{"modifiers":[],"code":"KeyA"}}),
                 "unsupported",
             ),
             (

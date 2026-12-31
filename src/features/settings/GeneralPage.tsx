@@ -1,22 +1,16 @@
 import { Globe, LayoutList } from "lucide-react";
-import { type KeyboardEvent, useId, useState } from "react";
-import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { RowFailure } from "@/components/RowFailure";
 import { SelectRow } from "@/components/SelectRow";
 import { SettingsPage } from "@/components/SettingsPage";
-import { SettingsRow } from "@/components/SettingsRow";
 import { ToggleRow } from "@/components/ToggleRow";
 import { languages, useT } from "@/i18n";
 import { hasKind, useCommandFailure } from "@/ipc/commandFailure";
 import type { CommandErrorDto } from "@/ipc/generated/CommandErrorDto";
-import type { ModifierDto } from "@/ipc/generated/ModifierDto";
-import type { ShortcutDto } from "@/ipc/generated/ShortcutDto";
-import type { ShortcutErrorDto } from "@/ipc/generated/ShortcutErrorDto";
 import { useIpc } from "@/ipc/IpcProvider";
 import { send } from "@/ipc/send";
-import { currentPlatform, type Platform } from "@/lib/platform";
 import type { PageProps } from "./pages";
+import { ShortcutRow } from "./ShortcutRow";
 
 export function GeneralPage({ state }: PageProps) {
   const t = useT();
@@ -82,86 +76,5 @@ export function GeneralPage({ state }: PageProps) {
         <ShortcutRow shortcut={state.shortcut} />
       </Card>
     </SettingsPage>
-  );
-}
-
-const punctuation: Record<string, string> = {
-  Backquote: "`",
-  Backslash: "\\",
-  BracketLeft: "[",
-  BracketRight: "]",
-  Comma: ",",
-  Equal: "=",
-  Minus: "-",
-  Period: ".",
-  Quote: "'",
-  Semicolon: ";",
-  Slash: "/",
-};
-
-function formatShortcut({ modifiers, key }: ShortcutDto, platform: Platform): string {
-  const mac = platform === "macos";
-  const labels = mac
-    ? { control: "⌃", alt: "⌥", shift: "⇧", meta: "⌘" }
-    : { control: "Ctrl", alt: "Alt", shift: "Shift", meta: "Win" };
-  return [...modifiers.map((modifier) => labels[modifier]), punctuation[key] ?? key].join(
-    mac ? "" : "+",
-  );
-}
-
-function ShortcutRow({ shortcut }: { shortcut: ShortcutDto | null }) {
-  const t = useT();
-  const client = useIpc();
-  const [recording, setRecording] = useState(false);
-  const { failure, run, clear } = useCommandFailure((reason) =>
-    hasKind<ShortcutErrorDto>(reason, "clash", "unsupported") ? reason.kind : undefined,
-  );
-  const labelId = useId();
-  const buttonId = useId();
-
-  function record(event: KeyboardEvent<HTMLButtonElement>) {
-    if (!recording) return;
-    const modifiers: ModifierDto[] = [];
-    if (event.ctrlKey) modifiers.push("control");
-    if (event.altKey) modifiers.push("alt");
-    if (event.shiftKey) modifiers.push("shift");
-    if (event.metaKey) modifiers.push("meta");
-    if (event.key === "Tab" && !event.ctrlKey && !event.altKey && !event.metaKey) return;
-    event.preventDefault();
-    if (event.key === "Escape") {
-      setRecording(false);
-      return;
-    }
-    if (!modifiers.length) return;
-    const modifierOnly = /^(Control|Alt|Shift|Meta)(Left|Right)?$/.test(event.code);
-    if (!event.code || event.repeat || modifierOnly) return;
-
-    setRecording(false);
-    run(client.setShortcut({ modifiers, key: event.code.replace(/^(Key|Digit)/, "") }));
-  }
-
-  const current = shortcut
-    ? formatShortcut(shortcut, currentPlatform())
-    : t("settings.general.not_set");
-
-  return (
-    <div>
-      <SettingsRow labelId={labelId} label={t("settings.general.shortcut")}>
-        <Button
-          id={buttonId}
-          aria-labelledby={`${labelId} ${buttonId}`}
-          onClick={(event) => {
-            event.currentTarget.focus();
-            clear();
-            setRecording(true);
-          }}
-          onKeyDown={record}
-          onBlur={() => setRecording(false)}
-        >
-          {recording ? t("settings.general.record") : current}
-        </Button>
-      </SettingsRow>
-      {failure && <RowFailure>{t(`settings.general.${failure}`)}</RowFailure>}
-    </div>
   );
 }
