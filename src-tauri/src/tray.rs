@@ -87,7 +87,7 @@ fn on_menu(app: &AppHandle, event: tauri::menu::MenuEvent) {
     match event.id.as_ref() {
         "tray.open" => {
             if let Err(error) = windows::show_panel(app) {
-                eprintln!("Could not show panel: {error}");
+                tracing::warn!(%error, "Could not show panel");
             }
         }
         "tray.refresh" => shell.refresh(),
@@ -95,7 +95,7 @@ fn on_menu(app: &AppHandle, event: tauri::menu::MenuEvent) {
             let app = app.clone();
             tauri::async_runtime::spawn(async move {
                 if let Err(error) = windows::open_settings(&app).await {
-                    eprintln!("Could not open settings: {error}");
+                    tracing::warn!(%error, "Could not open settings");
                 }
             });
         }
@@ -127,7 +127,7 @@ pub fn install(app: &AppHandle, messages: &Messages, locale: &Locale, os: Os) ->
             {
                 let toggle = app.state::<PanelClick>().should_toggle(button_state);
                 if toggle && let Err(error) = windows::toggle_panel(app) {
-                    eprintln!("Could not toggle panel: {error}");
+                    tracing::warn!(%error, "Could not toggle panel");
                 }
             }
         })

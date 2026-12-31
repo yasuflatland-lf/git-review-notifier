@@ -1,7 +1,96 @@
 use crate::fixtures::*;
 use crate::strategies;
-use grn_domain::{merge_readiness::*, pull_request::*, time::Timestamp};
-use proptest::prelude::*;
+use grn_domain::{error::ValueError, merge_readiness::*, pull_request::*, time::Timestamp};
+use proptest::{prelude::*, sample::select};
+
+fn check_results() -> [(CheckResult, bool); 15] {
+    use CheckResult::{Run, Status};
+    use CheckRunConclusion::*;
+    [
+        (Run(None), false),
+        (Run(Some(ActionRequired)), true),
+        (Run(Some(Cancelled)), true),
+        (Run(Some(Failure)), true),
+        (Run(Some(Neutral)), false),
+        (Run(Some(Skipped)), false),
+        (Run(Some(Stale)), true),
+        (Run(Some(StartupFailure)), true),
+        (Run(Some(Success)), false),
+        (Run(Some(TimedOut)), true),
+        (Status(StatusState::Error), true),
+        (Status(StatusState::Expected), false),
+        (Status(StatusState::Failure), true),
+        (Status(StatusState::Pending), false),
+        (Status(StatusState::Success), false),
+    ]
+}
+
+#[test]
+fn only_the_listed_results_are_failures() {
+    for (result, failure) in check_results() {
+        assert_eq!(result.is_failure(), failure, "{result:?}");
+    }
+}
+
+fn fetched_check() -> impl Strategy<Value = (FetchedCheck, Option<FailedCheck>)> {
+    (
+        "[a-c]{1,2}",
+        select(check_results().to_vec()),
+        proptest::option::of((1..=6).prop_map(|id| target(&format!("web/actions/runs/{id}")))),
+    )
+        .prop_map(|(name, (result, failure), url)| {
+            let expected = failure.then(|| {
+                FailedCheck::new(
+                    name.clone(),
+                    url.clone().unwrap_or_else(|| target("web/pull/2/checks")),
+                )
+                .unwrap()
+            });
+            (FetchedCheck::new(name, result, url), expected)
+        })
+}
+
+proptest! {
+    #![proptest_config(strategies::config())]
+
+    #[test]
+    fn failed_checks_keep_the_failures_in_order(
+        cases in proptest::collection::vec(fetched_check(), 0..=6),
+    ) {
+        let (checks, expected): (Vec<_>, Vec<_>) = cases.into_iter().unzip();
+        let expected: Vec<_> = expected.into_iter().flatten().collect();
+        let actual = FailedChecks::from_fetched(checks, &target("web/pull/2"));
+        if expected.is_empty() {
+            prop_assert_eq!(actual, Err(ValueError::EmptyFailedChecks));
+        } else {
+            let failed = actual.unwrap();
+            prop_assert_eq!(failed.items(), expected.as_slice());
+        }
+    }
+}
+
+#[test]
+fn an_empty_name_is_rejected_only_on_a_failed_check() {
+    let pr = target("web/pull/2");
+    let failure = CheckResult::Status(StatusState::Failure);
+    let empty = FetchedCheck::new(String::new(), failure, None);
+    assert_eq!(
+        FailedChecks::from_fetched(vec![empty], &pr),
+        Err(ValueError::EmptyCheckName)
+    );
+
+    let passing = FetchedCheck::new(
+        String::new(),
+        CheckResult::Status(StatusState::Success),
+        None,
+    );
+    let failed = FetchedCheck::new("lint".into(), failure, None);
+    let checks = FailedChecks::from_fetched(vec![passing, failed], &pr).unwrap();
+    assert_eq!(
+        checks.items(),
+        &[FailedCheck::new("lint".into(), pr.checks_tab().unwrap()).unwrap()]
+    );
+}
 
 fn failed_checks() -> FailedChecks {
     let checks = ["build", "lint", "test", "docs", "package"]

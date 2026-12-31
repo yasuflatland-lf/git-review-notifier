@@ -59,6 +59,18 @@ test("the first pattern previews on mount and selecting a source shows its rows"
   screen.getByText(t("settings.grouping.unmatched", { count: 10 }));
 });
 
+test("a refused save says so until the next save", async () => {
+  const { client, save } = await mount();
+  const original = (await client.settingsState()).patterns;
+  save.mockRejectedValueOnce({ kind: "rejected", index: 0, error: { kind: "missingId" } });
+  await change("ABC-{id}");
+  expect(screen.getByRole("alert").textContent).toBe(t("settings.grouping.save_failed"));
+  expect((await client.settingsState()).patterns).toEqual(original);
+  await change("XYZ-{id}");
+  expect((await client.settingsState()).patterns[0].source).toBe("XYZ-{id}");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
 test("adding focuses an enabled blank row and each keystroke previews the draft", async () => {
   const { save, savedSources, preview } = await mount();
   const user = userEvent.setup();

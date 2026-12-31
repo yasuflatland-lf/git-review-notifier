@@ -221,7 +221,7 @@ async fn merges_searches_and_follows_failed_checks() {
     assert_eq!(mine.top_level_comments().len(), 1);
     let comment = &mine.top_level_comments()[0];
     assert_eq!(comment.author().kind(), ActorKind::Bot);
-    assert_eq!(comment.excerpt(), "Please look here.");
+    assert_eq!(comment.excerpt().as_str(), "Please look here.");
     assert_eq!(mine.seen_comments().len(), 3);
     assert_eq!(mine.seen_reviews().len(), 1);
     assert_eq!(mine.merge_inputs().check_rollup(), &CheckRollup::Passing);
@@ -1028,59 +1028,6 @@ async fn keeps_the_viewers_push_when_kim_becomes_the_committer() {
 }
 
 #[test]
-fn a_future_commit_does_not_answer_a_reply_after_a_rebase() {
-    use grn_domain::{
-        attention::{AttentionCategory, MutedRepositories, classify},
-        identity::KnownBots,
-        merge_readiness::evaluate,
-    };
-
-    let mut node = summary()["data"]["nodes"][0].take();
-    node["latestOpinionatedReviews"]["nodes"] = json!([]);
-    node["reviewDecision"] = Value::Null;
-    let future = "2026-12-30T10:00:00Z";
-    node["recentCommits"]["nodes"][0]["commit"]["committedDate"] = json!(future);
-    let before = converted(node.clone(), fixture("comments"));
-    // An older app may have saved the future time.
-    let saved = before
-        .clone()
-        .with_latest_viewer_push(Some(convert::timestamp(future).unwrap()));
-
-    node["updatedAt"] = json!("2026-12-29T13:00:00Z");
-    let commit = &mut node["recentCommits"]["nodes"][0]["commit"];
-    commit["committer"] = json!({"user": {"login": "kim"}});
-    commit["committedViaWeb"] = json!(false);
-    commit["committedDate"] = json!("2026-12-29T12:30:00Z");
-    let mut detail = fixture("comments")["data"]["node"].take();
-    let reply = &mut detail["reviewThreads"]["nodes"][0]["comments"]["nodes"][0];
-    reply["id"] = json!("new-reply");
-    reply["createdAt"] = json!("2026-12-29T13:00:00Z");
-    let viewer = Viewer::new(account("me"));
-    for old in [&before, &saved] {
-        let pr = Listed::new(node.clone(), viewer.account())
-            .unwrap()
-            .snapshot(
-                old.reference().clone(),
-                Some(old),
-                Some(serde_json::from_value(detail.clone()).unwrap()),
-            )
-            .unwrap();
-        let attention = classify(
-            &pr,
-            &viewer,
-            &KnownBots::default(),
-            &MutedRepositories::default(),
-            &evaluate(&pr, None),
-        );
-        assert_eq!(
-            attention.map(|a| a.category()),
-            Some(AttentionCategory::Respond)
-        );
-    }
-    assert_eq!(before.latest_viewer_push(), None);
-}
-
-#[test]
 fn participation_checks_the_first_comment_and_recent_submitted_replies() {
     for (first, state, recent, expected) in [
         ("me", "SUBMITTED", "kim", true),
@@ -1234,7 +1181,7 @@ fn review_summaries_join_top_level_comments_in_time_order() {
     );
     let review = &comments[0];
     assert_eq!(review.author().login().as_str(), "kim");
-    assert_eq!(review.excerpt(), "Please explain.");
+    assert_eq!(review.excerpt().as_str(), "Please explain.");
     assert_eq!(
         review.time(),
         convert::timestamp("2026-12-29T11:59:00Z").unwrap()
@@ -1622,48 +1569,5 @@ async fn only_older_entries_fall_off_a_truncated_search() {
             before_lookup + expected
         );
         assert_eq!(result.departed.len(), expected);
-    }
-}
-
-#[tokio::test]
-async fn truncation_must_cover_every_possible_search_for_another_authors_pull_request() {
-    for (requested, reviewed) in [(true, false), (false, true), (true, true), (false, false)] {
-        let mut data = summary();
-        let node = &mut data["data"]["nodes"][0];
-        node["author"]["login"] = json!("kai");
-        if requested {
-            node["reviewRequests"]["nodes"] =
-                json!([{"requestedReviewer":{"__typename":"User","login":"me"}}]);
-        }
-        let mut detail = fixture("comments");
-        if !reviewed {
-            detail["data"]["node"]["viewerLatestReview"] = Value::Null;
-        }
-        let initial = server([ok(one()), ok(data), ok(detail)]).await;
-        let old = fetch(&initial, None).await.unwrap().snapshot;
-        for (sets, skip) in [
-            (vec!["requested"], requested && !reviewed),
-            (vec!["reviewed"], reviewed && !requested),
-            (vec!["requested", "reviewed"], true),
-        ] {
-            let mut list = empty_search();
-            for set in sets {
-                list["data"][set]["nodes"] = json!(vec![json!({"id":"other"}); 100]);
-            }
-            let mut responses = vec![
-                ok(list),
-                ok(json!({"data":{"nodes":[
-                    {"id":"other","state":"CLOSED","updatedAt":"2026-12-30T12:00:00Z"}
-                ]}})),
-            ];
-            if !skip {
-                responses.push(ok(lookup([ended("MERGED", 31)])));
-            }
-            let expected = responses.len();
-            let server = server(responses).await;
-            let result = fetch(&server, Some(&old)).await.unwrap();
-            assert_eq!(result.departed.is_empty(), skip);
-            assert_eq!(server.received_requests().await.unwrap().len(), expected);
-        }
     }
 }

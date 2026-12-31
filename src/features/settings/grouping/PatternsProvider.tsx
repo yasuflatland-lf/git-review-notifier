@@ -7,6 +7,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { hasKind, useCommandFailure } from "@/ipc/commandFailure";
+import type { PatternErrorDto } from "@/ipc/generated/PatternErrorDto";
 import type { PatternRuleDto } from "@/ipc/generated/PatternRuleDto";
 import { useIpc } from "@/ipc/IpcProvider";
 
@@ -14,6 +16,9 @@ export type Pattern = PatternRuleDto & { id: number; accepted: string | null };
 
 function usePatternRows(initial: PatternRuleDto[]) {
   const client = useIpc();
+  const { failure: saveFailure, run } = useCommandFailure((reason) =>
+    hasKind<PatternErrorDto>(reason, "rejected") ? reason : undefined,
+  );
   const [rows, setRows] = useState<Pattern[]>(() =>
     initial.map((rule, id) => ({ ...rule, id, accepted: rule.source })),
   );
@@ -30,10 +35,10 @@ function usePatternRows(initial: PatternRuleDto[]) {
         const patterns = next.flatMap(({ kind, accepted, enabled }) =>
           accepted === null ? [] : [{ kind, source: accepted, enabled }],
         );
-        client.savePatterns(patterns).catch(console.error);
+        run(client.savePatterns(patterns));
       }
     },
-    [client],
+    [client, run],
   );
 
   useLayoutEffect(() => {
@@ -41,7 +46,7 @@ function usePatternRows(initial: PatternRuleDto[]) {
     return () => pending.clear();
   }, []);
 
-  return { rows, latest, requests, nextId, update };
+  return { rows, latest, requests, nextId, update, saveFailure };
 }
 
 const PatternsContext = createContext<ReturnType<typeof usePatternRows> | null>(null);

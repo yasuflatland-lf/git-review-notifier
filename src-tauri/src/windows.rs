@@ -41,7 +41,7 @@ fn seed_tray_position<R: Runtime>(app: &AppHandle<R>) {
         Ok(Some(rect)) => rect,
         Ok(None) => return,
         Err(error) => {
-            eprintln!("Could not read tray position: {error}");
+            tracing::warn!(%error, "Could not read tray position");
             return;
         }
     };
@@ -138,21 +138,21 @@ fn position<R: Runtime>(window: &WebviewWindow<R>) {
     match position_below_icon(window) {
         Ok(true) => return,
         Ok(false) => {}
-        Err(error) => eprintln!("Could not position panel below tray icon: {error}"),
+        Err(error) => tracing::warn!(%error, "Could not position panel below tray icon"),
     }
     if cfg!(windows) {
         seed_tray_position(window.app_handle());
         match window.move_window_constrained(Position::TrayCenter) {
             Ok(()) => return,
-            Err(error) => eprintln!("Could not position panel above tray icon: {error}"),
+            Err(error) => tracing::warn!(%error, "Could not position panel above tray icon"),
         }
     }
     if cfg!(target_os = "linux") {
         if let Err(error) = position_linux(window) {
-            eprintln!("Could not position panel at top right: {error}");
+            tracing::warn!(%error, "Could not position panel at top right");
         }
     } else if let Err(error) = window.move_window_constrained(Position::TopRight) {
-        eprintln!("Could not position panel at top right: {error}");
+        tracing::warn!(%error, "Could not position panel at top right");
     }
 }
 
@@ -172,10 +172,10 @@ pub fn show_panel<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
         let panel = window.clone();
         if let Err(error) = window.run_on_main_thread(move || {
             if let Err(error) = panel.set_focus() {
-                eprintln!("Could not focus panel: {error}");
+                tracing::warn!(%error, "Could not focus panel");
             }
         }) {
-            eprintln!("Could not schedule panel focus: {error}");
+            tracing::warn!(%error, "Could not schedule panel focus");
         }
     });
     Ok(())
@@ -215,7 +215,7 @@ pub fn on_event<R: Runtime>(window: &tauri::Window<R>, event: &WindowEvent) {
         _ => return,
     }
     if let Err(error) = hide_panel(app) {
-        eprintln!("Could not hide panel: {error}");
+        tracing::warn!(%error, "Could not hide panel");
     }
 }
 

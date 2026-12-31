@@ -5,8 +5,8 @@ use grn_domain::{
     attention::{
         Attention,
         AttentionCategory::{Approved, Respond, Review, TeamRequest},
-        Counted, Muted, MutedRepositories, classify, count, latest_viewer_push,
-        retained_viewer_push, standing_approvals, unanswered_activity,
+        Counted, Muted, MutedRepositories, classify, count, current_viewer_push,
+        latest_viewer_push, retained_viewer_push, standing_approvals, unanswered_activity,
     },
     identity::KnownBots,
     merge_readiness::{Blocker, WaitReason},
@@ -113,6 +113,41 @@ fn commits_that_count_as_the_viewers_latest_push() {
             expected.map(Timestamp::new),
             "{case}"
         );
+    }
+}
+
+#[test]
+fn a_future_commit_does_not_answer_a_reply_after_a_rebase() {
+    let viewer = viewer("me");
+    let commits = [BranchCommit::new(
+        Some(login("me")),
+        Some(login("kim")),
+        CommittedViaWeb::No,
+        MergeCommit::No,
+        Timestamp::new(4),
+    )];
+    for saved in [None, Some(Timestamp::new(6))] {
+        let previous = pull_request("repo", 1, "me", "Fix", 3)
+            .with_comments(vec![review_thread("first", "kim", 2, "")], vec![])
+            .with_latest_viewer_push(saved);
+        let current = pull_request("repo", 1, "me", "Fix", 5)
+            .with_comments(vec![review_thread("reply", "kim", 5, "")], vec![]);
+        let push = current_viewer_push(
+            current.author(),
+            &commits,
+            &viewer,
+            current.updated_at(),
+            Some(&previous),
+        );
+        assert_eq!(push, None);
+        let attention = classify(
+            &current.with_latest_viewer_push(push),
+            &viewer,
+            &KnownBots::default(),
+            &MutedRepositories::default(),
+            &READY,
+        );
+        assert_eq!(attention.map(|a| a.category()), Some(Respond));
     }
 }
 
@@ -539,6 +574,25 @@ fn branch_commits() -> impl Strategy<Value = Vec<BranchCommit>> {
     prop::collection::vec(commit, 0..=4)
 }
 
+fn branch_commit() -> impl Strategy<Value = BranchCommit> {
+    (
+        proptest::option::of(strategies::login()),
+        proptest::option::of(strategies::login()),
+        any::<bool>(),
+        any::<bool>(),
+        strategies::timestamp(),
+    )
+        .prop_map(|(author, committer, web, merge, time)| {
+            BranchCommit::new(
+                author,
+                committer,
+                CommittedViaWeb::from(web),
+                MergeCommit::from(merge),
+                time,
+            )
+        })
+}
+
 proptest! {
     #![proptest_config(strategies::config())]
 
@@ -611,6 +665,21 @@ proptest! {
         ));
         let expected = if at <= updated { push.max(Some(at)) } else { push };
         prop_assert_eq!(latest_viewer_push(&author, &commits, &viewer, updated), expected);
+    }
+
+    #[test]
+    fn current_viewer_push_is_the_retained_latest_push(
+        previous in generated_request(),
+        commits in proptest::collection::vec(branch_commit(), 0..=3),
+        updated_at in strategies::timestamp(),
+    ) {
+        let viewer = strategies::viewer();
+        let author = previous.author();
+        let latest = latest_viewer_push(author, &commits, &viewer, updated_at);
+        prop_assert_eq!(
+            current_viewer_push(author, &commits, &viewer, updated_at, Some(&previous)),
+            retained_viewer_push(Some(&previous), latest),
+        );
     }
 
     #[test]

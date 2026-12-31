@@ -52,7 +52,7 @@ pub fn comment(id: &str, author: &str, time: i64, excerpt: &str) -> Comment {
         CommentId::new(id.into()),
         actor(author),
         Timestamp::new(time),
-        excerpt.into(),
+        Excerpt::new(excerpt),
         target(id),
     )
 }
