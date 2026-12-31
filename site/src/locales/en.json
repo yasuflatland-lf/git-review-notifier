@@ -51,7 +51,7 @@
         "action": "Merge",
         "heading": "Ready to merge",
         "message": "Fix token refresh race",
-        "detail": "Your PR is ready to merge. Merge it on GitHub and the number disappears. You get a notification if a teammate merges it, it merges automatically, or someone else closes it."
+        "detail": "Your PR is ready to merge. Merge it on GitHub and the number disappears. You get a notification if another person or a bot merges it or if someone else closes it without merging. Your own merges and closes are silent, even when GitHub merges the PR for you after you turn on auto-merge."
       }
     ]
   },

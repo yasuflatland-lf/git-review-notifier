@@ -36,7 +36,7 @@ I put the ticket number in my issue and pull request titles. If a ticket takes t
 
 I wanted to get all my review requests in one place, regardless of the repository. I also wanted to know when someone replied to one of my review comments.
 
-For PRs I opened, I wanted to catch failed checks and conflicts even before approval. I wanted a heads-up when someone finished a review and a merge notification when a teammate merged the PR or it went through auto-merge.
+For PRs I opened, I wanted to catch failed checks and conflicts even before approval. I wanted a heads-up when someone finished a review and a merge notification when a teammate merged the PR.
 
 ## Getting started
 
@@ -68,7 +68,7 @@ The "To do" tab shows pull requests that count toward the tray number, and "Watc
 - Click a title to open the pull request in your browser, a person to go to their comment or review, or a failed check to see its result.
 - Start typing to search both tabs. When search is closed, press Tab or Shift+Tab to switch between "To do" and "Watching". Choose "For you" or "By repository" under "Panel sections" in General settings.
 - Notifications say who did what and where the pull request stands now, for example "mika approved" and "Ready to merge". Several events on one pull request arrive as one notification.
-- You get a notification when a teammate merges your pull request or it merges automatically. You also get one when someone else closes it without merging. Merge notifications also cover other people's pull requests in "Review" or "Replies to your review". Merged pull requests have no row. Your own merges and closes are silent.
+- You get a notification when another person or a bot merges your pull request or when someone else closes it without merging. Merge notifications also cover other people's pull requests in "Review" or "Replies to your review". Merged pull requests have no row. Your own merges and closes are silent, even when GitHub merges the PR for you after you turn on auto-merge.
 - To group stacked pull requests, add a pattern under Grouping in the settings. `PLA-{id} {n}/{total}` puts `PLA-482 1/3`, `PLA-482 2/3`, and `PLA-482 3/3` under one heading.
 
 The specification has the details: [panel](docs/ui/panel.md), [notifications](docs/ui/notifications.md), [settings](docs/ui/settings.md).
