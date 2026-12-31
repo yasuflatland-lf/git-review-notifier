@@ -1,7 +1,7 @@
 use super::*;
 use AccessScope::{PrivateIncluded, PublicOnly};
 use grn_application::testing::FixedClock;
-use proptest::{collection::vec, prelude::*, sample::select};
+use proptest::{collection::vec, option, prelude::*, sample::select};
 use serde_json::{Value, json};
 use wiremock::{
     Mock, MockServer, ResponseTemplate,
@@ -268,13 +268,6 @@ async fn grant_without_repository_access_is_denied() {
 }
 
 #[tokio::test]
-async fn device_login_with_a_blank_scope_is_denied() {
-    let body = r#"{"access_token":"new","token_type":"bearer","scope":""}"#;
-    let response = ResponseTemplate::new(200).set_body_raw(body, "application/json");
-    assert_eq!(poll(response).await, Err(PollLoginError::Denied));
-}
-
-#[tokio::test]
 async fn unexpected_status_body_and_overflow_are_unavailable() {
     let mut overflow = expiring();
     overflow["expires_in"] = json!(u64::MAX);
@@ -298,6 +291,58 @@ async fn check(response: ResponseTemplate) -> Result<TokenOwner, CheckTokenError
 
 proptest! {
     #![proptest_config(crate::proptest_config::config(256))]
+
+    #[test]
+    fn granted_tokens_become_credentials(
+        access in select(&["", "new"]),
+        refresh in option::of(select(&["", "next"])),
+        expires_in in option::of(prop_oneof![0u64..=100_000, Just(u64::MAX)]),
+        scope in option::of((
+            vec(select(&["repo", "public_repo", "gist", "repo:status", "", " "]), 0..=3),
+            select(&[",", ", "]),
+        ).prop_map(|(items, separator)| items.join(separator))),
+        previous in option::of((
+            select(&[PrivateIncluded, PublicOnly]),
+            select(&[LoginMethod::DeviceFlow, LoginMethod::PastedToken]),
+        ).prop_map(|(scope, method)| Credentials { scope, method, ..credentials() })),
+    ) {
+        let now = now();
+        let items: Vec<_> = scope.as_deref().unwrap_or_default().split(',').map(str::trim).collect();
+        let granted = if items.contains(&"repo") {
+            Some(PrivateIncluded)
+        } else if items.contains(&"public_repo") {
+            Some(PublicOnly)
+        } else if items == [""] {
+            previous.as_ref().map(|old| old.scope)
+        } else {
+            None
+        };
+        let expected = if access.is_empty() || refresh == Some("") {
+            Err(PollLoginError::Unavailable)
+        } else if let Some(scope) = granted {
+            let expiry = expires_in.map(|seconds| {
+                i64::try_from(i128::from(now.millis()) + i128::from(seconds) * 1000)
+                    .map(Timestamp::new)
+            }).transpose();
+            expiry.map(|expires_at| Credentials {
+                access_token: secret(access),
+                refresh_token: refresh.map(secret),
+                expires_at,
+                scope,
+                method: previous.as_ref().map_or(LoginMethod::DeviceFlow, |old| old.method.clone()),
+            }).map_err(|_| PollLoginError::Unavailable)
+        } else {
+            Err(PollLoginError::Denied)
+        };
+        let tokens = Tokens {
+            access_token: access.into(),
+            refresh_token: refresh.map(String::from),
+            expires_in,
+            scope,
+        };
+        let actual = tokens.into_credentials(previous.as_ref(), now).map_err(PollLoginError::from);
+        prop_assert_eq!(actual, expected);
+    }
 
     #[test]
     fn scope_is_read_from_whole_comma_separated_names(
@@ -403,17 +448,6 @@ async fn renewal_rotates_tokens_and_preserves_scope_when_omitted() {
     let mut body = expiring();
     body.as_object_mut().unwrap().remove("scope");
     assert_expiring(renew(reply(200, body)).await.unwrap(), PublicOnly);
-}
-
-#[tokio::test]
-async fn renewal_keeps_the_scope_when_the_response_scope_is_blank() {
-    for body in [
-        r#"{"access_token":"new","token_type":"bearer","scope":"","expires_in":28800,"refresh_token":"next","refresh_token_expires_in":15897600}"#,
-        r#"{"access_token":"new","token_type":"bearer","scope":" ","expires_in":28800,"refresh_token":"next","refresh_token_expires_in":15897600}"#,
-    ] {
-        let response = ResponseTemplate::new(200).set_body_raw(body, "application/json");
-        assert_expiring(renew(response).await.unwrap(), PublicOnly);
-    }
 }
 
 #[tokio::test]

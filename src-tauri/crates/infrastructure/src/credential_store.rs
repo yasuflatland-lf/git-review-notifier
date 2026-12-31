@@ -193,6 +193,30 @@ impl CredentialStore for KeyringCredentialStore {
 mod tests {
     use super::*;
     use grn_domain::identity::{Host, Login};
+    use proptest::{option, prelude::*, sample::select, string::string_regex};
+
+    proptest! {
+        #![proptest_config(crate::proptest_config::config(256))]
+
+        #[test]
+        fn credentials_round_trip_through_their_stored_text(
+            access in string_regex("\\PC{1,16}").unwrap(),
+            refresh in option::of(string_regex("\\PC{1,16}").unwrap()),
+            expires_at in option::of(any::<i64>()),
+            scope in select(&[AccessScope::PrivateIncluded, AccessScope::PublicOnly]),
+            method in select(&[LoginMethod::DeviceFlow, LoginMethod::PastedToken]),
+        ) {
+            let key = user(&account("octocat"));
+            let credentials = Credentials {
+                access_token: SecretToken::new(access),
+                refresh_token: refresh.map(SecretToken::new),
+                expires_at: expires_at.map(Timestamp::new),
+                scope,
+                method,
+            };
+            prop_assert_eq!(decode(&key, &encode(&credentials).unwrap()), Some(credentials));
+        }
+    }
 
     fn account(name: &str) -> Account {
         Account::new(Host::new("github.com").unwrap(), Login::new(name).unwrap())
@@ -241,7 +265,7 @@ mod tests {
     }
 
     #[test]
-    fn both_login_methods_load_version_one_and_round_trip() {
+    fn both_login_methods_load_version_one() {
         let key = user(&account("octocat"));
         for (raw, expected) in [
             (
@@ -261,8 +285,7 @@ mod tests {
                 },
             ),
         ] {
-            assert_eq!(decode(&key, raw), Some(expected.clone()));
-            assert_eq!(decode(&key, &encode(&expected).unwrap()), Some(expected));
+            assert_eq!(decode(&key, raw), Some(expected));
         }
     }
 
