@@ -10,7 +10,9 @@ use grn_domain::{
     display::{
         ActorActivity, DisplayInput, DisplayItem, DisplayTree, Entry, Row, build, preview_rows,
     },
-    grouping::{GroupKey, PatternKind, PatternRule, PreviewGroup, PreviewMember, Sequence},
+    grouping::{
+        GroupKey, PatternKind, PatternRule, PreviewGroup, PreviewMember, Sequence, apply_patterns,
+    },
     identity::{KnownBots, PullRequestRef, Viewer},
     marked_text::MarkedText,
     merge_readiness::{Blocker, MergeReadiness, WaitReason},
@@ -29,7 +31,10 @@ use grn_domain::{
     tracking::TrackedPullRequests,
 };
 use proptest::prelude::*;
-use std::collections::BTreeMap;
+use std::{
+    cmp::Reverse,
+    collections::{BTreeMap, BTreeSet},
+};
 
 fn item(pr: &PullRequestSnapshot, category: AttentionCategory, counted: bool) -> DisplayItem<'_> {
     DisplayItem {
@@ -39,9 +44,14 @@ fn item(pr: &PullRequestSnapshot, category: AttentionCategory, counted: bool) ->
         has_new_activity: false,
     }
 }
+
+fn patterns() -> [PatternRule; 2] {
+    ["P-{id} {n}/{total}", "P-{id}"]
+        .map(|s| PatternRule::new(PatternKind::FillInTemplate, s.into(), true))
+}
+
 fn tree(items: &[DisplayItem<'_>], view: View, query: &str) -> DisplayTree {
-    let patterns = ["P-{id} {n}/{total}", "P-{id}"]
-        .map(|s| PatternRule::new(PatternKind::FillInTemplate, s.into(), true));
+    let patterns = patterns();
     let collapse = CollapseState::new(vec![
         CollapseKey::Section(Repository(repository("api"))),
         CollapseKey::Group(
@@ -683,22 +693,20 @@ fn display_case() -> impl Strategy<Value = DisplayCase> {
         any::<bool>(),
         proptest::sample::select(vec![ForYou, ByRepository]),
     )
-        .prop_map(|(snapshot, readiness, bots, muted, enabled, view)| {
-            let patterns = enabled
-                .then(|| PatternRule::new(PatternKind::FillInTemplate, "P-{id}".into(), true));
-            DisplayCase {
+        .prop_map(
+            |(snapshot, readiness, bots, muted, enabled, view)| DisplayCase {
                 snapshot,
                 readiness,
                 bots,
                 muted,
-                patterns: patterns.into_iter().collect(),
+                patterns: if enabled { patterns().to_vec() } else { vec![] },
                 view,
-            }
-        })
+            },
+        )
 }
 
 impl DisplayCase {
-    fn build(&self, query: &str) -> (Vec<&PullRequestRef>, DisplayTree) {
+    fn build(&self, query: &str) -> (BTreeMap<&PullRequestRef, Attention>, DisplayTree) {
         let evaluated =
             strategies::evaluated(&self.snapshot, &self.bots, &self.muted, &self.readiness);
         let items: BTreeMap<_, _> = evaluated
@@ -726,7 +734,11 @@ impl DisplayCase {
             view: self.view,
             query: &SearchQuery::parse(query),
         });
-        (items.keys().copied().collect(), tree)
+        let input = items
+            .into_iter()
+            .map(|(r, item)| (r, item.attention))
+            .collect();
+        (input, tree)
     }
 }
 
@@ -744,12 +756,79 @@ proptest! {
     #![proptest_config(strategies::config())]
 
     #[test]
-    fn without_a_query_every_pull_request_appears_once(case in display_case()) {
-        let (input, tree) = case.build("");
-        let mut shown = row_references(&tree);
-        shown.sort();
-        prop_assert_eq!(shown, input);
-        prop_assert_eq!(tree.match_count(), None);
+    fn the_display_tree_keeps_its_structure(
+        case in display_case(),
+        query in proptest::sample::select(vec!["", "p-1", "fix", "ken", "#1", "acme/api", "a"]),
+    ) {
+        let (input, tree) = case.build(query);
+        let mut shown = BTreeSet::new();
+        let time = |row: &Row| row.activity_time()
+            .unwrap_or_else(|| case.snapshot.pull_requests()[row.pull_request()].updated_at());
+        let newest = |entry: &Entry| rows(entry).iter().map(time).max().unwrap();
+
+        for (sections, counted) in [(tree.to_do(), true), (tree.watching(), false)] {
+            let mut repositories = Vec::new();
+            for section in sections {
+                let entries = section.entries();
+                let count = entries.iter().flat_map(rows).count();
+                prop_assert!(count > 0);
+                prop_assert_eq!(section.count() as usize, count);
+                prop_assert!(entries.iter().map(newest).map(Reverse).is_sorted());
+                if let Repository(repo) = section.key() {
+                    let latest = entries.iter().map(newest).max().unwrap();
+                    repositories.push((Reverse(count), Reverse(latest), repo.alphabetical_key()));
+                }
+
+                let mut keys = BTreeSet::new();
+                for entry in entries {
+                    if let Entry::Group(group) = entry {
+                        if query.is_empty() {
+                            prop_assert!(group.rows().len() >= 2);
+                            prop_assert!(keys.insert(group.key().clone()));
+                        }
+                        let order = group.rows().iter().map(|row| {
+                            Reverse((row.sequence().map(|s| s.position()), time(row)))
+                        });
+                        prop_assert!(order.is_sorted());
+                    }
+
+                    for row in rows(entry) {
+                        let reference = row.pull_request();
+                        prop_assert!(shown.insert(reference));
+                        let attention = &input[reference];
+                        prop_assert_eq!(attention.counted(), counted);
+                        let expected = match case.view {
+                            ForYou => Category(attention.category()),
+                            ByRepository => Repository(reference.repository().clone()),
+                        };
+                        prop_assert_eq!(section.key(), &expected);
+                        prop_assert!(!row.title().text().is_empty());
+                        for text in [row.title(), row.reference()] {
+                            let rebuilt = MarkedText::new(text.text().into(), text.ranges().to_vec());
+                            prop_assert_eq!(rebuilt.as_ref(), Ok(text));
+                        }
+
+                        let title = case.snapshot.pull_requests()[reference].title();
+                        let key = apply_patterns(&case.patterns, title).map(|m| m.key);
+                        if let Entry::Group(group) = entry {
+                            prop_assert_eq!(key.as_ref(), Some(group.key()));
+                        } else if query.is_empty() && let Some(key) = key {
+                            prop_assert!(keys.insert(key));
+                        }
+                    }
+                }
+            }
+            match case.view {
+                ForYou => prop_assert!(sections.windows(2).all(|w| w[0].key() < w[1].key())),
+                ByRepository => prop_assert!(repositories.is_sorted()),
+            }
+        }
+        if query.is_empty() {
+            prop_assert!(shown.iter().eq(input.keys()));
+            prop_assert_eq!(tree.match_count(), None);
+        } else {
+            prop_assert_eq!(tree.match_count(), Some(shown.len() as u32));
+        }
     }
 
     #[test]
@@ -760,7 +839,7 @@ proptest! {
         let (input, tree) = case.build(&query);
         let shown = row_references(&tree);
         prop_assert_eq!(tree.match_count(), Some(shown.len() as u32));
-        prop_assert!(shown.iter().all(|reference| input.contains(reference)));
+        prop_assert!(shown.iter().all(|reference| input.contains_key(reference)));
     }
 }
 

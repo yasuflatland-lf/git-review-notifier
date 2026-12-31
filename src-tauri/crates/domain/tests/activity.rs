@@ -16,7 +16,7 @@ use grn_domain::{
     },
     departure::{Departure, DepartureOutcome},
     identity::{Actor, KnownBots, Viewer},
-    merge_readiness::{Blocker, WaitReason},
+    merge_readiness::{Blocker, MergeReadiness, WaitReason},
     notification::{NotificationContent, NotificationIcon, NotificationTarget, batch},
     open_target::OpenTarget,
     pull_request::{
@@ -27,7 +27,7 @@ use grn_domain::{
     tracking::TrackedPullRequests,
 };
 use proptest::prelude::*;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 const NOW: i64 = 400_000;
 
@@ -95,26 +95,6 @@ fn review_request_event(pr: &PullRequestSnapshot) -> ActivityEvent {
         pr.target().clone(),
         NOW,
     )
-}
-
-#[test]
-fn review_requests_and_silent_categories() {
-    for (author, before, after, emits) in [
-        ("ken", None, Review, true),
-        ("off[bot]", Some(TeamRequest), Review, true),
-        ("me", None, Review, false),
-        ("ken", Some(Review), Review, false),
-        ("ken", None, TeamRequest, false),
-    ] {
-        let pull = pull_request("app", 1, author, "Update app", 42);
-        let old = before.map(|c| item(&pull, Some(c)));
-        let result = sync(Some((old.as_slice(), NOW)), &[item(&pull, Some(after))]);
-        assert_eq!(
-            result.events(),
-            emits.then(|| review_request_event(&pull)).as_slice(),
-            "{author} {before:?} {after:?}"
-        );
-    }
 }
 
 #[test]
@@ -420,58 +400,169 @@ fn absence_and_event_times() {
     }
 }
 
-fn absence_snapshots() -> impl Strategy<Value = (Snapshot, Snapshot)> {
-    // A readiness change needs a standing approval across both syncs.
-    let approved = strategies::timestamp().prop_map(|time| {
-        let approval = opinion("approval", "ken", 20, ReviewVerdict::Approved);
-        let pull = pull_request("api", 1, "mika", "Update api", 42)
-            .with_seen_ids(Default::default(), [approval.id().clone()].into())
-            .with_reviews(vec![], vec![approval]);
-        Snapshot::new(time, strategies::viewer(), vec![pull]).unwrap()
-    });
-    prop_oneof![
-        (strategies::snapshot(), strategies::snapshot()),
-        prop_oneof![strategies::snapshot(), approved].prop_map(|s| (s.clone(), s)),
-    ]
+fn after_gap(
+    old: &[Evaluated<'_>],
+    new: &[Evaluated<'_>],
+    departures: &[Departure],
+    bots: &KnownBots,
+    muted: &MutedRepositories,
+    gap: i64,
+) -> Derivation {
+    let previous = Previous {
+        items: old,
+        fetched_at: Timestamp::new(strategies::SYNC_TIME - gap),
+    };
+    derive(
+        Some(previous),
+        new,
+        departures,
+        &strategies::viewer(),
+        bots,
+        muted,
+        Timestamp::new(strategies::SYNC_TIME),
+    )
+}
+
+fn is_departure(event: &ActivityEvent) -> bool {
+    matches!(event.kind(), Merged(_) | Closed)
+}
+
+fn category(item: &Evaluated<'_>) -> Option<AttentionCategory> {
+    item.attention.as_ref().map(Attention::category)
 }
 
 proptest! {
     #![proptest_config(strategies::config())]
 
     #[test]
-    fn a_snapshot_compared_with_itself_has_no_events(
-        snapshot in strategies::snapshot(), readiness in proptest::collection::vec(strategies::readiness(), 4),
-        bots in strategies::known_bots(), muted in strategies::muted(), elapsed in 1i64..300_000,
+    fn the_same_snapshot_twice_is_silent(
+        pair in strategies::sync_pair(), bots in strategies::known_bots(), muted in strategies::muted(),
     ) {
-        let items = strategies::evaluated(&snapshot, &bots, &muted, &readiness);
-        let fetched_at = snapshot.fetched_at();
-        let now = Timestamp::new(fetched_at.millis() + elapsed);
-        let result = derive(Some(Previous { items: &items, fetched_at }), &items, &[],
-            snapshot.viewer(), &bots, &muted, now);
-        prop_assert!(result.events().is_empty());
-        prop_assert_eq!(result.summary(), None);
-        prop_assert!(result.into_event_times().is_empty());
+        let old = strategies::evaluated_from_inputs(&pair.current, &[], &bots, &muted);
+        let new = strategies::evaluated_from_inputs(&pair.current, &old, &bots, &muted);
+        for gap in [60_000, 600_000] {
+            let result = after_gap(&old, &new, &[], &bots, &muted, gap);
+            prop_assert!(result.events().is_empty());
+            prop_assert_eq!(result.summary(), None);
+            prop_assert!(result.into_event_times().is_empty());
+        }
     }
 
     #[test]
-    fn an_absence_keeps_the_times_and_counts_the_events(
-        (previous, current) in absence_snapshots(),
-        old_readiness in proptest::collection::vec(strategies::readiness(), 4),
-        new_readiness in proptest::collection::vec(strategies::readiness(), 4),
-        bots in strategies::known_bots(), muted in strategies::muted(), now in strategies::timestamp(),
+    fn an_absence_starts_at_five_minutes_and_keeps_only_departures(
+        pair in strategies::sync_pair(), bots in strategies::known_bots(), muted in strategies::muted(),
     ) {
-        let old = strategies::evaluated(&previous, &bots, &muted, &old_readiness);
-        let new = strategies::evaluated(&current, &bots, &muted, &new_readiness);
-        let after = |minutes: i64| {
-            let fetched_at = Timestamp::new(now.millis() - minutes * 60_000);
-            derive(Some(Previous { items: &old, fetched_at  }), &new, &[], current.viewer(), &bots, &muted, now)
-        };
-        let recent = after(1);
-        let absent = after(10);
-        let count = recent.events().iter().filter(|e| !muted.contains(e.reference())).count();
-        prop_assert!(absent.events().is_empty());
-        prop_assert_eq!(absent.summary().map(|s| s.event_count()), (count > 0).then_some(count as u32));
+        let old = strategies::evaluated_from_inputs(&pair.previous, &[], &bots, &muted);
+        let new = strategies::evaluated_from_inputs(&pair.current, &old, &bots, &muted);
+        let recent = after_gap(&old, &new, &pair.departures, &bots, &muted, 299_999);
+        let absent = after_gap(&old, &new, &pair.departures, &bots, &muted, 300_000);
+        prop_assert_eq!(recent.summary(), None);
+        let departures = recent.events().iter().filter(|e| is_departure(e));
+        prop_assert!(absent.events().iter().eq(departures));
+        let count = recent.events().iter()
+            .filter(|e| !is_departure(e) && !muted.contains(e.reference())).count() as u32;
+        prop_assert_eq!(absent.summary().map(AbsenceSummary::event_count), (count > 0).then_some(count));
         prop_assert_eq!(absent.into_event_times(), recent.into_event_times());
+    }
+
+    #[test]
+    fn events_follow_from_the_two_snapshots(
+        pair in strategies::sync_pair(), bots in strategies::known_bots(), muted in strategies::muted(),
+    ) {
+        let old = strategies::evaluated_from_inputs(&pair.previous, &[], &bots, &muted);
+        let new = strategies::evaluated_from_inputs(&pair.current, &old, &bots, &muted);
+        let result = after_gap(&old, &new, &pair.departures, &bots, &muted, 60_000);
+        let me = pair.current.viewer().account().login();
+        let now = Timestamp::new(strategies::SYNC_TIME);
+        let events = result.events();
+        prop_assert_eq!(result.summary(), None);
+        prop_assert!(events.iter().filter(|e| !is_departure(e)).map(ActivityEvent::time).is_sorted());
+
+        let previous = |r| old.iter().find(|item| item.pull_request.reference() == r);
+        let mut times = BTreeMap::new();
+        let mut blocker_events = BTreeSet::new();
+        let mut requests = BTreeSet::new();
+        for event in events {
+            let reference = event.reference();
+            prop_assert_ne!(event.actor().map(Actor::login), Some(me));
+            let before = previous(reference);
+            let current = new.iter().find(|item| item.pull_request.reference() == reference);
+            if is_departure(event) {
+                prop_assert!(current.is_none());
+                prop_assert!(before.is_some());
+                prop_assert!(pair.departures.iter().any(|d| d.reference() == reference));
+                continue;
+            }
+
+            times.insert(reference.clone(), now);
+            let item = current.expect("open event needs a current pull request");
+            let pr = item.pull_request;
+            let mine = pr.author().login() == me;
+            prop_assert_ne!(category(item), Some(TeamRequest));
+            match event.kind() {
+                ReviewRequested => {
+                    requests.insert(reference);
+                    prop_assert_eq!(event.actor(), Some(pr.author()));
+                    prop_assert_eq!(event.target(), pr.target());
+                    prop_assert_eq!(event.time(), now);
+                }
+                Replied(count) => {
+                    prop_assert!(*count >= 1);
+                    prop_assert!(event.actor().is_some_and(|a| bots.treats_as_human(a)));
+                    prop_assert!(mine || (category(item) == Some(ReviewFollowUp) && before.is_some()));
+                }
+                ChangesRequested(_) | Approved(_) => {
+                    prop_assert!(mine);
+                    prop_assert!(event.actor().is_some_and(|a| bots.treats_as_human(a)));
+                }
+                BecameMergeable => {
+                    prop_assert!(mine);
+                    prop_assert!(matches!(item.readiness, MergeReadiness::Ready { .. }), "ready now");
+                    prop_assert!(matches!(
+                        before.map(|old| &old.readiness),
+                        Some(MergeReadiness::Waiting(_) | MergeReadiness::Blocked(_))
+                    ));
+                }
+                BecameBlocked(..) => {
+                    prop_assert!(mine);
+                    prop_assert!(event.actor().is_none());
+                    prop_assert!(blocker_events.insert(reference));
+                }
+                Merged(_) | Closed => unreachable!(),
+            }
+        }
+        for item in &new {
+            let reference = item.pull_request.reference();
+            let entered_review = category(item) == Some(Review)
+                && previous(reference).and_then(category) != Some(Review);
+            prop_assert_eq!(requests.contains(reference), entered_review);
+        }
+        prop_assert_eq!(result.into_event_times(), times);
+    }
+
+    #[test]
+    fn departures_are_announced_by_ownership_and_category(
+        pair in strategies::sync_pair(), bots in strategies::known_bots(), muted in strategies::muted(),
+    ) {
+        let old = strategies::evaluated_from_inputs(&pair.previous, &[], &bots, &muted);
+        let new = strategies::evaluated_from_inputs(&pair.current, &old, &bots, &muted);
+        let result = after_gap(&old, &new, &pair.departures, &bots, &muted, 60_000);
+        let me = pair.current.viewer().account().login();
+        for departure in &pair.departures {
+            let reference = departure.reference();
+            let previous = old.iter().find(|item| item.pull_request.reference() == reference);
+            let eligible = previous.is_some_and(|item| {
+                item.pull_request.author().login() == me
+                    || (departure.outcome() == DepartureOutcome::Merged
+                        && matches!(category(item), Some(Review | ReviewFollowUp)))
+            });
+            let announced = result.events().iter().any(|e| is_departure(e) && e.reference() == reference);
+            prop_assert_eq!(announced, eligible && departure.by().map(Actor::login) != Some(me));
+        }
+        let times = result.into_event_times();
+        for departure in &pair.departures {
+            prop_assert!(!times.contains_key(departure.reference()));
+        }
     }
 }
 
