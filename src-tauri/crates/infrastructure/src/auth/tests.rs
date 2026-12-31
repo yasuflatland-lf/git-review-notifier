@@ -1,11 +1,16 @@
 use super::*;
 use AccessScope::{PrivateIncluded, PublicOnly};
+use grn_application::testing::FixedClock;
 use proptest::{collection::vec, prelude::*, sample::select};
 use serde_json::{Value, json};
 use wiremock::{
     Mock, MockServer, ResponseTemplate,
     matchers::{body_string, header, method, path},
 };
+
+fn now() -> Timestamp {
+    Timestamp::new(1_800_000_000_000)
+}
 
 fn host() -> Host {
     Host::new("github.com").unwrap()
@@ -20,7 +25,7 @@ fn login() -> DeviceLogin {
         device_code: secret("device"),
         user_code: "WDJB-MJHT".into(),
         verification: OpenTarget::new("https://github.com/login/device", &host()).unwrap(),
-        expires_at: expiry(900).unwrap(),
+        expires_at: Timestamp::new(now().millis() + 900_000),
         interval: Duration::from_secs(5),
     }
 }
@@ -40,6 +45,8 @@ fn reply(status: u16, body: Value) -> ResponseTemplate {
 }
 
 fn auth(origin: String) -> GitHubAuth {
+    let clock = Arc::new(FixedClock::default());
+    clock.set(now());
     let mut auth = GitHubAuth::new(
         Client::builder()
             .no_proxy()
@@ -48,6 +55,7 @@ fn auth(origin: String) -> GitHubAuth {
             .build()
             .unwrap(),
         Some("client".into()),
+        clock,
     );
     auth.origin = Some(origin);
     auth
@@ -124,18 +132,16 @@ async fn start(
 #[tokio::test]
 async fn starts_login_for_each_scope() {
     for (scope, name) in [(PrivateIncluded, "repo"), (PublicOnly, "public_repo")] {
-        let before = expiry(900).unwrap();
         let response = reply(200, device_codes("https://github.com/login/device"));
         let result = start(scope, name, response).await.unwrap();
-        assert!((before..=expiry(900).unwrap()).contains(&result.expires_at));
-        assert_eq!(
-            result,
-            DeviceLogin {
-                expires_at: result.expires_at,
-                ..login()
-            }
-        );
+        assert_eq!(result, login());
     }
+}
+
+#[test]
+fn expiry_rejects_a_clock_before_1970_and_an_overflow() {
+    assert!(matches!(expiry(Timestamp::new(-1), 1), Err(Unavailable)));
+    assert!(matches!(expiry(now(), u64::MAX), Err(Unavailable)));
 }
 
 #[tokio::test]
@@ -200,14 +206,13 @@ fn expiring() -> Value {
     })
 }
 
-fn assert_expiring(tokens: Credentials, before: Timestamp, scope: AccessScope) {
-    assert!((before..=expiry(28800).unwrap()).contains(&tokens.expires_at.unwrap()));
+fn assert_expiring(tokens: Credentials, scope: AccessScope) {
     assert_eq!(
         tokens,
         Credentials {
             access_token: secret("new"),
             refresh_token: Some(secret("next")),
-            expires_at: tokens.expires_at,
+            expires_at: Some(Timestamp::new(now().millis() + 28_800_000)),
             scope,
             method: LoginMethod::DeviceFlow,
         }
@@ -216,11 +221,10 @@ fn assert_expiring(tokens: Credentials, before: Timestamp, scope: AccessScope) {
 
 #[tokio::test]
 async fn granted_with_and_without_expiry() {
-    let before = expiry(28800).unwrap();
     let LoginPoll::Granted(tokens) = poll(reply(200, expiring())).await.unwrap() else {
         panic!("expected granted");
     };
-    assert_expiring(tokens, before, PrivateIncluded);
+    assert_expiring(tokens, PrivateIncluded);
     let response =
         json!({"access_token":"new", "token_type":"bearer", "scope":"gist, public_repo"});
     assert_eq!(
@@ -371,15 +375,13 @@ async fn renew(response: ResponseTemplate) -> Result<Credentials, RenewError> {
 
 #[tokio::test]
 async fn renewal_rotates_tokens_and_preserves_scope_when_omitted() {
-    let before = expiry(28800).unwrap();
     assert_expiring(
         renew(reply(200, expiring())).await.unwrap(),
-        before,
         PrivateIncluded,
     );
     let mut body = expiring();
     body.as_object_mut().unwrap().remove("scope");
-    assert_expiring(renew(reply(200, body)).await.unwrap(), before, PublicOnly);
+    assert_expiring(renew(reply(200, body)).await.unwrap(), PublicOnly);
 }
 
 #[tokio::test]
@@ -389,8 +391,7 @@ async fn renewal_keeps_the_scope_when_the_response_scope_is_blank() {
         r#"{"access_token":"new","token_type":"bearer","scope":" ","expires_in":28800,"refresh_token":"next","refresh_token_expires_in":15897600}"#,
     ] {
         let response = ResponseTemplate::new(200).set_body_raw(body, "application/json");
-        let before = expiry(28800).unwrap();
-        assert_expiring(renew(response).await.unwrap(), before, PublicOnly);
+        assert_expiring(renew(response).await.unwrap(), PublicOnly);
     }
 }
 

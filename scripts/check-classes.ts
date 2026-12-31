@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { dirname, extname, join, resolve } from "node:path";
+import { dirname, extname, join, resolve, sep } from "node:path";
 import { Scanner } from "@tailwindcss/oxide";
 import { __unstable__loadDesignSystem as loadDesignSystem } from "tailwindcss";
 
@@ -37,6 +37,24 @@ function arbitrary(candidate: string) {
 }
 
 const scanner = new Scanner({});
+/** Distinct Tailwind scanner candidates from source files, excluding tests and generated IPC. */
+export function sourceCandidates(extensions: readonly string[]): string[] {
+  const generated = join("src", "ipc", "generated") + sep;
+  const candidates = new Set<string>();
+  for (const entry of readdirSync("src", { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || /\.test\.tsx?$/.test(entry.name)) continue;
+    const extension = extname(entry.name).slice(1);
+    if (!extensions.includes(extension)) continue;
+    const path = join(entry.parentPath, entry.name);
+    if (path.startsWith(generated)) continue;
+    const content = readFileSync(path, "utf8");
+    for (const { candidate } of scanner.getCandidatesWithPositions({ content, extension })) {
+      candidates.add(candidate);
+    }
+  }
+  return [...candidates];
+}
+
 export function arbitraryValueLines(source: string, extension = "tsx") {
   return source.split("\n").flatMap((line, index) => {
     const content = line.replace(/;(?=\s|$)/g, " ");

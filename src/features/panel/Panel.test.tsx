@@ -198,7 +198,6 @@ test("selection follows the pointer and keys, survives a new tree and resets on 
   act(() =>
     client.pushPanelState({
       ...fixtures.panel,
-      view: "byRepository",
       tree: fixtures.trees.byRepository,
     }),
   );
@@ -258,9 +257,9 @@ test("opening and closing search, no matches and tab shortcuts", async () => {
   await user.keyboard("{ArrowRight}{ArrowUp}");
   expect(input().selectionStart).toBe(2);
   expect(key("Tab")).toBe(false);
-  expect((await client.panelState()).view).toBe("forYou");
+  expect((await client.settingsState()).view).toBe("forYou");
   expect(key("Tab", { shiftKey: true })).toBe(false);
-  expect((await client.panelState()).view).toBe("forYou");
+  expect((await client.settingsState()).view).toBe("forYou");
   expect(input().value).toBe("retry");
   expect(document.activeElement).toBe(input());
   await user.click(button("Close search"));
@@ -309,7 +308,7 @@ test("composition starts in the closed field after a click and commits once", as
   expect(send).not.toHaveBeenCalled();
   expect(selected()?.textContent).toContain(title);
   expect(open.mock.calls.flat()).toEqual([]);
-  expect((await client.panelState()).view).toBe("forYou");
+  expect((await client.settingsState()).view).toBe("forYou");
   type("accent");
   fireEvent.compositionEnd(field);
   expect(send).toHaveBeenCalledExactlyOnceWith("accent");
@@ -608,7 +607,6 @@ test("the focused input identifies the selected button across navigation and tre
   act(() =>
     client.pushPanelState({
       ...fixtures.panel,
-      view: "byRepository",
       tree: fixtures.trees.byRepository,
     }),
   );

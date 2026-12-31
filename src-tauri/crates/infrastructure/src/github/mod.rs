@@ -9,7 +9,10 @@ mod tests;
 use async_trait::async_trait;
 use convert::Listed;
 use grn_application::{
-    credentials::SecretToken, errors::SourceError, fetched::Fetched, ports::PullRequestSource,
+    credentials::SecretToken,
+    errors::SourceError,
+    fetched::Fetched,
+    ports::{Clock, PullRequestSource},
 };
 use grn_domain::{
     departure::Departure,
@@ -20,7 +23,7 @@ use grn_domain::{
 use reqwest::Client;
 use response::{Detail, GraphError, List, Nodes, PullRequest};
 use serde_json::{Value, json};
-use std::{collections::BTreeSet, fmt::Write};
+use std::{collections::BTreeSet, fmt::Write, sync::Arc};
 use url::Url;
 
 const LIST: &str = include_str!("queries/list.graphql");
@@ -38,17 +41,23 @@ fn unavailable(operation: &str, reason: &str) -> SourceError {
 
 pub struct GitHubSource {
     http: Client,
+    clock: Arc<dyn Clock>,
     #[cfg(test)]
     endpoint: Option<Url>,
 }
 
 impl GitHubSource {
-    pub fn new(http: Client) -> Self {
+    pub fn new(http: Client, clock: Arc<dyn Clock>) -> Self {
         Self {
             http,
+            clock,
             #[cfg(test)]
             endpoint: None,
         }
+    }
+
+    fn now(&self) -> Timestamp {
+        self.clock.now().max(Timestamp::new(0))
     }
 
     async fn list(
@@ -447,7 +456,7 @@ impl PullRequestSource for GitHubSource {
             return Err(SourceError::Unavailable);
         }
         let viewer = Viewer::new(Account::new(account.host().clone(), login));
-        let snapshot = Snapshot::new(transport::now(), viewer, requests)
+        let snapshot = Snapshot::new(self.now(), viewer, requests)
             .map_err(|_| unavailable("Summaries", "invalid snapshot"))?;
         let missing: Vec<_> = previous
             .into_iter()

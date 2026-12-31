@@ -20,11 +20,11 @@ it("regroups the panel when another mock window changes the view", async ({ onTe
   expect(localStorage.getItem(key)).toBe("byRepository");
   window.dispatchEvent(new StorageEvent("storage", { key, newValue: "byRepository" }));
   expect(changed).toHaveBeenCalledWith(
-    expect.objectContaining({ view: "byRepository", tree: createFixtures(now).retry.byRepository }),
+    expect.objectContaining({ tree: createFixtures(now).retry.byRepository }),
   );
   expect((await panel.settingsState()).view).toBe("byRepository");
   stop();
-  expect((await new MockClient(now).panelState()).view).toBe("byRepository");
+  expect((await new MockClient(now).settingsState()).view).toBe("byRepository");
 });
 
 it("shares the mock language across windows and reloads", async ({ onTestFinished }) => {
