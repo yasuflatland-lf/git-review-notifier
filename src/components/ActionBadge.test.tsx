@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react";
 import { expect, test } from "vitest";
+import { listFixtures } from "@/testing/listFixtures";
 import { ActionBadge } from "./ActionBadge";
-import { listFixtures } from "./listFixtures";
 
 const { fix, ready, wire, followUp, team } = listFixtures();
 test.each([

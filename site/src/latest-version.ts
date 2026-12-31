@@ -2,7 +2,7 @@ import { writeFileSync } from "node:fs";
 import type { AstroIntegration } from "astro";
 import { loadRelease } from "./load-installers.ts";
 
-export function latestVersionBody(version: string): string {
+function latestVersionBody(version: string): string {
   return `${JSON.stringify({ format: 1, version })}\n`;
 }
 

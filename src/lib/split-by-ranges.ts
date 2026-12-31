@@ -1,5 +1,5 @@
 export type TextRange = { start: number; end: number };
-export type TextPart = { text: string; start: number; marked: boolean };
+type TextPart = { text: string; start: number; marked: boolean };
 
 export function splitByRanges(text: string, ranges: readonly TextRange[]): TextPart[] {
   const parts: TextPart[] = [];

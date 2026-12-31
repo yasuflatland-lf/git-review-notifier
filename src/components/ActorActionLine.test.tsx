@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
+import { listFixtures, now } from "@/testing/listFixtures";
 import { ActorActionLine } from "./ActorActionLine";
-import { listFixtures, now } from "./listFixtures";
 
 test("names the button in reading order and describes it with the excerpt", () => {
   const { fix } = listFixtures();

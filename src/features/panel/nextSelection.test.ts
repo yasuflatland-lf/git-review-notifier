@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
-import { displayTree } from "@/components/listArbitraries";
 import { selectableIds } from "@/components/SectionList";
+import { displayTree } from "@/testing/listArbitraries";
 import { currentSelection, nextSelection } from "./nextSelection";
 
 const list = fc.tuple(displayTree(), fc.boolean()).map(([tree, banner]) => {

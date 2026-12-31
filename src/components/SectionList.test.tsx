@@ -2,8 +2,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import * as fc from "fast-check";
 import { expect, test, vi } from "vitest";
 import type { DisplayTreeDto } from "@/ipc/generated/DisplayTreeDto";
-import { displayTree } from "./listArbitraries";
-import { listFixtures, now } from "./listFixtures";
+import { displayTree } from "@/testing/listArbitraries";
+import { listFixtures, now } from "@/testing/listFixtures";
 import { actorId, repositoryName, rowId, statusId } from "./rowIds";
 import { SectionList, selectableIds } from "./SectionList";
 

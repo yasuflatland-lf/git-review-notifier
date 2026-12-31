@@ -11,8 +11,7 @@ ignore:
   - src/ipc/generated/ # ts-rs generates type declarations with no runtime code.
   - src/ipc/fixtures/ # Sample data for `pnpm dev:mock` and for tests.
   - src/ipc/mockClient.ts # The sample data client behind `pnpm dev:mock` and the screen tests.
-  - src/components/listFixtures.ts # Sample rows used by component tests.
-  - src/components/listArbitraries.ts # Generated display trees used by property tests
+  - src/testing/ # Sample rows and generated display trees used only by tests.
   - src/test-setup.ts # Vitest setup.
   - src/webview-globals.ts # A type declaration with no runtime code.
   - src-tauri/src/shell_actions.rs # Desktop clicks, shortcuts and exit use the running Tauri app.

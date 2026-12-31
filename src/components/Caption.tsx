@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/class-names";
 
 type Props = {
-  as?: "p" | "div" | "span" | "small" | "code" | "h3";
+  as?: "p" | "div" | "small" | "code" | "h3";
   weight?: "regular" | "medium";
   id?: string;
   className?: string;
