@@ -177,6 +177,13 @@ pub fn render(
             };
             (sentence(actor, &Action::ReviewRequested), second)
         }
+        NotificationContent::UpdateAvailable(version) => (
+            text(
+                "notification.update_available",
+                &[("version", Text(&version.to_string()))],
+            ),
+            text("notification.open_download", &[]),
+        ),
         NotificationContent::AbsenceSummary(summary) => (
             text(
                 "notification.absence_summary",

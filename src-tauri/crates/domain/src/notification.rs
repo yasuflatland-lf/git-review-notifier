@@ -5,6 +5,7 @@ use crate::{
     identity::{Actor, PullRequestRef, RepositoryName},
     merge_readiness::{Blocker, MergeReadiness},
     open_target::OpenTarget,
+    update::{AppVersion, release_page},
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -81,6 +82,13 @@ impl Notification {
         }
     }
 
+    pub fn update_available(version: AppVersion) -> Notification {
+        Self {
+            target: NotificationTarget::Open(release_page(&version)),
+            content: NotificationContent::UpdateAvailable(version),
+        }
+    }
+
     pub fn content(&self) -> &NotificationContent {
         &self.content
     }
@@ -99,7 +107,8 @@ impl Notification {
             | NotificationContent::MoreDepartures(_)
             | NotificationContent::BecameBlocked { .. }
             | NotificationContent::ReviewRequests { .. }
-            | NotificationContent::AbsenceSummary(_) => NotificationIcon::PullRequest,
+            | NotificationContent::AbsenceSummary(_)
+            | NotificationContent::UpdateAvailable(_) => NotificationIcon::PullRequest,
         }
     }
 
@@ -172,6 +181,7 @@ pub enum NotificationContent {
     },
     MoreDepartures(u32),
     AbsenceSummary(AbsenceSummary),
+    UpdateAvailable(AppVersion),
 }
 
 pub fn batch(

@@ -1,12 +1,12 @@
 use crate::ipc::dto::{
     AccountDto, LoginFailureDto, LoginStateDto, PanelAccessDto, PanelStateDto, SyncFailureDto,
-    SyncPhaseDto, SyncStatusDto,
+    SyncPhaseDto, SyncStatusDto, UpdateDto,
 };
 use grn_application::{
     session::{LoginFailure, LoginState, SyncFailure, SyncPhase, SyncStatus},
     view_state::{PanelAccess, PanelState},
 };
-use grn_domain::identity::Account;
+use grn_domain::{identity::Account, update::release_page};
 
 impl From<&SyncPhase> for SyncPhaseDto {
     fn from(value: &SyncPhase) -> Self {
@@ -31,6 +31,10 @@ impl From<&PanelState> for PanelStateDto {
             tree: (&value.tree).into(),
             sync: (&value.sync).into(),
             truncated: value.truncated,
+            update: value.update.as_ref().map(|version| UpdateDto {
+                version: version.to_string(),
+                url: release_page(version).as_str().into(),
+            }),
         }
     }
 }
