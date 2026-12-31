@@ -1,7 +1,7 @@
 use crate::{ipc::screen_events::TauriScreenEvents, shell::ShellActions, shell_actions, tray};
 use grn_application::{
     locale,
-    ports::{Ports, Tray},
+    ports::{Clock, Ports, Tray},
     view_state::TrayState,
 };
 use grn_desktop::{
@@ -65,11 +65,12 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let client_id = option_env!("GRN_OAUTH_CLIENT_ID")
         .filter(|s| !s.is_empty())
         .map(String::from);
+    let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     let mut ports = Ports {
         latest_version_source: Arc::new(SiteLatestVersion::new(http.clone())),
         update_store: Arc::new(FileUpdateStore::new(app.path().app_data_dir()?)),
-        pull_request_source: Arc::new(GitHubSource::new(http.clone())),
-        authentication: Arc::new(GitHubAuth::new(http, client_id)),
+        pull_request_source: Arc::new(GitHubSource::new(http.clone(), clock.clone())),
+        authentication: Arc::new(GitHubAuth::new(http, client_id, clock.clone())),
         credential_store: Arc::new(KeyringCredentialStore),
         snapshot_store: Arc::new(FileSnapshotStore::new(app.path().app_data_dir()?)),
         settings_store: Arc::new(FileSettingsStore::new(
@@ -83,7 +84,7 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         system_languages: Arc::new(OsLanguages),
         login_item: Arc::new(OsLoginItem::new(app.clone())),
         panel_shortcut: Arc::new(GlobalPanelShortcut::new(app.clone(), presses, os)),
-        clock: Arc::new(SystemClock),
+        clock: clock.clone(),
     };
     let (mut session, saved) = async_runtime::block_on(restore(&ports, shipped));
     session.set_running_version(AppVersion::parse(env!("CARGO_PKG_VERSION")).ok());
