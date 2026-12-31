@@ -1,14 +1,21 @@
 use crate::{
     build_display::{panel_state, tray_state},
     collapse::set_collapsed,
+    errors::StoreError,
     list_repositories::repositories,
     mute_repository::set_muted,
     session::Session,
-    testing::{Doubles, SettingsStoreCall, strategies},
+    settings::set_launch_at_login,
+    switch_view::set_view,
+    testing::{
+        Doubles, ScreenEventsCall, SettingsStoreCall,
+        strategies::{self, SettingsChange},
+    },
     update_patterns::save_patterns,
 };
 use grn_domain::{
     display::Section,
+    grouping::PatternList,
     identity::RepositoryName,
     language::Locale,
     search::SearchQuery,
@@ -17,11 +24,7 @@ use grn_domain::{
 };
 use proptest::prelude::*;
 use std::sync::LazyLock;
-use tokio::runtime::{Builder, Runtime};
-
-fn runtime() -> Runtime {
-    Builder::new_current_thread().build().unwrap()
-}
+use tokio::runtime::Runtime;
 
 fn muted(session: &Session) -> impl Iterator<Item = &RepositoryName> {
     session
@@ -77,7 +80,7 @@ proptest! {
         mut session in strategies::session(),
         repository in strategies::repository(),
     ) {
-        static RUNTIME: LazyLock<Runtime> = LazyLock::new(runtime);
+        static RUNTIME: LazyLock<Runtime> = LazyLock::new(strategies::runtime);
         let ports = Doubles::default().ports();
         RUNTIME.block_on(set_muted(&ports, &mut session, repository.clone(), true));
         prop_assert!(muted(&session).any(|repo| repo == &repository));
@@ -91,7 +94,7 @@ proptest! {
         mut session in strategies::session(),
         repository in strategies::repository(),
     ) {
-        static RUNTIME: LazyLock<Runtime> = LazyLock::new(runtime);
+        static RUNTIME: LazyLock<Runtime> = LazyLock::new(strategies::runtime);
         prop_assume!(!muted(&session).any(|repo| repo == &repository));
         let ports = Doubles::default().ports();
         let before = session.signed_in().unwrap().settings().clone();
@@ -107,7 +110,7 @@ proptest! {
         repository in strategies::repository(),
         collapsed in any::<bool>(),
     ) {
-        static RUNTIME: LazyLock<Runtime> = LazyLock::new(runtime);
+        static RUNTIME: LazyLock<Runtime> = LazyLock::new(strategies::runtime);
         let ports = Doubles::default().ports();
         let key = CollapseKey::Section(SectionKey::Repository(repository));
         session.signed_in_mut().unwrap().set_query(SearchQuery::parse(""));
@@ -156,7 +159,7 @@ proptest! {
         mut session in strategies::session(),
         rules in strategies::pattern_rules(),
     ) {
-        static RUNTIME: LazyLock<Runtime> = LazyLock::new(runtime);
+        static RUNTIME: LazyLock<Runtime> = LazyLock::new(strategies::runtime);
         let doubles = Doubles::default();
         let before = session.clone();
         let invalid = rules.iter().position(|rule| rule.enabled() && rule.template().is_err());
@@ -178,6 +181,63 @@ proptest! {
                 prop_assert!(doubles.screen_events.calls.get().is_empty());
                 prop_assert!(doubles.tray.calls.get().is_empty());
             }
+        }
+    }
+
+    #[test]
+    fn a_settings_change_is_saved_once_and_published_even_when_the_save_fails(
+        mut session in strategies::session(),
+        change in strategies::settings_change(),
+        save_fails in any::<bool>(),
+    ) {
+        static RUNTIME: LazyLock<Runtime> = LazyLock::new(strategies::runtime);
+        session.signed_in_mut().unwrap().set_query(SearchQuery::empty());
+        let mut expected = session.signed_in().unwrap().settings().clone();
+        let d = Doubles::default();
+        let ports = d.ports();
+        if save_fails {
+            d.settings_store.save.push(Err(StoreError::Failed("full".into())));
+        }
+        let panel_only = matches!(change, SettingsChange::Collapsed(..));
+        RUNTIME.block_on(async {
+            match change {
+                SettingsChange::View(view) => {
+                    expected.set_view(view);
+                    set_view(&ports, &mut session, view).await;
+                }
+                SettingsChange::Muted(repo, muted) => {
+                    let host = expected.account().host().clone();
+                    if muted {
+                        expected.mute(host, repo.clone());
+                    } else {
+                        expected.unmute(host, repo.clone());
+                    }
+                    set_muted(&ports, &mut session, repo, muted).await;
+                }
+                SettingsChange::Collapsed(key, collapsed) => {
+                    expected.set_collapsed(key.clone(), collapsed);
+                    set_collapsed(&ports, &mut session, key, collapsed).await;
+                }
+                SettingsChange::Patterns(rules) => {
+                    expected.set_patterns(PatternList::new(rules.clone()).unwrap());
+                    save_patterns(&ports, &mut session, rules).await.unwrap();
+                }
+                SettingsChange::LaunchAtLogin(enabled) => {
+                    expected.set_launch_at_login(enabled);
+                    set_launch_at_login(&ports, &mut session, enabled).await.unwrap();
+                    assert_eq!(d.login_item.calls.get(), [enabled]);
+                }
+            }
+        });
+        prop_assert_eq!(session.signed_in().unwrap().settings(), &expected);
+        prop_assert_eq!(d.settings_store.calls.get(), [SettingsStoreCall::Save(Box::new(expected.clone()))]);
+        let en = Locale::new("en", session.shipped_locales()).unwrap();
+        prop_assert_eq!(d.tray.calls.get(), [(tray_state(&session), en.clone())]);
+        let calls = d.screen_events.calls.get();
+        prop_assert_eq!(calls.len(), if panel_only { 1 } else { 2 });
+        prop_assert_eq!(&calls[0], &ScreenEventsCall::PanelChanged(panel_state(&session, &en)));
+        if !panel_only {
+            prop_assert!(matches!(&calls[1], ScreenEventsCall::SettingsChanged(state) if state.settings == expected));
         }
     }
 }
