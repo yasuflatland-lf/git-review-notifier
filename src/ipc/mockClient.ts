@@ -66,7 +66,6 @@ export class MockClient implements IpcClient {
     this.fixtures = createFixtures(now);
     this.panel = structuredClone(initial ?? this.fixtures.panel);
     this.settings = structuredClone(this.fixtures.settings);
-    this.settings.view = this.panel.view;
     if (!initial) {
       const view = this.mockWindow?.localStorage.getItem(viewKey);
       if (view === "forYou" || view === "byRepository") this.applyView(view);
@@ -132,15 +131,15 @@ export class MockClient implements IpcClient {
   }
 
   private applyView(view: ViewDto) {
-    this.settings.view = this.panel.view = view;
-    this.panel.tree = sampleTree(this.fixtures, view, this.panel.query);
+    this.settings.view = view;
+    this.panel.tree = sampleTree(this.fixtures, this.settings.view, this.panel.query);
     this.emitPanel();
     this.emitSettings();
   }
 
   async setSearchQuery(query: string) {
     this.panel.query = query;
-    this.panel.tree = sampleTree(this.fixtures, this.panel.view, query);
+    this.panel.tree = sampleTree(this.fixtures, this.settings.view, query);
     this.emitPanel();
   }
 
@@ -162,7 +161,7 @@ export class MockClient implements IpcClient {
 
   async refresh() {
     this.panel.access = { kind: "loggedIn" };
-    this.panel.tree = sampleTree(this.fixtures, this.panel.view, this.panel.query);
+    this.panel.tree = sampleTree(this.fixtures, this.settings.view, this.panel.query);
     this.panel.update = this.fixtures.withUpdate.update;
     this.panel.sync = { phase: "idle", failure: null, lastSuccess: this.now };
     this.emitPanel();
@@ -192,7 +191,6 @@ export class MockClient implements IpcClient {
     this.pushPanelState({
       ...this.fixtures.loggedOut,
       locale: this.panel.locale,
-      view: this.panel.view,
     });
   }
 

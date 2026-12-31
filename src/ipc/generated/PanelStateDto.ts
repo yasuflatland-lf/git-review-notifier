@@ -4,9 +4,8 @@ import type { DisplayTreeDto } from "./DisplayTreeDto";
 import type { PanelAccessDto } from "./PanelAccessDto";
 import type { SyncStatusDto } from "./SyncStatusDto";
 import type { UpdateDto } from "./UpdateDto";
-import type { ViewDto } from "./ViewDto";
 
-export type PanelStateDto = { locale: string, access: PanelAccessDto, account: AccountDto | null, avatarUrl: string | null, view: ViewDto, 
+export type PanelStateDto = { locale: string, access: PanelAccessDto, account: AccountDto | null, avatarUrl: string | null, 
 /**
  * The normalized query can differ from the text the viewer typed. The screen keeps its own input value.
  */

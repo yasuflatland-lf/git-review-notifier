@@ -1,6 +1,6 @@
 import { type Ref, type SyntheticEvent, useId, useRef } from "react";
 import { type MessageKey, useT } from "@/i18n";
-import type { PatternSlotDto } from "@/ipc/generated/PatternSlotDto";
+import type { Utf16RangeDto } from "@/ipc/generated/Utf16RangeDto";
 import { splitByRanges } from "@/lib/split-by-ranges";
 import { FailureText } from "./FailureText";
 import { Input } from "./ui/input";
@@ -8,7 +8,7 @@ import { Input } from "./ui/input";
 type Props = {
   ref?: Ref<HTMLInputElement>;
   source: string;
-  slots: PatternSlotDto[];
+  slots: Utf16RangeDto[];
   errorKey: MessageKey | null;
   onChange: (source: string) => void;
 };
@@ -29,12 +29,9 @@ export function PatternField({ ref, source, slots, errorKey, onChange }: Props) 
           aria-hidden
           className="pointer-events-none absolute inset-x-8 top-5 overflow-hidden whitespace-pre text-transparent"
         >
-          {splitByRanges(
-            source,
-            slots.map((slot) => slot.range),
-          ).map((part) =>
+          {splitByRanges(source, slots).map((part) =>
             part.marked ? (
-              <span key={part.start} className="rounded-3 bg-pattern-slot-bg">
+              <span key={part.start} className="rounded-3 bg-pattern-field-slot-bg">
                 {part.text}
               </span>
             ) : (

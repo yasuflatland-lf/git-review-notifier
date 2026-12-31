@@ -55,7 +55,7 @@ export function GroupingPage({ state }: PageProps) {
               source={selected.source}
               slots={
                 preview?.value.slots.filter(
-                  ({ range: { start, end } }) =>
+                  ({ start, end }) =>
                     selected.source.slice(start, end) === preview.source.slice(start, end),
                 ) ?? []
               }
