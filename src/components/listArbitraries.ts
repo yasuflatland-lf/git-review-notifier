@@ -32,70 +32,99 @@ const actorLine = fc.oneof(
   })),
 );
 const row = fc.record({
+  newActivity: fc.boolean(),
   actorLines: fc.uniqueArray(actorLine, {
     maxLength: 3,
     selector: ({ activity }) => (activity.kind === "approved" ? null : activity.by.login),
   }),
   statusLine: fc.constantFrom(null, ready.statusLine),
 });
-const group = fc.record({
-  collapsed: fc.boolean(),
-  rows: fc.array(row, { minLength: 1, maxLength: 3 }),
-});
-const section = fc.record({
-  collapsed: fc.boolean(),
-  entries: fc.array(fc.oneof(row, group), { maxLength: 4 }),
-});
-
 const categories = ["respond", "review", "approved", "reviewFollowUp", "teamRequest"] as const;
-const keys = fc.oneof(
-  fc
-    .shuffledSubarray(categories)
-    .map((values) => values.map<SectionKeyDto>((category) => ({ kind: "category", category }))),
-  fc.shuffledSubarray(["platform", "api", "web", "legacy-billing"]).map((names) =>
-    names.map<SectionKeyDto>((name) => ({
-      kind: "repository",
-      repository: { owner: "acme", name },
-    })),
-  ),
-);
+const categoryKeys = categories.map<SectionKeyDto>((category) => ({ kind: "category", category }));
+const repositoryKeys = ["platform", "api", "web", "legacy-billing"].map<SectionKeyDto>((name) => ({
+  kind: "repository",
+  repository: { owner: "acme", name },
+}));
 
 export function displayTree(): fc.Arbitrary<DisplayTreeDto> {
-  return keys.chain((keys) =>
-    fc.array(section, { minLength: keys.length, maxLength: keys.length }).map((sections) => {
-      let number = 0;
-      return {
-        matchCount: null,
-        watching: [],
-        watchingHasNewActivity: false,
-        toDo: sections.map(({ collapsed, entries }, i) => {
-          const key = keys[i];
-          const repository =
-            key.kind === "repository" ? key.repository : wire.pullRequest.repository;
-          const start = number;
-          function makeRow(fields: Pick<RowDto, "actorLines" | "statusLine">) {
-            number += 1;
-            return { ...wire, ...fields, pullRequest: { ...wire.pullRequest, repository, number } };
-          }
-          const items = entries.map<EntryDto>((entry, index) => {
-            if (!("rows" in entry)) return { kind: "row", row: makeRow(entry) };
-            const key = `PLA-${index + 1}`;
-            const rows = entry.rows.map(makeRow);
+  return fc
+    .record({
+      keys: fc.constantFrom(categoryKeys, repositoryKeys),
+      filtered: fc.boolean(),
+    })
+    .chain(({ keys, filtered }) => {
+      const group = fc.record({
+        collapsed: fc.boolean(),
+        rows: fc.array(row, { minLength: filtered ? 1 : 2, maxLength: 3 }),
+      });
+      const section = fc.record({
+        key: fc.constantFrom(...keys),
+        collapsed: fc.boolean(),
+        muted: fc.boolean(),
+        entries: fc.array(fc.oneof(row, group), { minLength: 1, maxLength: 4 }),
+      });
+      const tab = fc.uniqueArray(section, { selector: ({ key }) => key, maxLength: keys.length });
+
+      return fc.tuple(tab, tab).map(([toDo, watching]) => {
+        let number = 0;
+        let watchingHasNewActivity = false;
+        const collapseState = new Map<string, boolean>();
+        function collapsed(id: string, value: boolean) {
+          if (filtered) return false;
+          const saved = collapseState.get(id) ?? value;
+          collapseState.set(id, saved);
+          return saved;
+        }
+
+        function sections(items: typeof toDo, isWatching: boolean) {
+          return items.map(({ key, collapsed: sectionCollapsed, muted, entries }) => {
+            const repository =
+              key.kind === "repository" ? key.repository : wire.pullRequest.repository;
+            const id =
+              key.kind === "category" ? key.category : `${repository.owner}/${repository.name}`;
+            const start = number;
+            function makeRow(fields: Pick<RowDto, "actorLines" | "statusLine" | "newActivity">) {
+              number += 1;
+              if (isWatching && fields.newActivity) watchingHasNewActivity = true;
+              return {
+                ...wire,
+                ...fields,
+                pullRequest: { ...wire.pullRequest, repository, number },
+              };
+            }
+            const children = entries.map<EntryDto>((entry, index) => {
+              if (!("rows" in entry)) return { kind: "row", row: makeRow(entry) };
+              const groupKey = `PLA-${index + 1}`;
+              const rows = entry.rows.map(makeRow);
+              return {
+                kind: "group",
+                group: {
+                  key: groupKey,
+                  label: groupKey,
+                  repository: key.kind === "category" ? repository : null,
+                  count: rows.length,
+                  collapsed: collapsed(`${id}:${groupKey}`, entry.collapsed),
+                  rows,
+                },
+              };
+            });
             return {
-              kind: "group",
-              group: {
-                key,
-                label: key,
-                repository,
-                count: rows.length,
-                collapsed: entry.collapsed,
-                rows,
-              },
+              key,
+              collapsed: collapsed(id, sectionCollapsed),
+              entries: children,
+              count: number - start,
+              muted: isWatching && key.kind === "repository" && muted,
             };
           });
-          return { key, collapsed, entries: items, count: number - start, muted: false };
-        }),
-      };
-    }),
-  );
+        }
+        const toDoSections = sections(toDo, false);
+        const watchingSections = sections(watching, true);
+        return {
+          toDo: toDoSections,
+          watching: watchingSections,
+          watchingHasNewActivity,
+          matchCount: filtered ? number : null,
+        };
+      });
+    });
 }
