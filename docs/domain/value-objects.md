@@ -3,8 +3,14 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6", at: "2026-12-31T12:50:22Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T15:09:43Z" }
 sources:
+  - id: issue-401
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/401
+    title: "[30/50] Map access scopes to GitHub scope names in one place"
+  - id: issue-402
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/402
+    title: "[31/50] Move shortcut normalization and display out of the settings screen"
   - id: issue-361
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/361
     title: Count only the viewer's own commits as their latest push
@@ -41,7 +47,7 @@ The domain layer wraps strings, numbers, and booleans in types that carry meanin
 | `Host` | A GitHub host | Not empty. The first version can only create github.com. |
 | `Login` | A login name | Not empty |
 | `Account` | A `Host` and a `Login` | None |
-| `AccessScope` | Private repositories included, or public only | None |
+| `AccessScope` | Private repositories included, or public only | Lists the choices in order, default first, and gives the other choice for either scope.[^issue-401] |
 | `Viewer` | The `Account` a sync runs for | None |
 | `RepositoryName` | Owner name and repository name | Neither is empty |
 | `PullRequestRef` | `Host`, `RepositoryName`, and pull request number | The number is 1 or more |
@@ -167,7 +173,7 @@ The domain and application layers pass values and a `Locale`. [Layers](../archit
 | Type | Contents | Invariant |
 |---|---|---|
 | `View` | For you, or by repository | None |
-| `Shortcut` | A key combination | At least one modifier and one key |
+| `Shortcut` | A key combination | At least one modifier and one non-modifier key. `Shortcut` stores the key by position without the `Key` or `Digit` prefix and gives the label printed on a US keyboard.[^issue-402] |
 | `CollapseKey` | A `SectionKey` alone or a `SectionKey` with a `GroupKey` for a group inside that section | None |
 | `CollapseState` | The sections and groups the viewer collapsed, each named by a `CollapseKey` | No key appears twice |
 
@@ -227,3 +233,5 @@ These functions take value objects and return value objects. A function that nee
 [^review-follow-up]: User decisions on review follow-up
 [^issue-324]: Merge and close notifications, issue #324
 [^issue-361]: Count only the viewer's own commits as their latest push, issue #361
+[^issue-401]: User decision on access scopes, 2026-12-31, issue #401
+[^issue-402]: Shortcut recording and key labels, issue #402

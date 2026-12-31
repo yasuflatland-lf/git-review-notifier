@@ -3,7 +3,7 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T15:23:13Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T15:57:19Z" }
 sources:
   - id: issue-417
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/417
@@ -11,6 +11,12 @@ sources:
   - id: issue-405
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/405
     title: Log through `tracing` in the application crate
+  - id: issue-416
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/416
+    title: "[45/50] Move the Rust presentation code that needs Tauri to its own crate"
+  - id: issue-401
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/401
+    title: "[30/50] Map access scopes to GitHub scope names in one place"
   - id: issue-379
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/379
     title: Move the network check behind a port
@@ -69,15 +75,18 @@ Sync and notification live in Rust because they must run while the panel is clos
 | `grn-infrastructure` | `src-tauri/crates/infrastructure` | `grn-domain`, `grn-application` and any libraries the adapters need. No Tauri. |
 | `grn-desktop` | `src-tauri/crates/desktop` | `grn-domain`, `grn-application`, `grn-infrastructure` and the libraries its adapters need, including Tauri |
 | `grn-presentation` | `src-tauri/crates/presentation` | `grn-domain`, `grn-application`, `serde`, `tokio`, `async-trait`, `tracing`. No Tauri. |
-| `git-review-notifier` | `src-tauri` | All other crates. It contains the Rust presentation code that needs Tauri, and the composition root. |
+| `grn-shell` | `src-tauri/crates/shell` | `grn-domain`, `grn-application`, `grn-presentation`, Tauri and the positioner plugin. No `grn-infrastructure` and no `grn-desktop`.[^issue-416] |
+| `git-review-notifier` | `src-tauri` | All other crates. It contains startup and the composition root.[^issue-416] |
 
 Ports are async traits in `grn_application::ports`. The clock is the only synchronous port.
 
-Adapters that need Tauri receive an app handle and live in `grn-desktop`, with one exception. The screen events adapter needs an app handle and the screen's transfer types, so it lives in the root crate, in `src-tauri/src/ipc/`, and takes the transfer types from `grn-presentation`. Presentation code in `src-tauri/src` builds the tray icon, its menu and the windows and handles their events. Presentation code that needs no Tauri type lives in `grn-presentation`: the transfer types, the session state holder, and the sync and login loops.[^issue-170]
+Adapters that need Tauri receive an app handle and live in `grn-desktop`, with one exception. The screen events adapter lives in `grn-shell` and takes the screen's transfer types from `grn-presentation`.[^issue-416] The `grn-shell` crate builds the tray icon, its menu and the windows and handles their events.[^issue-416] Presentation code that needs no Tauri type lives in `grn-presentation`: the transfer types, the session state holder, and the sync and login loops.[^issue-170]
 
 Neither `grn-domain` nor `grn-application` uses `serde`. The Rust transfer types for the screen live in `src-tauri/crates/presentation/src/ipc/`. `ts-rs` generates their TypeScript definitions in `src/ipc/generated/`. Transfer types for files and GitHub live in the adapter module that uses them.
 
 # Directories
+
+The composition root in `src-tauri/src/` connects `grn-shell` to the other crates.[^issue-416]
 
 ```
 src-tauri/
@@ -89,8 +98,10 @@ src-tauri/
     presentation/    Rust presentation code that needs no Tauri
       src/
         ipc/         screen transfer types
-  src/               Rust presentation code that needs Tauri, and the composition root
-    ipc/             commands and screen events adapter
+    shell/           Rust presentation code that needs Tauri
+      src/
+        ipc/         commands and screen events adapter
+  src/               startup and composition root
 src/                 presentation layer (TypeScript side)
   components/        shared components
     ui/              shadcn/ui parts, copied in by its command line tool
@@ -137,6 +148,7 @@ A module has one job. These rules keep it that way.
 | Change the language | Settings | Saves the preference and redraws every surface in the new language |
 | Update patterns | Settings | Validates and saves |
 | Preview a pattern | Typing in settings | Returns the result of applying it to the current snapshot. Saves nothing. |
+| List permission choices | The login screen opens | Returns each access scope with its GitHub scope name and token page, default first.[^issue-401] |
 | Start login, wait for completion | The login screen | Gets a code, waits for approval, stores the tokens, and applies the account's saved settings to the OS |
 | Log out | Settings | Deletes the tokens and the snapshot |
 | Read and change settings | Settings | Reads and writes general settings and bot handling |
@@ -154,7 +166,7 @@ The application layer declares these ports for everything outside the app. Infra
 | Latest version source | `LatestVersionSource` | Reads the latest stable version for the [update check](update-check.md).[^issue-332] | `latest.json` on the project site[^issue-338] |
 | Update store | `UpdateStore` | Loads and saves the installation's `UpdateState` | A file in the app data directory (`update.json`)[^issue-338] |
 | Pull request source | `PullRequestSource` | Takes an account, an access token and the previous snapshot if available. Returns a snapshot, departures in newest-first order and a flag indicating whether any of the three searches reached 100 pull requests.[^issue-323][^issue-324] | GitHub GraphQL API |
-| Authentication | `Authentication` | Starts and polls a device login, checks tokens and renews credentials | OAuth device flow, pasted token |
+| Authentication | `Authentication` | Starts and polls a device login, checks tokens and renews credentials. Names the GitHub scope of an access scope and the page where the viewer creates a token with it.[^issue-401] | OAuth device flow, pasted token |
 | Credential store | `CredentialStore` | Saves, loads and deletes credentials per account | The OS credential store |
 | Snapshot store | `SnapshotStore` | Saves, loads and deletes tracked pull requests per account | A file in the app data directory |
 | Settings store | `SettingsStore` | Saves and loads settings per account and keeps track of the current account | A file in the app config directory |
@@ -195,7 +207,7 @@ The development policy also allows inline scripts, connections to the page's own
 
 The domain and application layers pass values and a `Locale`. The TypeScript screens and the notifier and tray adapters turn those values into text using the message catalogs in [Languages](../ui/languages.md). Rust presentation code takes the tray menu labels from the same catalogs.
 
-The composition root loads the Rust catalog reader (`grn_infrastructure::messages`) and passes it to the notifier, the tray and the menu builder. It hands `ShippedLocales` to the application layer.
+The composition root loads the Rust catalog reader (`grn_infrastructure::messages`) and passes it to the notifier and tray adapters.[^issue-416] It gives `grn-shell` a `ShellText` backed by the same reader for the tray menu labels and settings window title.[^issue-416] It hands `ShippedLocales` to the application layer.
 
 # Extension points
 
@@ -233,3 +245,5 @@ In any layer, a test can state a property that a rule or pure function must sati
 [^issue-417]: Make restoring the session an application procedure, issue #417
 [^issue-405]: Application logging, issue #405 (user decision, 2026-12-31)
 [^issue-379]: Move the network check behind a port, issue #379
+[^issue-401]: User decision on access scopes, 2026-12-31, issue #401
+[^issue-416]: Move the Rust presentation code that needs Tauri to its own crate, issue #416

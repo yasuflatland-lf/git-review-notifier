@@ -20,6 +20,16 @@ use grn_domain::{
 use proptest::{prelude::*, sample::select};
 
 #[test]
+fn access_scope_choices_start_with_the_default_and_switch_both_ways() {
+    use AccessScope::{PrivateIncluded, PublicOnly};
+    assert_eq!(AccessScope::CHOICES, [PrivateIncluded, PublicOnly]);
+    for scope in AccessScope::CHOICES {
+        assert_ne!(scope.other(), scope);
+        assert_eq!(scope.other().other(), scope);
+    }
+}
+
+#[test]
 fn constructors_reject_invalid_values() {
     use ValueError::*;
     for (actual, expected) in [
@@ -306,8 +316,76 @@ fn known_bots_decide_who_counts_as_human() {
     }
 }
 
+#[test]
+fn recording_requires_a_modifier_and_a_non_modifier_key() {
+    for code in ["KeyK", "ShiftLeft"] {
+        assert_eq!(
+            Shortcut::record(vec![], code),
+            Err(ValueError::MissingModifier)
+        );
+    }
+    for code in ["", " ", "ShiftLeft", "ControlRight", "Alt", "MetaLeft"] {
+        assert_eq!(
+            Shortcut::record(vec![Modifier::Control], code),
+            Err(ValueError::MissingKey),
+            "{code:?}"
+        );
+    }
+}
+
+const KEY_LABELS: &[(&str, &str)] = &[
+    ("Backquote", "`"),
+    ("Backslash", "\\"),
+    ("BracketLeft", "["),
+    ("BracketRight", "]"),
+    ("Comma", ","),
+    ("Equal", "="),
+    ("Minus", "-"),
+    ("Period", "."),
+    ("Quote", "'"),
+    ("Semicolon", ";"),
+    ("Slash", "/"),
+    ("K", "K"),
+    ("1", "1"),
+    ("Space", "Space"),
+    ("F5", "F5"),
+];
+
+#[test]
+fn shortcut_labels_match_a_us_keyboard() {
+    for &(code, label) in KEY_LABELS {
+        let shortcut = Shortcut::record(vec![Modifier::Control], code).unwrap();
+        assert_eq!(shortcut.key_label(), label, "{code}");
+    }
+}
+
+fn shortcut_code() -> impl Strategy<Value = String> {
+    let punctuation = KEY_LABELS
+        .iter()
+        .filter_map(|&(code, label)| (code != label).then_some(code));
+    let other = punctuation
+        .chain(["F1", "Space", "ArrowUp", "Numpad1"])
+        .collect::<Vec<_>>();
+    prop_oneof![
+        "Key[A-Z]",
+        "Digit[0-9]",
+        select(other).prop_map(String::from)
+    ]
+}
+
 proptest! {
     #![proptest_config(strategies::config())]
+
+    #[test]
+    fn a_recorded_shortcut_keeps_the_key_position_without_the_prefix(
+        modifiers in proptest::sample::subsequence(vec![Modifier::Control, Modifier::Alt, Modifier::Shift, Modifier::Meta], 1..=4),
+        code in shortcut_code(),
+    ) {
+        let shortcut = Shortcut::record(modifiers.clone(), &code).unwrap();
+        let expected = code.strip_prefix("Key").or_else(|| code.strip_prefix("Digit")).unwrap_or(&code);
+        prop_assert_eq!(shortcut.key(), expected);
+        prop_assert_eq!(Shortcut::record(modifiers, shortcut.key()).unwrap(), shortcut);
+    }
 
     #[test]
     fn accepted_open_targets_are_stable(

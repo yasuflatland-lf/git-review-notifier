@@ -3,8 +3,11 @@ type: Integration
 title: GitHub integration
 description: The fields fetched, authentication, token storage, and what to swap when another host is added.
 tags: [architecture, github, graphql, auth, oauth]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T08:45:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T14:51:14Z" }
 sources:
+  - id: issue-401
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/401
+    title: "[30/50] Map access scopes to GitHub scope names in one place"
   - id: issue-363
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/363
     title: Use the publication time for review thread comments
@@ -174,6 +177,8 @@ The user registers the OAuth app on GitHub and passes its client ID to the build
 
 ## Permissions
 
+Only the authentication adapter maps access scopes to GitHub scope names and builds the token page URL. The login screen gets both through the `Authentication` port.[^issue-401]
+
 | Viewer's choice | Scope requested | What is visible |
 |---|---|---|
 | Include private repositories (default) | `repo` | Public and private repositories |
@@ -239,3 +244,4 @@ Supporting GitHub Enterprise means replacing the code that derives these from th
 [^issue-361]: Count only the viewer's own commits as their latest push, issue #361
 [^github-checks]: Checks on scratch pull requests run on 2026-12-31, issue #359
 [^review-summaries]: User decisions on review summaries, change requests and the viewer's latest push, 2026-12-31
+[^issue-401]: User decision on access scopes, 2026-12-31, issue #401

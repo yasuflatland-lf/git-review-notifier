@@ -7,4 +7,4 @@ import type { PatternRuleDto } from "./PatternRuleDto";
 import type { ShortcutDto } from "./ShortcutDto";
 import type { ViewDto } from "./ViewDto";
 
-export type SettingsStateDto = { locale: string, account: AccountDto, scope: AccessScopeDto, patterns: Array<PatternRuleDto>, knownBots: Array<KnownBotDto>, language: LanguagePreferenceDto, view: ViewDto, launchAtLogin: boolean, shortcut: ShortcutDto | null, };
+export type SettingsStateDto = { locale: string, account: AccountDto, scope: AccessScopeDto, otherScope: AccessScopeDto, patterns: Array<PatternRuleDto>, knownBots: Array<KnownBotDto>, language: LanguagePreferenceDto, view: ViewDto, launchAtLogin: boolean, shortcut: ShortcutDto | null, };

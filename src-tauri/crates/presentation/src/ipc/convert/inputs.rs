@@ -1,6 +1,6 @@
 use crate::ipc::dto::{
-    AccessScopeDto, AttentionCategoryDto, CollapseKeyDto, LanguagePreferenceDto, ModifierDto,
-    PatternKindDto, PatternRuleDto, RepositoryNameDto, SectionKeyDto, ShortcutDto,
+    AccessScopeDto, AttentionCategoryDto, CollapseKeyDto, KeyPressDto, LanguagePreferenceDto,
+    ModifierDto, PatternKindDto, PatternRuleDto, RepositoryNameDto, SectionKeyDto,
     ShortcutErrorDto, ViewDto,
 };
 use grn_domain::{
@@ -102,12 +102,12 @@ impl LanguagePreferenceDto {
     }
 }
 
-impl TryFrom<ShortcutDto> for Shortcut {
+impl TryFrom<KeyPressDto> for Shortcut {
     type Error = ShortcutErrorDto;
-    fn try_from(value: ShortcutDto) -> Result<Self, Self::Error> {
-        Self::new(
+    fn try_from(value: KeyPressDto) -> Result<Self, Self::Error> {
+        Self::record(
             value.modifiers.into_iter().map(Into::into).collect(),
-            value.key,
+            &value.code,
         )
         .map_err(|_| ShortcutErrorDto::Unsupported)
     }

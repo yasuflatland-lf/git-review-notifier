@@ -1487,14 +1487,12 @@ dependencies = [
 name = "git-review-notifier"
 version = "0.4.0"
 dependencies = [
- "async-trait",
  "grn-application",
  "grn-desktop",
  "grn-domain",
  "grn-infrastructure",
  "grn-presentation",
- "objc2",
- "objc2-app-kit",
+ "grn-shell",
  "proptest",
  "reqwest",
  "serde_json",
@@ -1664,6 +1662,24 @@ dependencies = [
  "tokio",
  "tracing",
  "ts-rs",
+]
+
+[[package]]
+name = "grn-shell"
+version = "0.4.0"
+dependencies = [
+ "async-trait",
+ "grn-application",
+ "grn-domain",
+ "grn-presentation",
+ "objc2",
+ "objc2-app-kit",
+ "proptest",
+ "serde_json",
+ "tauri",
+ "tauri-plugin-positioner",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
