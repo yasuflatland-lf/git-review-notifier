@@ -40,6 +40,7 @@ export function createFixtures(now = Date.now()) {
     tree: trees.forYou,
     sync: { phase: "idle", failure: null, lastSuccess: now - 60000 },
     truncated: false,
+    update: null,
   };
   const empty: PanelStateDto = { ...panel, tree: { sections: [], matchCount: null } };
   const firstSync: PanelStateDto = {
