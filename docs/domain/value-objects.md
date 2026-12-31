@@ -3,8 +3,11 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T09:46:41Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:37:45Z" }
 sources:
+  - id: issue-332
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/332
+    title: Add the domain types, ports and panel state field for the update notice
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -86,8 +89,8 @@ A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` c
 | `EventKind` | Review requested, replied (number of new comments), changes requested (number of new comments), approved (`MergeReadiness` at that moment), became mergeable, or became blocked (the `Blocker`) | A comment count is 0 or more |
 | `ActivityEvent` | `EventKind`, `PullRequestRef`, pull request title, actor when there is one, `OpenTarget`, `Timestamp` | None |
 | `OpenTarget` | A URL for the browser | An https URL on the same host as the `Host` |
-| `Notification` | A `NotificationContent` and a `NotificationTarget`. The `NotificationIcon` is derived from the content. | Review requests and the absence summary open the panel. The other three open an `OpenTarget`. Pull request activity has at least one action. |
-| `NotificationContent` | One of the five cases below | None |
+| `Notification` | A `NotificationContent` and a `NotificationTarget`. The `NotificationIcon` is derived from the content. | Review requests and the absence summary open the panel. All other notifications open an `OpenTarget`. Pull request activity has at least one action. |
+| `NotificationContent` | One of the six cases below | None |
 | `NotificationIcon` | Approved, mergeable, reply, or pull request | None |
 | `NotificationTarget` | An `OpenTarget` or the panel | None |
 | `AbsenceSummary` | Number of events | 1 or more |
@@ -99,8 +102,18 @@ A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` c
 | Became blocked | `PullRequestRef`, title and `Blocker` |
 | Review requests | `Actor`, number of pull requests and scope (a group in a repository, one repository, or a number of repositories) |
 | Absence summary | Number of events |
+| Update available | `AppVersion` |
 
 `OpenTarget` checks the host so that the app never opens an arbitrary URL found in fetched data. An open target cannot include a user name, a password, or a port other than the default (designer's call). A failed check whose result page is on another host, such as an external CI service, gets the pull request's checks tab on GitHub as its `OpenTarget`.
+
+# Update notice
+
+The [update check](../architecture/update-check.md) compares versions and remembers the result across logins.[^issue-332]
+
+| Type | Contents | Invariant |
+|---|---|---|
+| `AppVersion` | Major, minor and patch as three `u64` values | Three decimal numbers separated by dots, without leading zeros except for zero itself. Compare the numbers in order. |
+| `UpdateState` | Two optional `AppVersion` values | `latest` is the result of the last successful check. `announced` is the highest version the app sent a notification for. Either can be higher. |
 
 # Points in time
 
@@ -180,4 +193,5 @@ These functions take value objects and return value objects. A function that nee
 | Preview rows | One preview group, the tracked pull requests and `MutedRepositories` | The group key, the repository if all members share it, and a `Row` for each member in the snapshot, in group order. With no snapshot the rows are empty. Each row marks the pattern match in the title and shows `owner/name #number` without marks. It carries the sequence, new-activity and muted flags, whether the viewer is the author, and the pull request's open target. It has normal emphasis, no actor lines and no status line. | [Grouping](grouping.md) |
 | Count | Classified pull requests | `BadgeCount` | [Attention rules](attention.md) |
 
+[^issue-332]: Update notice, issue #332
 [^design-session]: User decisions from the design session

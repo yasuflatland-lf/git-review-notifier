@@ -6,6 +6,7 @@ use grn_domain::{
     language::{Locale, ShippedLocales},
     search::SearchQuery,
     settings::{AccessScope, Settings, View},
+    update::AppVersion,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -20,6 +21,7 @@ pub struct PanelState {
     pub tree: DisplayTree,
     pub sync: SyncStatus,
     pub truncated: bool,
+    pub update: Option<AppVersion>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

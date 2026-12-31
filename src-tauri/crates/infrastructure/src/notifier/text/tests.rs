@@ -65,6 +65,41 @@ fn failed(names: &[&str]) -> Blocker {
 }
 
 #[test]
+fn update_available_in_english_and_japanese() {
+    use grn_domain::{notification::Notification, update::AppVersion};
+
+    let notice = Notification::update_available(AppVersion::parse("0.3.0").unwrap());
+    check(
+        notice.content().clone(),
+        (
+            "Version 0.3.0 is available",
+            "Click to open the download page",
+        ),
+    );
+
+    let messages = Messages::load();
+    let locale = Locale::new("ja", &messages.shipped()).unwrap();
+    let ja: serde_json::Value = serde_json::from_str(include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../locales/ja.json"
+    )))
+    .unwrap();
+    assert_eq!(
+        render(notice.content(), &locale, &messages),
+        (
+            ja["notification.update_available"]
+                .as_str()
+                .unwrap()
+                .replace("{version}", "0.3.0"),
+            ja["notification.open_download"]
+                .as_str()
+                .unwrap()
+                .to_owned(),
+        )
+    );
+}
+
+#[test]
 fn escapes_markup_in_a_title() {
     let title = r#"Fix <a href="x"> & links"#;
     assert_eq!(
