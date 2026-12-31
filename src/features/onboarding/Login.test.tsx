@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useEffect, useState } from "react";
+import { StrictMode, useEffect, useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { createFixtures } from "@/ipc/fixtures";
 import type { LoginFailureDto } from "@/ipc/generated/LoginFailureDto";
@@ -46,7 +46,7 @@ afterEach(() => {
 test("defaults to private repositories and sends the chosen scope on each attempt", async () => {
   const { client, user } = await setup();
   const start = vi.spyOn(client, "startLogin");
-  screen.getByRole("group", { name: "Choose a permission" });
+  await screen.findByRole("group", { name: "Choose a permission" });
   const selected = screen.getByRole<HTMLInputElement>("radio", {
     name: "Include private repositories repo",
     description: /requests write access. The app never writes/,
@@ -62,6 +62,45 @@ test("defaults to private repositories and sends the chosen scope on each attemp
   expect(start).toHaveBeenLastCalledWith("publicOnly");
   act(() => client.pushPanelState(createFixtures().done));
   screen.getByText("Logged in as mika");
+});
+
+test("waits for the client and selects the first permission it returns", async () => {
+  const { loggedOut, permissionChoices } = createFixtures();
+  const client = new MockClient(Date.now(), loggedOut);
+  const pending = deferredLogin();
+  const read = vi.spyOn(client, "permissionChoices").mockImplementation(async () => {
+    await pending.promise;
+    return permissionChoices.reverse();
+  });
+  const { container } = render(
+    <StrictMode>
+      <IpcProvider client={client}>
+        <Login state={{ kind: "idle" }} account={null} />
+      </IpcProvider>
+    </StrictMode>,
+  );
+  expect(container.firstChild).toBeNull();
+  await act(async () => pending.resolve());
+  const [first, second] = await screen.findAllByRole<HTMLInputElement>("radio");
+  expect(first.value).toBe("publicOnly");
+  expect(first.checked).toBe(true);
+  await userEvent.setup().click(second);
+  expect(second.checked).toBe(true);
+  expect(read).toHaveBeenCalledOnce();
+});
+
+test("logs a failed permission read and waits to show the login failure", async () => {
+  const client = new MockClient();
+  const error = new Error("permission_choices failed");
+  vi.spyOn(client, "permissionChoices").mockRejectedValue(error);
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const { container } = render(
+    <IpcProvider client={client}>
+      <Login state={{ kind: "failed", failure: { kind: "denied" } }} account={null} />
+    </IpcProvider>,
+  );
+  await vi.waitFor(() => expect(log).toHaveBeenCalledWith(error));
+  expect(container.firstChild).toBeNull();
 });
 
 test("copies before opening GitHub and still opens it when copying fails", async () => {

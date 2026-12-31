@@ -11,6 +11,7 @@ pub mod identity;
 pub mod language;
 pub mod marked_text;
 pub mod merge_readiness;
+mod mirror_enum;
 pub mod notification;
 pub mod open_target;
 pub mod pull_request;

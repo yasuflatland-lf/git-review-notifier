@@ -5,7 +5,9 @@ import en from "../../locales/en.json";
 import ja from "../../locales/ja.json";
 import {
   createTranslator,
+  formatClockTime,
   formatRelativeTime,
+  formatUpdate,
   I18nProvider,
   languages,
   type MessageKey,
@@ -50,6 +52,20 @@ it("ships every English key and placeholder in tag order", () => {
   const tags = languages.map(({ tag }) => tag);
   expect([...catalogs.keys()]).toEqual([...tags].sort());
   for (const catalog of catalogs.values()) checkCatalog(catalog, en);
+});
+
+it("every join message holds {first} and {next} once", () => {
+  for (const [tag, catalog] of catalogs) {
+    for (const key of ["row.approvers", "status.join", "status.check_names"]) {
+      const message = catalog[key];
+      const forms = typeof message === "string" ? [message] : Object.values(message);
+      for (const form of forms) {
+        for (const slot of ["{first}", "{next}"]) {
+          expect(form.split(slot), `${tag}: ${key} ${slot}`).toHaveLength(2);
+        }
+      }
+    }
+  }
 });
 
 function checkCategories(tag: string, catalog: RawCatalog) {
@@ -157,7 +173,7 @@ it("falls back by tag and by key, including English plural rules", () => {
   }
 });
 
-const record: Translator = (key, params) => `${key}:${params?.count ?? ""}`;
+const record: Translator = (key, params) => `${key}:${params?.count ?? params?.time ?? ""}`;
 const nowMs = fc.integer({ min: 0, max: 4_000_000_000_000 });
 const elapsedMs = fc.oneof(
   fc.integer({ min: -1_000_000_000, max: 59_999 }),
@@ -168,6 +184,41 @@ const elapsedMs = fc.oneof(
     .constantFrom(60_000, 3_600_000, 86_400_000)
     .chain((boundary) => fc.integer({ min: boundary - 1, max: boundary + 1 })),
 );
+
+const recentMs = fc.integer({ min: 0, max: 59_999 });
+const languageTag = fc.constantFrom(...languages.map(({ tag }) => tag));
+
+it("an update under one minute old reads as just now, and an older one carries the relative time", () => {
+  return fc.assert(
+    fc.property(nowMs, fc.oneof(recentMs, elapsedMs), (now, elapsed) => {
+      const time = now - elapsed;
+      const expected =
+        elapsed < 60_000
+          ? record("panel.updated_now")
+          : record("panel.updated", { time: formatRelativeTime(time, now, record) });
+      expect(formatUpdate(time, now, record)).toBe(expected);
+    }),
+  );
+});
+
+it("with a failure locale the update line carries the clock time", () => {
+  return fc.assert(
+    fc.property(nowMs, fc.oneof(recentMs, elapsedMs), languageTag, (now, elapsed, tag) => {
+      const time = now - elapsed;
+      expect(formatUpdate(time, now, record, tag)).toBe(
+        record("panel.last_updated", { time: formatClockTime(time, tag) }),
+      );
+    }),
+  );
+});
+
+it("the clock time is two digits, a colon and two digits in every shipped language", () => {
+  return fc.assert(
+    fc.property(languageTag, fc.integer({ min: 0, max: 4_102_444_800_000 }), (tag, time) => {
+      expect(formatClockTime(time, tag)).toMatch(/^\d{2}:\d{2}$/);
+    }),
+  );
+});
 
 const units = new Map([
   ["time.minute", 60_000],

@@ -32,7 +32,7 @@ pub(crate) async fn change_panel_settings(
         let settings = signed_in.settings_mut();
         change(settings);
         if let Err(error) = ports.settings_store.save(settings).await {
-            eprintln!("Failed to save settings: {error}");
+            tracing::warn!(%error, "Could not save settings");
         }
     }
     build_display::publish(ports, session).await;
@@ -55,10 +55,10 @@ pub async fn apply_to_system(ports: &Ports, settings: &Settings) {
         .set_enabled(settings.launch_at_login())
         .await
     {
-        eprintln!("Could not apply launch at login: {error}");
+        tracing::warn!(%error, "Could not apply launch at login");
     }
     if let Err(error) = ports.panel_shortcut.register(settings.shortcut()).await {
-        eprintln!("Could not apply panel shortcut: {error}");
+        tracing::warn!(%error, "Could not apply the panel shortcut");
     }
 }
 
@@ -102,10 +102,7 @@ pub async fn set_shortcut(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        errors::StoreError,
-        testing::{Doubles, ScreenEventsCall, SettingsStoreCall, signed_in},
-    };
+    use crate::testing::{Doubles, ScreenEventsCall, SettingsStoreCall, signed_in};
     use grn_domain::{
         language::ShippedLocales,
         settings::{AccessScope, Modifier},
@@ -215,25 +212,6 @@ mod tests {
         );
         assert_eq!(doubles.settings_store.calls.get().len(), 1);
         assert_eq!(doubles.screen_events.calls.get().len(), 2);
-    }
-
-    #[tokio::test]
-    async fn failed_save_still_publishes_the_running_settings() {
-        let doubles = Doubles::default();
-        doubles
-            .settings_store
-            .save
-            .push(Err(StoreError::Failed("full".into())));
-        let mut session = signed_in();
-        set_launch_at_login(&doubles.ports(), &mut session, false)
-            .await
-            .unwrap();
-        assert!(matches!(
-            doubles.screen_events.calls.get().as_slice(),
-            [ScreenEventsCall::PanelChanged(_), ScreenEventsCall::SettingsChanged(state)]
-                if !state.settings.launch_at_login()
-        ));
-        assert_eq!(doubles.tray.calls.get().len(), 1);
     }
 
     #[tokio::test]

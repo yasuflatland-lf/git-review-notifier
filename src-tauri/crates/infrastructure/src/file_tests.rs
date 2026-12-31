@@ -20,6 +20,7 @@ use grn_domain::{
     time::Timestamp,
     tracking::TrackedPullRequests,
 };
+use proptest::{prop_assert_eq, prop_oneof, proptest, sample::select, strategy::Strategy};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, fs, path::Path};
 use tempfile::tempdir;
@@ -273,18 +274,38 @@ async fn accounts_and_stores_share_a_directory_without_overwriting_each_other() 
     assert_eq!(fs::read_dir(dir).unwrap().count(), 3);
 }
 
-#[test]
-fn login_encoding_is_injective_and_cannot_change_directories() {
-    let dir = Path::new("config");
-    let names = ["a", "A", "%41", "../a", "a/b", "a\\b", "_", "%", "é", "\0"];
-    let mut paths = std::collections::HashSet::new();
-    for name in names {
-        let path = account_file::path(dir, "settings", &account(name));
-        assert_eq!(path.parent(), Some(dir));
-        let file = path.file_name().unwrap().to_str().unwrap();
-        assert!(!file.contains(['/', '\\', '\0']));
-        assert!(file.is_ascii());
-        assert!(paths.insert(file.to_ascii_lowercase()));
+fn account_login() -> impl Strategy<Value = String> {
+    const NAMES: [&str; 10] = ["a", "A", "%41", "../a", "a/b", "a\\b", "_", "%", "é", "\0"];
+    prop_oneof![
+        select(&NAMES).prop_map(String::from),
+        proptest::string::string_regex("\\PC{1,12}").unwrap()
+    ]
+}
+
+proptest! {
+    #![proptest_config(crate::proptest_config::config(256))]
+
+    #[test]
+    fn account_paths_are_injective_ascii_and_stay_in_the_directory(
+        left in account_login(), right in account_login(),
+    ) {
+        let dir = Path::new("config");
+        let file_name = |name: &str| {
+            let path = account_file::path(dir, "settings", &account(name));
+            assert_eq!(path.parent(), Some(dir));
+            let file = path.file_name().unwrap().to_str().unwrap();
+            assert!(file.is_ascii());
+            assert!(!file.contains(['/', '\\', '\0']));
+            file.to_ascii_lowercase()
+        };
+        let swapped: String = left.chars().map(|c| {
+            if c.is_ascii_lowercase() { c.to_ascii_uppercase() } else { c.to_ascii_lowercase() }
+        }).collect();
+        let escaped: String = left.bytes().map(|b| format!("%{b:02x}")).collect();
+        let a = file_name(&left);
+        for other in [right, swapped, escaped] {
+            prop_assert_eq!(a == file_name(&other), left == other);
+        }
     }
 }
 

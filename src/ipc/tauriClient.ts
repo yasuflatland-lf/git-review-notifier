@@ -27,6 +27,7 @@ export const tauriClient: IpcClient = {
   panelClosed: () => invoke("panel_closed"),
   resizePanel: (height) => invoke("resize_panel", { height }),
   openSettings: () => invoke("open_settings"),
+  permissionChoices: () => invoke("permission_choices"),
   startLogin: (scope) => invoke("start_login", { scope }),
   cancelLogin: () => invoke("cancel_login"),
   loginWithToken: (token) => invoke("login_with_token", { token }),

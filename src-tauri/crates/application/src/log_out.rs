@@ -5,11 +5,11 @@ pub async fn log_out(ports: &Ports, session: &mut Session) -> Result<(), StoreEr
         let account = signed_in.account();
         delete_credentials(ports, account).await?;
         if let Err(error) = ports.snapshot_store.delete(account).await {
-            eprintln!("delete snapshot: {error}");
+            tracing::warn!(%error, "Could not delete the snapshot");
         }
     }
     if let Err(error) = ports.settings_store.save_current_account(None).await {
-        eprintln!("clear current account: {error}");
+        tracing::warn!(%error, "Could not clear the current account");
     }
     session.log_out();
     crate::build_display::publish(ports, session).await;
