@@ -2,16 +2,16 @@ use super::*;
 use grn_application::testing::FixedClock;
 use grn_domain::{
     departure::DepartureOutcome,
-    identity::{ActorKind, Host, Login},
+    identity::{ActorKind, Host, Login, RepositoryName},
     pull_request::{
-        CheckRollup, ConflictState, DiscussionCounts, MergeState, PullRequestSnapshot,
-        ReviewDecision,
+        CheckRollup, CheckRunConclusion, ConflictState, DiscussionCounts, MergeState,
+        PullRequestSnapshot, ReviewDecision,
         ReviewRequestTarget::{Me, Team},
-        ReviewVerdict,
+        ReviewVerdict, StatusState,
     },
     time::Timestamp,
 };
-use proptest::{collection::vec, option, prelude::*, sample::select};
+use proptest::{collection::vec, option, prelude::*, sample::select, string::string_regex};
 use std::{cell::RefCell, net::TcpListener};
 use time::{Date, OffsetDateTime, Time, UtcOffset};
 use wiremock::{Mock, MockServer, ResponseTemplate, matchers::method};
@@ -150,14 +150,6 @@ async fn reviewed_and_requested_overlap_is_summarized_once() {
     );
     let batch = requests[1].body_json::<Value>().unwrap();
     assert_eq!(batch["variables"]["ids"], json!(["PR1", "PR2", "PR3"]));
-}
-
-#[tokio::test]
-async fn reviewed_alone_reaching_the_limit_marks_the_fetch_truncated() {
-    let mut list = one();
-    list["data"]["reviewed"]["nodes"] = Value::Array(vec![json!({"id":"PR1"}); 100]);
-    let server = server([ok(list), ok(summary()), ok(fixture("comments"))]).await;
-    assert!(fetch(&server, None).await.unwrap().truncated);
 }
 
 #[tokio::test]
@@ -811,6 +803,317 @@ fn timestamp_text(
     (text, instant)
 }
 
+struct Mapping {
+    known: &'static [&'static str],
+    reason: &'static str,
+    check: fn(),
+    error: fn(&str) -> Option<String>,
+}
+
+// Keep the expected values typed even though each mapper returns a different enum.
+macro_rules! mapping {
+    ($map:expr, $reason:literal, $($name:literal => $value:expr),+ $(,)?) => {
+        Mapping {
+            known: &[$($name),+],
+            reason: $reason,
+            check: || {
+                for (name, expected) in [$(($name, $value)),+] {
+                    assert_eq!(($map)(name).unwrap(), expected, "{name}");
+                }
+            },
+            error: |name| ($map)(name).err().map(|e| e.to_string()),
+        }
+    };
+}
+
+const MAPPINGS: &[Mapping] = &[
+    mapping!(convert::conflict_state, "unknown mergeable value",
+        "MERGEABLE" => ConflictState::Mergeable,
+        "CONFLICTING" => ConflictState::Conflicting,
+        "UNKNOWN" => ConflictState::Unknown,
+    ),
+    mapping!(convert::merge_state, "unknown merge state",
+        "CLEAN" => MergeState::Clean,
+        "HAS_HOOKS" => MergeState::HasHooks,
+        "UNSTABLE" => MergeState::Unstable,
+        "BLOCKED" => MergeState::Blocked,
+        "BEHIND" => MergeState::Behind,
+        "DIRTY" => MergeState::Dirty,
+        "DRAFT" => MergeState::Draft,
+        "UNKNOWN" => MergeState::Unknown,
+    ),
+    mapping!(convert::review_decision, "unknown review decision",
+        "APPROVED" => ReviewDecision::Approved,
+        "CHANGES_REQUESTED" => ReviewDecision::ChangesRequested,
+        "REVIEW_REQUIRED" => ReviewDecision::ReviewRequired,
+    ),
+    mapping!(convert::review_verdict, "unknown review state",
+        "APPROVED" => Some(ReviewVerdict::Approved),
+        "CHANGES_REQUESTED" => Some(ReviewVerdict::ChangesRequested),
+        "DISMISSED" => None,
+        "COMMENTED" => None,
+        "PENDING" => None,
+    ),
+    mapping!(convert::status, "unknown status state",
+        "ERROR" => StatusState::Error,
+        "EXPECTED" => StatusState::Expected,
+        "FAILURE" => StatusState::Failure,
+        "PENDING" => StatusState::Pending,
+        "SUCCESS" => StatusState::Success,
+    ),
+    mapping!(|name| convert::check_run_conclusion(Some(name)), "unknown check conclusion",
+        "ACTION_REQUIRED" => Some(CheckRunConclusion::ActionRequired),
+        "CANCELLED" => Some(CheckRunConclusion::Cancelled),
+        "FAILURE" => Some(CheckRunConclusion::Failure),
+        "NEUTRAL" => Some(CheckRunConclusion::Neutral),
+        "SKIPPED" => Some(CheckRunConclusion::Skipped),
+        "STALE" => Some(CheckRunConclusion::Stale),
+        "STARTUP_FAILURE" => Some(CheckRunConclusion::StartupFailure),
+        "SUCCESS" => Some(CheckRunConclusion::Success),
+        "TIMED_OUT" => Some(CheckRunConclusion::TimedOut),
+    ),
+];
+
+#[test]
+fn github_values_map_to_domain_values() {
+    for mapping in MAPPINGS {
+        (mapping.check)();
+    }
+    assert_eq!(convert::check_run_conclusion(None).unwrap(), None);
+}
+
+proptest! {
+    #![proptest_config(crate::proptest_config::config(256))]
+
+    #[test]
+    fn unknown_enum_values_are_rejected_with_their_reason(
+        index in 0..MAPPINGS.len(),
+        value in string_regex("[A-Z_]{0,20}").unwrap(),
+    ) {
+        let mapping = &MAPPINGS[index];
+        prop_assume!(!mapping.known.contains(&value.as_str()));
+        prop_assert_eq!((mapping.error)(&value), Some(mapping.reason.to_owned()));
+    }
+}
+
+fn search() -> impl Strategy<Value = Vec<u32>> {
+    prop_oneof![0usize..=3, Just(99), Just(100)].prop_flat_map(|len| vec(0..120u32, len))
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum SummaryCase {
+    Present,
+    Title,
+    Reviewer,
+    Forbidden,
+    Deleted,
+}
+
+fn reference(owner: String, name: String, number: u32) -> PullRequestRef {
+    let repository = RepositoryName::new(owner, name).unwrap();
+    PullRequestRef::new(Host::new("github.com").unwrap(), repository, number).unwrap()
+}
+
+#[derive(Clone, Debug)]
+enum DepartureActor {
+    Missing,
+    Null,
+    User(String),
+    Bot(String),
+}
+
+impl DepartureActor {
+    fn insert(&self, node: &mut Value, key: &str) {
+        node[key] = match self {
+            Self::Missing => return,
+            Self::Null => Value::Null,
+            Self::User(login) => json!({"__typename":"User", "login":login}),
+            Self::Bot(login) => json!({"__typename":"Bot", "login":login}),
+        };
+    }
+}
+
+fn departure_actor() -> impl Strategy<Value = DepartureActor> {
+    prop_oneof![
+        Just(DepartureActor::Missing),
+        Just(DepartureActor::Null),
+        string_regex("[a-z]{1,6}")
+            .unwrap()
+            .prop_map(DepartureActor::User),
+        string_regex("[a-z]{1,6}")
+            .unwrap()
+            .prop_map(DepartureActor::Bot),
+    ]
+}
+
+const REPO_PART: &str = "[a-zA-Z0-9\"\\\\{}()$:, \\n-]{1,12}";
+
+proptest! {
+    #![proptest_config(crate::proptest_config::config(256))]
+
+    #[test]
+    fn search_ids_keep_first_occurrences_and_flag_full_searches(
+        searches in [search(), search(), search()],
+    ) {
+        let mut seen = [false; 120];
+        let mut expected = Vec::new();
+        for &n in searches.iter().flatten() {
+            if !seen[n as usize] {
+                expected.push(format!("PR{n}"));
+                seen[n as usize] = true;
+            }
+        }
+        let [authored, requested, reviewed] = searches.each_ref().map(|ids| Nodes {
+            nodes: ids.iter().map(|n| json!({"id": format!("PR{n}")})).collect(),
+        });
+        let list = List {
+            viewer: response::LoginOnly { login: "me".into() },
+            authored, requested, reviewed,
+        };
+        let (ids, limits) = search_ids(list, vec![]).unwrap();
+        prop_assert_eq!(ids, expected);
+        for (search, limit) in searches.into_iter().zip(limits) {
+            let expected_limit = (search.len() == 100).then(|| {
+                search.iter().map(|n| format!("PR{n}")).collect()
+            });
+            prop_assert_eq!(limit, expected_limit);
+        }
+    }
+
+    #[test]
+    fn summary_node_errors_mark_only_their_node(
+        (cases, unexplained) in (0usize..=6).prop_flat_map(|len| {
+            use SummaryCase::*;
+            let case = select(&[Present, Title, Reviewer, Forbidden, Deleted]);
+            let kind = select(&[None, Some("FORBIDDEN"), Some("NOT_FOUND"), Some("OTHER")]);
+            let missing = if len == 0 { Just(None).boxed() } else { option::of(0..len).boxed() };
+            (vec((case, kind), len), missing)
+        }),
+    ) {
+        use SummaryCase::*;
+        let mut nodes = Vec::new();
+        let mut errors = Vec::new();
+        let mut expected = Vec::new();
+        for (i, (case, kind)) in cases.into_iter().enumerate() {
+            if unexplained == Some(i) {
+                nodes.push(Value::Null);
+                continue;
+            }
+            if matches!(case, Forbidden | Deleted) {
+                nodes.push(Value::Null);
+            } else {
+                let node = json!({"id": i});
+                expected.push((node.clone(), case == Title));
+                nodes.push(node);
+            }
+            let mut path = vec![json!("nodes"), json!(i)];
+            let kind = match case {
+                Present => continue,
+                Title => {
+                    path.push(json!("title"));
+                    kind
+                }
+                Reviewer => {
+                    path.extend([json!("reviewRequests"), json!("nodes"), json!(0), json!("requestedReviewer")]);
+                    None
+                }
+                Forbidden => Some("FORBIDDEN"),
+                Deleted => Some("NOT_FOUND"),
+            };
+            errors.push(GraphError { kind: kind.map(String::from), message: None, path: Some(path) });
+        }
+        let result = if unexplained.is_some() { Err(SourceError::Unavailable) } else { Ok(expected) };
+        prop_assert_eq!(node_results(nodes, errors, None), result);
+    }
+
+    #[test]
+    fn a_departure_follows_the_state_the_merger_and_the_last_closer(
+        state in select(&["OPEN", "MERGED", "CLOSED", "LOCKED"]),
+        time in prop_oneof![
+            (1u8..=28).prop_map(|day| Some(Ok(day))),
+            Just(None),
+            Just(Some(Err("bad"))),
+        ],
+        merger in departure_actor(),
+        events in prop_oneof![
+            Just(None),
+            Just(Some(vec![])),
+            departure_actor().prop_map(|actor| Some(vec![actor])),
+        ],
+    ) {
+        let reference = reference("org".into(), "repo".into(), 1);
+        let mut node = json!({"state":state});
+        if let Some(time) = time {
+            node["closedAt"] = json!(match time {
+                Ok(day) => format!("1970-01-{day:02}T00:00:00Z"),
+                Err(bad) => bad.into(),
+            });
+        }
+        merger.insert(&mut node, "mergedBy");
+        if let Some(events) = &events {
+            let mut nodes = Vec::new();
+            for actor in events {
+                let mut event = json!({});
+                actor.insert(&mut event, "actor");
+                nodes.push(event);
+            }
+            node["timelineItems"] = json!({"nodes": nodes});
+        }
+
+        let actual = convert::departure(&reference, &node);
+        if state == "OPEN" {
+            prop_assert!(matches!(actual, Ok(None)));
+            return Ok(());
+        }
+        let expected = match (state, events.as_deref()) {
+            ("MERGED", _) => Some((DepartureOutcome::Merged, &merger)),
+            ("CLOSED", Some([])) => Some((DepartureOutcome::Closed, &DepartureActor::Null)),
+            ("CLOSED", Some([closer])) => Some((DepartureOutcome::Closed, closer)),
+            _ => None,
+        };
+        let (Some(Ok(day)), Some((outcome, actor))) = (time, expected) else {
+            prop_assert!(actual.is_err());
+            return Ok(());
+        };
+        let by = match actor {
+            DepartureActor::Missing => {
+                prop_assert!(actual.is_err());
+                return Ok(());
+            }
+            DepartureActor::Null => None,
+            DepartureActor::User(name) => Some((name.as_str(), ActorKind::Human)),
+            DepartureActor::Bot(name) => Some((name.as_str(), ActorKind::Bot)),
+        };
+        let (closed_at, departure) = actual.unwrap().unwrap();
+        prop_assert_eq!(closed_at, Timestamp::new(i64::from(day - 1) * 86_400_000));
+        prop_assert_eq!(departure.outcome(), outcome);
+        prop_assert_eq!(departure.by().map(|a| (a.login().as_str(), a.kind())), by);
+    }
+
+    #[test]
+    fn departure_queries_carry_names_only_in_variables(
+        inputs in vec((
+            string_regex(REPO_PART).unwrap(),
+            string_regex(REPO_PART).unwrap(),
+            1..=u32::MAX,
+        ), 1..=20),
+    ) {
+        let refs: Vec<_> = inputs.iter().map(|(owner, name, number)| {
+            reference(owner.clone(), name.clone(), *number)
+        }).collect();
+        let fixed = reference("org".into(), "repo".into(), 1);
+        let (query, variables) = departure_query(&refs.iter().collect::<Vec<_>>());
+        let (fixed_query, _) = departure_query(&vec![&fixed; inputs.len()]);
+        prop_assert_eq!(query, fixed_query);
+        prop_assert_eq!(variables.as_object().unwrap().len(), 3 * inputs.len());
+        for (i, (owner, name, number)) in inputs.iter().enumerate() {
+            prop_assert_eq!(&variables[format!("owner{i}")], owner);
+            prop_assert_eq!(&variables[format!("name{i}")], name);
+            prop_assert_eq!(&variables[format!("number{i}")], number);
+        }
+    }
+}
+
 proptest! {
     #![proptest_config(crate::proptest_config::config(256))]
 
@@ -840,29 +1143,6 @@ proptest! {
             _ => unreachable!(),
         }
         prop_assert!(convert::timestamp(&text).is_err(), "accepted {}", text);
-    }
-
-    #[test]
-    fn unknown_enum_values_are_rejected_with_their_reason(
-        (field, known, reason) in select(vec![
-            ("/mergeable", &["MERGEABLE", "CONFLICTING", "UNKNOWN"][..], "unknown mergeable value"),
-            ("/mergeStateStatus", &[
-                "CLEAN", "HAS_HOOKS", "UNSTABLE", "BLOCKED", "BEHIND", "DIRTY", "DRAFT", "UNKNOWN",
-            ], "unknown merge state"),
-            ("/reviewDecision", &["APPROVED", "CHANGES_REQUESTED", "REVIEW_REQUIRED"], "unknown review decision"),
-            ("/latestOpinionatedReviews/nodes/0/state", &[
-                "APPROVED", "CHANGES_REQUESTED", "DISMISSED", "COMMENTED", "PENDING",
-            ], "unknown review state"),
-        ]),
-        value in "[A-Z_]{0,20}",
-    ) {
-        prop_assume!(!known.contains(&value.as_str()));
-        let mut node = fixture("summaries")["data"]["nodes"][0].take();
-        *node.pointer_mut(field).unwrap() = Value::String(value);
-        prop_assert_eq!(
-            Listed::new(node, &account("me")).err().map(|e| e.to_string()),
-            Some(reason.to_owned())
-        );
     }
 
     #[test]
@@ -899,18 +1179,7 @@ proptest! {
 }
 
 #[test]
-fn summary_errors_apply_only_to_the_named_node() {
-    let nodes = vec![Value::Null, json!({"id":"PR2"}), json!({"id":"PR3"})];
-    let errors = serde_json::from_value(json!([
-        {"type":"NOT_FOUND","path":["nodes",0]},
-        {"path":["nodes",1,"title"]},
-        {"path":["nodes",2,"reviewRequests","nodes",0,"requestedReviewer"]}
-    ]))
-    .unwrap();
-    assert_eq!(
-        node_results(nodes, errors, None).unwrap(),
-        [(json!({"id":"PR2"}), true), (json!({"id":"PR3"}), false)]
-    );
+fn summary_errors_that_explain_no_null_node_fail_the_batch() {
     for errors in [
         json!([]),
         json!([{"type":"NOT_FOUND"}]),
@@ -1206,85 +1475,6 @@ fn unknown_reviewer_type_is_ignored() {
 }
 
 #[test]
-fn maps_review_states() {
-    for (state, expected) in [
-        ("APPROVED", Some(ReviewVerdict::Approved)),
-        ("CHANGES_REQUESTED", Some(ReviewVerdict::ChangesRequested)),
-        ("DISMISSED", None),
-        ("COMMENTED", None),
-        ("PENDING", None),
-    ] {
-        let mut node = summary()["data"]["nodes"][0].take();
-        node["latestOpinionatedReviews"]["nodes"][0]["state"] = json!(state);
-        let pr = converted(node, fixture("comments"));
-        assert_eq!(
-            pr.opinions().first().map(|r| r.verdict()),
-            expected,
-            "{state}"
-        );
-    }
-}
-
-#[test]
-fn maps_merge_inputs() {
-    let with_field = |field: &str, value: Value| {
-        let mut node = summary()["data"]["nodes"][0].take();
-        node[field] = value;
-        converted(node, fixture("comments"))
-    };
-    for (value, expected) in [
-        ("CLEAN", MergeState::Clean),
-        ("HAS_HOOKS", MergeState::HasHooks),
-        ("UNSTABLE", MergeState::Unstable),
-        ("BLOCKED", MergeState::Blocked),
-        ("BEHIND", MergeState::Behind),
-        ("DIRTY", MergeState::Dirty),
-        ("DRAFT", MergeState::Draft),
-        ("UNKNOWN", MergeState::Unknown),
-    ] {
-        assert_eq!(
-            with_field("mergeStateStatus", json!(value))
-                .merge_inputs()
-                .merge_state(),
-            expected,
-            "{value}"
-        );
-    }
-    for (value, expected) in [
-        ("MERGEABLE", ConflictState::Mergeable),
-        ("CONFLICTING", ConflictState::Conflicting),
-        ("UNKNOWN", ConflictState::Unknown),
-    ] {
-        assert_eq!(
-            with_field("mergeable", json!(value))
-                .merge_inputs()
-                .conflict_state(),
-            expected,
-            "{value}"
-        );
-    }
-    for (value, expected) in [
-        (json!("APPROVED"), Some(ReviewDecision::Approved)),
-        (
-            json!("CHANGES_REQUESTED"),
-            Some(ReviewDecision::ChangesRequested),
-        ),
-        (
-            json!("REVIEW_REQUIRED"),
-            Some(ReviewDecision::ReviewRequired),
-        ),
-        (Value::Null, None),
-    ] {
-        assert_eq!(
-            with_field("reviewDecision", value)
-                .merge_inputs()
-                .review_decision(),
-            expected
-        );
-    }
-}
-
-#[test]
 fn unknown_check_type_is_skipped() {
     let mut detail = fixture("more");
     let rollup = &mut detail["data"]["node"]["commits"]["nodes"][0]["commit"]["statusCheckRollup"];
@@ -1298,46 +1488,6 @@ fn unknown_check_type_is_skipped() {
     };
     let names: Vec<_> = checks.items().iter().map(|check| check.name()).collect();
     assert_eq!(names, ["lint"]);
-}
-
-#[test]
-fn maps_check_conclusions() {
-    for (conclusion, expected) in [
-        (Some("ACTION_REQUIRED"), true),
-        (Some("CANCELLED"), true),
-        (Some("FAILURE"), true),
-        (Some("STALE"), true),
-        (Some("STARTUP_FAILURE"), true),
-        (Some("TIMED_OUT"), true),
-        (Some("SUCCESS"), false),
-        (Some("NEUTRAL"), false),
-        (Some("SKIPPED"), false),
-        (None, false),
-    ] {
-        let mut detail = fixture("more");
-        let rollup =
-            &mut detail["data"]["node"]["commits"]["nodes"][0]["commit"]["statusCheckRollup"];
-        rollup["contexts"]["nodes"]
-            .as_array_mut()
-            .unwrap()
-            .push(json!({
-                "__typename": "CheckRun", "name": "build", "conclusion": conclusion
-            }));
-        let pr = converted(fixture("summaries")["data"]["nodes"][1].take(), detail);
-        let CheckRollup::Failing(checks) = pr.merge_inputs().check_rollup() else {
-            panic!()
-        };
-        let names: Vec<_> = checks.items().iter().map(|check| check.name()).collect();
-        assert_eq!(
-            names,
-            if expected {
-                vec!["lint", "build"]
-            } else {
-                vec!["lint"]
-            },
-            "{conclusion:?}"
-        );
-    }
 }
 
 fn empty_search() -> Value {
@@ -1397,28 +1547,21 @@ async fn skips_departure_lookup_when_nothing_left_the_snapshot() {
 }
 
 #[tokio::test]
-async fn departures_use_the_merger_or_last_closer_and_ignore_open_requests() {
+async fn a_departure_names_its_actor_and_an_open_pull_request_has_none() {
     let mut person = ended("MERGED", 5);
     person["mergedBy"] = json!({"__typename":"User","login":"kai"});
     let mut bot = ended("CLOSED", 4);
     bot["timelineItems"]["nodes"] = json!([{"actor":{"__typename":"Bot","login":"cleanup"}}]);
-    let mut deleted = ended("CLOSED", 3);
-    deleted["timelineItems"]["nodes"] = json!([{"actor":null}]);
-    let mut queue = ended("MERGED", 2);
-    queue["mergedBy"] = json!({"__typename":"Bot","login":"merge-queue"});
     let server = server([
         ok(empty_search()),
         ok(lookup([
             person,
             bot,
-            deleted,
-            queue,
-            ended("MERGED", 1),
             json!({"state":"OPEN","closedAt":null}),
         ])),
     ])
     .await;
-    let result = fetch(&server, Some(&previous_requests(6))).await.unwrap();
+    let result = fetch(&server, Some(&previous_requests(3))).await.unwrap();
     let actual: Vec<_> = result
         .departed
         .iter()
@@ -1436,9 +1579,6 @@ async fn departures_use_the_merger_or_last_closer_and_ignore_open_requests() {
         [
             (1, Merged, Some(("kai", ActorKind::Human))),
             (2, Closed, Some(("cleanup", ActorKind::Bot))),
-            (3, Closed, None),
-            (4, Merged, Some(("merge-queue", ActorKind::Bot))),
-            (5, Merged, None),
         ]
     );
 }
@@ -1503,7 +1643,6 @@ async fn batches_departures_by_reference_and_sorts_across_batches() {
             query.matches("repository(").count(),
             numbers.clone().count()
         );
-        assert!(!query.contains("org"));
         assert!(query.contains("rateLimit"));
         assert!(query.contains("timelineItems(last: 1, itemTypes: CLOSED_EVENT)"));
         for (i, number) in numbers.enumerate() {
