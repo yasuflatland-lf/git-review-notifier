@@ -1,5 +1,5 @@
 use crate::state::AppState;
-use grn_application::sync_schedule::Tick;
+use grn_application::tick::Tick;
 use std::{
     net::{IpAddr, UdpSocket},
     sync::Arc,
