@@ -1,17 +1,6 @@
-use crate::ipc::dto::{CommandErrorDto, LoginErrorDto, PatternErrorDto, ShortcutErrorDto};
-use grn_application::{
-    errors::ShortcutError, session::LoginFailure, update_patterns::PatternError,
-};
+use crate::ipc::dto::{CommandErrorDto, LoginErrorDto, PatternErrorDto};
+use grn_application::{session::LoginFailure, update_patterns::PatternError};
 use grn_domain::error::ValueError;
-
-impl From<&ShortcutError> for ShortcutErrorDto {
-    fn from(value: &ShortcutError) -> Self {
-        match value {
-            ShortcutError::Clash => Self::Clash,
-            ShortcutError::Unsupported => Self::Unsupported,
-        }
-    }
-}
 
 impl From<ValueError> for CommandErrorDto {
     fn from(_: ValueError) -> Self {

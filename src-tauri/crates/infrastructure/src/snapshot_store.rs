@@ -179,29 +179,42 @@ impl Reference {
     }
 }
 
-stored_enum!(Kind, ActorKind, Human, Bot);
-stored_enum!(Verdict, ReviewVerdict, Approved, ChangesRequested);
-stored_enum!(ReviewTarget, ReviewRequestTarget, Me, Team);
-stored_enum!(Conflict, ConflictState, Mergeable, Conflicting, Unknown);
-stored_enum!(
-    State, MergeState, Clean, HasHooks, Unstable, Blocked, Behind, Dirty, Draft, Unknown
-);
-stored_enum!(
-    Decision,
-    ReviewDecision,
-    Approved,
-    ChangesRequested,
-    ReviewRequired
-);
-stored_enum!(
-    Reason,
-    WaitReason,
-    MoreApprovalsNeeded,
-    ChecksRunning,
-    Draft,
-    Computing,
-    Unknown
-);
+grn_domain::mirror_enum! {
+    #[derive(Serialize, Deserialize)]
+    enum Kind mirrors ActorKind { Human, Bot }
+}
+
+grn_domain::mirror_enum! {
+    #[derive(Serialize, Deserialize)]
+    enum Verdict mirrors ReviewVerdict { Approved, ChangesRequested }
+}
+
+grn_domain::mirror_enum! {
+    #[derive(Serialize, Deserialize)]
+    enum ReviewTarget mirrors ReviewRequestTarget { Me, Team }
+}
+
+grn_domain::mirror_enum! {
+    #[derive(Serialize, Deserialize)]
+    enum Conflict mirrors ConflictState { Mergeable, Conflicting, Unknown }
+}
+
+grn_domain::mirror_enum! {
+    #[derive(Serialize, Deserialize)]
+    enum State mirrors MergeState {
+        Clean, HasHooks, Unstable, Blocked, Behind, Dirty, Draft, Unknown,
+    }
+}
+
+grn_domain::mirror_enum! {
+    #[derive(Serialize, Deserialize)]
+    enum Decision mirrors ReviewDecision { Approved, ChangesRequested, ReviewRequired }
+}
+
+grn_domain::mirror_enum! {
+    #[derive(Serialize, Deserialize)]
+    enum Reason mirrors WaitReason { MoreApprovalsNeeded, ChecksRunning, Draft, Computing, Unknown }
+}
 
 #[derive(Serialize, Deserialize)]
 struct StoredActor {

@@ -1,75 +1,99 @@
+use grn_application::{errors::ShortcutError, session::SyncPhase};
+use grn_domain::{
+    attention::AttentionCategory,
+    grouping::PatternKind,
+    merge_readiness::WaitReason,
+    pull_request::ReviewRequestTarget,
+    settings::{AccessScope, Modifier, View},
+};
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
-pub enum ViewDto {
-    ForYou,
-    ByRepository,
+grn_domain::mirror_enum! {
+    #[derive(Clone, Serialize, Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+    pub enum ViewDto mirrors View {
+        ForYou,
+        ByRepository,
+    }
 }
 
-#[derive(Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
-pub enum AccessScopeDto {
-    PrivateIncluded,
-    PublicOnly,
+grn_domain::mirror_enum! {
+    #[derive(Clone, Serialize, Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+    pub enum AccessScopeDto mirrors AccessScope {
+        PrivateIncluded,
+        PublicOnly,
+    }
 }
 
-#[derive(Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
-pub enum AttentionCategoryDto {
-    Respond,
-    Review,
-    Approved,
-    ReviewFollowUp,
-    TeamRequest,
+grn_domain::mirror_enum! {
+    #[derive(Clone, Serialize, Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+    pub enum AttentionCategoryDto mirrors AttentionCategory {
+        Respond,
+        Review,
+        Approved,
+        ReviewFollowUp,
+        TeamRequest,
+    }
 }
 
-#[derive(Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
-pub enum ReviewRequestTargetDto {
-    Me,
-    Team,
+grn_domain::mirror_enum! {
+    #[derive(Clone, Serialize)]
+    #[serde(rename_all = "camelCase")]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+    pub enum ReviewRequestTargetDto from ReviewRequestTarget {
+        Me,
+        Team,
+    }
 }
 
-#[derive(Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
-pub enum SyncPhaseDto {
-    Idle,
-    FirstSync,
-    Syncing,
+grn_domain::mirror_enum! {
+    #[derive(Clone, Serialize)]
+    #[serde(rename_all = "camelCase")]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+    pub enum SyncPhaseDto from SyncPhase {
+        Idle,
+        FirstSync,
+        Syncing,
+    }
 }
 
-#[derive(Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
-pub enum PatternKindDto {
-    FillInTemplate,
+grn_domain::mirror_enum! {
+    #[derive(Clone, Serialize, Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+    pub enum PatternKindDto mirrors PatternKind {
+        FillInTemplate,
+    }
 }
 
-#[derive(Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
-pub enum ModifierDto {
-    Control,
-    Alt,
-    Shift,
-    Meta,
+grn_domain::mirror_enum! {
+    #[derive(Clone, Serialize, Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+    pub enum ModifierDto mirrors Modifier {
+        Control,
+        Alt,
+        Shift,
+        Meta,
+    }
 }
 
-#[derive(Clone, Serialize)]
-#[serde(rename_all = "camelCase", tag = "kind")]
-#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
-pub enum WaitReasonDto {
-    MoreApprovalsNeeded,
-    ChecksRunning,
-    Draft,
-    Computing,
-    Unknown,
+grn_domain::mirror_enum! {
+    #[derive(Clone, Serialize)]
+    #[serde(rename_all = "camelCase", tag = "kind")]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+    pub enum WaitReasonDto from WaitReason {
+        MoreApprovalsNeeded,
+        ChecksRunning,
+        Draft,
+        Computing,
+        Unknown,
+    }
 }
 
 #[derive(Clone, Serialize)]
@@ -543,12 +567,14 @@ pub enum LoginErrorDto {
     Failed { failure: LoginFailureDto },
 }
 
-#[derive(Clone, Serialize)]
-#[serde(rename_all = "camelCase", tag = "kind")]
-#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
-pub enum ShortcutErrorDto {
-    Clash,
-    Unsupported,
+grn_domain::mirror_enum! {
+    #[derive(Clone, Serialize)]
+    #[serde(rename_all = "camelCase", tag = "kind")]
+    #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+    pub enum ShortcutErrorDto from ShortcutError {
+        Clash,
+        Unsupported,
+    }
 }
 
 #[derive(Clone, Serialize)]
