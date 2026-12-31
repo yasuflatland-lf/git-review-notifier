@@ -4,7 +4,7 @@ title: Manual checks
 description: How to check the app by hand on macOS, Windows, and Linux and record the results.
 tags: [engineering, testing, platform]
 status: draft
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T03:16:48Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-31T23:14:03Z" }
 sources:
   - id: issue-326
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/326
@@ -60,7 +60,7 @@ The linked specifications give the expected behavior.
 
 ## 1. Tray states
 
-On macOS, run this check in both light and dark appearances. At launch and after a sync, look for a black bell on a light rounded square. The bell should never show a dot. For new activity, check that the badge beside the bell has white digits on black with a thin light outline. Expect a circle for one digit and a pill for two digits or `99+`. Check that the count appears only once.
+On macOS, run this check on a dark and a light menu bar. At launch and after a sync, look for a bell with no square behind it, white on the dark menu bar and black on the light one. The bell should never show a dot. For new activity, check that the badge beside the bell is a solid circle in the same color, with digits you can see through and no outline. Expect a circle for one digit and a pill for two digits or `99+`. Check that the count appears only once.
 
 | macOS state | Image | Text beside the image |
 |---|---|---|
