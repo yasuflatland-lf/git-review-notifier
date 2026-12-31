@@ -30,9 +30,11 @@ An illustration of the app's notifications with sample data. Your operating syst
 
 ## Why use it
 
-- The count covers only the pull requests where you act next. It drops after you reply, push, review, or merge on GitHub, so you never mark anything as read in the app.
-- When an approved pull request can't merge, the app shows why: a conflict, the names of the failed checks, or a branch that is out of date.
-- Bot comments and review requests to your team send no notification and add nothing to the count. You can turn individual bots back on and mute whole repositories.
+I often work across several repositories on a single project. Every GitHub notification app I tried grouped activity by repository, so I had to piece together what was happening on the same ticket.
+
+I put the ticket number in my issue and pull request titles. If a ticket takes three PRs, I label them `PLA-123 1/3`, `PLA-123 2/3`, and `PLA-123 3/3` to show the order for implementing and merging the changes. I couldn't find an app that would group PRs by ticket and sort them by sequence number.
+
+I wanted to get all my review requests in one place, regardless of the repository. For PRs I opened, I wanted a heads-up when someone finished a review and again when the PR merged.
 
 ## Getting started
 
