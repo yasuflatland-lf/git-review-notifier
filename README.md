@@ -30,9 +30,11 @@ An illustration of the app's notifications with sample data. Your operating syst
 
 ## Why use it
 
-- The count covers only the pull requests where you act next. It drops after you reply, push, review, or merge on GitHub, so you never mark anything as read in the app.
-- When an approved pull request can't merge, the app shows why: a conflict, the names of the failed checks, or a branch that is out of date.
-- Bot comments and review requests to your team send no notification and add nothing to the count. You can turn individual bots back on and mute whole repositories.
+I often work across several repositories on a single project. Every GitHub notification app I tried grouped activity by repository, so I had to piece together what was happening on the same ticket.
+
+I put the ticket number in my issue and pull request titles. If a ticket takes three PRs, I label them `PLA-123 1/3`, `PLA-123 2/3`, and `PLA-123 3/3` to show the order for implementing and merging the changes. I couldn't find an app that would group PRs by ticket and sort them by sequence number.
+
+I wanted to get all my review requests in one place, regardless of the repository. For PRs I opened, I wanted a heads-up when someone finished a review and again when the PR merged.
 
 ## Getting started
 
@@ -64,29 +66,6 @@ Click the tray icon to open the panel. On Linux, right-click it and choose "Open
 - To group stacked pull requests, add a pattern under Grouping in the settings. `PLA-{id} {n}/{total}` puts `PLA-482 1/3`, `PLA-482 2/3`, and `PLA-482 3/3` under one heading.
 
 The specification has the details: [panel](docs/ui/panel.md), [notifications](docs/ui/notifications.md), [settings](docs/ui/settings.md).
-
-## Status
-
-The first version is [released](https://github.com/yasuflatland-lf/git-review-notifier/releases). CI runs the tests on Linux and builds the app for all three systems. Nobody has yet run the [manual checks](docs/engineering/manual-checks.md) on a real desktop, so the tray icon, window placement, and notifications are unconfirmed on all three systems ([#21](https://github.com/yasuflatland-lf/git-review-notifier/issues/21), [#37](https://github.com/yasuflatland-lf/git-review-notifier/issues/37)).
-
-The app supports one account on github.com. The builds are not signed. The code is under the [MIT License](LICENSE). [Open questions](docs/product/open-questions.md) lists what is still undecided.
-
-## Architecture
-
-The app is built with Tauri v2. Rust does the syncing, the rules, and the notifications, so they keep running while the panel is closed. The screens are React and TypeScript, and they only draw what Rust sends them.
-
-```mermaid
-flowchart LR
-  screens["Presentation<br/>src, src-tauri/src, crates/presentation"] --> app["Application<br/>crates/application"]
-  infra["Infrastructure<br/>crates/infrastructure, crates/desktop"] --> app
-  app --> domain["Domain<br/>crates/domain"]
-  infra --> domain
-  infra -.-> outside["GitHub, credential store,<br/>OS notifications, files"]
-```
-
-Solid arrows are dependencies, and they point inward. The domain layer holds the rules, such as what counts as your turn and what blocks a merge, and does no input or output. The application layer runs one procedure per trigger and declares a port for everything outside the app. The infrastructure layer implements the ports for GitHub, the credential store, notifications, and files. Startup code in `src-tauri/src` connects the layers. Separate Rust crates let the compiler enforce the layer boundaries.
-
-About once a minute, the app fetches your open pull requests from GitHub's GraphQL API and compares them with the previous fetch. The differences become notifications, and the current state becomes the count and the panel. [Layers](docs/architecture/layers.md) and [Sync strategy](docs/architecture/sync-strategy.md) explain the design and the alternatives.
 
 ## Development
 
