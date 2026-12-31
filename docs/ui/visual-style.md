@@ -77,8 +77,8 @@ The base size is 13px. One step multiplies the size by the cube root of the gold
 |---|---|
 | 11 / 18 | Reference, time, excerpt, badges, section headings, shortcuts, the footer |
 | 13 / 21 | Titles, actor names, group keys, "Ready to merge", menu items, typed text |
-| 15 / 24 | The account name, the empty-state message |
-| 18 / 29 | Page titles in the settings window |
+| 15 / 24 | Page titles in the settings window, the account name, the empty-state message |
+| 18 / 29 | Not used in the first version |
 | 21 / 34 | Not used in the first version |
 
 The pixel values apply at the OS default text size and scale with the OS setting, as [Shared components](components.md) requires.
@@ -137,14 +137,15 @@ Inside a selected row in the panel the badges turn white on the accent fill, wit
 
 # Emphasis in the settings window
 
-The settings window follows the same rule with its own levels. The page description sits 2 under the title row, the body starts 13 under that, and two cards are 21 apart.
+The settings window follows the same rule with its own levels. The body starts 13 under the title row. A note sits 2 under its section heading, the card 5 under that, and two sections are 21 apart.
 
 | Level | Elements | Size | Weight | Color |
 |---|---|---|---|---|
-| 1. Where the viewer is | The page title | 18 | Semibold | Primary text |
+| 1. Where the viewer is | The page title | 15 | Semibold | Primary text |
 | 2. Who is logged in | The account name | 15 | Semibold | Primary text |
-| 3. What can be changed | Row names. Sidebar items. | 13 | Medium, and semibold for the selected sidebar item | Primary text. A muted repository's name is in secondary text. |
-| 4. Explanation | The page description. The second line of a row. Labels on buttons and lists. | 11 | Regular, and medium for labels | Secondary text |
+| 3. What a section holds | Section headings | 13 | Semibold | Primary text |
+| 4. What can be changed | Row names. Sidebar items. | 13 | Medium, and semibold for the selected sidebar item | Primary text. A muted repository's name is in secondary text. |
+| 5. Explanation | The note under a section heading. The second line of a row. Labels on buttons and lists. | 11 | Regular, and medium for labels | Secondary text |
 
 The window title is 13px semibold in secondary text. It is quieter than the page title because the sidebar already shows where the viewer is.
 

@@ -5,6 +5,9 @@ description: The settings window for grouping, muted repositories, bots, languag
 tags: [ui, settings, grouping]
 generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-31T23:53:45Z" }
 sources:
+  - id: macos-settings
+    resource: Design session with the user (2027-01-01)
+    title: User decision on the macOS look of the settings window
   - id: pattern-confirm
     resource: Design session with the user (2027-01-01)
     title: User decision on confirming a pattern
@@ -35,6 +38,8 @@ The app saves settings in a separate JSON file for each account and records the 
 Every page has the same frame: a title row, one line under it that says what the page does where that helps, and a body that scrolls beneath them. [Visual style](visual-style.md) gives the sizes.
 
 # Pages
+
+Each page is built from sections. A section has a heading, a note where that helps, and its rows in a card.[^macos-settings]
 
 | Page | Content |
 |---|---|
@@ -105,7 +110,7 @@ With no patterns, nothing is grouped. The app ships with no patterns registered.
 
 The viewer picks the repositories that send no notifications and add nothing to the count.[^design-session] The tray icon shows no new activity from a muted repository. Its categorized pull requests appear in "Watching" with a muted mark. [Notifications](notifications.md) lists everything that stays silent.
 
-The page lists every repository that has an open pull request involving the viewer, plus every muted repository, in alphabetical order by owner and then name, ignoring case (designer's call). Each row has the repository name, the number of its open pull requests, and a switch. Switching it on mutes the repository. A row keeps its place when its switch changes, so it never moves away from the pointer.
+The section "Repositories" has a note under its heading that says what the switch does. The heading and the note stay when no repository matches a search. The section lists every repository that has an open pull request involving the viewer, plus every muted repository, in alphabetical order by owner and then name, ignoring case (designer's call). Each row has the repository name, the number of its open pull requests, and a switch. Switching it on mutes the repository. A row keeps its place when its switch changes, so it never moves away from the pointer.
 
 Search opens from an icon, as it does in the [Panel](panel.md).[^design-session]
 
@@ -124,9 +129,11 @@ Space does not open the field, so it can still toggle a focused switch (designer
 
 # Bots
 
-The page lists the bots found during syncs, each with a switch that treats the bot like a person. Every switch starts off.[^design-session] The line under the page title says that bot comments are ignored unless the bot is switched on. Comments from a bot that is switched on are handled like human comments in the [Attention rules](../domain/attention.md) and in [Notifications](notifications.md).
+The section "Bots found so far" lists the bots found during syncs, each with a switch that treats the bot like a person. Every switch starts off.[^design-session] The note under the heading says that bot comments are ignored unless the bot is switched on. Comments from a bot that is switched on are handled like human comments in the [Attention rules](../domain/attention.md) and in [Notifications](notifications.md).
 
 # General
+
+"Display" holds the language and the panel sections. "Startup and controls" holds the other two settings.[^macos-settings]
 
 | Setting | Default | Notes |
 |---|---|---|
@@ -153,12 +160,13 @@ The sync interval is not a setting. [Sync strategy](../architecture/sync-strateg
 
 # Account
 
-The page has two rows. The first shows the avatar, login name, and host of the logged-in account, with "Log out" beside them. The second shows the granted permission (private repositories included, or public only), with "Log in again with a different permission" beside it. Pressing that button starts a new login that asks for the permission the account does not currently have (designer's call). Starting this login opens the panel, which shows the code (designer's call).
+The section "GitHub account" has two rows.[^macos-settings] The first shows the avatar, login name, and host of the logged-in account, with "Log out" beside them. The second shows the granted permission (private repositories included, or public only), with "Log in again with a different permission" beside it. Pressing that button starts a new login that asks for the permission the account does not currently have (designer's call). Starting this login opens the panel, which shows the code (designer's call).
 
 If the system does not delete the login tokens, log out fails and the viewer stays logged in.[^issue-175] A line under the first row says so. It disappears when the viewer presses "Log out" again or leaves the page (designer's call).
 
 The first version handles one account. There is no action to add another.[^design-session]
 
+[^macos-settings]: User decision on the macOS look of the settings window
 [^design-session]: User decisions from the design session
 [^pattern-confirm]: User decision on confirming a pattern
 [^issue-319]: Move the view choice from the panel header to General settings, issue #319

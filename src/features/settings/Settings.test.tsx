@@ -37,6 +37,18 @@ test("the sidebar switches pages by keyboard and click", async () => {
   screen.getByRole("heading", { name: t("settings.page.account") });
 });
 
+test.each([
+  ["muted", ["settings.muted.repositories"]],
+  ["bots", ["settings.bots.found"]],
+  ["general", ["settings.general.display", "settings.general.startup"]],
+  ["account", ["settings.account.heading"]],
+] as const)("%s is built from headed sections", async (page, keys) => {
+  mount(page);
+  await screen.findByRole("heading", { level: 2, name: t(`settings.page.${page}`) });
+  for (const key of keys) await screen.findByRole("region", { name: t(key) });
+  expect(screen.getAllByRole("region")).toHaveLength(keys.length);
+});
+
 test("a settings push takes precedence over a late read and unmount unsubscribes", async () => {
   const client = new MockClient();
   const subscribe = client.onSettingsState.bind(client);
