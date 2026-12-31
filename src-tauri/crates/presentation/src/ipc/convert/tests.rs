@@ -1,5 +1,5 @@
 use super::*;
-use grn_application::credentials::{DeviceLogin, SecretToken};
+use grn_application::credentials::{DeviceLogin, PermissionChoice, ScopeDetails, SecretToken};
 use grn_application::session::{LoginCode, Session};
 use grn_domain::search::SearchQuery;
 use grn_domain::settings::Settings;
@@ -12,7 +12,7 @@ use grn_domain::{
     marked_text::MarkedText,
     merge_readiness::{Blockers, WaitReasons},
     open_target::OpenTarget,
-    pull_request::{FailedCheck, FailedChecks},
+    pull_request::{Excerpt, FailedCheck, FailedChecks},
     time::Timestamp,
 };
 use proptest::prelude::*;
@@ -30,6 +30,25 @@ fn repository() -> RepositoryName {
 }
 fn marked(text: &str) -> MarkedText {
     MarkedText::new(text.into(), vec![]).unwrap()
+}
+
+#[test]
+fn permission_choice_includes_the_scope_name_and_token_url() {
+    let choice = PermissionChoice {
+        scope: AccessScope::PublicOnly,
+        details: ScopeDetails {
+            name: "scope-public".into(),
+            token_page: OpenTarget::new("https://github.com/tokens/scope-public", &host()).unwrap(),
+        },
+    };
+    assert_eq!(
+        json!(PermissionChoiceDto::from(&choice)),
+        json!({
+            "scope":"publicOnly",
+            "scopeName":"scope-public",
+            "tokenUrl":"https://github.com/tokens/scope-public"
+        })
+    );
 }
 
 #[test]
@@ -70,7 +89,7 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
     let line = ActorLine::replied(
         actor,
         2,
-        Some("excerpt".into()),
+        Some(Excerpt::new("excerpt")),
         Timestamp::new(1234567890123),
         target(),
     )
@@ -306,6 +325,7 @@ fn settings_state_preserves_preferences_and_account() {
             "locale":"ja",
             "account":{"host":"github.com","login":"mika"},
             "scope":"privateIncluded",
+            "otherScope":"publicOnly",
             "patterns":[
                 {"kind":"fillInTemplate","source":"PLA-{id}","enabled":true},
                 {"kind":"fillInTemplate","source":"OPS-{id}","enabled":false}

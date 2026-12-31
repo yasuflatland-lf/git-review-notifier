@@ -1,6 +1,6 @@
 use crate::fixtures::{device, granted, setup, setup_unscripted, token, token_owner};
 use grn_application::{
-    credentials::{Credentials, DeviceLogin, LoginPoll, SecretToken, TokenOwner},
+    credentials::{Credentials, DeviceLogin, LoginPoll, ScopeDetails, SecretToken, TokenOwner},
     session::LoginState,
     testing::AuthenticationCall,
     view_state::PanelAccess,
@@ -107,6 +107,10 @@ struct GatedAuthentication {
 
 #[async_trait::async_trait]
 impl grn_application::ports::Authentication for GatedAuthentication {
+    async fn scope_details(&self, _: &Host, _: AccessScope) -> ScopeDetails {
+        unreachable!()
+    }
+
     async fn start_device_login(
         &self,
         _: &Host,

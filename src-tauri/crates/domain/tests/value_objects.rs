@@ -20,6 +20,42 @@ use grn_domain::{
 use proptest::{prelude::*, sample::select};
 
 #[test]
+fn access_scope_choices_start_with_the_default_and_switch_both_ways() {
+    use AccessScope::{PrivateIncluded, PublicOnly};
+    assert_eq!(AccessScope::CHOICES, [PrivateIncluded, PublicOnly]);
+    for scope in AccessScope::CHOICES {
+        assert_ne!(scope.other(), scope);
+        assert_eq!(scope.other().other(), scope);
+    }
+}
+
+#[test]
+fn a_long_multibyte_body_is_cut_at_200_characters() {
+    assert_eq!(Excerpt::new(&"日".repeat(250)).as_str(), "日".repeat(200));
+    let letters = "é".repeat(199);
+    assert_eq!(Excerpt::new(&format!("{letters} abc")).as_str(), letters);
+}
+
+#[test]
+fn an_excerpt_keeps_exactly_200_characters() {
+    let text = "a".repeat(200);
+    assert_eq!(Excerpt::new(&text).as_str(), text);
+}
+
+#[test]
+fn a_blank_body_gives_an_empty_excerpt() {
+    for text in ["", " \n\t"] {
+        assert!(Excerpt::new(text).is_empty());
+    }
+}
+
+#[test]
+fn the_checks_tab_appends_to_the_pull_request_target() {
+    let tab = target("web/pull/2").checks_tab().unwrap();
+    assert_eq!(tab.as_str(), "https://github.com/acme/web/pull/2/checks");
+}
+
+#[test]
 fn constructors_reject_invalid_values() {
     use ValueError::*;
     for (actual, expected) in [
@@ -375,6 +411,22 @@ proptest! {
         let expected = code.strip_prefix("Key").or_else(|| code.strip_prefix("Digit")).unwrap_or(&code);
         prop_assert_eq!(shortcut.key(), expected);
         prop_assert_eq!(Shortcut::record(modifiers, shortcut.key()).unwrap(), shortcut);
+    }
+
+    #[test]
+    fn an_excerpt_is_one_line_of_at_most_200_characters(
+        text in "(\\PC|[ \\t\\n\\r\\u{3000}]){0,600}",
+    ) {
+        let excerpt = Excerpt::new(&text);
+        let line = excerpt.as_str();
+        let joined = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        prop_assert!(line.chars().count() <= Excerpt::MAX_CHARS);
+        prop_assert_eq!(line, line.split_whitespace().collect::<Vec<_>>().join(" "));
+        prop_assert!(joined.starts_with(line));
+        if joined.chars().count() <= Excerpt::MAX_CHARS {
+            prop_assert_eq!(line, joined);
+        }
+        prop_assert_eq!(Excerpt::new(line), excerpt);
     }
 
     #[test]

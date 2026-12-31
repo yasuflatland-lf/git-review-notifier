@@ -134,7 +134,13 @@ fn opinion() -> impl Strategy<Value = ReviewOpinion> {
 fn comment() -> impl Strategy<Value = Comment> {
     (text(0), actor(), timestamp(), text(0), open_target()).prop_map(
         |(id, author, time, excerpt, target)| {
-            Comment::new(CommentId::new(id), author, time, excerpt, target)
+            Comment::new(
+                CommentId::new(id),
+                author,
+                time,
+                Excerpt::new(&excerpt),
+                target,
+            )
         },
     )
 }

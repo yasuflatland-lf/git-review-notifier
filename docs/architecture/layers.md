@@ -3,8 +3,14 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T12:51:27Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T14:51:14Z" }
 sources:
+  - id: issue-401
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/401
+    title: "[30/50] Map access scopes to GitHub scope names in one place"
+  - id: issue-396
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/396
+    title: Move the departure cutoff and the sync failure policy into the domain
   - id: issue-379
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/379
     title: Move the network check behind a port
@@ -107,7 +113,7 @@ docs/                specification
 
 A module has one job. These rules keep it that way.
 
-- The domain layer has one module per rule: [Attention rules](../domain/attention.md), [Merge readiness](../domain/merge-readiness.md), [Activity events](../domain/activity-events.md), [Grouping](../domain/grouping.md), notification batching, and the [update notice](update-check.md). Each specification document maps to one module.
+- The domain layer has one module per rule: [Attention rules](../domain/attention.md), [Merge readiness](../domain/merge-readiness.md), [Activity events](../domain/activity-events.md), [Grouping](../domain/grouping.md), notification batching, and the [update notice](update-check.md). Two modules implement the rules in [Sync strategy](sync-strategy.md). `departure` picks the missing pull requests to look up. `refresh` decides whether detail failures stop the sync and which entries the snapshot keeps.[^issue-396]
 - A rule is implemented in one place. The panel display and the settings preview call the same grouping function. TypeScript holds no copy of a rule.
 - The application layer has one procedure per row of the table below. A procedure never serves two triggers.
 - The infrastructure layer has one module per port, with three exceptions. The screen events adapter lives in the presentation layer. The Rust catalog reader, `grn_infrastructure::messages`, implements no port. Two modules share the notifier port. `grn_infrastructure::notifier::text` builds the two lines of a notification, and `grn_desktop::notifier` sends them.[^issue-171]
@@ -130,6 +136,7 @@ A module has one job. These rules keep it that way.
 | Change the language | Settings | Saves the preference and redraws every surface in the new language |
 | Update patterns | Settings | Validates and saves |
 | Preview a pattern | Typing in settings | Returns the result of applying it to the current snapshot. Saves nothing. |
+| List permission choices | The login screen opens | Returns each access scope with its GitHub scope name and token page, default first.[^issue-401] |
 | Start login, wait for completion | The login screen | Gets a code, waits for approval, stores the tokens, and applies the account's saved settings to the OS |
 | Log out | Settings | Deletes the tokens and the snapshot |
 | Read and change settings | Settings | Reads and writes general settings and bot handling |
@@ -147,7 +154,7 @@ The application layer declares these ports for everything outside the app. Infra
 | Latest version source | `LatestVersionSource` | Reads the latest stable version for the [update check](update-check.md).[^issue-332] | `latest.json` on the project site[^issue-338] |
 | Update store | `UpdateStore` | Loads and saves the installation's `UpdateState` | A file in the app data directory (`update.json`)[^issue-338] |
 | Pull request source | `PullRequestSource` | Takes an account, an access token and the previous snapshot if available. Returns a snapshot, departures in newest-first order and a flag indicating whether any of the three searches reached 100 pull requests.[^issue-323][^issue-324] | GitHub GraphQL API |
-| Authentication | `Authentication` | Starts and polls a device login, checks tokens and renews credentials | OAuth device flow, pasted token |
+| Authentication | `Authentication` | Starts and polls a device login, checks tokens and renews credentials. Names the GitHub scope of an access scope and the page where the viewer creates a token with it.[^issue-401] | OAuth device flow, pasted token |
 | Credential store | `CredentialStore` | Saves, loads and deletes credentials per account | The OS credential store |
 | Snapshot store | `SnapshotStore` | Saves, loads and deletes tracked pull requests per account | A file in the app data directory |
 | Settings store | `SettingsStore` | Saves and loads settings per account and keeps track of the current account | A file in the app config directory |
@@ -224,3 +231,5 @@ In any layer, a test can state a property that a rule or pure function must sati
 [^issue-338]: Switch the update check on, issue #338
 [^issue-324]: Merge and close notifications, issue #324
 [^issue-379]: Move the network check behind a port, issue #379
+[^issue-396]: Move the departure cutoff and the sync failure policy into the domain, issue #396
+[^issue-401]: User decision on access scopes, 2026-12-31, issue #401

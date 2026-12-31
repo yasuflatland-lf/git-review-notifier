@@ -21,6 +21,19 @@ pub enum AccessScope {
     PublicOnly,
 }
 
+impl AccessScope {
+    /// The choices in the order the login screen lists them. The first is the default.
+    pub const CHOICES: [AccessScope; 2] = [Self::PrivateIncluded, Self::PublicOnly];
+
+    /// The choice that is not this one.
+    pub fn other(self) -> AccessScope {
+        match self {
+            Self::PrivateIncluded => Self::PublicOnly,
+            Self::PublicOnly => Self::PrivateIncluded,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Modifier {
     Control,

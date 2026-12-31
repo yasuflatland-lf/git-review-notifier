@@ -175,6 +175,10 @@ export class MockClient implements IpcClient {
 
   async panelClosed() {}
 
+  async permissionChoices() {
+    return structuredClone(this.fixtures.permissionChoices);
+  }
+
   async startLogin(_scope: AccessScopeDto) {
     this.panel.access = this.fixtures.showingCode.access;
     this.emitPanel();
