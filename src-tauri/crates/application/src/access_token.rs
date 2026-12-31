@@ -4,10 +4,14 @@ use crate::{
     ports::{Ports, RenewError},
     session::SyncFailure,
 };
-use grn_domain::{identity::Account, settings::AccessScope, time::Timestamp};
+use grn_domain::{
+    identity::Account,
+    settings::AccessScope,
+    time::{Millis, Timestamp},
+};
 
 const STORE_ATTEMPTS: usize = 3;
-const RENEWAL_WINDOW_MS: i64 = 5 * 60 * 1000;
+const RENEWAL_WINDOW: Millis = Millis::new(5 * 60 * 1_000);
 
 /// Deletes the account's credentials, trying up to `STORE_ATTEMPTS` times.
 pub(crate) async fn delete_credentials(ports: &Ports, account: &Account) -> Result<(), StoreError> {
@@ -50,9 +54,9 @@ enum TokenDecision {
 fn decide(credentials: &Credentials, now: Timestamp, rejected: bool) -> TokenDecision {
     if credentials.method == LoginMethod::DeviceFlow && credentials.refresh_token.is_some() {
         if rejected
-            || credentials.expires_at.is_some_and(|expiry| {
-                expiry.millis().saturating_sub(now.millis()) <= RENEWAL_WINDOW_MS
-            })
+            || credentials
+                .expires_at
+                .is_some_and(|expiry| expiry.since(now) <= RENEWAL_WINDOW)
         {
             return TokenDecision::Renew;
         }

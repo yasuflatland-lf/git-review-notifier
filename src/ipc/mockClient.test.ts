@@ -59,11 +59,11 @@ it("regroups the panel when another mock window changes the view", async ({ onTe
   expect(localStorage.getItem(key)).toBe("byRepository");
   window.dispatchEvent(new StorageEvent("storage", { key, newValue: "byRepository" }));
   expect(changed).toHaveBeenCalledWith(
-    expect.objectContaining({ view: "byRepository", tree: createFixtures(now).retry.byRepository }),
+    expect.objectContaining({ tree: createFixtures(now).retry.byRepository }),
   );
   expect((await panel.settingsState()).view).toBe("byRepository");
   stop();
-  expect((await new MockClient(now).panelState()).view).toBe("byRepository");
+  expect((await new MockClient(now).settingsState()).view).toBe("byRepository");
 });
 
 it("shares the mock language across windows and reloads", async ({ onTestFinished }) => {
@@ -100,7 +100,6 @@ it("stores what a command sends and publishes it", async () => {
   await client.setView("byRepository");
   settings.view = "byRepository";
   expect(updates.shift()).toEqual(settings);
-  panel.view = "byRepository";
   panel.tree = structuredClone(trees.byRepository);
   expect(panels.shift()).toEqual(panel);
 
@@ -147,7 +146,7 @@ it("stores what a command sends and publishes it", async () => {
   expect(panels.shift()).toEqual(panel);
 
   await client.logOut();
-  expect(panels.shift()).toEqual({ ...loggedOut, locale: panel.locale, view: panel.view });
+  expect(panels.shift()).toEqual({ ...loggedOut, locale: panel.locale });
 
   client.pushPanelState(empty);
   expect(panels.shift()).toEqual(empty);

@@ -30,7 +30,7 @@ mod tests {
             .signed_in_mut()
             .unwrap()
             .settings_mut()
-            .add_pattern(rule("Old-{id}", true));
+            .set_patterns(PatternList::new(vec![rule("Old-{id}", true)]).unwrap());
         let rules = vec![rule("{bad}", false), rule("Fix-{id}", true)];
         save_patterns(&doubles.ports(), &mut session, rules.clone())
             .await

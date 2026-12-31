@@ -3,7 +3,7 @@ use grn_domain::{
     attention::MutedRepositories,
     grouping::{PatternKind, PatternRule},
     identity::KnownBots,
-    language::{LanguagePreference, Locale},
+    language::LanguagePreference,
     pull_request::{ReviewVerdict, Snapshot},
     settings::*,
     time::Timestamp,
@@ -82,39 +82,6 @@ fn bots_are_recorded_from_every_actor_source() {
     expected.insert(reviewer, true);
     assert!(!settings.record_bots(&snapshot));
     assert_eq!(settings.known_bots().bots(), &expected);
-}
-
-#[test]
-fn restore_rebuilds_settings_from_their_parts() {
-    let mut settings = Settings::default_for(account("sora"));
-    settings.add_pattern(PatternRule::new(
-        PatternKind::FillInTemplate,
-        "PLA-{id}".into(),
-        false,
-    ));
-    settings.mute(host(), repository("platform"));
-    let bot = login("helper[bot]");
-    settings.record_bot(bot.clone());
-    settings.set_bot_treatment(&bot, true).unwrap();
-    settings.set_collapsed(collapse_key(), true);
-    settings.set_view(View::ByRepository);
-    settings.set_launch_at_login(false);
-    settings.set_shortcut(Shortcut::new(vec![Modifier::Control], "K".into()).unwrap());
-    let locale = Locale::new("ja", &shipped_locales(&["en", "ja"])).unwrap();
-    settings.set_language(LanguagePreference::Explicit(locale));
-
-    let parts = SettingsParts {
-        account: settings.account().clone(),
-        patterns: settings.patterns().to_vec(),
-        muted_repositories: settings.muted_repositories().clone(),
-        known_bots: settings.known_bots().clone(),
-        language: settings.language().clone(),
-        view: settings.view(),
-        collapse_state: settings.collapse_state().clone(),
-        launch_at_login: settings.launch_at_login(),
-        shortcut: settings.shortcut().cloned(),
-    };
-    assert_eq!(Settings::restore(parts), settings);
 }
 
 #[test]

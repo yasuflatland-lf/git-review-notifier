@@ -3,8 +3,8 @@ import { Button } from "@/components/Button";
 import { I18nProvider, useT } from "@/i18n";
 import type { SettingsStateDto } from "@/ipc/generated/SettingsStateDto";
 import { useIpc } from "@/ipc/IpcProvider";
+import { observe } from "@/ipc/observe";
 import { PatternsProvider } from "./grouping/PatternsProvider";
-import { observe } from "./observe";
 import { pages, type SettingsPageId } from "./pages";
 
 export function Settings({ initialPage = "grouping" }: { initialPage?: SettingsPageId }) {
