@@ -1,7 +1,7 @@
 use crate::fixtures::*;
 use grn_domain::{
     attention::MutedRepositories,
-    grouping::{PatternKind, PatternRule},
+    grouping::{PatternKind, PatternList, PatternRule},
     identity::KnownBots,
     language::{LanguagePreference, Locale},
     pull_request::{ReviewVerdict, Snapshot},
@@ -87,11 +87,14 @@ fn bots_are_recorded_from_every_actor_source() {
 #[test]
 fn restore_rebuilds_settings_from_their_parts() {
     let mut settings = Settings::default_for(account("sora"));
-    settings.add_pattern(PatternRule::new(
-        PatternKind::FillInTemplate,
-        "PLA-{id}".into(),
-        false,
-    ));
+    settings.set_patterns(
+        PatternList::new(vec![PatternRule::new(
+            PatternKind::FillInTemplate,
+            "PLA-{id}".into(),
+            false,
+        )])
+        .unwrap(),
+    );
     settings.mute(host(), repository("platform"));
     let bot = login("helper[bot]");
     settings.record_bot(bot.clone());

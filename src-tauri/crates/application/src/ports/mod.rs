@@ -6,6 +6,7 @@ mod clock;
 mod credential_store;
 mod latest_version_source;
 mod login_item;
+mod network_probe;
 mod notifier;
 mod panel_shortcut;
 mod pull_request_source;
@@ -24,6 +25,7 @@ pub use clock::Clock;
 pub use credential_store::CredentialStore;
 pub use latest_version_source::LatestVersionSource;
 pub use login_item::LoginItem;
+pub use network_probe::NetworkProbe;
 pub use notifier::Notifier;
 pub use panel_shortcut::PanelShortcut;
 pub use pull_request_source::PullRequestSource;
@@ -51,4 +53,5 @@ pub struct Ports {
     pub login_item: Arc<dyn LoginItem>,
     pub panel_shortcut: Arc<dyn PanelShortcut>,
     pub clock: Arc<dyn Clock>,
+    pub network_probe: Arc<dyn NetworkProbe>,
 }
