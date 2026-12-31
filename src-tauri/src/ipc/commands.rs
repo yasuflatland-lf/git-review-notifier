@@ -1,3 +1,4 @@
+use crate::{panel_window, settings_window};
 use grn_application::{
     build_display, change_language, collapse, credentials::SecretToken, list_repositories, login,
     mute_repository, open_target, preview_pattern, settings, switch_view, sync_schedule::Trigger,
@@ -57,7 +58,7 @@ async fn open_target(state: State<'_, Arc<AppState>>, url: String) -> Result<(),
 
 #[tauri::command]
 fn panel_closed<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<(), CommandErrorDto> {
-    crate::windows::hide_panel(&app).map_err(|_| CommandErrorDto::WindowFailed)
+    panel_window::hide_panel(&app).map_err(|_| CommandErrorDto::WindowFailed)
 }
 
 #[tauri::command]
@@ -65,7 +66,7 @@ fn resize_panel<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     height: f64,
 ) -> Result<(), CommandErrorDto> {
-    crate::windows::resize_panel(&app, height).map_err(|error| {
+    panel_window::resize_panel(&app, height).map_err(|error| {
         tracing::warn!(%error, "Could not resize panel");
         CommandErrorDto::WindowFailed
     })
@@ -73,7 +74,7 @@ fn resize_panel<R: tauri::Runtime>(
 
 #[tauri::command]
 async fn open_settings<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<(), CommandErrorDto> {
-    crate::windows::open_settings(&app).await.map_err(|error| {
+    settings_window::open_settings(&app).await.map_err(|error| {
         tracing::warn!(%error, "Could not open settings");
         CommandErrorDto::WindowFailed
     })
@@ -96,8 +97,8 @@ async fn start_login<R: tauri::Runtime>(
     scope: AccessScopeDto,
 ) -> Result<(), CommandErrorDto> {
     state.start_login(scope.into()).await;
-    if window.label() != "panel"
-        && let Err(error) = crate::windows::show_panel(&app)
+    if window.label() != panel_window::LABEL
+        && let Err(error) = panel_window::show_panel(&app)
     {
         tracing::warn!(%error, "Could not show the login panel");
     }
@@ -266,6 +267,7 @@ async fn save_patterns(
 
 #[cfg(test)]
 mod tests {
+    use crate::{panel_window, settings_window};
     use serde_json::json;
     use tauri::{ipc::CallbackFn, test, webview::InvokeRequest};
 
@@ -311,17 +313,18 @@ mod tests {
         let app = super::register(test::mock_builder())
             .plugin(tauri_plugin_positioner::init())
             .manage(state)
-            .manage(crate::windows::PanelOpen::default())
+            .manage(panel_window::PanelOpen::default())
             .manage(opened.clone() as Arc<dyn ShellActions>)
             .build(test::mock_context(test::noop_assets()))
             .unwrap();
-        let panel = tauri::WebviewWindowBuilder::new(&app, "panel", Default::default())
+        let panel = tauri::WebviewWindowBuilder::new(&app, panel_window::LABEL, Default::default())
             .visible(false)
             .build()
             .unwrap();
-        let settings = tauri::WebviewWindowBuilder::new(&app, "settings", Default::default())
-            .build()
-            .unwrap();
+        let settings =
+            tauri::WebviewWindowBuilder::new(&app, settings_window::LABEL, Default::default())
+                .build()
+                .unwrap();
         invoke(&panel, "start_login", json!({"scope":"publicOnly"})).unwrap();
         assert!(!opened.0.load(Ordering::SeqCst));
         invoke(&settings, "start_login", json!({"scope":"publicOnly"})).unwrap();
@@ -360,12 +363,13 @@ mod tests {
         let (state, mut runs) = super::AppState::new(doubles.ports(), session, &locale);
         let app = super::register(test::mock_builder())
             .manage(state.clone())
-            .manage(crate::windows::PanelOpen::default())
+            .manage(panel_window::PanelOpen::default())
             .build(test::mock_context(test::noop_assets()))
             .unwrap();
-        let webview = tauri::WebviewWindowBuilder::new(&app, "panel", Default::default())
-            .build()
-            .unwrap();
+        let webview =
+            tauri::WebviewWindowBuilder::new(&app, panel_window::LABEL, Default::default())
+                .build()
+                .unwrap();
         let bot = Login::new("codecov[bot]").unwrap();
         for (cmd, body) in [
             ("panel_state", json!({})),
@@ -519,24 +523,25 @@ mod tests {
 
     #[test]
     fn window_commands_resize_and_reuse_settings() {
-        use crate::windows::{PanelOpen, SettingsTitle};
+        use crate::{panel_window::PanelOpen, settings_window::SettingsTitle};
         use tauri::Manager;
         let app = super::register(test::mock_builder())
             .plugin(tauri_plugin_positioner::init())
             .manage(PanelOpen::default())
-            .manage(SettingsTitle(String::new().into()))
+            .manage(SettingsTitle::new(String::new()))
             .build(test::mock_context(test::noop_assets()))
             .unwrap();
-        let webview = tauri::WebviewWindowBuilder::new(&app, "panel", Default::default())
-            .build()
-            .unwrap();
+        let webview =
+            tauri::WebviewWindowBuilder::new(&app, panel_window::LABEL, Default::default())
+                .build()
+                .unwrap();
         for (cmd, body) in [
             ("resize_panel", json!({"height":377.5})),
             ("open_settings", json!({})),
         ] {
             invoke(&webview, cmd, body).unwrap();
         }
-        assert!(app.get_webview_window("settings").is_some());
+        assert!(app.get_webview_window(settings_window::LABEL).is_some());
         assert_eq!(app.webview_windows().len(), 2);
     }
 
@@ -545,9 +550,10 @@ mod tests {
         let app = super::register(test::mock_builder())
             .build(test::mock_context(test::noop_assets()))
             .unwrap();
-        let webview = tauri::WebviewWindowBuilder::new(&app, "settings", Default::default())
-            .build()
-            .unwrap();
+        let webview =
+            tauri::WebviewWindowBuilder::new(&app, settings_window::LABEL, Default::default())
+                .build()
+                .unwrap();
         assert_eq!(
             invoke(&webview, "resize_panel", json!({"height":400})).err(),
             Some(json!({"kind":"windowFailed"}))

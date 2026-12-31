@@ -6,10 +6,14 @@
 
 mod compose;
 mod ipc;
+mod localized_tray;
+mod panel_position;
+mod panel_size;
+mod panel_window;
+mod settings_window;
 mod shell;
 mod shell_actions;
 mod tray;
-mod windows;
 
 fn context() -> tauri::Context<tauri::Wry> {
     tauri::generate_context!()
@@ -26,8 +30,8 @@ pub fn run() {
         .plugin(tauri_plugin_positioner::init())
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
-        .manage(windows::PanelOpen::default())
-        .on_window_event(windows::on_event)
+        .manage(panel_window::PanelOpen::default())
+        .on_window_event(panel_window::on_event)
         .setup(compose::setup)
         .run(context())
         .expect("failed to run the Tauri application");
@@ -75,6 +79,9 @@ mod tests {
             capability["permissions"],
             json!(["core:event:allow-listen", "core:event:allow-unlisten"])
         );
-        assert_eq!(capability["windows"], json!(["panel", "settings"]));
+        assert_eq!(
+            capability["windows"],
+            json!([crate::panel_window::LABEL, crate::settings_window::LABEL])
+        );
     }
 }
