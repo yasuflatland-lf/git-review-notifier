@@ -12,7 +12,8 @@
     "build:screens": "vite build",
     "check": "biome check --error-on-warnings . && node scripts/check-classes.ts && node scripts/check-release-notes.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
-    "test": "vitest run",
+    "test": "vitest run && pnpm test:tools",
+    "test:tools": "node --test \"tools/**/*.test.mjs\"",
     "test:coverage": "vitest run --coverage",
     "tauri": "tauri"
   },

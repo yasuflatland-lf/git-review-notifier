@@ -8,7 +8,7 @@ use crate::{
     merge_readiness::{Blocker, Blockers, MergeReadiness, early_blockers},
     open_target::OpenTarget,
     pull_request::{Comment, PullRequestSnapshot, ReviewVerdict},
-    time::Timestamp,
+    time::{Millis, Timestamp},
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -169,7 +169,7 @@ impl Derivation {
     }
 }
 
-const ABSENCE_THRESHOLD_MILLIS: i64 = 5 * 60 * 1_000;
+const ABSENCE_THRESHOLD: Millis = Millis::new(5 * 60 * 1_000);
 
 /// Compare evaluated snapshots, retaining activity times even during an absence.
 pub fn derive(
@@ -252,7 +252,7 @@ pub fn derive(
         event_times.insert(event.reference.clone(), now);
     }
     let mut summary = None;
-    if now.millis().saturating_sub(previous.fetched_at.millis()) >= ABSENCE_THRESHOLD_MILLIS {
+    if now.since(previous.fetched_at) >= ABSENCE_THRESHOLD {
         let count = events
             .iter()
             .filter(|event| !muted.contains(event.reference()))

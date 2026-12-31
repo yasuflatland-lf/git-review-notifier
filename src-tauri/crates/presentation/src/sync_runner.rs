@@ -4,7 +4,8 @@ use grn_application::sync_schedule::NextRun;
 use grn_application::{
     ports::Clock,
     session::{SyncFailure, SyncOutcome},
-    sync_schedule::{Decision, SyncSchedule, Tick, Trigger},
+    sync_schedule::{Decision, SyncSchedule, Trigger},
+    tick::Tick,
 };
 use grn_domain::time::Timestamp;
 use std::sync::{
