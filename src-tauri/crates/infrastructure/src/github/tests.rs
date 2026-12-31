@@ -233,6 +233,12 @@ async fn merges_searches_and_follows_failed_checks() {
     let batch = requests[1].body_json::<Value>().unwrap();
     assert_eq!(batch["operationName"], "Summaries");
     assert_eq!(batch["variables"], json!({"ids":["PR1","PR2"]}));
+    let detail = requests[2].body_json::<Value>().unwrap();
+    assert_eq!(detail["operationName"], "Detail");
+    let query = detail["query"].as_str().unwrap();
+    let (_, threads) = query.split_once("reviewThreads(").unwrap();
+    let thread_comments = threads.split("comments(").nth(1).unwrap();
+    assert!(thread_comments.contains("publishedAt"));
     assert_eq!(
         requests[4].body_json::<Value>().unwrap()["variables"],
         json!({"id":"PR2","cursor":"next"})

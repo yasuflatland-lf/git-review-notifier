@@ -3,7 +3,7 @@ type: Integration
 title: GitHub integration
 description: The fields fetched, authentication, token storage, and what to swap when another host is added.
 tags: [architecture, github, graphql, auth, oauth]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T07:50:17Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T07:56:00Z" }
 sources:
   - id: issue-363
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/363
@@ -94,7 +94,7 @@ The app does not read a team's name or members. Whether team data is readable wi
 
 The viewer took part if they wrote any of the last ten comments or a comment referenced by `replyTo`. The app checks each comment's own state and ignores pending drafts.[^issue-318] In the threads the project checked, every reply pointed to the first comment through `replyTo`, even when it fell outside the last ten. The detail query costs one point per pull request.
 
-The app uses a thread comment's `publishedAt` when available and `createdAt` otherwise.[^issue-363] In check 2, the `createdAt` of a drafted comment was the drafting time, and `publishedAt` matched the time the review was submitted.[^github-checks] With the publication time, a commit made while the comment was still a draft does not count as an answer to it.
+The app uses a thread comment's `publishedAt` when available and `createdAt` otherwise.[^issue-363] In check 2, the `createdAt` of a drafted comment was the drafting time, and `publishedAt` matched the time the review was submitted.[^github-checks] With the publication time, a commit made while the comment was still a draft does not count as an answer to it. In an unresolved thread the viewer took part in, a comment drafted before the viewer's review and published afterward counts as a [reply awaiting the viewer](../domain/attention.md#review-follow-up).
 
 The snapshot records the selected comment's identifier as seen for every fetched thread, including resolved threads. Only unresolved threads supply comments for display. Reopening a thread without a new comment therefore produces no reply event (designer's call).
 
