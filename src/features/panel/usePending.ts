@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { send } from "./send";
+import { send } from "@/ipc/send";
 
 // Only the latest command for each key can hand control back to received state.
 export function usePending<T>() {

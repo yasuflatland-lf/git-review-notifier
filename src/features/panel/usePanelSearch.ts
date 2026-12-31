@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useIpc } from "@/ipc/IpcProvider";
-import { send } from "./send";
+import { send } from "@/ipc/send";
 
 export function usePanelSearch(initialQuery: string): {
   open: boolean;

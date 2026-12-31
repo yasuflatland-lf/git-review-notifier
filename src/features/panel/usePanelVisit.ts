@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { useIpc } from "@/ipc/IpcProvider";
-import { send } from "./send";
+import { send } from "@/ipc/send";
 
 export function usePanelVisit(closeSearch: () => void): {
   /** Opens the URL once at a time. Closes the panel afterwards unless the visit ended first. */

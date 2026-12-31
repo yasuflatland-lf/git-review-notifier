@@ -1,10 +1,9 @@
 use super::{
-    GitHubSource,
+    GitHubSource, rate_limit,
     response::{Envelope, GraphError},
 };
 use crate::http_failure::{HttpFailure, classify};
 use grn_application::{credentials::SecretToken, errors::SourceError};
-use grn_domain::time::Timestamp;
 use reqwest::{
     StatusCode,
     header::{HeaderMap, USER_AGENT},
@@ -13,38 +12,6 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use std::time::Duration;
 use url::Url;
-
-fn mentions_limit(message: &str) -> bool {
-    let lower = message.to_ascii_lowercase();
-    lower.contains("rate-limit")
-        || lower.contains("rate limit")
-        || lower.contains("rate_limit")
-        || lower.contains("ratelimit")
-}
-
-fn mentions_secondary(message: &str) -> bool {
-    message.to_ascii_lowercase().contains("secondary")
-}
-
-fn limited(headers: &HeaderMap, ignore_reset: bool, now: Timestamp) -> SourceError {
-    let seconds = |name: &str| {
-        headers
-            .get(name)?
-            .to_str()
-            .ok()?
-            .parse::<i64>()
-            .ok()?
-            .checked_mul(1000)
-    };
-    let current = now.millis();
-    let reset = seconds("retry-after")
-        .map(|delay| current.saturating_add(delay))
-        .or_else(|| seconds("x-ratelimit-reset").filter(|_| !ignore_reset))
-        .unwrap_or(current + 60_000);
-    SourceError::RateLimited {
-        reset: Timestamp::new(reset),
-    }
-}
 
 pub(super) fn warn_json(operation: &str, error: &serde_json::Error) {
     tracing::warn!(
@@ -56,13 +23,6 @@ pub(super) fn warn_json(operation: &str, error: &serde_json::Error) {
     );
 }
 
-fn limit_message(error: &GraphError) -> Option<&str> {
-    match error.kind.as_deref() {
-        Some("FORBIDDEN" | "NOT_FOUND") => None,
-        _ => error.message.as_deref(),
-    }
-}
-
 impl GitHubSource {
     pub(super) async fn request<T: DeserializeOwned>(
         &self,
@@ -72,6 +32,38 @@ impl GitHubSource {
         operation: &str,
         variables: Value,
     ) -> Result<(T, Vec<GraphError>), SourceError> {
+        let (status, headers, body) = self
+            .send(endpoint, token, query, operation, variables)
+            .await?;
+        if status == StatusCode::FORBIDDEN {
+            let message = String::from_utf8_lossy(body.as_ref());
+            if let Some(reset) = rate_limit::forbidden(&headers, &message, self.now()) {
+                return Err(SourceError::RateLimited { reset });
+            }
+        }
+        if !status.is_success() {
+            return Err(SourceError::Unavailable);
+        }
+        let Envelope { data, errors } = decode(body.as_ref(), operation)?;
+        if let Some(reset) = rate_limit::graphql(&headers, data.is_some(), &errors, self.now()) {
+            return Err(SourceError::RateLimited { reset });
+        }
+        let data = data.ok_or_else(|| super::unavailable(operation, "missing data"))?;
+        let result = serde_json::from_value(data).map_err(|error| {
+            warn_json(operation, &error);
+            SourceError::Unavailable
+        })?;
+        Ok((result, errors))
+    }
+
+    async fn send(
+        &self,
+        endpoint: &Url,
+        token: &SecretToken,
+        query: &str,
+        operation: &str,
+        variables: Value,
+    ) -> Result<(StatusCode, HeaderMap, impl AsRef<[u8]>), SourceError> {
         let response = self
             .http
             .post(endpoint.clone())
@@ -97,11 +89,9 @@ impl GitHubSource {
             return Err(SourceError::Unauthorized);
         }
         let headers = response.headers().clone();
-        let exhausted = headers
-            .get("x-ratelimit-remaining")
-            .is_some_and(|v| v == "0");
         if status == StatusCode::TOO_MANY_REQUESTS {
-            return Err(limited(&headers, !exhausted, self.now()));
+            let reset = rate_limit::too_many_requests(&headers, self.now());
+            return Err(SourceError::RateLimited { reset });
         }
         let body = response.bytes().await.map_err(|error| {
             tracing::warn!(
@@ -112,46 +102,26 @@ impl GitHubSource {
             );
             SourceError::Unavailable
         })?;
-        if status == StatusCode::FORBIDDEN {
-            let message = String::from_utf8_lossy(&body);
-            if exhausted || headers.contains_key("retry-after") || mentions_limit(&message) {
-                let secondary = !exhausted && mentions_secondary(&message);
-                return Err(limited(&headers, secondary, self.now()));
-            }
-        }
-        if !status.is_success() {
-            return Err(SourceError::Unavailable);
-        }
-        let invalid = |error| {
-            warn_json(operation, &error);
-            SourceError::Unavailable
-        };
-        let Envelope { data, errors } = serde_json::from_slice(&body).map_err(invalid)?;
-        let cost = data.as_ref().and_then(|d| d["rateLimit"]["cost"].as_u64());
-        if let Some(cost) = cost {
-            tracing::debug!(operation, cost, "GitHub GraphQL query");
-        }
-        for error in &errors {
-            tracing::warn!(
-                operation,
-                error_type = error.kind.as_deref().unwrap_or("unknown"),
-                "GitHub GraphQL error"
-            );
-        }
-        if (exhausted && data.is_none() && !errors.is_empty())
-            || errors.iter().any(|e| {
-                matches!(e.kind.as_deref(), Some("RATE_LIMITED" | "RATE_LIMIT"))
-                    || limit_message(e).is_some_and(mentions_limit)
-            })
-        {
-            let secondary = !exhausted
-                && errors
-                    .iter()
-                    .filter_map(limit_message)
-                    .any(mentions_secondary);
-            return Err(limited(&headers, secondary, self.now()));
-        }
-        let data = data.ok_or_else(|| super::unavailable(operation, "missing data"))?;
-        Ok((serde_json::from_value(data).map_err(invalid)?, errors))
+        Ok((status, headers, body))
     }
+}
+
+fn decode(body: &[u8], operation: &str) -> Result<Envelope, SourceError> {
+    let invalid = |error| {
+        warn_json(operation, &error);
+        SourceError::Unavailable
+    };
+    let Envelope { data, errors } = serde_json::from_slice(body).map_err(invalid)?;
+    let cost = data.as_ref().and_then(|d| d["rateLimit"]["cost"].as_u64());
+    if let Some(cost) = cost {
+        tracing::debug!(operation, cost, "GitHub GraphQL query");
+    }
+    for error in &errors {
+        tracing::warn!(
+            operation,
+            error_type = error.kind.as_deref().unwrap_or("unknown"),
+            "GitHub GraphQL error"
+        );
+    }
+    Ok(Envelope { data, errors })
 }

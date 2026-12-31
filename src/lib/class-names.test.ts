@@ -1,14 +1,26 @@
 // @vitest-environment node
+import * as fc from "fast-check";
 import { expect, test } from "vitest";
 import { arbitraryValueLines } from "../../scripts/check-classes";
 import { cn } from "./class-names";
 
-test("type and color merge independently", () => {
-  expect(cn("text-13 text-button-text", "text-11 text-input-text")).toBe("text-11 text-input-text");
+test("the later of two type sizes wins and the color class stays", () => {
+  const size = fc.constantFrom("11", "13", "15", "18", "21");
+  const color = fc.constantFrom("text-button-text", "text-input-text", "text-row-secondary-text");
+  return fc.assert(
+    fc.property(size, size, color, color, (a, b, colorA, colorB) => {
+      expect(cn(`text-${a} ${colorA}`, `text-${b} ${colorB}`)).toBe(`text-${b} ${colorB}`);
+    }),
+  );
 });
 
-test("the last radius wins", () => {
-  expect(cn("rounded-5", "rounded-8")).toBe("rounded-8");
+test("the later of two radii wins", () => {
+  const radius = fc.constantFrom("3", "5", "8", "13");
+  return fc.assert(
+    fc.property(radius, radius, (a, b) => {
+      expect(cn(`rounded-${a}`, `rounded-${b}`)).toBe(`rounded-${b}`);
+    }),
+  );
 });
 
 test("ordinary code and issue titles are not utilities", () => {

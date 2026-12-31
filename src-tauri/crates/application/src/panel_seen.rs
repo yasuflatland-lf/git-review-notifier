@@ -23,7 +23,7 @@ pub async fn record_panel_seen(
         let tracked = signed_in.tracked_mut();
         tracked.record_panel_closed(closed_at);
         if let Err(error) = ports.snapshot_store.save(tracked).await {
-            eprintln!("Failed to save snapshot: {error}");
+            tracing::warn!(%error, "Could not save the snapshot");
         }
     }
     publish(ports, session).await;
@@ -60,45 +60,56 @@ mod tests {
         );
     }
 
-    #[tokio::test]
-    async fn closing_leaves_only_the_login_screen_the_viewer_saw() {
+    #[test]
+    fn closing_leaves_only_the_login_screen_the_viewer_saw() {
         use crate::{
             session::{LoginCode, LoginFailure, LoginState::*},
-            testing::fixtures::device_login,
+            testing::{fixtures::device_login, strategies},
             view_state::PanelAccess::{LoggedIn, Login},
         };
 
         let failed = Failed(LoginFailure::Offline);
         let showing = ShowingCode(LoginCode::from(&device_login()));
-        for (seen, current, expected) in [
-            (Login(Done(1)), Done(1), Idle),
-            (Login(failed.clone()), failed.clone(), Idle),
-            (Login(failed), Done(1), Done(1)),
-            (Login(Idle), Done(1), Done(1)),
-            (LoggedIn, showing.clone(), showing),
-        ] {
-            let doubles = Doubles::default();
-            let mut session = crate::testing::signed_in();
-            let current_account = session.signed_in().unwrap();
-            let scope = current_account.scope();
-            match current {
-                Done(_) => session.complete_login(current_account.settings().clone(), scope, None),
-                Failed(error) => session.fail_login(error),
-                ShowingCode(_) => session.show_code(device_login(), scope),
-                Idle => session.cancel_login(),
+
+        strategies::runtime().block_on(async {
+            for seen in [
+                LoggedIn,
+                Login(Idle),
+                Login(showing.clone()),
+                Login(failed.clone()),
+                Login(Failed(LoginFailure::Denied)),
+                Login(Done(1)),
+                Login(Done(2)),
+            ] {
+                for current in [Idle, showing.clone(), failed.clone(), Done(1)] {
+                    let expected = match &seen {
+                        Login(state @ (Failed(_) | Done(_))) if *state == current => Idle,
+                        _ => current.clone(),
+                    };
+                    let doubles = Doubles::default();
+                    let mut session = crate::testing::signed_in();
+                    let current_account = session.signed_in().unwrap();
+                    let scope = current_account.scope();
+                    match current {
+                        Done(_) => {
+                            session.complete_login(current_account.settings().clone(), scope, None)
+                        }
+                        Failed(error) => session.fail_login(error),
+                        ShowingCode(_) => session.show_code(device_login(), scope),
+                        Idle => session.cancel_login(),
+                    }
+                    let pending = session.pending_login().cloned();
+                    record_panel_seen(&doubles.ports(), &mut session, Timestamp::new(20), &seen)
+                        .await;
+                    assert_eq!(session.login_state(), expected);
+                    assert_eq!(session.pending_login().cloned(), pending);
+                    assert!(matches!(
+                        doubles.screen_events.calls.get().as_slice(),
+                        [ScreenEventsCall::PanelChanged(_)]
+                    ));
+                }
             }
-            let pending = session.pending_login().cloned();
-            record_panel_seen(&doubles.ports(), &mut session, Timestamp::new(20), &seen).await;
-            assert_eq!(session.login_state(), expected);
-            assert_eq!(
-                session.pending_login().cloned(),
-                if expected == Idle { None } else { pending }
-            );
-            assert!(matches!(
-                doubles.screen_events.calls.get().as_slice(),
-                [ScreenEventsCall::PanelChanged(_)]
-            ));
-        }
+        });
     }
 
     #[tokio::test]

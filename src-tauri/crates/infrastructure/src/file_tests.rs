@@ -11,7 +11,7 @@ use grn_domain::{
     merge_readiness::{Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
     open_target::OpenTarget,
     pull_request::{
-        CheckRollup, Comment, CommentId, ConflictState, DiscussionCounts, FailedCheck,
+        CheckRollup, Comment, CommentId, ConflictState, DiscussionCounts, Excerpt, FailedCheck,
         FailedChecks, MergeInputs, MergeState, PullRequestSnapshot, ReviewDecision, ReviewId,
         ReviewOpinion, ReviewRequestTarget, ReviewThread, ReviewVerdict, Snapshot, ViewerTookPart,
     },
@@ -20,6 +20,7 @@ use grn_domain::{
     time::Timestamp,
     tracking::TrackedPullRequests,
 };
+use proptest::{prop_assert_eq, prop_oneof, proptest, sample::select, strategy::Strategy};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, fs, path::Path};
 use tempfile::tempdir;
@@ -117,7 +118,7 @@ fn tracked_with_counts(account: &Account, counts: Option<DiscussionCounts>) -> T
             CommentId::new(id.into()),
             bot.clone(),
             Timestamp::new(time),
-            format!("text {id}"),
+            Excerpt::new(&format!("text {id}")),
             target(id),
         )
     };
@@ -273,18 +274,38 @@ async fn accounts_and_stores_share_a_directory_without_overwriting_each_other() 
     assert_eq!(fs::read_dir(dir).unwrap().count(), 3);
 }
 
-#[test]
-fn login_encoding_is_injective_and_cannot_change_directories() {
-    let dir = Path::new("config");
-    let names = ["a", "A", "%41", "../a", "a/b", "a\\b", "_", "%", "é", "\0"];
-    let mut paths = std::collections::HashSet::new();
-    for name in names {
-        let path = account_file::path(dir, "settings", &account(name));
-        assert_eq!(path.parent(), Some(dir));
-        let file = path.file_name().unwrap().to_str().unwrap();
-        assert!(!file.contains(['/', '\\', '\0']));
-        assert!(file.is_ascii());
-        assert!(paths.insert(file.to_ascii_lowercase()));
+fn account_login() -> impl Strategy<Value = String> {
+    const NAMES: [&str; 10] = ["a", "A", "%41", "../a", "a/b", "a\\b", "_", "%", "é", "\0"];
+    prop_oneof![
+        select(&NAMES).prop_map(String::from),
+        proptest::string::string_regex("\\PC{1,12}").unwrap()
+    ]
+}
+
+proptest! {
+    #![proptest_config(crate::proptest_config::config(256))]
+
+    #[test]
+    fn account_paths_are_injective_ascii_and_stay_in_the_directory(
+        left in account_login(), right in account_login(),
+    ) {
+        let dir = Path::new("config");
+        let file_name = |name: &str| {
+            let path = account_file::path(dir, "settings", &account(name));
+            assert_eq!(path.parent(), Some(dir));
+            let file = path.file_name().unwrap().to_str().unwrap();
+            assert!(file.is_ascii());
+            assert!(!file.contains(['/', '\\', '\0']));
+            file.to_ascii_lowercase()
+        };
+        let swapped: String = left.chars().map(|c| {
+            if c.is_ascii_lowercase() { c.to_ascii_uppercase() } else { c.to_ascii_lowercase() }
+        }).collect();
+        let escaped: String = left.bytes().map(|b| format!("%{b:02x}")).collect();
+        let a = file_name(&left);
+        for other in [right, swapped, escaped] {
+            prop_assert_eq!(a == file_name(&other), left == other);
+        }
     }
 }
 
@@ -365,6 +386,28 @@ async fn settings_reject_invalid_values_and_duplicate_keys() {
         write(&path, &file);
         assert_eq!(store.load(&a).await.unwrap(), None, "{field}");
     }
+}
+
+#[tokio::test]
+async fn a_stored_excerpt_longer_than_200_characters_is_cut_on_load() {
+    let temp = tempdir().unwrap();
+    let a = account("a");
+    let store = FileSnapshotStore::new(temp.path().into());
+    store.save(&tracked(&a)).await.unwrap();
+    let path = account_file::path(temp.path(), "snapshot", &a);
+    let pointer = "/data/snapshot/pull_requests/0/top_level_comments/0/excerpt";
+    let mut file = read(&path);
+    *file.pointer_mut(pointer).unwrap() = json!("a".repeat(300));
+    write(&path, &file);
+
+    let loaded = store.load(&a).await.unwrap().unwrap();
+    let requests = loaded.snapshot().unwrap().pull_requests();
+    let comment = &requests.values().next().unwrap().top_level_comments()[0];
+    assert_eq!(comment.excerpt().as_str(), "a".repeat(200));
+
+    store.save(&loaded).await.unwrap();
+    *file.pointer_mut(pointer).unwrap() = json!("a".repeat(200));
+    assert_eq!(read(&path), file);
 }
 
 #[tokio::test]
@@ -550,6 +593,9 @@ async fn missing_files_are_silent_and_invalid_files_warn() {
         .with_writer(fs::File::create(&log).unwrap())
         .finish();
     let _guard = tracing::subscriber::set_default(subscriber);
+    // With one dispatcher, tracing can cache a warning as disabled if another
+    // test first hits its callsite on a thread without a subscriber.
+    let _second = tracing::Dispatch::new(tracing::subscriber::NoSubscriber::default());
     assert_eq!(settings.load(&a).await.unwrap(), None);
     assert_eq!(settings.load_current_account().await.unwrap(), None);
     assert_eq!(snapshots.load(&a).await.unwrap(), None);

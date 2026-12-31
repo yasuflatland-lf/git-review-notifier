@@ -4,8 +4,8 @@ import { I18nProvider } from "@/i18n";
 import type { PanelStateDto } from "@/ipc/generated/PanelStateDto";
 import { useIpc } from "@/ipc/IpcProvider";
 import { observe } from "@/ipc/observe";
+import { send } from "@/ipc/send";
 import { PanelList } from "./PanelList";
-import { send } from "./send";
 import { usePanelHeight } from "./usePanelHeight";
 import { usePanelKeys } from "./usePanelKeys";
 

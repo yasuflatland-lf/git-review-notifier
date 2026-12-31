@@ -12,7 +12,7 @@ pub async fn check(ports: &Ports) -> Result<AppVersion, UpdateCheckError> {
         .latest_version_source
         .latest()
         .await
-        .inspect_err(|error| eprintln!("check for an update: {error}"))
+        .inspect_err(|error| tracing::warn!(%error, "Could not check for an update"))
 }
 
 pub async fn record(ports: &Ports, session: &mut Session, latest: AppVersion) {
@@ -40,7 +40,7 @@ pub async fn announce(ports: &Ports, session: &mut Session) {
 
 async fn save(ports: &Ports, session: &Session) {
     if let Err(error) = ports.update_store.save(session.update()).await {
-        eprintln!("save update state: {error}");
+        tracing::warn!(%error, "Could not save the update state");
     }
 }
 
