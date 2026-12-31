@@ -290,15 +290,22 @@ proptest! {
         left in account_login(), right in account_login(),
     ) {
         let dir = Path::new("config");
-        let [a, b] = [&left, &right].map(|name| {
+        let file_name = |name: &str| {
             let path = account_file::path(dir, "settings", &account(name));
             assert_eq!(path.parent(), Some(dir));
             let file = path.file_name().unwrap().to_str().unwrap();
             assert!(file.is_ascii());
             assert!(!file.contains(['/', '\\', '\0']));
             file.to_ascii_lowercase()
-        });
-        prop_assert_eq!(a == b, left == right);
+        };
+        let swapped: String = left.chars().map(|c| {
+            if c.is_ascii_lowercase() { c.to_ascii_uppercase() } else { c.to_ascii_lowercase() }
+        }).collect();
+        let escaped: String = left.bytes().map(|b| format!("%{b:02x}")).collect();
+        let a = file_name(&left);
+        for other in [right, swapped, escaped] {
+            prop_assert_eq!(a == file_name(&other), left == other);
+        }
     }
 }
 

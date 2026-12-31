@@ -880,6 +880,11 @@ fn github_values_map_to_domain_values() {
         (mapping.check)();
     }
     assert_eq!(convert::check_run_conclusion(None).unwrap(), None);
+
+    let mut node = summary()["data"]["nodes"][0].take();
+    node["reviewDecision"] = Value::Null;
+    let pr = converted(node, fixture("comments"));
+    assert_eq!(pr.merge_inputs().review_decision(), None);
 }
 
 proptest! {
