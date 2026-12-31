@@ -1,50 +1,9 @@
 use crate::ipc::dto::{
-    AccessScopeDto, KnownBotDto, LanguagePreferenceDto, ModifierDto, PatternKindDto,
-    PatternRuleDto, RepositoryEntryDto, SettingsStateDto, ShortcutDto, ViewDto,
+    KnownBotDto, LanguagePreferenceDto, PatternRuleDto, RepositoryEntryDto, SettingsStateDto,
+    ShortcutDto,
 };
 use grn_application::{list_repositories::RepositoryEntry, view_state::SettingsState};
-use grn_domain::{
-    grouping::{PatternKind, PatternRule},
-    language::LanguagePreference,
-    settings::{AccessScope, Modifier, Shortcut, View},
-};
-
-impl From<&View> for ViewDto {
-    fn from(value: &View) -> Self {
-        match value {
-            View::ForYou => Self::ForYou,
-            View::ByRepository => Self::ByRepository,
-        }
-    }
-}
-
-impl From<&AccessScope> for AccessScopeDto {
-    fn from(value: &AccessScope) -> Self {
-        match value {
-            AccessScope::PrivateIncluded => Self::PrivateIncluded,
-            AccessScope::PublicOnly => Self::PublicOnly,
-        }
-    }
-}
-
-impl From<&PatternKind> for PatternKindDto {
-    fn from(value: &PatternKind) -> Self {
-        match value {
-            PatternKind::FillInTemplate => Self::FillInTemplate,
-        }
-    }
-}
-
-impl From<&Modifier> for ModifierDto {
-    fn from(value: &Modifier) -> Self {
-        match value {
-            Modifier::Control => Self::Control,
-            Modifier::Alt => Self::Alt,
-            Modifier::Shift => Self::Shift,
-            Modifier::Meta => Self::Meta,
-        }
-    }
-}
+use grn_domain::{grouping::PatternRule, language::LanguagePreference, settings::Shortcut};
 
 impl From<&PatternRule> for PatternRuleDto {
     fn from(value: &PatternRule) -> Self {

@@ -3,8 +3,11 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6", at: "2026-12-31T12:50:22Z" }
+generated: { by: "codex/gpt-6", at: "2026-12-31T14:50:00Z" }
 sources:
+  - id: issue-404
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/404
+    title: Derive the DTO and store copies of domain enums from one macro
   - id: issue-361
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/361
     title: Count only the viewer's own commits as their latest push
@@ -32,7 +35,7 @@ The domain layer wraps strings, numbers, and booleans in types that carry meanin
 - A value object never changes after it is created. To change it, create a new one.
 - Two value objects are equal when their contents are equal.
 - Invariants are checked at creation. A value that breaks them cannot exist, so code that receives one does not check again.
-- At an external boundary (to the screen, to a file, from GitHub) values are converted to and from transfer types made for that boundary. Value objects are never serialized or sent to the screen as they are. Adapters take and return them through the ports and convert at the external boundary.
+- At an external boundary (to the screen, to a file, from GitHub) values are converted to and from transfer types made for that boundary. Value objects are never serialized or sent to the screen as they are. Adapters take and return them through the ports and convert at the external boundary. When a transfer or stored enum copies a domain enum variant for variant and none of the variants carry data, declare it with `mirror_enum!`. The domain crate exports this macro, which generates the conversions.[^issue-404]
 
 # People and places
 
@@ -227,3 +230,4 @@ These functions take value objects and return value objects. A function that nee
 [^review-follow-up]: User decisions on review follow-up
 [^issue-324]: Merge and close notifications, issue #324
 [^issue-361]: Count only the viewer's own commits as their latest push, issue #361
+[^issue-404]: Derive the DTO and store copies of domain enums from one macro, issue #404

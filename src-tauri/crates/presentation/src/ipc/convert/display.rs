@@ -1,52 +1,16 @@
 use crate::ipc::dto::{
-    ActorActivityDto, ActorDto, ActorLineDto, AttentionCategoryDto, BlockerDto, DisplayTreeDto,
-    EntryDto, GroupDto, MergeReadinessDto, PullRequestRefDto, RepositoryNameDto,
-    ReviewRequestTargetDto, RowDto, SectionDto, SectionKeyDto, SequenceDto, StatusLineDto,
-    WaitReasonDto,
+    ActorActivityDto, ActorDto, ActorLineDto, BlockerDto, DisplayTreeDto, EntryDto, GroupDto,
+    MergeReadinessDto, PullRequestRefDto, RepositoryNameDto, RowDto, SectionDto, SectionKeyDto,
+    SequenceDto, StatusLineDto,
 };
 use grn_domain::{
-    attention::AttentionCategory,
     display::{ActorActivity, ActorLine, DisplayTree, Entry, Group, Row, Section, StatusLine},
     grouping::Sequence,
     identity::{Actor, PullRequestRef, RepositoryName},
     marked_text::MarkedText,
-    merge_readiness::{Blocker, MergeReadiness, WaitReason},
-    pull_request::ReviewRequestTarget,
+    merge_readiness::{Blocker, MergeReadiness},
     section::SectionKey,
 };
-
-impl From<&AttentionCategory> for AttentionCategoryDto {
-    fn from(value: &AttentionCategory) -> Self {
-        match value {
-            AttentionCategory::Respond => Self::Respond,
-            AttentionCategory::Review => Self::Review,
-            AttentionCategory::Approved => Self::Approved,
-            AttentionCategory::ReviewFollowUp => Self::ReviewFollowUp,
-            AttentionCategory::TeamRequest => Self::TeamRequest,
-        }
-    }
-}
-
-impl From<&ReviewRequestTarget> for ReviewRequestTargetDto {
-    fn from(value: &ReviewRequestTarget) -> Self {
-        match value {
-            ReviewRequestTarget::Me => Self::Me,
-            ReviewRequestTarget::Team => Self::Team,
-        }
-    }
-}
-
-impl From<&WaitReason> for WaitReasonDto {
-    fn from(value: &WaitReason) -> Self {
-        match value {
-            WaitReason::MoreApprovalsNeeded => Self::MoreApprovalsNeeded,
-            WaitReason::ChecksRunning => Self::ChecksRunning,
-            WaitReason::Draft => Self::Draft,
-            WaitReason::Computing => Self::Computing,
-            WaitReason::Unknown => Self::Unknown,
-        }
-    }
-}
 
 impl From<&DisplayTree> for DisplayTreeDto {
     fn from(value: &DisplayTree) -> Self {
