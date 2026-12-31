@@ -270,10 +270,10 @@ fn unanswered_lines_keep_the_review_target_even_when_a_comment_is_newer() {
         )
         .with_comments(
             vec![
-                comment("comment-8", "zoe", 8, "later"),
-                comment("comment-5", "ben", 5, ""),
-                comment("comment-5", "ann", 5, "latest"),
-                comment("comment-1", "ann", 1, "old"),
+                review_thread("comment-8", "zoe", 8, "later"),
+                review_thread("comment-5", "ben", 5, ""),
+                review_thread("comment-5", "ann", 5, "latest"),
+                review_thread("comment-1", "ann", 1, "old"),
             ],
             vec![],
         );
@@ -322,8 +322,8 @@ fn unanswered_lines_keep_the_review_target_even_when_a_comment_is_newer() {
 #[test]
 fn change_requests_set_activity_with_or_without_an_earlier_comment() {
     let other = pull_request("mine", 2, "sora", "Other", 100)
-        .with_comments(vec![comment("comment-5", "ann", 5, "reply")], vec![]);
-    for comments in [vec![comment("comment-2", "zoe", 2, "early")], vec![]] {
+        .with_comments(vec![review_thread("comment-5", "ann", 5, "reply")], vec![]);
+    for comments in [vec![review_thread("comment-2", "zoe", 2, "early")], vec![]] {
         let request = pull_request("mine", 1, "sora", "Fix", 20)
             .with_comments(comments, vec![])
             .with_reviews(

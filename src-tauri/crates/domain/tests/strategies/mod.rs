@@ -9,7 +9,7 @@ use grn_domain::{
     pull_request::{
         CheckRollup, Comment, CommentId, ConflictState, FailedCheck, FailedChecks, MergeInputs,
         MergeState, PullRequestSnapshot, ReviewId, ReviewOpinion, ReviewRequestTarget,
-        ReviewVerdict, Snapshot,
+        ReviewThread, ReviewVerdict, Snapshot, ViewerTookPart,
     },
     time::Timestamp,
 };
@@ -212,7 +212,13 @@ pub fn pull_request(reference: PullRequestRef) -> impl Strategy<Value = PullRequ
                     ),
                 )
                 .with_reviews(requests, opinions)
-                .with_comments(threads, top)
+                .with_comments(
+                    threads
+                        .into_iter()
+                        .map(|c| ReviewThread::new(c, ViewerTookPart::No))
+                        .collect(),
+                    top,
+                )
                 .with_latest_viewer_push(push)
                 .with_seen_ids(seen_comments, seen_reviews)
             },

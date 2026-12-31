@@ -3,11 +3,14 @@ type: UI Spec
 title: Panel
 description: The list that opens from the tray icon, with its two tabs, row layout, interactions, and states.
 tags: [ui, panel, interaction]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T00:00:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:24:40Z" }
 sources:
   - id: panel-tabs
     resource: Design session with the user (2026-12-31)
     title: User decisions on panel tabs and the count
+  - id: issue-337
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/337
+    title: Show the update banner in the panel
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -20,6 +23,8 @@ The panel is a small list that opens when the viewer clicks the [Tray icon](tray
 ```
 +------------------------------------------+
 | [ To do 5 ] [ Watching • ]           (Q) |  tabs and search button
++------------------------------------------+
+| Version 0.3.0 is available.   [Download] |  banner, when present
 +------------------------------------------+
 | Reply or fix                           1 |  section heading and count
 |  Fix token refresh race           5m ago |  pull request row
@@ -189,9 +194,18 @@ The keys work even if a button has focus. On the login screen, only Esc applies 
 | First sync in progress | Three placeholder rows |
 | Later sync in progress | The list stays. A progress mark appears next to the update time in the footer. |
 | Fetch failing | A banner at the top gives the reason and the fix in one line. The previous list stays, labeled "Last updated 12:04". |
+| A newer version exists | A notice shows the version. "Download" opens the release page in the browser. The banner has no close button.[^issue-337] |
 | A screen failed while drawing | A failure banner reads "This window couldn't be shown." with a "Reload" button, which loads the window again. The settings window shows the same banner (designer's call). |
 | Not logged in | The [login screen](onboarding.md) replaces the list |
 | Either fetched set reached its limit of 100 | A line at the end reads "Some older pull requests are not shown" |
+
+The panel shows at most one banner between the header and the list.[^issue-337] It stays visible on either tab, even when the tab is empty. Up and Down can select the banner button on both tabs. Switching tabs keeps the button selected, and Enter activates it.
+
+| Sync failure | Available update | Banner |
+|---|---|---|
+| Present | Either | Failure |
+| Absent | Present | Update |
+| Absent | Absent | None |
 
 [First run and login](onboarding.md) defines the banner text. "Log in again" requests login with the access scope from settings. The banner and footer use the viewer's locale and a 24-hour clock for absolute times. Relative times update when the window gains focus, when a new panel state arrives and once a minute (designer's call).
 
@@ -201,3 +215,4 @@ A row gets the dot when an event arrived after the panel was last closed. The do
 
 [^design-session]: User decisions from the design session
 [^panel-tabs]: User decisions on panel tabs and the count
+[^issue-337]: Show the update banner in the panel, issue #337

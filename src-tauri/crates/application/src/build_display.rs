@@ -87,6 +87,7 @@ pub fn panel_state(session: &Session, locale: &Locale) -> PanelState {
         badge: badge(&items),
         tree,
         sync: signed_in.map(|s| s.sync().clone()).unwrap_or_default(),
+        update: session.available_update().cloned(),
         truncated: signed_in.is_some_and(|s| s.truncated()),
     }
 }
@@ -139,6 +140,7 @@ mod tests {
         merge_readiness::{Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
         pull_request::{Comment, CommentId, ReviewId, ReviewOpinion, ReviewVerdict},
         time::Timestamp,
+        update::{AppVersion, UpdateState},
     };
 
     #[test]
@@ -222,6 +224,24 @@ mod tests {
             assert_eq!(row.status_line().unwrap().readiness(), &readiness);
             assert_eq!(tray_state(&session).badge.count(), badge);
         }
+    }
+
+    #[test]
+    fn update_survives_logout_and_disappears_when_running_the_latest_version() {
+        let mut session = signed_in();
+        assert_eq!(session.update(), &UpdateState::default());
+        let latest = AppVersion::parse("0.3.0").unwrap();
+        let state = UpdateState::default()
+            .with_latest(latest.clone())
+            .with_announced(latest.clone());
+        session.set_update(state.clone());
+        assert_eq!(panel(&session).update, None);
+        session.set_running_version(Some(AppVersion::parse("0.2.0").unwrap()));
+        session.log_out();
+        assert_eq!(session.update(), &state);
+        assert_eq!(panel(&session).update.as_ref(), Some(&latest));
+        session.set_running_version(Some(latest));
+        assert_eq!(panel(&session).update, None);
     }
 
     #[test]

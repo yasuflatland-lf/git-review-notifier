@@ -52,6 +52,8 @@
   "status.wait.draft": "Draft",
   "status.wait.computing": "Checking merge readiness",
   "status.wait.unknown": "GitHub is blocking the merge",
+  "banner.update_available": "Version {version} is available.",
+  "banner.download": "Download",
   "banner.offline": "You're offline. The list will update when you're back.",
   "banner.login_expired": "Your login has expired.",
   "banner.login_revoked": "GitHub revoked this login.",
@@ -160,6 +162,8 @@
     "one": "{count} needs you",
     "other": "{count} need you"
   },
+  "notification.update_available": "Version {version} is available",
+  "notification.open_download": "Click to open the download page",
   "notification.review_requested": "{actor} requested your review",
   "notification.review_request.single": "{title} · {repository}",
   "notification.review_request.group": {

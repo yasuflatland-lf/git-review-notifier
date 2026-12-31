@@ -14,6 +14,8 @@ pub mod os;
 pub mod settings_store;
 pub mod snapshot_store;
 pub mod system_languages;
+pub mod update;
+mod versioned_file;
 
 #[cfg(test)]
 mod file_tests;
