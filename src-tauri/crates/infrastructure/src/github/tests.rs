@@ -1,4 +1,5 @@
 use super::*;
+use grn_application::testing::FixedClock;
 use grn_domain::{
     departure::DepartureOutcome,
     identity::{ActorKind, Host, Login},
@@ -26,8 +27,18 @@ fn account(login: &str) -> Account {
     Account::new(Host::new("github.com").unwrap(), Login::new(login).unwrap())
 }
 
+fn now() -> Timestamp {
+    Timestamp::new(1_800_000_000_000)
+}
+
 fn source(uri: &str) -> GitHubSource {
-    let mut source = GitHubSource::new(Client::builder().no_proxy().build().unwrap());
+    source_at(uri, now())
+}
+
+fn source_at(uri: &str, time: Timestamp) -> GitHubSource {
+    let clock = Arc::new(FixedClock::default());
+    clock.set(time);
+    let mut source = GitHubSource::new(Client::builder().no_proxy().build().unwrap(), clock);
     source.endpoint = Some(uri.parse().unwrap());
     source
 }
@@ -74,6 +85,23 @@ fn first(snapshot: &Snapshot) -> &PullRequestSnapshot {
 async fn initial() -> Snapshot {
     let server = server([ok(one()), ok(summary()), ok(fixture("comments"))]).await;
     fetch(&server, None).await.unwrap().snapshot
+}
+
+#[tokio::test]
+async fn snapshot_fetch_time_comes_from_the_clock() {
+    let server = server([ok(empty_search())]).await;
+    let fetched = fetch(&server, None).await.unwrap();
+    assert_eq!(fetched.snapshot.fetched_at(), now());
+}
+
+#[tokio::test]
+async fn a_clock_before_1970_gives_a_fetch_time_of_zero() {
+    let server = server([ok(empty_search())]).await;
+    let fetched = source_at(&server.uri(), Timestamp::new(-1))
+        .fetch(&account("me"), &SecretToken::new(TOKEN.into()), None)
+        .await
+        .unwrap();
+    assert_eq!(fetched.snapshot.fetched_at(), Timestamp::new(0));
 }
 
 #[tokio::test]
@@ -479,11 +507,10 @@ async fn secondary_limits_use_retry_after_or_one_minute() {
         ),
     ] {
         let server = server([response]).await;
-        let start = transport::now().millis();
         let Err(SourceError::RateLimited { reset }) = fetch(&server, None).await else {
             panic!()
         };
-        assert!((start + delay..=transport::now().millis() + delay).contains(&reset.millis()));
+        assert_eq!(reset, Timestamp::new(now().millis() + delay));
     }
 }
 
@@ -1317,7 +1344,7 @@ fn previous_requests(count: u32) -> Snapshot {
                 .unwrap()
         })
         .collect();
-    Snapshot::new(transport::now(), Viewer::new(account("me")), requests).unwrap()
+    Snapshot::new(now(), Viewer::new(account("me")), requests).unwrap()
 }
 
 fn ended(state: &str, day: u32) -> Value {

@@ -5,7 +5,7 @@ use grn_application::{
 };
 use grn_domain::{
     attention::AttentionCategory,
-    grouping::{GroupKey, PatternKind, PatternRule},
+    grouping::{GroupKey, PatternKind, PatternList, PatternRule},
     identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
     language::{LanguagePreference, Locale, ShippedLocales},
     merge_readiness::{Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
@@ -45,13 +45,17 @@ fn shipped() -> ShippedLocales {
 
 fn preferences(account: &Account) -> Settings {
     let mut s = Settings::default_for(account.clone());
-    for (text, on) in [("ABC-{id} {n}", true), ("DEF-{id} {n}/{total}", false)] {
-        s.add_pattern(PatternRule::new(
-            PatternKind::FillInTemplate,
-            text.into(),
-            on,
-        ));
-    }
+    s.set_patterns(
+        PatternList::new(vec![
+            PatternRule::new(PatternKind::FillInTemplate, "ABC-{id} {n}".into(), true),
+            PatternRule::new(
+                PatternKind::FillInTemplate,
+                "DEF-{id} {n}/{total}".into(),
+                false,
+            ),
+        ])
+        .unwrap(),
+    );
     s.mute(host(), repository());
     s.record_bot(login("build"));
     s.record_bot(login("lint"));

@@ -6,7 +6,7 @@ use grn_domain::settings::Settings;
 use grn_domain::{
     attention::Muted,
     display::{Collapsed, NewActivity, ViewerAuthored},
-    grouping::GroupKey,
+    grouping::{GroupKey, PatternList},
     identity::{ActorKind, Host, Login},
     language::{Locale, ShippedLocales},
     marked_text::MarkedText,
@@ -266,13 +266,13 @@ fn settings_state_preserves_preferences_and_account() {
     let shipped_locales = ShippedLocales::new(vec!["en".into(), "ja".into()]).unwrap();
     let locale = Locale::new("ja", &shipped_locales).unwrap();
     let mut settings = Settings::default_for(account.clone());
-    for (source, enabled) in [("PLA-{id}", true), ("OPS-{id}", false)] {
-        settings.add_pattern(PatternRule::new(
-            PatternKind::FillInTemplate,
-            source.into(),
-            enabled,
-        ));
-    }
+    settings.set_patterns(
+        PatternList::new(vec![
+            PatternRule::new(PatternKind::FillInTemplate, "PLA-{id}".into(), true),
+            PatternRule::new(PatternKind::FillInTemplate, "OPS-{id}".into(), false),
+        ])
+        .unwrap(),
+    );
     settings.mute(host(), repository());
     let trusted = Login::new("builder").unwrap();
     settings.record_bot(trusted.clone());

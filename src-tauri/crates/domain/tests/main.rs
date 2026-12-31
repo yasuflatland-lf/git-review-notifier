@@ -11,6 +11,7 @@ mod notification;
 mod repository_list;
 mod search;
 mod settings;
+mod time;
 mod tracking;
 mod update;
 mod value_objects;

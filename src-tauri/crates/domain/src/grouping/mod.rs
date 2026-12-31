@@ -74,10 +74,6 @@ impl PatternList {
         Ok(Self { rules })
     }
 
-    pub fn rules(&self) -> &[PatternRule] {
-        &self.rules
-    }
-
     pub fn into_rules(self) -> Vec<PatternRule> {
         self.rules
     }
