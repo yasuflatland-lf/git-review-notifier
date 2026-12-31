@@ -3,8 +3,11 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T07:17:51Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:24:40Z" }
 sources:
+  - id: issue-337
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/337
+    title: Show the update banner in the panel
   - id: issue-175
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/175
     title: "Settings: say when log out fails"
@@ -46,7 +49,7 @@ The screens are assembled from a small set of shared components. The same look a
 | `ProgressMark` | A spinner with an accessible name | Label | Device login and `PanelFooter` |
 | `SearchField` | The search button, and the field it opens into with a match count and a close button | Query text, match count, open or closed | The panel and the muted repositories page |
 | `SegmentedControl` | The view switch | Options, selected value | The panel |
-| `Banner` | A message with an optional button | Kind, text, button | The panel and the [login screen](onboarding.md) |
+| `Banner` | A message with an optional button | Kind, text, button | Notice for available updates in the panel[^issue-337], failure in the panel and on the [login screen](onboarding.md) |
 | `ErrorBoundary` | Shows a failure banner with "Reload" in place of a screen that failed while drawing | The screen | Around the panel and the settings window |
 | `UndoToast` | Offers "Undo" for a fixed time | Text, undo handler | Settings |
 | `PanelFooter` | Update time, then Refresh and Settings with their shortcuts | Time of last update, sync progress, locale on failure and shortcuts | The panel |
@@ -166,3 +169,4 @@ These are acceptance criteria.
 [^issue-131]: Shared settings row, card, and caption, issue #131
 [^issue-133]: One collapsible heading and selection read from the ancestor, issue #133
 [^issue-175]: Settings: say when log out fails, issue #175
+[^issue-337]: Show the update banner in the panel, issue #337

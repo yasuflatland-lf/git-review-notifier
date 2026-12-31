@@ -10,8 +10,8 @@ import { MockClient } from "./mockClient";
 const now = 1700000000000;
 
 it("starts on every sample state", async () => {
-  const { failedLogins, failedSyncs, firstSync, empty } = createFixtures(now);
-  for (const state of [...failedLogins, ...failedSyncs, firstSync, empty]) {
+  const { failedLogins, failedSyncs, firstSync, empty, withUpdate } = createFixtures(now);
+  for (const state of [...failedLogins, ...failedSyncs, firstSync, empty, withUpdate]) {
     expect(await new MockClient(now, state).panelState()).toEqual(state);
   }
 });
@@ -46,12 +46,13 @@ it("answers the scripted inputs", async () => {
 
 it("stores what a command sends and publishes it", async () => {
   const client = new MockClient(now);
-  const { panel, settings, trees, empty } = createFixtures(now);
+  const { panel, settings, trees, empty, withUpdate, loggedOut } = createFixtures(now);
   const panels: PanelStateDto[] = [];
   const updates: SettingsStateDto[] = [];
   const stopPanel = client.onPanelState((state) => panels.push(state));
   const stopSettings = client.onSettingsState((state) => updates.push(state));
 
+  expect((await client.panelState()).update).toBeNull();
   await client.setView("byRepository");
   panel.view = "byRepository";
   panel.tree = structuredClone(trees.byRepository);
@@ -94,9 +95,13 @@ it("stores what a command sends and publishes it", async () => {
   expect(updates.shift()).toEqual(settings);
 
   await client.refresh();
+  panel.update = withUpdate.update;
   panel.tree = trees.byRepository;
   panel.sync = { phase: "idle", failure: null, lastSuccess: now };
   expect(panels.shift()).toEqual(panel);
+
+  await client.logOut();
+  expect(panels.shift()).toEqual({ ...loggedOut, locale: panel.locale, view: panel.view });
 
   client.pushPanelState(empty);
   expect(panels.shift()).toEqual(empty);

@@ -42,6 +42,13 @@ export function createFixtures(now = Date.now()) {
     truncated: false,
     update: null,
   };
+  const withUpdate = {
+    ...panel,
+    update: {
+      version: "0.3.0",
+      url: "https://github.com/yasuflatland-lf/git-review-notifier/releases/tag/v0.3.0",
+    },
+  } satisfies PanelStateDto;
   const empty: PanelStateDto = { ...panel, tree: { sections: [], matchCount: null } };
   const firstSync: PanelStateDto = {
     ...empty,
@@ -153,6 +160,7 @@ export function createFixtures(now = Date.now()) {
   ]);
   return structuredClone({
     panel,
+    withUpdate,
     settings,
     trees,
     retry,
