@@ -3,8 +3,14 @@ type: UI Spec
 title: Visual style
 description: The spacing scale, type scale, proportions, and emphasis levels that every screen uses.
 tags: [ui, design-tokens, spacing, typography]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:30:00Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-31T23:10:00Z" }
 sources:
+  - id: login-spacing
+    resource: Design session with the user (2027-01-01)
+    title: User decision on login screen spacing
+  - id: hig-accessibility
+    resource: https://developer.apple.com/design/human-interface-guidelines/accessibility
+    title: Apple Human Interface Guidelines, Accessibility
   - id: issue-7
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/7
     title: Design tokens, Tailwind theme, and shadcn/ui parts
@@ -27,8 +33,8 @@ Padding, gaps, and corner radii use Fibonacci numbers of pixels and nothing in b
 | 5 | Between blocks inside a row. Padding of small controls. Inset of a row from the panel edge. |
 | 8 | Padding inside rows and fields. Between items on one line. |
 | 13 | Padding at the panel edge. Between an avatar and text in a notification. |
-| 21 | Padding inside a window. Between sections. |
-| 34 | Large icons and avatars |
+| 21 | Padding inside a window. Between sections. Padding at the edge of the login screen. |
+| 34 | Large icons and avatars. Between sections of the login screen. |
 | 55 | Padding around an empty state |
 | 89 | Largest spacing step[^issue-7] |
 
@@ -44,6 +50,21 @@ The more two things differ, the wider the gap between them. Each boundary uses a
 | Blocks inside a row: title with reference, actor lines, status line | 5 |
 | One row and the next | 13 |
 | One section and the next | 21 |
+
+# Login screen
+
+The [login screen](onboarding.md) is a short form and uses wider gaps than the list. The user approved these values.[^login-spacing]
+
+| Boundary | Gap |
+|---|---|
+| A choice and its note, or the token field and its failure text | 2 |
+| A field and its label | 5 |
+| The heading and the first choice | 8 |
+| One choice and the next, or the token field and the link under it | 13 |
+| The last choice or the link, and the button below it. The content and the panel edge. | 21 |
+| The banner, the permission choice, and the token form | 34 |
+
+The token field and the buttons that move the login forward are at least 34 tall, with 13px text and a corner radius of 8. Apple's default control size on macOS is 28 by 28 points. Apple also suggests about 12 points of padding around a control with a bezel and about 24 around one without.[^hig-accessibility] "Cancel" keeps the standard button size.[^login-spacing]
 
 # Type
 
@@ -144,3 +165,5 @@ The OS draws the tray icon, the tray menu, notifications, and window title bars.
 
 [^design-session]: User decisions from the design session
 [^issue-7]: Design tokens, Tailwind theme, and shadcn/ui parts
+[^login-spacing]: User decision on login screen spacing
+[^hig-accessibility]: Apple Human Interface Guidelines, Accessibility

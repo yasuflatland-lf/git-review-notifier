@@ -33,7 +33,7 @@ export function Login({ state, account }: { state: LoginStateDto; account: Accou
   }
 
   return (
-    <div className="flex flex-col gap-21 overflow-y-auto p-13">
+    <div className="flex flex-col gap-34 overflow-y-auto p-21">
       {state.kind === "showingCode" && (
         <ShowCode key={`${state.userCode}:${state.expiresAt}`} state={state} />
       )}
