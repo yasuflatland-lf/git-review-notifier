@@ -78,6 +78,5 @@ tracing-subscriber.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
-grn-application = { workspace = true, features = ["test-support"] }
 tokio = { workspace = true, features = ["test-util"] }
 serde_json.workspace = true
