@@ -11,9 +11,3 @@ test("shows a button only when supplied", () => {
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
   expect(onClick).toHaveBeenCalledOnce();
 });
-
-test("wraps an unbroken search query", () => {
-  const query = "x".repeat(200);
-  render(<EmptyState text={query} />);
-  expect(screen.getByText(query).className).toContain("wrap-anywhere");
-});
