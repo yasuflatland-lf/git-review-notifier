@@ -160,10 +160,6 @@ impl Derivation {
         self.summary.as_ref()
     }
 
-    pub fn event_times(&self) -> &BTreeMap<PullRequestRef, Timestamp> {
-        &self.event_times
-    }
-
     pub fn into_event_times(self) -> BTreeMap<PullRequestRef, Timestamp> {
         self.event_times
     }

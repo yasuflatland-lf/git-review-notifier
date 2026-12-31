@@ -72,6 +72,7 @@ impl SyncSchedule {
         }
     }
 
+    #[cfg(any(test, feature = "test-support"))]
     pub fn next_run(&self) -> NextRun {
         self.next
     }
@@ -110,8 +111,8 @@ impl SyncSchedule {
         Decision::Start
     }
 
-    /// Stores the next run and returns it.
-    pub fn on_finished(&mut self, outcome: &SyncOutcome, now: Timestamp) -> NextRun {
+    /// Stores the next run.
+    pub fn on_finished(&mut self, outcome: &SyncOutcome, now: Timestamp) {
         self.phase = Phase::Idle;
         self.last_finished = Some(now);
         let waiting = self.rate_limit_reset.take().filter(|reset| now < *reset);
@@ -120,7 +121,7 @@ impl SyncSchedule {
             self.transient_failures_since_success = 0;
             self.visible_failure = None;
             self.next = NextRun::after(now, SYNC_INTERVAL);
-            return self.next;
+            return;
         };
 
         let (next, visible) = match failure {
@@ -152,7 +153,6 @@ impl SyncSchedule {
             self.visible_failure = Some(failure.clone());
         }
         self.next = next;
-        next
     }
 
     pub fn visible_failure(&self) -> Option<&SyncFailure> {
@@ -232,8 +232,8 @@ mod tests {
         ] {
             let mut schedule = SyncSchedule::starting_at(at(0));
             assert_eq!(schedule.on_trigger(Refresh, at(0)), Start);
-            let next = schedule.on_finished(&outcome, at(1_000));
-            assert_eq!(schedule.next_run(), next);
+            schedule.on_finished(&outcome, at(1_000));
+            let next = schedule.next_run();
             let now = match next {
                 At(due) => at(due.millis() - 1),
                 WhenLoggedIn => at(i64::MAX),
@@ -316,7 +316,8 @@ mod tests {
         }
 
         let next = expected.finish(outcome, now);
-        assert_eq!(schedule.on_finished(outcome, at(now)), next, "{history:?}");
+        schedule.on_finished(outcome, at(now));
+        assert_eq!(schedule.next_run(), next, "{history:?}");
         assert_eq!(
             schedule.visible_failure(),
             expected.banner.as_ref(),
@@ -406,24 +407,20 @@ mod tests {
             ] {
                 assert_eq!(schedule.on_trigger(Timer, at(now)), Start);
                 now += 500;
-                let next = schedule.on_finished(&Failed(failure.clone()), at(now));
+                schedule.on_finished(&Failed(failure.clone()), at(now));
                 now += delay;
-                assert_eq!(next, At(at(now)));
+                assert_eq!(schedule.next_run(), At(at(now)));
                 assert_eq!(schedule.visible_failure(), visible.then_some(&failure));
             }
 
             // A sync with some missing pull request details also reports Succeeded.
             assert_eq!(schedule.on_trigger(Timer, at(now)), Start);
-            assert_eq!(
-                schedule.on_finished(&Succeeded, at(now)),
-                At(at(now + 60_000))
-            );
+            schedule.on_finished(&Succeeded, at(now));
+            assert_eq!(schedule.next_run(), At(at(now + 60_000)));
             assert_eq!(schedule.visible_failure(), None);
             assert_eq!(schedule.on_trigger(Refresh, at(now)), Start);
-            assert_eq!(
-                schedule.on_finished(&Failed(failure), at(now)),
-                At(at(now + 60_000))
-            );
+            schedule.on_finished(&Failed(failure), at(now));
+            assert_eq!(schedule.next_run(), At(at(now + 60_000)));
             assert_eq!(schedule.visible_failure(), None);
         }
     }
@@ -446,11 +443,8 @@ mod tests {
             (Failed(GitHubFailing), At(at(900_000)), Some(GitHubFailing)),
         ] {
             assert_eq!(schedule.on_trigger(Refresh, at(1_000)), Start);
-            assert_eq!(
-                schedule.on_finished(&outcome, at(1_000)),
-                next,
-                "{outcome:?}"
-            );
+            schedule.on_finished(&outcome, at(1_000));
+            assert_eq!(schedule.next_run(), next, "{outcome:?}");
             assert_eq!(schedule.visible_failure(), banner.as_ref(), "{outcome:?}");
         }
     }
@@ -461,9 +455,9 @@ mod tests {
         for round in 1..=70 {
             let now = round * 1_000;
             assert_eq!(schedule.on_trigger(Timer, at(now)), Start);
-            let next = schedule.on_finished(&Failed(Offline), at(now));
+            schedule.on_finished(&Failed(Offline), at(now));
             if round >= 5 {
-                assert_eq!(next, At(at(now + 900_000)), "round {round}");
+                assert_eq!(schedule.next_run(), At(at(now + 900_000)), "round {round}");
             }
         }
     }
@@ -473,7 +467,8 @@ mod tests {
         let mut schedule = SyncSchedule::starting_at(Timestamp::new(0));
         let now = Timestamp::new(i64::MAX);
         assert_eq!(schedule.on_trigger(Timer, now), Start);
-        assert_eq!(schedule.on_finished(&Succeeded, now), At(now));
+        schedule.on_finished(&Succeeded, now);
+        assert_eq!(schedule.next_run(), At(now));
         assert_eq!(schedule.on_trigger(PanelOpened, now), Skip);
     }
 }

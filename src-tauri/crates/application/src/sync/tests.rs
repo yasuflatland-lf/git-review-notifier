@@ -11,7 +11,7 @@ use crate::{
 };
 use grn_domain::{
     activity::{AbsenceSummary, ApprovalStatus},
-    grouping::{GroupKey, PatternKind, PatternRule},
+    grouping::{GroupKey, PatternKind, PatternList, PatternRule},
     identity::{Actor, ActorKind, Login, PullRequestRef, RepositoryName, Viewer},
     language::ShippedLocales,
     merge_readiness::{Blocker, WaitReason, WaitReasons},
@@ -421,11 +421,14 @@ async fn matching_titles_group_requests_from_the_same_author() {
         .signed_in_mut()
         .unwrap()
         .settings_mut()
-        .add_pattern(PatternRule::new(
-            PatternKind::FillInTemplate,
-            "OPS-{id}".into(),
-            true,
-        ));
+        .set_patterns(
+            PatternList::new(vec![PatternRule::new(
+                PatternKind::FillInTemplate,
+                "OPS-{id}".into(),
+                true,
+            )])
+            .unwrap(),
+        );
     let first = review(1, "lee");
     d.pull_request_source
         .fetch
