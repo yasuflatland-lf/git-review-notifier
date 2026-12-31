@@ -2,6 +2,7 @@ import type { LoginFailureDto } from "../generated/LoginFailureDto";
 import type { LoginStateDto } from "../generated/LoginStateDto";
 import type { PanelStateDto } from "../generated/PanelStateDto";
 import type { PatternPreviewDto } from "../generated/PatternPreviewDto";
+import type { PermissionChoiceDto } from "../generated/PermissionChoiceDto";
 import type { RepositoryEntryDto } from "../generated/RepositoryEntryDto";
 import type { SettingsStateDto } from "../generated/SettingsStateDto";
 import type { SyncFailureDto } from "../generated/SyncFailureDto";
@@ -13,10 +14,23 @@ export const opsSource = "OPS-{id} part {n}";
 export function createFixtures(now = Date.now()) {
   const { trees, retry, pla, ops } = createTrees(now);
   const account = { host: "github.com", login: "mika" };
+  const permissionChoices: PermissionChoiceDto[] = [
+    {
+      scope: "privateIncluded",
+      scopeName: "repo",
+      tokenUrl: "https://github.com/settings/tokens/new?scopes=repo",
+    },
+    {
+      scope: "publicOnly",
+      scopeName: "public_repo",
+      tokenUrl: "https://github.com/settings/tokens/new?scopes=public_repo",
+    },
+  ];
   const settings: SettingsStateDto = {
     locale: "en",
     account,
     scope: "privateIncluded",
+    otherScope: "publicOnly",
     patterns: [
       { kind: "fillInTemplate", source: plaSource, enabled: true },
       { kind: "fillInTemplate", source: opsSource, enabled: true },
@@ -167,6 +181,7 @@ export function createFixtures(now = Date.now()) {
     empty,
     firstSync,
     failedSyncs,
+    permissionChoices,
     loggedOut,
     showingCode,
     done,

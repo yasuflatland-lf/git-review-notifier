@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { RepositoryListDto } from "@/ipc/generated/RepositoryListDto";
 import type { RepositoryNameDto } from "@/ipc/generated/RepositoryNameDto";
 import { useIpc } from "@/ipc/IpcProvider";
+import { send } from "@/ipc/send";
 
 export function useRepositories() {
   const client = useIpc();
@@ -14,17 +15,22 @@ export function useRepositories() {
   useEffect(() => {
     const { query } = request;
     let current = true;
-    client.repositories(query).then(({ entries }) => {
-      if (current) setResult({ query, entries });
-    });
+    send(
+      client.repositories(query).then(({ entries }) => {
+        if (current) setResult({ query, entries });
+      }),
+    );
     return () => {
       current = false;
     };
   }, [client, request]);
 
-  async function setMuted(repository: RepositoryNameDto, muted: boolean) {
-    await client.setRepositoryMuted(repository, muted);
-    setRequest(({ query }) => ({ query }));
+  function setMuted(repository: RepositoryNameDto, muted: boolean) {
+    send(
+      client.setRepositoryMuted(repository, muted).then(() => {
+        setRequest(({ query }) => ({ query }));
+      }),
+    );
   }
 
   return { query: request.query, setQuery, result, setMuted };
