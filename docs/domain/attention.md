@@ -3,8 +3,11 @@ type: Domain Rule
 title: Attention rules
 description: Rules that place a pull request in a category and decide whether it is counted.
 tags: [domain, attention, badge]
-generated: { by: "claude-code/claude-sonnet-5-6", at: "2026-12-31T09:21:12Z" }
+generated: { by: "codex/gpt-6", at: "2026-12-31T09:32:05Z" }
 sources:
+  - id: future-commit
+    resource: User decision during the review of pull request 371 (2026-12-31)
+    title: Keep future commit times from hiding replies after a rebase
   - id: issue-370
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/370
     title: Keep the viewer's answer when someone else rewrites their commits
@@ -80,7 +83,7 @@ The viewer's latest push never moves back while the app keeps the pull request.[
 2. GitHub links the committer to the viewer's account, or the commit was made on GitHub's site.
 3. The commit has fewer than two parents.
 
-The app uses commit time and does not fetch push history.[^review-summaries]
+The app uses commit time and does not fetch push history.[^review-summaries] A clock that runs ahead can give a commit a future date and hide later replies even after a rebase.[^future-commit] The app ignores commits dated after the pull request's `updatedAt` on GitHub. It also discards a saved push time if it exceeds the `updatedAt` in the same saved entry (designer's call).
 
 | Case | Counts as the viewer's push |
 |---|---|
@@ -141,3 +144,4 @@ The badge counts all pull requests in the "To do" tab of the [panel](../ui/panel
 [^review-summaries]: User decisions on review summaries, change requests and the viewer's latest push, 2026-12-31
 [^issue-359]: Checks on GitHub behavior, issue #359
 [^issue-370]: Keep the viewer's answer when someone else rewrites their commits, issue #370
+[^future-commit]: User decision during the review of pull request #371, 2026-12-31

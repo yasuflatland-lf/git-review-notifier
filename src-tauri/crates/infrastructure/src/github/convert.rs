@@ -350,7 +350,7 @@ impl Listed {
             .into_iter()
             .map(|node| branch_commit(node.commit))
             .collect::<Result<Vec<_>>>()?;
-        let push = attention::latest_viewer_push(&author, &commits, &viewer);
+        let push = attention::latest_viewer_push(&author, &commits, &viewer, updated);
         let requests = pr
             .review_requests
             .nodes
@@ -499,10 +499,7 @@ impl Listed {
         .with_reviews(self.requests, self.reviews)
         .with_comments(threads, top)
         .with_viewer_latest_review(latest_review)
-        .with_latest_viewer_push(attention::retained_viewer_push(
-            previous.and_then(PullRequestSnapshot::latest_viewer_push),
-            self.push,
-        ))
+        .with_latest_viewer_push(attention::retained_viewer_push(previous, self.push))
         .with_seen_ids(seen_comments, seen_reviews))
     }
 }
