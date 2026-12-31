@@ -3,7 +3,7 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T03:59:38Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T07:49:25Z" }
 sources:
   - id: issue-324
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/324
@@ -137,6 +137,7 @@ The [update check](../architecture/update-check.md) compares versions and rememb
 |---|---|---|
 | `Timestamp` | A time in UTC | None |
 | `DiscussionCounts` | Total comments and unresolved review threads seen in the list step (designer's call) | None |
+| `CommentId` | The GitHub node ID of a comment or, for a review summary, the review's node ID (designer's call) | None |
 | `ViewerTookPart` | Whether the viewer wrote a submitted comment among those checked for participation | Yes or no |
 | `ReviewThread` | The last submitted comment found in the thread and `ViewerTookPart`.[^issue-318] | Requires a comment |
 | `PullRequestSnapshot` | The state of one pull request at one moment: title, author, draft or not, review request targets, each reviewer's latest opinion, unresolved review threads, the optional time of the viewer's latest submitted review, top-level comments, optional `DiscussionCounts`, time of the latest push, the inputs to merge readiness, and the identifiers of comments and reviews already seen | Identified by `PullRequestRef` |

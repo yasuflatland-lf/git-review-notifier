@@ -1019,6 +1019,31 @@ fn converted(node: Value, detail: Value) -> PullRequestSnapshot {
 }
 
 #[test]
+fn review_summaries_join_top_level_comments_in_time_order() {
+    let pr = converted(
+        summary()["data"]["nodes"][0].take(),
+        fixture("review-summaries"),
+    );
+    let comments = pr.top_level_comments();
+    assert_eq!(
+        comments.iter().map(|c| c.id().value()).collect::<Vec<_>>(),
+        ["PRR1", "C1", "PRR6"]
+    );
+    let review = &comments[0];
+    assert_eq!(review.author().login().as_str(), "kim");
+    assert_eq!(review.excerpt(), "Please explain.");
+    assert_eq!(
+        review.time(),
+        convert::timestamp("2026-12-29T11:59:00Z").unwrap()
+    );
+    assert_eq!(
+        review.target().as_str(),
+        "https://github.com/org/repo/pull/1#pullrequestreview-1"
+    );
+    assert!(pr.seen_comments().contains(review.id()));
+}
+
+#[test]
 fn unknown_reviewer_type_is_ignored() {
     let mut node = fixture("summaries")["data"]["nodes"][0].take();
     let baseline = converted(node.clone(), fixture("comments"));

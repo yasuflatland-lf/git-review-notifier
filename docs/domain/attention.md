@@ -3,8 +3,11 @@ type: Domain Rule
 title: Attention rules
 description: Rules that place a pull request in a category and decide whether it is counted.
 tags: [domain, attention, badge]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:36:09Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T07:49:25Z" }
 sources:
+  - id: review-summaries
+    resource: Design session with the user (2026-12-31)
+    title: User decisions on review summaries
   - id: issue-321
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/321
     title: Show failed checks and conflicts on the viewer's pull requests before approval
@@ -51,6 +54,8 @@ The viewer's pull request has unanswered activity when any of these holds.
 2. A top-level comment from another human is newer than both the viewer's latest top-level comment and the viewer's latest push.
 3. A review requesting changes is newer than the viewer's latest push.
 
+Under condition 2, a review summary counts as a top-level comment on the viewer's own pull request.[^review-summaries] Replying in every thread of the review leaves the summary unanswered. The viewer's own summary counts as their top-level comment and answers earlier top-level comments, including summaries (designer's call).
+
 Condition 2 uses the viewer's latest top-level comment because a reply in a review thread answers only that thread (designer's call).
 
 Under this definition, replying in a thread clears that thread's activity, and pushing a fix clears all of it. A push counts as an answer to every thread. If each fixed comment also needed a reply, the count would stay up longer than the work does.
@@ -92,3 +97,4 @@ The badge counts all pull requests in the "To do" tab of the [panel](../ui/panel
 [^issue-321]: Blockers before approval, issue #321
 [^issue-322]: Review follow-up, issue #322
 [^review-follow-up]: User decisions on review follow-up
+[^review-summaries]: User decisions on review summaries, 2026-12-31

@@ -1,0 +1,113 @@
+{
+  "data": {
+    "rateLimit": {
+      "cost": 1,
+      "remaining": 4900,
+      "resetAt": "2026-12-29T15:00:00Z"
+    },
+    "node": {
+      "viewerLatestReview": null,
+      "summaryReviews": {
+        "nodes": [
+          {
+            "id": "PRR1",
+            "bodyText": "  Please\n explain.",
+            "submittedAt": "2026-12-29T11:59:00Z",
+            "url": "https://github.com/org/repo/pull/1#pullrequestreview-1",
+            "author": {
+              "__typename": "User",
+              "login": "kim",
+              "avatarUrl": "https://avatars.githubusercontent.com/u/2"
+            }
+          },
+          {
+            "id": "PRR2",
+            "bodyText": "",
+            "submittedAt": "2026-12-29T12:00:00Z",
+            "url": "https://github.com/org/repo/pull/1#pullrequestreview-2",
+            "author": {
+              "__typename": "User",
+              "login": "kim",
+              "avatarUrl": "https://avatars.githubusercontent.com/u/2"
+            }
+          },
+          {
+            "id": "PRR3",
+            "bodyText": " \t\n",
+            "submittedAt": "2026-12-29T12:00:00Z",
+            "url": "https://github.com/org/repo/pull/1#pullrequestreview-3",
+            "author": {
+              "__typename": "User",
+              "login": "kim",
+              "avatarUrl": "https://avatars.githubusercontent.com/u/2"
+            }
+          },
+          {
+            "id": "PRR4",
+            "bodyText": "Deleted author",
+            "submittedAt": "2026-12-29T12:00:00Z",
+            "url": "https://github.com/org/repo/pull/1#pullrequestreview-4",
+            "author": null
+          },
+          {
+            "id": "PRR5",
+            "bodyText": "Missing time",
+            "submittedAt": null,
+            "url": "https://github.com/org/repo/pull/1#pullrequestreview-5",
+            "author": {
+              "__typename": "User",
+              "login": "kim",
+              "avatarUrl": "https://avatars.githubusercontent.com/u/2"
+            }
+          },
+          {
+            "id": "PRR6",
+            "bodyText": "Same time",
+            "submittedAt": "2026-12-29T12:00:00Z",
+            "url": "https://github.com/org/repo/pull/1#pullrequestreview-6",
+            "author": {
+              "__typename": "User",
+              "login": "kim",
+              "avatarUrl": "https://avatars.githubusercontent.com/u/2"
+            }
+          }
+        ]
+      },
+      "comments": {
+        "nodes": [
+          {
+            "id": "C1",
+            "createdAt": "2026-12-29T12:00:00Z",
+            "bodyText": "  Please\n look   here.",
+            "url": "https://github.com/org/repo/pull/1#C1",
+            "author": {
+              "__typename": "Bot",
+              "login": "build",
+              "avatarUrl": "https://avatars.githubusercontent.com/u/1"
+            }
+          }
+        ]
+      },
+      "reviewThreads": {
+        "nodes": []
+      },
+      "commits": {
+        "nodes": [
+          {
+            "commit": {
+              "statusCheckRollup": {
+                "contexts": {
+                  "pageInfo": {
+                    "hasNextPage": false,
+                    "endCursor": null
+                  },
+                  "nodes": []
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

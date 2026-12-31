@@ -1,0 +1,491 @@
+{
+  "version": 3,
+  "host": "github.com",
+  "login": "a",
+  "data": {
+    "snapshot": {
+      "fetched_at": 35,
+      "viewer_host": "github.com",
+      "viewer_login": "a",
+      "pull_requests": [
+        {
+          "reference": {
+            "host": "github.com",
+            "owner": "owner",
+            "repository": "project",
+            "number": 1
+          },
+          "title": "Change 0",
+          "target": "https://github.com/pull/0",
+          "author": {
+            "login": "alice",
+            "kind": "Human",
+            "avatar_url": "avatar"
+          },
+          "draft": false,
+          "updated_at": 31,
+          "conflict_state": "Mergeable",
+          "merge_state": "Clean",
+          "review_decision": "Approved",
+          "check_rollup": {
+            "Failing": [["build", "https://github.com/checks"]]
+          },
+          "review_requests": ["Me", "Team"],
+          "opinions": [
+            {
+              "id": "a",
+              "reviewer": {
+                "login": "alice",
+                "kind": "Human",
+                "avatar_url": "avatar"
+              },
+              "verdict": "Approved",
+              "time": 11,
+              "target": "https://github.com/approve"
+            },
+            {
+              "id": "b",
+              "reviewer": {
+                "login": "build",
+                "kind": "Bot",
+                "avatar_url": "bot-avatar"
+              },
+              "verdict": "ChangesRequested",
+              "time": 12,
+              "target": "https://github.com/changes"
+            }
+          ],
+          "discussion_counts": {
+            "comments": 7,
+            "unresolved_threads": 2
+          },
+          "top_level_comments": [
+            {
+              "id": "top",
+              "author": {
+                "login": "build",
+                "kind": "Bot",
+                "avatar_url": "bot-avatar"
+              },
+              "time": 15,
+              "excerpt": "text top",
+              "target": "https://github.com/top"
+            }
+          ],
+          "latest_viewer_push": 16,
+          "seen_comments": ["earlier"],
+          "seen_reviews": ["previous"],
+          "unresolved_threads": [
+            {
+              "last_comment": {
+                "id": "thread",
+                "author": {
+                  "login": "build",
+                  "kind": "Bot",
+                  "avatar_url": "bot-avatar"
+                },
+                "time": 14,
+                "excerpt": "text thread",
+                "target": "https://github.com/thread"
+              },
+              "viewer_took_part": true
+            }
+          ],
+          "viewer_latest_review": 17
+        },
+        {
+          "reference": {
+            "host": "github.com",
+            "owner": "owner",
+            "repository": "project",
+            "number": 2
+          },
+          "title": "Change 1",
+          "target": "https://github.com/pull/1",
+          "author": {
+            "login": "alice",
+            "kind": "Human",
+            "avatar_url": "avatar"
+          },
+          "draft": false,
+          "updated_at": 31,
+          "conflict_state": "Conflicting",
+          "merge_state": "HasHooks",
+          "review_decision": "ChangesRequested",
+          "check_rollup": "Passing",
+          "review_requests": [],
+          "opinions": [],
+          "top_level_comments": [],
+          "latest_viewer_push": null,
+          "seen_comments": [],
+          "seen_reviews": [],
+          "unresolved_threads": [],
+          "viewer_latest_review": null
+        },
+        {
+          "reference": {
+            "host": "github.com",
+            "owner": "owner",
+            "repository": "project",
+            "number": 3
+          },
+          "title": "Change 2",
+          "target": "https://github.com/pull/2",
+          "author": {
+            "login": "alice",
+            "kind": "Human",
+            "avatar_url": "avatar"
+          },
+          "draft": false,
+          "updated_at": 31,
+          "conflict_state": "Unknown",
+          "merge_state": "Unstable",
+          "review_decision": "ReviewRequired",
+          "check_rollup": "Pending",
+          "review_requests": [],
+          "opinions": [],
+          "top_level_comments": [],
+          "latest_viewer_push": null,
+          "seen_comments": [],
+          "seen_reviews": [],
+          "unresolved_threads": [],
+          "viewer_latest_review": null
+        },
+        {
+          "reference": {
+            "host": "github.com",
+            "owner": "owner",
+            "repository": "project",
+            "number": 4
+          },
+          "title": "Change 3",
+          "target": "https://github.com/pull/3",
+          "author": {
+            "login": "alice",
+            "kind": "Human",
+            "avatar_url": "avatar"
+          },
+          "draft": false,
+          "updated_at": 31,
+          "conflict_state": "Mergeable",
+          "merge_state": "Blocked",
+          "review_decision": null,
+          "check_rollup": "None",
+          "review_requests": [],
+          "opinions": [],
+          "top_level_comments": [],
+          "latest_viewer_push": null,
+          "seen_comments": [],
+          "seen_reviews": [],
+          "unresolved_threads": [],
+          "viewer_latest_review": null
+        },
+        {
+          "reference": {
+            "host": "github.com",
+            "owner": "owner",
+            "repository": "project",
+            "number": 5
+          },
+          "title": "Change 4",
+          "target": "https://github.com/pull/4",
+          "author": {
+            "login": "alice",
+            "kind": "Human",
+            "avatar_url": "avatar"
+          },
+          "draft": false,
+          "updated_at": 31,
+          "conflict_state": "Conflicting",
+          "merge_state": "Behind",
+          "review_decision": "Approved",
+          "check_rollup": {
+            "Failing": [["build", "https://github.com/checks"]]
+          },
+          "review_requests": [],
+          "opinions": [],
+          "top_level_comments": [],
+          "latest_viewer_push": null,
+          "seen_comments": [],
+          "seen_reviews": [],
+          "unresolved_threads": [],
+          "viewer_latest_review": null
+        },
+        {
+          "reference": {
+            "host": "github.com",
+            "owner": "owner",
+            "repository": "project",
+            "number": 6
+          },
+          "title": "Change 5",
+          "target": "https://github.com/pull/5",
+          "author": {
+            "login": "alice",
+            "kind": "Human",
+            "avatar_url": "avatar"
+          },
+          "draft": false,
+          "updated_at": 31,
+          "conflict_state": "Unknown",
+          "merge_state": "Dirty",
+          "review_decision": "ChangesRequested",
+          "check_rollup": "Passing",
+          "review_requests": [],
+          "opinions": [],
+          "top_level_comments": [],
+          "latest_viewer_push": null,
+          "seen_comments": [],
+          "seen_reviews": [],
+          "unresolved_threads": [],
+          "viewer_latest_review": null
+        },
+        {
+          "reference": {
+            "host": "github.com",
+            "owner": "owner",
+            "repository": "project",
+            "number": 7
+          },
+          "title": "Change 6",
+          "target": "https://github.com/pull/6",
+          "author": {
+            "login": "alice",
+            "kind": "Human",
+            "avatar_url": "avatar"
+          },
+          "draft": true,
+          "updated_at": 31,
+          "conflict_state": "Mergeable",
+          "merge_state": "Draft",
+          "review_decision": "ReviewRequired",
+          "check_rollup": "Pending",
+          "review_requests": [],
+          "opinions": [],
+          "top_level_comments": [],
+          "latest_viewer_push": null,
+          "seen_comments": [],
+          "seen_reviews": [],
+          "unresolved_threads": [],
+          "viewer_latest_review": null
+        },
+        {
+          "reference": {
+            "host": "github.com",
+            "owner": "owner",
+            "repository": "project",
+            "number": 8
+          },
+          "title": "Change 7",
+          "target": "https://github.com/pull/7",
+          "author": {
+            "login": "alice",
+            "kind": "Human",
+            "avatar_url": "avatar"
+          },
+          "draft": false,
+          "updated_at": 31,
+          "conflict_state": "Conflicting",
+          "merge_state": "Unknown",
+          "review_decision": null,
+          "check_rollup": "None",
+          "review_requests": [],
+          "opinions": [],
+          "top_level_comments": [],
+          "latest_viewer_push": null,
+          "seen_comments": [],
+          "seen_reviews": [],
+          "unresolved_threads": [],
+          "viewer_latest_review": null
+        }
+      ]
+    },
+    "panel_closed_at": 23,
+    "readiness": [
+      [
+        {
+          "host": "github.com",
+          "owner": "owner",
+          "repository": "project",
+          "number": 1
+        },
+        {
+          "Blocked": [
+            "Conflict",
+            {
+              "FailedChecks": [["build", "https://github.com/checks"]]
+            },
+            "BehindBase"
+          ]
+        }
+      ],
+      [
+        {
+          "host": "github.com",
+          "owner": "owner",
+          "repository": "project",
+          "number": 2
+        },
+        {
+          "Waiting": ["MoreApprovalsNeeded", "ChecksRunning", "Draft", "Computing", "Unknown"]
+        }
+      ],
+      [
+        {
+          "host": "github.com",
+          "owner": "owner",
+          "repository": "project",
+          "number": 3
+        },
+        {
+          "Ready": {
+            "non_required_check_failed": true
+          }
+        }
+      ],
+      [
+        {
+          "host": "github.com",
+          "owner": "owner",
+          "repository": "project",
+          "number": 4
+        },
+        {
+          "Blocked": [
+            "Conflict",
+            {
+              "FailedChecks": [["build", "https://github.com/checks"]]
+            },
+            "BehindBase"
+          ]
+        }
+      ],
+      [
+        {
+          "host": "github.com",
+          "owner": "owner",
+          "repository": "project",
+          "number": 5
+        },
+        {
+          "Waiting": ["MoreApprovalsNeeded", "ChecksRunning", "Draft", "Computing", "Unknown"]
+        }
+      ],
+      [
+        {
+          "host": "github.com",
+          "owner": "owner",
+          "repository": "project",
+          "number": 6
+        },
+        {
+          "Ready": {
+            "non_required_check_failed": false
+          }
+        }
+      ],
+      [
+        {
+          "host": "github.com",
+          "owner": "owner",
+          "repository": "project",
+          "number": 7
+        },
+        {
+          "Blocked": [
+            "Conflict",
+            {
+              "FailedChecks": [["build", "https://github.com/checks"]]
+            },
+            "BehindBase"
+          ]
+        }
+      ],
+      [
+        {
+          "host": "github.com",
+          "owner": "owner",
+          "repository": "project",
+          "number": 8
+        },
+        {
+          "Waiting": ["MoreApprovalsNeeded", "ChecksRunning", "Draft", "Computing", "Unknown"]
+        }
+      ]
+    ],
+    "event_times": [
+      [
+        {
+          "host": "github.com",
+          "owner": "owner",
+          "repository": "project",
+          "number": 1
+        },
+        20
+      ],
+      [
+        {
+          "host": "github.com",
+          "owner": "owner",
+          "repository": "project",
+          "number": 2
+        },
+        21
+      ],
+      [
+        {
+          "host": "github.com",
+          "owner": "owner",
+          "repository": "project",
+          "number": 3
+        },
+        22
+      ],
+      [
+        {
+          "host": "github.com",
+          "owner": "owner",
+          "repository": "project",
+          "number": 4
+        },
+        23
+      ],
+      [
+        {
+          "host": "github.com",
+          "owner": "owner",
+          "repository": "project",
+          "number": 5
+        },
+        24
+      ],
+      [
+        {
+          "host": "github.com",
+          "owner": "owner",
+          "repository": "project",
+          "number": 6
+        },
+        25
+      ],
+      [
+        {
+          "host": "github.com",
+          "owner": "owner",
+          "repository": "project",
+          "number": 7
+        },
+        26
+      ],
+      [
+        {
+          "host": "github.com",
+          "owner": "owner",
+          "repository": "project",
+          "number": 8
+        },
+        27
+      ]
+    ]
+  }
+}

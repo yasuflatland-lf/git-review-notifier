@@ -20,7 +20,7 @@ use std::{
     path::PathBuf,
 };
 
-const VERSION: u64 = 2;
+const VERSION: u64 = 3;
 
 pub struct FileSnapshotStore {
     dir: PathBuf,

@@ -135,7 +135,18 @@ pub struct PullRequest {
     pub viewer_latest_review: Option<ViewerReview>,
     pub review_threads: Nodes<Thread>,
     pub comments: Nodes<Comment>,
+    pub summary_reviews: Nodes<ReviewSummary>,
     pub commits: Nodes<Head<Checks>>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewSummary {
+    pub id: String,
+    pub body_text: String,
+    pub submitted_at: Option<String>,
+    pub url: String,
+    pub author: Option<Author>,
 }
 
 #[derive(Deserialize)]
