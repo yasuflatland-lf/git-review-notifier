@@ -133,11 +133,11 @@ fn categories_and_counting() {
         ),
         ("changes requested", changes("a"), &READY, &normal, respond),
         (
-            "top-level reply keeps change request",
+            "top-level reply answers change request",
             changes("a").with_comments(vec![], vec![comment("me3", "me", 3, "")]),
             &READY,
             &normal,
-            respond,
+            None,
         ),
         (
             "changes at push",
@@ -270,6 +270,58 @@ fn categories_and_counting() {
         let actual = classify(&pr, &viewer("me"), &bots, muted, readiness)
             .map(|a| (a.category(), a.counted()));
         assert_eq!(actual, expected, "{name}");
+    }
+}
+
+#[test]
+fn answers_to_a_change_request() {
+    let request = || opinion("a2", "a", 2, ChangesRequested);
+    let pr = || pull_request("repo", 1, "me", "Fix", 10).with_reviews(vec![], vec![request()]);
+    let later = || comment("me3", "me", 3, "");
+    let cases = [
+        ("no action", pr(), true, None),
+        (
+            "later top-level comment",
+            pr().with_comments(vec![], vec![later()]),
+            false,
+            None,
+        ),
+        (
+            "earlier top-level comment",
+            pr().with_comments(vec![], vec![comment("me1", "me", 1, "")]),
+            true,
+            None,
+        ),
+        (
+            "later thread reply",
+            pr().with_comments(vec![review_thread("me3", "me", 3, "")], vec![]),
+            true,
+            None,
+        ),
+        (
+            "later push",
+            pr().with_latest_viewer_push(Some(Timestamp::new(3))),
+            false,
+            None,
+        ),
+        (
+            "later top-level comment with another reviewer's approval",
+            pr().with_reviews(vec![], vec![request(), opinion("b1", "b", 1, Approve)])
+                .with_comments(vec![], vec![later()]),
+            false,
+            Some(Approved),
+        ),
+    ];
+    let viewer = viewer("me");
+    let bots = KnownBots::default();
+    for (name, pr, unanswered, category) in cases {
+        let entries = unanswered_activity(&pr, &viewer, &bots);
+        let actual = entries.iter().any(|entry| entry.change_request.is_some());
+        assert_eq!(actual, unanswered, "{name}");
+        if let Some(expected) = category {
+            let attention = classify(&pr, &viewer, &bots, &MutedRepositories::default(), &READY);
+            assert_eq!(attention.map(|a| a.category()), Some(expected), "{name}");
+        }
     }
 }
 
