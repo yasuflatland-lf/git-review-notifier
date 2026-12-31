@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Tabs, TabsList, TabsTrigger } from "./ui/tabs";
 
 type Props<T> = {
-  options: readonly { value: T; label: ReactNode }[];
+  options: readonly { value: T; label: ReactNode; trailing?: ReactNode }[];
   value: T;
   onChange: (value: T) => void;
 };
@@ -15,11 +15,16 @@ export function SegmentedControl<T>({ options, value, onChange }: Props<T>) {
       onValueChange={(index) => onChange(options[Number(index)].value)}
     >
       <TabsList>
-        {options.map(({ label }, index) => {
+        {options.map(({ label, trailing }, index) => {
           const id = String(index);
           return (
-            <TabsTrigger key={id} value={id} aria-controls={undefined}>
-              {label}
+            <TabsTrigger
+              key={id}
+              value={id}
+              className="inline-flex items-center gap-5"
+              aria-controls={undefined}
+            >
+              {label} {trailing}
             </TabsTrigger>
           );
         })}

@@ -1,4 +1,7 @@
 {
+  "panel.tab.to_do": "やること",
+  "panel.tab.watching": "見守り中",
+  "panel.empty.watching": "いまは見守るプルリクエストがありません",
   "panel.view.for_you": "自分への依頼",
   "panel.view.by_repository": "リポジトリ別",
   "panel.section.respond": "返事する・直す",
@@ -12,7 +15,7 @@
   },
   "panel.search.close": "検索を閉じる",
   "panel.search.no_match": "「{query}」に一致する PR がありません",
-  "panel.empty": "いまは何もありません",
+  "panel.empty.to_do": "いまは何もありません",
   "panel.updated": "{time}に更新",
   "panel.updated_now": "たったいま更新",
   "panel.last_updated": "最終更新 {time}",

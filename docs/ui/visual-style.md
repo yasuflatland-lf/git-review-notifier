@@ -22,7 +22,7 @@ Padding, gaps, and corner radii use Fibonacci numbers of pixels and nothing in b
 | Value | Typical use |
 |---|---|
 | 1 | Hairlines and borders |
-| 2 | Between lines that belong together. Inside the view switch. |
+| 2 | Between lines that belong together. Inside the tab control. |
 | 3 | Between an icon and its label. Inside a badge. |
 | 5 | Between blocks inside a row. Padding of small controls. Inset of a row from the panel edge. |
 | 8 | Padding inside rows and fields. Between items on one line. |
@@ -65,14 +65,14 @@ The viewer opens the panel to learn who did what and whether a pull request can 
 
 | Level | Elements | Size | Weight | Color |
 |---|---|---|---|---|
-| 1. Read first | The title of a counted row. The "Changes requested", "Replied", and "Approved" badges. "Ready to merge". | 13, badges 11 | Semibold | Primary text, or the action or status color |
+| 1. Read first | The title of each pull request. The "Changes requested", "Replied", and "Approved" badges. "Ready to merge". | 13, badges 11 | Semibold | Primary text, or the action or status color |
 | 2. Who and what blocks | Actor names. "Checks failed" and "Conflicts". | 13, status 11 | Medium, status semibold | Primary text, or the status color |
 | 3. Context | Excerpts. Section headings. Group counts. The detail after "Checks failed". | 11 | Regular, headings semibold | Secondary text |
 | 4. Lookup | Repository and number, "yours", times, shortcuts, "Review requested", "Waiting". | 11 | Regular | Faint text |
 
 These rules follow from the table.
 
-- A row that is not counted draws its title at medium weight in secondary text. Team request rows stay dimmed.
+- Rows in both tabs use the same type and colors (designer's call).
 - "Review requested" is plain colored text with no pill. Every row in "Review" carries it, and a pill on each would outweigh the titles. The other three badges keep their pill.
 - "Ready to merge" is 13px semibold on a tinted bar. "Checks failed" and "Conflicts" are 11px semibold on a tinted bar. "Waiting" is 11px regular with no bar.
 - The reference line is faint and "yours" is plain text after a middle dot.

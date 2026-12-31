@@ -66,7 +66,9 @@ export function displayTree(): fc.Arbitrary<DisplayTreeDto> {
       let number = 0;
       return {
         matchCount: null,
-        sections: sections.map(({ collapsed, entries }, i) => {
+        watching: [],
+        watchingHasNewActivity: false,
+        toDo: sections.map(({ collapsed, entries }, i) => {
           const key = keys[i];
           const repository =
             key.kind === "repository" ? key.repository : wire.pullRequest.repository;

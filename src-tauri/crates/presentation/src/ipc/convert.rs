@@ -18,7 +18,7 @@ use grn_application::{
 #[cfg(test)]
 use grn_domain::{
     attention::AttentionCategory,
-    display::{ActorActivity, ActorLine, DisplayTree, Emphasis, Entry, Group, Row, StatusLine},
+    display::{ActorActivity, ActorLine, DisplayTree, Entry, Group, Row, StatusLine},
     grouping::{PatternKind, PatternRule, Sequence, Slot, TemplateError},
     identity::{Account, Actor, PullRequestRef, RepositoryName},
     language::LanguagePreference,

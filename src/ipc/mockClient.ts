@@ -30,7 +30,7 @@ function sameSection(a: SectionKeyDto, b: SectionKeyDto) {
 function sampleTree(fixtures: ReturnType<typeof createFixtures>, view: ViewDto, query: string) {
   if (query === "") return structuredClone(fixtures.trees[view]);
   if (query === "retry") return structuredClone(fixtures.retry[view]);
-  return { sections: [], matchCount: 0 };
+  return { toDo: [], watching: [], watchingHasNewActivity: false, matchCount: 0 };
 }
 
 function missingScope(failedLogins: PanelStateDto[]) {
@@ -140,8 +140,10 @@ export class MockClient implements IpcClient {
   }
 
   async setCollapsed(key: CollapseKeyDto, collapsed: boolean) {
-    const section = this.panel.tree.sections.find((s) => sameSection(s.key, key.section));
-    if (section) {
+    const { toDo, watching, matchCount } = this.panel.tree;
+    if (matchCount !== null) return;
+    for (const section of [...toDo, ...watching]) {
+      if (!sameSection(section.key, key.section)) continue;
       if (key.kind === "section") section.collapsed = collapsed;
       else {
         for (const entry of section.entries) {

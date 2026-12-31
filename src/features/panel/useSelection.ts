@@ -1,11 +1,10 @@
 import { type RefObject, useId, useLayoutEffect, useRef, useState } from "react";
-import { selectableIds } from "@/components/SectionList";
+import { type SectionLists, selectableIds } from "@/components/SectionList";
 import type { CollapseKeyDto } from "@/ipc/generated/CollapseKeyDto";
-import type { DisplayTreeDto } from "@/ipc/generated/DisplayTreeDto";
 import { currentSelection, nextSelection } from "./nextSelection";
 
 export function useSelection(
-  tree: DisplayTreeDto,
+  tree: SectionLists,
   input: RefObject<HTMLInputElement | null>,
   onToggle: (key: CollapseKeyDto, desired?: boolean) => void,
   bannerId?: string,

@@ -10,7 +10,7 @@ function View() {
     <SegmentedControl
       options={[
         { value: 4, label: "One" },
-        { value: 8, label: "Two" },
+        { value: 8, label: "Two", trailing: <span>8</span> },
       ]}
       value={value}
       onChange={setValue}
@@ -26,7 +26,7 @@ test("arrows change the active tab and preserve typed values", async () => {
   await user.tab();
   expect(document.activeElement).toBe(screen.getByRole("tab", { selected: true, name: "One" }));
   await user.keyboard("{ArrowRight}");
-  expect(await screen.findByRole("tab", { selected: true, name: "Two" })).toBe(
+  expect(await screen.findByRole("tab", { selected: true, name: "Two 8" })).toBe(
     document.activeElement,
   );
   await user.keyboard("{ArrowLeft}");

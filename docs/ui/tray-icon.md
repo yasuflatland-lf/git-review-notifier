@@ -40,8 +40,8 @@ Only [review-bell.svg](assets/review-bell.svg) is edited by hand. From this sour
 
 | State | Appearance | Meaning |
 |---|---|---|
-| Nothing to do | The icon alone, with no number | The viewer does not need to act |
-| Your turn | The icon and the badge count | That many pull requests are counted. [Attention rules](../domain/attention.md) defines the count. |
+| Nothing to do | The icon alone, with no number | "To do" is empty. "Watching" can still have rows. |
+| Your turn | The icon and the badge count | The count equals the number of pull requests in "To do" before filtering. [Attention rules](../domain/attention.md) defines the count. |
 | New activity | macOS shows a black badge for a nonzero count. Windows and Linux add a small dot. | An event arrived outside the muted repositories since the panel was last closed |
 | Cannot fetch | The icon and `!` | The panel shows a fetch failure, or the viewer is logged out or must log in again (designer's call) |
 

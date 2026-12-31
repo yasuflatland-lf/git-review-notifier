@@ -65,7 +65,6 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
         PullRequestRef::new(host(), repository(), 1).unwrap(),
         MarkedText::new("é🚀 test".into(), vec![2..6, 7..11]).unwrap(),
         marked("#1"),
-        Emphasis::Quiet,
         NewActivity::Yes,
         Muted::Yes,
         target(),
@@ -88,7 +87,6 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
                 },
                 "title": {"text": "é🚀 test", "ranges": [{"start": 1, "end": 3}, {"start": 4, "end": 8}]},
                 "reference": {"text": "#1", "ranges": []},
-                "emphasis": "quiet",
                 "newActivity": true,
                 "muted": true,
                 "viewerAuthored": true,
@@ -119,7 +117,6 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
         PullRequestRef::new(host(), repository(), 2).unwrap(),
         marked("Follow-up"),
         marked("#2"),
-        Emphasis::Quiet,
         NewActivity::No,
         Muted::No,
         OpenTarget::new("https://github.com/acme/api/pull/2", &host()).unwrap(),
@@ -512,14 +509,6 @@ fn every_variant_keeps_its_tag() {
         assert_eq!(json!(ReviewRequestTargetDto::from(&value)), expected);
     }
 
-    for value in [Emphasis::Normal, Emphasis::Quiet, Emphasis::Dimmed] {
-        match value {
-            Emphasis::Normal | Emphasis::Quiet | Emphasis::Dimmed => {}
-        }
-        let expected = tag(&value);
-        assert_eq!(json!(EmphasisDto::from(&value)), expected);
-    }
-
     for value in [SyncPhase::Idle, SyncPhase::FirstSync, SyncPhase::Syncing] {
         match value {
             SyncPhase::Idle | SyncPhase::FirstSync | SyncPhase::Syncing => {}
@@ -726,7 +715,8 @@ proptest! {
             avatar_url: None,
             view: View::ForYou,
             query: SearchQuery::parse(&text),
-            tree: DisplayTree::new(vec![], None),
+            badge: grn_domain::attention::BadgeCount::new(0),
+            tree: DisplayTree::new(vec![], vec![], None),
             sync: SyncStatus::default(),
             truncated: false,
         };

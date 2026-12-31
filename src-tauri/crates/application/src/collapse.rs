@@ -38,7 +38,7 @@ mod tests {
         set_collapsed(&ports, &mut session, key, true).await;
         set_query(&ports, &mut session, "").await;
         assert!(doubles.settings_store.calls.get().is_empty());
-        assert!(!panel(&session).tree.sections()[0].collapsed());
+        assert!(!panel(&session).tree.to_do()[0].collapsed());
         assert_eq!(doubles.screen_events.calls.get().len(), 3);
     }
 
@@ -60,10 +60,10 @@ mod tests {
             true,
         )
         .await;
-        assert!(panel(&session).tree.sections()[0].collapsed());
+        assert!(panel(&session).tree.to_do()[0].collapsed());
         let collapsed = session.signed_in().unwrap().settings().clone();
         set_collapsed(&ports, &mut session, CollapseKey::Section(key), false).await;
-        assert!(!panel(&session).tree.sections()[0].collapsed());
+        assert!(!panel(&session).tree.to_do()[0].collapsed());
         assert_eq!(
             doubles.settings_store.calls.get(),
             [

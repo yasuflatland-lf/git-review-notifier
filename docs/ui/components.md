@@ -40,12 +40,12 @@ The screens are assembled from a small set of shared components. The same look a
 | `ActionBadge` | The label for an action | The actor line. The badge reads `activity` from it: its kind, the target of a review request and the comment count of a reply. | Inside `ActorActionLine` |
 | `StatusLine` | The merge readiness line | `MergeReadiness` | Inside `PullRequestRow` |
 | `SequenceTag` | The sequence | `Sequence` | Inside `PullRequestRow` |
-| `NewDot` | The new-activity dot | Nothing | Inside `PullRequestRow` |
+| `NewDot` | The new-activity dot | Nothing | Inside `PullRequestRow` and on the "Watching" tab |
 | `Button` | Wraps the shadcn/ui Button and is the only button screens may import | Label or icon, variant, size, click handler | The panel and settings |
 | `PasswordField` | A labeled field that masks typed text | Label, value, read-only state, change handler | Token login |
 | `ProgressMark` | A spinner with an accessible name | Label | Device login and `PanelFooter` |
 | `SearchField` | The search button, and the field it opens into with a match count and a close button | Query text, match count, open or closed | The panel and the muted repositories page |
-| `SegmentedControl` | The view switch | Options, selected value | The panel |
+| `SegmentedControl` | The panel tabs | Selected value and options, each with a label and an optional count or dot | The panel |
 | `Banner` | A message with an optional button | Kind, text, button | The panel and the [login screen](onboarding.md) |
 | `ErrorBoundary` | Shows a failure banner with "Reload" in place of a screen that failed while drawing | The screen | Around the panel and the settings window |
 | `UndoToast` | Offers "Undo" for a fixed time | Text, undo handler | Settings |
@@ -65,7 +65,7 @@ The screens are assembled from a small set of shared components. The same look a
 
 The type names in the "Receives" column are fields of the display tree. They are transfer types generated from the Rust definitions and named after the value objects they carry. The value objects themselves never reach the screen.
 
-"For you" and "By repository" both pass a display tree to `SectionList`. The only difference between the views is how the domain layer cuts sections when it builds the tree. The screen code has no branch per view.
+The panel passes the selected tab's sections to `SectionList`, or both lists while search is open. Heading IDs include the tab so the same heading can appear twice. The only difference between the views is how the domain layer cuts sections when it builds the tree. The screen code has no branch per view.
 
 # Behavior of the controls
 
@@ -121,7 +121,6 @@ The user chose shadcn/ui and the latest Tailwind CSS for the screens.[^design-se
 | `ActionBadge` | Look | Pill, or plain text for review requested |
 | `SearchField` | State | Closed (a button), or open (a field) |
 | `StatusLine` | Merge readiness | Ready, blocked, waiting |
-| `PullRequestRow` | Emphasis | Normal, quiet (not counted), or dimmed (team requests, and the result area while a template is rejected) |
 | `PullRequestRow` | Indent | None, or inside a group |
 | `Banner` | Kind | Notice, failure |
 | `SettingsRow` | Variant | Default, or account (the name at 15 semibold) |
