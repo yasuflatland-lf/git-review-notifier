@@ -24,7 +24,6 @@ pub fn early_blockers(
     if let CheckRollup::Failing(checks) = pull_request.merge_inputs().check_rollup() {
         blockers.push(Blocker::FailedChecks(checks.clone()));
     }
-    blockers.sort_by_key(Blocker::rank);
     Blockers::new(blockers).ok()
 }
 
@@ -51,7 +50,6 @@ pub fn evaluate(
     if state == MergeState::Behind {
         blockers.push(Blocker::BehindBase);
     }
-    blockers.sort_by_key(Blocker::rank);
     if let Ok(blockers) = Blockers::new(blockers) {
         return MergeReadiness::Blocked(blockers);
     }
@@ -106,13 +104,20 @@ pub enum Blocker {
     BehindBase,
 }
 
+/// A blocker's kind, in the order of the "Blockers" table.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum BlockerKind {
+    Conflict,
+    FailedChecks,
+    BehindBase,
+}
+
 impl Blocker {
-    /// Place in the "Blockers" table: conflict 0, failed checks 1, behind base 2.
-    pub fn rank(&self) -> u8 {
+    pub fn kind(&self) -> BlockerKind {
         match self {
-            Self::Conflict => 0,
-            Self::FailedChecks(_) => 1,
-            Self::BehindBase => 2,
+            Self::Conflict => BlockerKind::Conflict,
+            Self::FailedChecks(_) => BlockerKind::FailedChecks,
+            Self::BehindBase => BlockerKind::BehindBase,
         }
     }
 
@@ -140,10 +145,11 @@ pub struct Blockers {
 }
 
 impl Blockers {
-    pub fn new(items: Vec<Blocker>) -> Result<Self, ValueError> {
+    pub fn new(mut items: Vec<Blocker>) -> Result<Self, ValueError> {
         if items.is_empty() {
             return Err(ValueError::EmptyBlockers);
         }
+        items.sort_by_key(|blocker| blocker.kind());
         Ok(Self { items })
     }
 

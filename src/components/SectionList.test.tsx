@@ -62,13 +62,35 @@ test("skips collapsed children and toggles by key, even with a different display
   ]);
 });
 
+function sectionsWithIds(tree: DisplayTreeDto) {
+  return (["toDo", "watching"] as const).flatMap((tab) =>
+    tree[tab].map((section) => {
+      const { key } = section;
+      const id =
+        key.kind === "category"
+          ? `category:${tab}:${key.category}`
+          : `repository:${tab}:${repositoryName(key.repository)}`;
+      return { section, id };
+    }),
+  );
+}
+
 function rows(tree: DisplayTreeDto, visibleOnly: boolean) {
-  return tree.toDo.flatMap((section) => {
+  return [...tree.toDo, ...tree.watching].flatMap((section) => {
     if (visibleOnly && section.collapsed) return [];
     return section.entries.flatMap((entry) => {
       if (entry.kind === "row") return [entry.row];
       return visibleOnly && entry.group.collapsed ? [] : entry.group.rows;
     });
+  });
+}
+
+function visibleRowIds(tree: DisplayTreeDto) {
+  return rows(tree, true).flatMap((row) => {
+    const id = rowId(row);
+    const ids = [id, ...row.actorLines.map((line) => actorId(id, line))];
+    if (row.statusLine) ids.push(statusId(id));
+    return ids;
   });
 }
 
@@ -85,23 +107,19 @@ test("counts only visible headings, rows, actor lines and status lines", () => {
   return fc.assert(
     fc.property(displayTree(), (tree) => {
       const ids = selectableIds(tree);
+      const sections = [...tree.toDo, ...tree.watching];
       let groups = 0;
-      for (const section of tree.toDo) {
+      for (const section of sections) {
         if (!section.collapsed)
           groups += section.entries.filter((entry) => entry.kind === "group").length;
       }
-      const expected: string[] = [];
-      for (const row of rows(tree, true)) {
-        const id = rowId(row);
-        expected.push(id, ...row.actorLines.map((line) => actorId(id, line)));
-        if (row.statusLine) expected.push(statusId(id));
-      }
+      const expected = visibleRowIds(tree);
       expect(
         ids.filter((id) => id.startsWith("category:") || id.startsWith("repository:")),
-      ).toHaveLength(tree.toDo.length);
+      ).toHaveLength(sections.length);
       expect(ids.filter((id) => id.startsWith("group:"))).toHaveLength(groups);
       expect(ids.filter((id) => id.startsWith("pr:")).sort()).toEqual(expected.sort());
-      expect(ids).toHaveLength(tree.toDo.length + groups + expected.length);
+      expect(ids).toHaveLength(sections.length + groups + expected.length);
     }),
   );
 });
@@ -110,11 +128,7 @@ test("keeps section order and puts actor lines then status immediately after eac
   return fc.assert(
     fc.property(displayTree(), (tree) => {
       const ids = selectableIds(tree);
-      const headings = tree.toDo.map(({ key }) =>
-        key.kind === "category"
-          ? `category:toDo:${key.category}`
-          : `repository:toDo:${repositoryName(key.repository)}`,
-      );
+      const headings = sectionsWithIds(tree).map(({ id }) => id);
       expect(
         ids.filter((id) => id.startsWith("category:") || id.startsWith("repository:")),
       ).toEqual(headings);
@@ -133,7 +147,14 @@ test("keeps section order and puts actor lines then status immediately after eac
 test("reversing every row's actor lines preserves the set of ids", () => {
   return fc.assert(
     fc.property(displayTree(), (tree) => {
-      const before = new Set(selectableIds(tree));
+      const before = new Set(visibleRowIds(tree));
+      for (const { section, id } of sectionsWithIds(tree)) {
+        before.add(id);
+        if (section.collapsed) continue;
+        for (const entry of section.entries) {
+          if (entry.kind === "group") before.add(`group:${id}:${entry.group.key}`);
+        }
+      }
       const reversed = structuredClone(tree);
       for (const row of rows(reversed, false)) row.actorLines.reverse();
       expect(new Set(selectableIds(reversed))).toEqual(before);

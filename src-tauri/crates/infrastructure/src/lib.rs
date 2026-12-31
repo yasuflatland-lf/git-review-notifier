@@ -9,6 +9,7 @@ pub mod credential_store;
 pub mod github;
 mod http_failure;
 pub mod messages;
+pub mod network_probe;
 pub mod notifier;
 pub mod os;
 pub mod settings_store;

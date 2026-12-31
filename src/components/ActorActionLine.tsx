@@ -3,10 +3,10 @@ import { formatRelativeTime, useT } from "@/i18n";
 import type { ActorLineDto } from "@/ipc/generated/ActorLineDto";
 import { cn } from "@/lib/class-names";
 import { ActionBadge } from "./ActionBadge";
+import { Avatar } from "./Avatar";
 import { pressed, selection } from "./listStyles";
 import { MarkedText } from "./MarkedText";
 import { joinMessages } from "./messageSlots";
-import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 
 type Props = {
   line: ActorLineDto;
@@ -43,12 +43,7 @@ export function ActorActionLine({ line, selected, titleId, now, onOpen, onSelect
         className="flex -space-x-8 *:not-first:ring-2 *:not-first:ring-avatar-ring in-data-selected:*:not-first:ring-row-selected-bg"
       >
         {actors.map((actor) => (
-          <Avatar key={actor.login}>
-            <AvatarImage src={actor.avatarUrl} alt="" />
-            <AvatarFallback className="in-data-selected:bg-avatar-selected-bg in-data-selected:text-row-selected-text">
-              {actor.login.slice(0, 2).toUpperCase()}
-            </AvatarFallback>
-          </Avatar>
+          <Avatar key={actor.login} url={actor.avatarUrl} login={actor.login} />
         ))}
       </span>
       <span id={`${id}-actor`} className="wrap-anywhere font-medium">

@@ -7,6 +7,7 @@ import { SearchField, type SearchFieldHandle } from "@/components/SearchField";
 import { SettingsPage } from "@/components/SettingsPage";
 import { ToggleRow } from "@/components/ToggleRow";
 import { useT } from "@/i18n";
+import { isBlankQuery } from "@/lib/search-query";
 import { useRepositories } from "./useRepositories";
 
 function isEditing(target: EventTarget | null) {
@@ -105,7 +106,7 @@ export function MutedPage() {
         </Card>
       )}
       {matchCount === 0 &&
-        (query.trim() === "" ? (
+        (isBlankQuery(query) ? (
           <EmptyState text={t("settings.muted.empty")} />
         ) : (
           <EmptyState

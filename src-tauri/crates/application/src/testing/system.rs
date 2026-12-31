@@ -2,7 +2,8 @@ use super::{Calls, Script};
 use crate::{
     errors::{ShortcutError, SystemError},
     ports::{
-        Browser, Clock, LoginItem, Notifier, PanelShortcut, ScreenEvents, SystemLanguages, Tray,
+        Browser, Clock, LoginItem, NetworkProbe, Notifier, PanelShortcut, ScreenEvents,
+        SystemLanguages, Tray,
     },
     view_state::{PanelState, SettingsState, TrayState},
 };
@@ -143,5 +144,30 @@ impl Clock for FixedClock {
     fn now(&self) -> Timestamp {
         self.calls.record(());
         *self.time.lock().unwrap()
+    }
+}
+
+pub struct FakeNetworkProbe {
+    online: Mutex<bool>,
+}
+
+impl Default for FakeNetworkProbe {
+    fn default() -> Self {
+        Self {
+            online: Mutex::new(true),
+        }
+    }
+}
+
+impl FakeNetworkProbe {
+    pub fn set(&self, online: bool) {
+        *self.online.lock().unwrap() = online;
+    }
+}
+
+#[async_trait]
+impl NetworkProbe for FakeNetworkProbe {
+    async fn has_route(&self) -> bool {
+        *self.online.lock().unwrap()
     }
 }

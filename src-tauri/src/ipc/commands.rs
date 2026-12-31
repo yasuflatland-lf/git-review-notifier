@@ -231,16 +231,12 @@ async fn set_launch_at_login(
 #[tauri::command]
 async fn set_shortcut(
     state: State<'_, Arc<AppState>>,
-    keys: Option<ShortcutDto>,
+    keys: ShortcutDto,
 ) -> Result<(), ShortcutErrorDto> {
     let mut session = state.session.lock().await;
-    settings::set_shortcut(
-        &state.ports,
-        &mut session,
-        keys.map(TryInto::try_into).transpose()?,
-    )
-    .await
-    .map_err(|error| (&error).into())
+    settings::set_shortcut(&state.ports, &mut session, keys.try_into()?)
+        .await
+        .map_err(|error| (&error).into())
 }
 
 #[tauri::command]
@@ -399,7 +395,6 @@ mod tests {
                 json!({"patterns":[{"kind":"fillInTemplate","source":"PLA-{id}","enabled":true}]}),
             ),
             ("preview_pattern", json!({"source":"PLA-{id}"})),
-            ("set_shortcut", json!({})),
         ] {
             if cmd == "set_bot_trusted" {
                 state
@@ -450,7 +445,7 @@ mod tests {
         }
         assert!(runs.try_recv().is_ok());
         assert_eq!(doubles.browser.calls.get().len(), 1);
-        assert_eq!(doubles.panel_shortcut.calls.get().len(), 3);
+        assert_eq!(doubles.panel_shortcut.calls.get().len(), 2);
         assert_eq!(doubles.tray.calls.get().last().unwrap().1.tag(), "ja");
         for (cmd, body, kind) in [
             (

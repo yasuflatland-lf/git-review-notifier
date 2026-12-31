@@ -92,14 +92,10 @@ pub async fn set_launch_at_login(
 pub async fn set_shortcut(
     ports: &Ports,
     session: &mut Session,
-    shortcut: Option<Shortcut>,
+    shortcut: Shortcut,
 ) -> Result<(), ShortcutError> {
-    ports.panel_shortcut.register(shortcut.as_ref()).await?;
-    change_settings(ports, session, |settings| match shortcut {
-        Some(shortcut) => settings.set_shortcut(shortcut),
-        None => settings.clear_shortcut(),
-    })
-    .await;
+    ports.panel_shortcut.register(Some(&shortcut)).await?;
+    change_settings(ports, session, |settings| settings.set_shortcut(shortcut)).await;
     Ok(())
 }
 
@@ -191,17 +187,17 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn shortcut_clash_preserves_the_registered_shortcut_until_cleared() {
+    async fn shortcut_clash_preserves_the_registered_shortcut() {
         let doubles = Doubles::default();
         let ports = doubles.ports();
         let mut session = signed_in();
-        let shortcut = |key: &str| Some(Shortcut::new(vec![Modifier::Alt], key.into()).unwrap());
+        let shortcut = |key: &str| Shortcut::new(vec![Modifier::Alt], key.into()).unwrap();
         set_shortcut(&ports, &mut session, shortcut("P"))
             .await
             .unwrap();
         assert_eq!(
             session.signed_in().unwrap().settings().shortcut(),
-            shortcut("P").as_ref()
+            Some(&shortcut("P"))
         );
         let before = session.clone();
         doubles
@@ -213,14 +209,12 @@ mod tests {
             Err(ShortcutError::Clash)
         );
         assert_eq!(session, before);
-        set_shortcut(&ports, &mut session, None).await.unwrap();
-        assert!(session.signed_in().unwrap().settings().shortcut().is_none());
         assert_eq!(
             doubles.panel_shortcut.calls.get(),
-            [shortcut("P"), shortcut("Q"), None]
+            [Some(shortcut("P")), Some(shortcut("Q"))]
         );
-        assert_eq!(doubles.settings_store.calls.get().len(), 2);
-        assert_eq!(doubles.screen_events.calls.get().len(), 4);
+        assert_eq!(doubles.settings_store.calls.get().len(), 1);
+        assert_eq!(doubles.screen_events.calls.get().len(), 2);
     }
 
     #[tokio::test]
@@ -250,9 +244,12 @@ mod tests {
         set_launch_at_login(&ports, &mut session, false)
             .await
             .unwrap();
-        set_shortcut(&ports, &mut session, None).await.unwrap();
+        let shortcut = Shortcut::new(vec![Modifier::Alt], "P".into()).unwrap();
+        set_shortcut(&ports, &mut session, shortcut.clone())
+            .await
+            .unwrap();
         assert_eq!(doubles.login_item.calls.get(), [false]);
-        assert_eq!(doubles.panel_shortcut.calls.get(), [None]);
+        assert_eq!(doubles.panel_shortcut.calls.get(), [Some(shortcut)]);
         assert!(doubles.settings_store.calls.get().is_empty());
         assert!(matches!(
             doubles.screen_events.calls.get().as_slice(),

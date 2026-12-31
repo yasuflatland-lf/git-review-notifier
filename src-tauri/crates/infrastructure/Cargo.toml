@@ -26,6 +26,7 @@ intl_pluralrules.workspace = true
 unic-langid.workspace = true
 
 [dev-dependencies]
+grn-application = { workspace = true, features = ["test-support"] }
 proptest.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "test-util", "time"] }
 tracing-subscriber.workspace = true

@@ -177,7 +177,7 @@ fn readiness_changes_and_absence_summary() {
     );
     check(
         NotificationContent::BecameBlocked {
-            approved: true,
+            approval: ApprovalStatus::Approved,
             reference: reference(),
             title: "Rename billing module".into(),
             blocker: Blocker::Conflict,
@@ -193,7 +193,7 @@ fn readiness_changes_and_absence_summary() {
     ] {
         check(
             NotificationContent::BecameBlocked {
-                approved: false,
+                approval: ApprovalStatus::BeforeApproval,
                 reference: reference(),
                 title: "Fix".into(),
                 blocker,
@@ -379,7 +379,7 @@ fn content() -> impl Strategy<Value = NotificationContent> {
         }),
         (pull_request(), NAME, blocker()).prop_map(|(reference, title, blocker)| {
             NotificationContent::BecameBlocked {
-                approved: true,
+                approval: ApprovalStatus::Approved,
                 reference,
                 title,
                 blocker,

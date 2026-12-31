@@ -170,10 +170,6 @@ impl Settings {
         self.patterns = patterns.into_rules();
     }
 
-    pub fn add_pattern(&mut self, rule: PatternRule) {
-        self.patterns.push(rule);
-    }
-
     pub fn mute(&mut self, host: Host, repository: RepositoryName) {
         self.muted_repositories =
             std::mem::take(&mut self.muted_repositories).with(host, repository);
@@ -230,10 +226,6 @@ impl Settings {
 
     pub fn set_shortcut(&mut self, shortcut: Shortcut) {
         self.shortcut = Some(shortcut);
-    }
-
-    pub fn clear_shortcut(&mut self) {
-        self.shortcut = None;
     }
 
     pub fn account(&self) -> &Account {

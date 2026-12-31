@@ -13,7 +13,11 @@ import { formatClockTime, formatUpdate, I18nProvider, useT } from "@/i18n";
 import type { CollapseKeyDto } from "@/ipc/generated/CollapseKeyDto";
 import type { PanelStateDto } from "@/ipc/generated/PanelStateDto";
 import { useIpc } from "@/ipc/IpcProvider";
+import { observe } from "@/ipc/observe";
 import { currentPlatform } from "@/lib/platform";
+import { isBlankQuery } from "@/lib/search-query";
+import { collapsedState } from "./collapsedState";
+import { panelShortcutLabel } from "./panelShortcuts";
 import { send } from "./send";
 import { usePanelHeight } from "./usePanelHeight";
 import { usePanelKeys } from "./usePanelKeys";
@@ -53,20 +57,16 @@ export function Panel() {
     const timer = setInterval(updateTime, 60_000);
     window.addEventListener("focus", updateTime);
 
-    let acceptInitial = true;
     function receiveState(next: PanelStateDto) {
-      acceptInitial = false;
       updateTime();
       setState(next);
     }
-    const unsubscribe = ipc.onPanelState(receiveState);
-    send(
-      ipc.panelState().then((initial) => {
-        if (acceptInitial) receiveState(initial);
-      }),
+    const unsubscribe = observe(
+      () => ipc.panelState(),
+      (listener) => ipc.onPanelState(listener),
+      receiveState,
     );
     return () => {
-      acceptInitial = false;
       unsubscribe();
       clearInterval(timer);
       window.removeEventListener("focus", updateTime);
@@ -179,14 +179,7 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
   }
   function toggle(key: CollapseKeyDto, desired?: boolean) {
     const id = JSON.stringify(key);
-    const section = [...visible.toDo, ...visible.watching].find((s) => s.key === key.section);
-    const collapsed =
-      key.kind === "section"
-        ? section?.collapsed
-        : section?.entries.some(
-            (entry) =>
-              entry.kind === "group" && entry.group.key === key.group && entry.group.collapsed,
-          );
+    const collapsed = collapsedState([...visible.toDo, ...visible.watching], key);
     const current = pendingCollapse.value(id) ?? collapsed;
     const next = desired ?? !current;
     if (next !== current) pendingCollapse.request(id, next, ipc.setCollapsed(key, next));
@@ -243,7 +236,7 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
     },
   });
 
-  const modifier = currentPlatform() === "macos" ? "⌘" : "Ctrl+";
+  const platform = currentPlatform();
   const bannerRow = banner && (
     <div className="mx-5 mb-5">
       <Banner
@@ -269,7 +262,7 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
       </>
     );
   } else if (!visible.toDo.length && !visible.watching.length) {
-    if (tree.matchCount === 0 && searchOpen && query.trim() !== "") {
+    if (tree.matchCount === 0 && searchOpen && !isBlankQuery(query)) {
       placeholder = (
         <EmptyState
           icon="search"
@@ -348,7 +341,10 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
         syncing={sync.phase === "syncing"}
         onRefresh={refresh}
         onSettings={settings}
-        shortcuts={{ refresh: `${modifier}R`, settings: `${modifier},` }}
+        shortcuts={{
+          refresh: panelShortcutLabel("refresh", platform),
+          settings: panelShortcutLabel("settings", platform),
+        }}
       />
     </div>
   );

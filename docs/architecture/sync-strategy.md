@@ -3,8 +3,11 @@ type: Architecture Decision
 title: Sync strategy
 description: How the app learns about activity on GitHub, with the fetch interval, the fetch steps, and failure handling.
 tags: [architecture, sync, polling, rate-limit]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T08:35:10Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T12:51:27Z" }
 sources:
+  - id: issue-379
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/379
+    title: Move the network check behind a port
   - id: issue-325
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/325
     title: Look up pull requests that left the snapshot on GitHub
@@ -90,7 +93,7 @@ Opening the panel starts a sync if no sync has finished yet or the clock has mov
 
 The app checks the wall clock once a second. A jump of more than ten seconds in either direction counts as a wake from sleep (designer's call).
 
-Each tick also checks for an IPv4 or IPv6 route. The app connects a UDP socket to a documentation address (`192.0.2.1:9` or `[2001:db8::1]:9`) without sending a packet. It ignores loopback, link-local and unspecified local addresses. A change from no usable route to at least one counts as the network returning (designer's call).
+Each tick also checks for an IPv4 or IPv6 route. The sync loop asks the [`NetworkProbe` port](layers.md#ports) whether either route is usable.[^issue-379] The app connects a UDP socket to a documentation address (`192.0.2.1:9` or `[2001:db8::1]:9`) without sending a packet. It ignores loopback, link-local and unspecified local addresses. A change from no usable route to at least one counts as the network returning (designer's call).
 
 The interval values (60 seconds, 15 seconds) are not exposed as settings.
 
@@ -158,3 +161,4 @@ If the app cannot read or validate the file or does not recognize its version, i
 [^issue-323]: Fetch the open pull requests the viewer reviewed, issue #323
 [^query-costs]: The project measured query costs on 2026-12-31 using read-only GitHub GraphQL queries. The project also ran the detail, summary and departure queries without `dryRun` to confirm their costs.
 [^issue-325]: Look up pull requests that left the snapshot on GitHub, issue #325
+[^issue-379]: Move the network check behind a port, issue #379
