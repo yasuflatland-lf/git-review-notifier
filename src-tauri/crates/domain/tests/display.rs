@@ -779,6 +779,8 @@ fn early_blockers_show_without_actors_and_open_the_check() {
         ..item(&pr, Respond, true)
     };
     let result = tree(&[row], ForYou, "fix");
+    assert_eq!(result.to_do().len(), 1);
+    assert!(result.watching().is_empty());
     let shown = first(&result);
     assert!(shown.actor_lines().is_empty());
     assert_eq!(shown.activity_time(), None);

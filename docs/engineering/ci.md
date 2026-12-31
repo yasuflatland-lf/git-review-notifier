@@ -3,7 +3,7 @@ type: Engineering Standard
 title: CI
 description: GitHub Actions runs checks, builds the app, manages releases and publishes the site.
 tags: [engineering, ci, github-actions, build, release, sonarqube]
-generated: { by: "codex/gpt-6", at: "2026-12-30T13:18:52Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:20:35Z" }
 sources:
   - id: issue-171
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/171
@@ -47,6 +47,9 @@ sources:
   - id: issue-267
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/267
     title: Site publication and installer checks, issue #267
+  - id: issue-333
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/333
+    title: Publish the latest version file on the site
   - id: pages-api
     resource: GitHub REST API (2026-12-30)
     title: Pages site and environments of the repository
@@ -179,7 +182,11 @@ For a release event, the returned ID must match the event ID. The job skips publ
 
 The job validates all four installers before saving the response to `$RUNNER_TEMP/release.json` (designer's call). The fetch, build and verification steps require an absolute path for `SITE_RELEASE_FILE`. The normalized path must lie under `site/`, the OS temporary directory or `RUNNER_TEMP` (if set) both before and after following symlinks. An allowed directory is ignored if its value is empty or relative, or if the directory does not exist (designer's call). The resolved path must end in `.json` (designer's call). All three steps reject dangling symlinks. For a new file, the fetch step resolves the parent directory before writing (designer's call).
 
-The job installs dependencies with the frozen site lockfile (designer's call). It builds with `SITE_PUBLISH=1` and `SITE_RELEASE_FILE` pointing to the saved response.[^issue-267] It appends `/` to the base path from `configure-pages` for `SITE_BASE` (designer's call). Both HTML files must link to exactly the four expected downloads before the job uploads only `site/dist`.[^issue-267]
+The job installs dependencies with the frozen site lockfile (designer's call). It builds with `SITE_PUBLISH=1` and `SITE_RELEASE_FILE` pointing to the saved response.[^issue-267] It appends `/` to the base path from `configure-pages` for `SITE_BASE` (designer's call).
+
+The build writes `latest.json` at the root of `site/dist` only when `SITE_RELEASE_FILE` points to a saved release response. It uses the same response as the installer links. For tag `v0.3.0`, the file contains `{"format":1,"version":"0.3.0"}` followed by one newline.[^issue-333]
+
+Before uploading `site/dist`, the job checks that both HTML files link to exactly the four expected downloads.[^issue-267] It then checks that `latest.json` is a JSON object with exactly the keys `format` and `version`. `format` must be the number `1` and `version` must match the latest stable version from the saved response. A missing or invalid file stops deployment.[^issue-333]
 
 The deploy job requires a successful build with `publish=true` (designer's call). Only this job gets `pages: write` and `id-token: write`. It deploys the artifact and reports the deployment URL in the `github-pages` environment.[^issue-267] [^pages-workflow]
 
@@ -223,6 +230,7 @@ The ruleset matches a check by its reported job name. A pull request that adds, 
 [^sonar-quality-gates]: SonarQube Cloud documentation, Introduction to quality gates
 [^tauri-github-pipeline]: Tauri v2, GitHub pipeline
 [^issue-267]: Site publication and installer checks, issue #267
+[^issue-333]: Publish the latest version file on the site, issue #333
 [^pages-api]: Pages site and environments of the repository
 [^release-event]: GitHub Docs, Release events
 [^concurrency]: GitHub Docs, Control workflow concurrency

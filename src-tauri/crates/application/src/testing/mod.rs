@@ -49,12 +49,16 @@ impl<T> Script<T> {
 mod github;
 mod stores;
 mod system;
+mod update;
 pub use github::*;
 pub use stores::*;
 pub use system::*;
+pub use update::*;
 
 #[derive(Default)]
 pub struct Doubles {
+    pub latest_version_source: Arc<FakeLatestVersionSource>,
+    pub update_store: Arc<FakeUpdateStore>,
     pub pull_request_source: Arc<FakePullRequestSource>,
     pub authentication: Arc<FakeAuthentication>,
     pub credential_store: Arc<FakeCredentialStore>,
@@ -73,6 +77,8 @@ pub struct Doubles {
 impl Doubles {
     pub fn ports(&self) -> Ports {
         Ports {
+            latest_version_source: self.latest_version_source.clone(),
+            update_store: self.update_store.clone(),
             pull_request_source: self.pull_request_source.clone(),
             authentication: self.authentication.clone(),
             credential_store: self.credential_store.clone(),

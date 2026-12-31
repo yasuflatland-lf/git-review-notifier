@@ -683,6 +683,8 @@ fn unused_ports(d: &Doubles) -> Ports {
 }
 
 fn assert_no_calls(d: &Doubles) {
+    assert!(d.latest_version_source.calls.get().is_empty());
+    assert!(d.update_store.calls.get().is_empty());
     assert!(d.authentication.calls.get().is_empty());
     assert!(d.browser.calls.get().is_empty());
     assert!(d.clock.calls.get().is_empty());
