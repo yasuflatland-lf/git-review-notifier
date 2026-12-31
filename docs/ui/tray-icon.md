@@ -10,7 +10,7 @@ sources:
     title: User decision to show new activity as a black circle behind the count on macOS
   - id: template-image
     resource: Session with the user (2027-01-01)
-    title: User decision to let macOS color the menu bar icon
+    title: User decision on the color and size of the macOS menu bar icon
   - id: icon-design
     resource: Session with the user (2026-12-30)
     title: User decision on the app and menu bar icon
@@ -81,7 +81,7 @@ The tooltip shows the full count. It stays hidden when the count is zero or the 
 GNOME may hide tray icons unless an extension is installed. On Linux, the first-run screen in [First run and login](onboarding.md) tells the viewer what to do when the icon is missing.
 
 [^icon-design]: User decision on the app and menu bar icon
-[^template-image]: User decision to let macOS color the menu bar icon
+[^template-image]: User decision on the color and size of the macOS menu bar icon
 [^tauri-tray]: Tauri v2, System Tray
 [^tauri-tray-api]: tauri crate, TrayIcon
 [^count-badge]: User decision to show new activity as a black circle behind the count on macOS
