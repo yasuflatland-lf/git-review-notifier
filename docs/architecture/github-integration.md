@@ -3,8 +3,11 @@ type: Integration
 title: GitHub integration
 description: The fields fetched, authentication, token storage, and what to swap when another host is added.
 tags: [architecture, github, graphql, auth, oauth]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T07:41:30Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T07:50:17Z" }
 sources:
+  - id: issue-363
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/363
+    title: Use the publication time for review thread comments
   - id: github-checks
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/359
     title: Checks on scratch pull requests run on 2026-12-31
@@ -83,13 +86,15 @@ The official reference lists every field below.[^gh-graphql-pulls]
 | `totalCommentsCount` | Change detection through `DiscussionCounts`. A null value counts as zero. |
 | `reviewThreads(last: 100)` with `isResolved` | The count of unresolved threads for `DiscussionCounts` (designer's call) |
 | `viewerLatestReview { state submittedAt }` | The submission time of the viewer's latest review. The app leaves it unset if the review is absent, pending or has no submission time.[^issue-318] |
-| `comments(last: 10)` on each review thread, including `state`, author login and `replyTo { state author { login } }` | The app selects the last comment whose state is not `PENDING`. A thread with only pending drafts contributes no comment (designer's call). |
+| `comments(last: 10)` on each review thread, including `state`, `createdAt`, `publishedAt`, author login and `replyTo { state author { login } }` | The app selects the last comment whose state is not `PENDING`. A thread with only pending drafts contributes no comment (designer's call). |
 | `comments` | Top-level comments on the pull request |
 | `url` on a review comment | A link straight to the comment |
 
 The app does not read a team's name or members. Whether team data is readable with the `repo` scope alone is unconfirmed, and the `read:org` scope may be required. A requested reviewer that is a team, or that comes back empty because the token cannot see it, is treated as "not the viewer", and the row reads "Review requested from your team". The user decided against requesting `read:org` in the first version, so a row does not name the team.[^design-session]
 
 The viewer took part if they wrote any of the last ten comments or a comment referenced by `replyTo`. The app checks each comment's own state and ignores pending drafts.[^issue-318] In the threads the project checked, every reply pointed to the first comment through `replyTo`, even when it fell outside the last ten. The detail query costs one point per pull request.
+
+The app uses a thread comment's `publishedAt` when available and `createdAt` otherwise.[^issue-363] In check 2, the `createdAt` of a drafted comment was the drafting time, and `publishedAt` matched the time the review was submitted.[^github-checks] With the publication time, a commit made while the comment was still a draft does not count as an answer to it.
 
 The snapshot records the selected comment's identifier as seen for every fetched thread, including resolved threads. Only unresolved threads supply comments for display. Reopening a thread without a new comment therefore produces no reply event (designer's call).
 
@@ -216,4 +221,5 @@ Supporting GitHub Enterprise means replacing the code that derives these from th
 [^issue-318]: Review thread and snapshot fields, issue #318
 [^issue-323]: Fetch the open pull requests the viewer reviewed, issue #323
 [^issue-325]: Look up pull requests that left the snapshot on GitHub, issue #325
+[^issue-363]: Use the publication time for review thread comments, issue #363
 [^github-checks]: Checks on scratch pull requests run on 2026-12-31, issue #359

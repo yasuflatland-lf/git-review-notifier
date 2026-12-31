@@ -134,7 +134,7 @@ fn comment(item: response::Comment, host: &Host) -> Result<Option<Comment>> {
     Ok(Some(Comment::new(
         CommentId::new(item.id),
         actor(author)?,
-        timestamp(&item.created_at)?,
+        timestamp(item.published_at.as_deref().unwrap_or(&item.created_at))?,
         excerpt.trim_end().into(),
         OpenTarget::new(&item.url, host)?,
     )))

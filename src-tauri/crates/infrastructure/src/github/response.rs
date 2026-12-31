@@ -158,6 +158,8 @@ pub struct Comment {
     pub state: Option<String>,
     pub id: String,
     pub created_at: String,
+    #[serde(default)]
+    pub published_at: Option<String>,
     pub body_text: String,
     pub url: String,
     pub author: Option<Author>,

@@ -945,6 +945,29 @@ fn only_submitted_viewer_reviews_have_a_time() {
 }
 
 #[test]
+fn thread_comment_uses_publication_time() {
+    let mut detail = fixture("comments");
+    let thread = &mut detail["data"]["node"]["reviewThreads"]["nodes"][0];
+    let comment = &mut thread["comments"]["nodes"][0];
+    comment["createdAt"] = json!("2026-12-29T10:00:00Z");
+    comment["publishedAt"] = json!("2026-12-29T10:30:00Z");
+    let pr = converted(summary()["data"]["nodes"][0].take(), detail);
+    assert_eq!(
+        pr.unresolved_threads()[0].last_comment().time(),
+        convert::timestamp("2026-12-29T10:30:00Z").unwrap()
+    );
+}
+
+#[test]
+fn thread_comment_without_publication_time_keeps_creation_time() {
+    let pr = converted(summary()["data"]["nodes"][0].take(), fixture("comments"));
+    assert_eq!(
+        pr.unresolved_threads()[0].last_comment().time(),
+        convert::timestamp("2026-12-29T12:00:00Z").unwrap()
+    );
+}
+
+#[test]
 fn pending_replies_neither_hide_comments_nor_count_as_seen() {
     let mut detail = fixture("comments");
     let threads = &mut detail["data"]["node"]["reviewThreads"]["nodes"];
