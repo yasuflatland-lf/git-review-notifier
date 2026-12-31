@@ -2,7 +2,7 @@
 
 Use the [Yamaha design guide](https://github.com/kzhrknt/awesome-design-md-jp/blob/main/design-md/yamaha/DESIGN.md) for the type, surfaces and controls. The header and favicon use the review bell. The macOS menu bar uses the light variant.
 
-The panel comes first. The grouping example shows how three repositories contribute to a single ticket. The notification demo walks through four moments on GitHub. The page ends with download and installation links.
+The panel comes first. The grouping example shows how three repositories contribute to a single ticket. The notification demo walks through four moments on GitHub. The page ends with download and installation links. Below the md breakpoint, the hero's heading, introduction and two actions are centered (user's decision, 2026-12-31).
 
 ## Notification card
 
@@ -30,7 +30,7 @@ On hover, unselected topics turn white while the selected topic stays lavender (
 
 ## Spacing
 
-Keep the 60px corner radius on all primary actions. Separate the three grouping topics with two 1px rules. Leave equal space above and below each rule. Successive Fibonacci intervals approximate the golden ratio.
+Keep the 60px corner radius on all primary actions. In all four download buttons, the widest label sets a common distance from the button's left edge to the icon, and each label is left aligned after its icon (user's decision, 2026-12-31). Separate the three grouping topics with two 1px rules. Leave equal space above and below each rule. Successive Fibonacci intervals approximate the golden ratio.
 
 | Space | Desktop | Mobile |
 | --- | ---: | ---: |
