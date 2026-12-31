@@ -287,6 +287,12 @@ fn answers_to_a_change_request() {
             None,
         ),
         (
+            "top-level comment at the same time",
+            pr().with_comments(vec![], vec![comment("me2", "me", 2, "")]),
+            false,
+            None,
+        ),
+        (
             "earlier top-level comment",
             pr().with_comments(vec![], vec![comment("me1", "me", 1, "")]),
             true,
