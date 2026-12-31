@@ -4,8 +4,11 @@ title: Manual checks
 description: How to check the app by hand on macOS, Windows, and Linux and record the results.
 tags: [engineering, testing, platform]
 status: draft
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T09:02:42Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T03:16:48Z" }
 sources:
+  - id: issue-326
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/326
+    title: "[9/9] Refresh the README, the screenshots and the product site"
   - id: issue-159
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/159
     title: Content security policy and a narrower capability for the screens
@@ -154,6 +157,28 @@ Record OS limitations in [Platform constraints](../architecture/platform-constra
 
 For each confirmed behavior, state what worked and on which OS versions in the owning document. Where a capability is unavailable, apply the fallback in that row, document it and open a follow-up issue if code must change. Remove each row once all affected platforms have a confirmed result or an applied fallback. Leave code signing, notarization and the product name in Open questions.[^issue-37]
 
+# Capturing the published images
+
+Use the running app with sample data for the README and product site.[^issue-326]
+
+1. Run `pnpm dev:mock` at the repository root. Open [the panel](http://localhost:1420/) in Chrome.
+2. Set the viewport to 377 x 610 CSS pixels at a device pixel ratio of 2. For transparent corners, use the Chrome DevTools Protocol command `Emulation.setDefaultBackgroundColorOverride` with `{"color":{"r":0,"g":0,"b":0,"a":0}}`.
+3. In DevTools, emulate the table's `prefers-color-scheme` and block requests to `github.com` so the panel shows initials instead of real avatars.
+4. In a separate tab, open [mock settings](http://localhost:1420/?window=settings). Under General, choose the language and set "Panel sections" to "For you".
+5. Reload the panel. Select "To do" and collapse PLA-482. For the Japanese image, use DevTools to replace the English sample titles and reply excerpt with Japanese text before capture.
+6. Before capturing `docs/screenshots/panel-dark.png`, use DevTools to set the background of `.panel-surface` to `var(--background)` so the panel is opaque inside the rounded corners. Leave the background unchanged for the light images.
+7. Capture the viewport at 754 x 1220 pixels. Keep the site's menu bar count equal to the "To do" count and check that the README and site alt text describe the images.
+
+| File | Appearance | Language |
+|---|---|---|
+| `docs/screenshots/panel.png` | Light | English |
+| `docs/screenshots/panel-dark.png` | Dark | English |
+| `site/public/panel-en.png` | Light | English |
+| `site/public/panel-ja.png` | Light | Japanese |
+
+`docs/screenshots/notifications.png` illustrates OS notifications. Do not capture it from the browser. A person at a Mac takes any capture that needs the native window or an OS notification. List those captures in the pull request.
+
+[^issue-326]: Refresh the README, the screenshots and the product site, issue #326
 [^issue-37]: Manual checks on three operating systems, issue #37
 [^optional-checks]: User decision that a release does not need the manual checks
 [^issue-159]: Content security policy and a narrower capability for the screens, issue #159
