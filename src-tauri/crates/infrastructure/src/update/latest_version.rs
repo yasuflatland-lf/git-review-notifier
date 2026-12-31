@@ -79,7 +79,9 @@ impl LatestVersionSource for SiteLatestVersion {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::net::TcpListener;
+    use std::io::{BufRead, BufReader, Write};
+    use std::net::{TcpListener, TcpStream};
+    use tokio::time::{Instant, timeout};
     use wiremock::{Mock, MockServer, ResponseTemplate, matchers::method};
 
     const VALID: &str = r#"{"format":1,"version":"0.3.0"}"#;
@@ -191,19 +193,57 @@ mod tests {
         assert_eq!(check(response).await, Err(UpdateCheckError::Unavailable));
     }
 
+    #[tokio::test(start_paused = true)]
+    async fn request_times_out_after_ten_seconds() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let site = source(format!("http://{addr}"));
+        let start = Instant::now();
+        let result = timeout(Duration::from_secs(20), site.latest()).await;
+
+        assert_eq!(result.unwrap(), Err(UpdateCheckError::Unavailable));
+        assert!((Duration::from_secs(10)..Duration::from_secs(11)).contains(&start.elapsed()));
+    }
+
+    fn accept_request(listener: TcpListener) -> TcpStream {
+        let (stream, _) = listener.accept().unwrap();
+        for line in BufReader::new(&stream).lines() {
+            if line.unwrap().is_empty() {
+                break;
+            }
+        }
+        stream
+    }
+
+    #[tokio::test]
+    async fn stops_reading_as_soon_as_the_body_exceeds_1024_bytes() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (finish, wait) = std::sync::mpsc::channel();
+        let server = std::thread::spawn(move || {
+            let mut stream = accept_request(listener);
+            write!(
+                stream,
+                "HTTP/1.1 200 OK\r\nContent-Length: 65536\r\n\r\n{VALID:1025}"
+            )
+            .unwrap();
+            stream.flush().unwrap();
+            wait.recv().unwrap();
+        });
+
+        let site = source(format!("http://{addr}"));
+        let result = timeout(Duration::from_secs(5), site.latest()).await;
+        let _ = finish.send(());
+        server.join().unwrap();
+        assert_eq!(result.unwrap(), Err(UpdateCheckError::Invalid));
+    }
+
     #[tokio::test]
     async fn truncated_response_body_is_unavailable() {
-        use std::io::{BufRead, BufReader, Write};
-
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = listener.local_addr().unwrap();
         let server = std::thread::spawn(move || {
-            let (mut stream, _) = listener.accept().unwrap();
-            for line in BufReader::new(&stream).lines() {
-                if line.unwrap().is_empty() {
-                    break;
-                }
-            }
+            let mut stream = accept_request(listener);
             write!(
                 stream,
                 "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n{VALID}"
