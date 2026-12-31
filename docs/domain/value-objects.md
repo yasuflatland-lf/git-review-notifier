@@ -3,7 +3,7 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6", at: "2026-12-31T09:32:05Z" }
+generated: { by: "codex/gpt-6", at: "2026-12-31T12:50:22Z" }
 sources:
   - id: issue-361
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/361
@@ -68,6 +68,8 @@ The domain layer wraps strings, numbers, and booleans in types that carry meanin
 | Type | Values | Invariant |
 |---|---|---|
 | `MergeReadiness` | Ready, blocked, waiting | Ready records whether a non-required check failed. Blocked holds one or more `Blocker`. Waiting holds one or more `WaitReason`. |
+| `Blockers` | One or more `Blocker` | Not empty. In the order of the Blockers table in [Merge readiness](merge-readiness.md#blockers). |
+| `BlockerKind` | Conflict, failed checks, behind base | Ordered as the Blockers table |
 | `Blocker` | Conflict, failed checks, behind base | Failed checks holds one or more `FailedCheck` |
 | `WaitReason` | More approvals needed, checks running, draft, computing, unknown | None |
 | `FailedCheck` | Check name and an `OpenTarget` | The name is not empty |
@@ -115,7 +117,7 @@ A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` c
 |---|---|
 | Pull request activity | `PullRequestRef`, title, one `Action` per `Actor` with the heaviest first, and a detail (repository, comment count, or `MergeReadiness`) |
 | Became mergeable | `PullRequestRef` and title |
-| Became blocked | `PullRequestRef`, title, `Blocker` and whether an approval stands (`approved`) |
+| Became blocked | `PullRequestRef`, title, `Blocker` and `ApprovalStatus` |
 | Review requests | `Actor`, number of pull requests and scope (a group in a repository, one repository, or a number of repositories) |
 | Merged | `PullRequestRef`, title, optional actor and `Ownership` |
 | Closed | `PullRequestRef`, title and optional actor |

@@ -683,7 +683,7 @@ fn a_blocker_before_approval_keeps_its_target_and_approval_status() {
     assert!(matches!(
         notification.content(),
         Content::BecameBlocked {
-            approved: false,
+            approval: ApprovalStatus::BeforeApproval,
             ..
         }
     ));

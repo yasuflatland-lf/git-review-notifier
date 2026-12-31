@@ -10,7 +10,7 @@ use crate::{
     },
 };
 use grn_domain::{
-    activity::AbsenceSummary,
+    activity::{AbsenceSummary, ApprovalStatus},
     grouping::{GroupKey, PatternKind, PatternRule},
     identity::{Actor, ActorKind, Login, PullRequestRef, RepositoryName, Viewer},
     language::ShippedLocales,
@@ -356,7 +356,7 @@ async fn stored_ready_to_dirty_notifies_once_that_the_request_became_blocked() {
     assert_eq!(
         calls[0].0.content(),
         &NotificationContent::BecameBlocked {
-            approved: true,
+            approval: ApprovalStatus::Approved,
             reference: pr.reference().clone(),
             title: pr.title().into(),
             blocker: Blocker::Conflict

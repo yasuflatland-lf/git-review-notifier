@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, mem::discriminant};
+use std::collections::BTreeMap;
 
 use crate::{
     attention::{self, Attention, AttentionCategory, MutedRepositories},
@@ -406,10 +406,10 @@ fn blocker_event(
     now: Timestamp,
 ) -> Option<ActivityEvent> {
     let old = previous.map_or(&[][..], Blockers::items);
-    let blocker = current.items().iter().find(|&candidate| {
-        !old.iter()
-            .any(|b| discriminant(b) == discriminant(candidate))
-    })?;
+    let blocker = current
+        .items()
+        .iter()
+        .find(|&candidate| !old.iter().any(|b| b.kind() == candidate.kind()))?;
     let target = blocker.open_target(item.pull_request);
     Some(item.event(
         EventKind::BecameBlocked(blocker.clone(), approval),
