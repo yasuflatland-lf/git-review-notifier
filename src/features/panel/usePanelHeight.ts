@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { useIpc } from "@/ipc/IpcProvider";
-import { send } from "./send";
+import { send } from "@/ipc/send";
 
 export function usePanelHeight() {
   const ipc = useIpc();

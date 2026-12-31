@@ -61,6 +61,27 @@ fn auth(origin: String) -> GitHubAuth {
     auth
 }
 
+#[tokio::test]
+async fn scope_details_match_the_permissions_table() {
+    let auth = auth(String::new());
+    for (scope, name, url) in [
+        (
+            PrivateIncluded,
+            "repo",
+            "https://github.com/settings/tokens/new?scopes=repo",
+        ),
+        (
+            PublicOnly,
+            "public_repo",
+            "https://github.com/settings/tokens/new?scopes=public_repo",
+        ),
+    ] {
+        let details = auth.scope_details(&host(), scope).await;
+        assert_eq!(details.name, name);
+        assert_eq!(details.token_page.as_str(), url);
+    }
+}
+
 async fn mock(
     endpoint: &str,
     form: Option<&str>,

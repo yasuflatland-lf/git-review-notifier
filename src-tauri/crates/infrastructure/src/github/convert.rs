@@ -5,10 +5,11 @@ use grn_domain::{
     identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
     open_target::OpenTarget,
     pull_request::{
-        BranchCommit, CheckRollup, Comment, CommentId, CommittedViaWeb, ConflictState,
-        DiscussionCounts, FailedCheck, FailedChecks, MergeCommit, MergeInputs, MergeState,
-        PullRequestSnapshot, ReviewDecision, ReviewId, ReviewOpinion, ReviewRequestTarget,
-        ReviewThread, ReviewVerdict,
+        BranchCommit, CheckResult, CheckRollup, CheckRunConclusion, Comment, CommentId,
+        CommentState, CommittedViaWeb, ConflictState, DiscussionCounts, Excerpt, FailedChecks,
+        FetchedCheck, MergeCommit, MergeInputs, MergeState, PullRequestSnapshot, ReviewDecision,
+        ReviewId, ReviewOpinion, ReviewRequestTarget, ReviewThread, ReviewVerdict, StatusState,
+        ThreadComment, ThreadStart,
     },
     time::Timestamp,
 };
@@ -136,18 +137,6 @@ fn opinions(reviews: Vec<response::Review>, host: &Host) -> Result<Vec<ReviewOpi
     Ok(items)
 }
 
-/// The panel shows a single line. Keep up to 200 Unicode characters after collapsing whitespace.
-const EXCERPT_CHARS: usize = 200;
-
-fn excerpt(text: &str) -> String {
-    text.split_whitespace()
-        .flat_map(|word| word.chars().chain([' ']))
-        .take(EXCERPT_CHARS)
-        .collect::<String>()
-        .trim_end()
-        .into()
-}
-
 fn comment(item: response::Comment, host: &Host) -> Result<Option<Comment>> {
     let Some(author) = item.author else {
         return Ok(None);
@@ -156,7 +145,7 @@ fn comment(item: response::Comment, host: &Host) -> Result<Option<Comment>> {
         CommentId::new(item.id),
         actor(author)?,
         timestamp(item.published_at.as_deref().unwrap_or(&item.created_at))?,
-        excerpt(&item.body_text),
+        Excerpt::new(&item.body_text),
         OpenTarget::new(&item.url, host)?,
     )))
 }
@@ -172,55 +161,84 @@ fn review_summary(item: response::ReviewSummary, host: &Host) -> Result<Option<C
         CommentId::new(item.id),
         actor(author)?,
         timestamp(&submitted_at)?,
-        excerpt(&item.body_text),
+        Excerpt::new(&item.body_text),
         OpenTarget::new(&item.url, host)?,
     )))
 }
 
+fn comment_state(state: Option<&str>) -> CommentState {
+    match state {
+        Some("PENDING") => CommentState::Pending,
+        _ => CommentState::Submitted,
+    }
+}
+
 fn review_thread(
     thread: response::Thread,
-    viewer: &Login,
+    viewer: &Viewer,
     host: &Host,
-    seen: &mut std::collections::BTreeSet<CommentId>,
-) -> Result<Option<ReviewThread>> {
-    let submitted = |c: &response::Comment| c.state.as_deref() != Some("PENDING");
-    let participated = thread.comments.nodes.iter().any(|c| {
-        (submitted(c)
-            && c.author
-                .as_ref()
-                .is_some_and(|a| a.login == viewer.as_str()))
-            || c.reply_to.as_ref().is_some_and(|first| {
-                first.state != "PENDING"
-                    && first
+) -> Result<Option<(CommentId, Option<ReviewThread>)>> {
+    let mut raw = thread.comments.nodes;
+    let comments: Vec<_> = raw
+        .iter()
+        .map(|c| {
+            let start = c.reply_to.as_ref().map(|first| {
+                ThreadStart::new(
+                    first
                         .author
                         .as_ref()
-                        .is_some_and(|a| a.login == viewer.as_str())
-            })
-    });
-    let Some(last) = thread.comments.nodes.into_iter().rfind(submitted) else {
+                        .and_then(|a| Login::new(&a.login).ok()),
+                    comment_state(Some(&first.state)),
+                )
+            });
+            ThreadComment::new(
+                CommentId::new(c.id.clone()),
+                c.author.as_ref().and_then(|a| Login::new(&a.login).ok()),
+                comment_state(c.state.as_deref()),
+                start,
+            )
+        })
+        .collect();
+    let Some(selection) = ReviewThread::select(&comments, viewer) else {
         return Ok(None);
     };
-    seen.insert(CommentId::new(last.id.clone()));
-    if thread.is_resolved {
-        return Ok(None);
-    }
-    Ok(comment(last, host)?.map(|last| ReviewThread::new(last, participated.into())))
+    let id = comments[selection.last()].id().clone();
+    let unresolved = if thread.is_resolved {
+        None
+    } else {
+        comment(raw.swap_remove(selection.last()), host)?
+            .map(|last| ReviewThread::new(last, selection.viewer_took_part()))
+    };
+    Ok(Some((id, unresolved)))
 }
 
-#[derive(PartialEq)]
-enum Status {
-    Passing,
-    Pending,
-    Failing,
-}
-
-fn status(value: &str) -> Result<Status> {
+fn status(value: &str) -> Result<StatusState> {
     Ok(match value {
-        "SUCCESS" => Status::Passing,
-        "PENDING" | "EXPECTED" => Status::Pending,
-        "ERROR" | "FAILURE" => Status::Failing,
+        "ERROR" => StatusState::Error,
+        "EXPECTED" => StatusState::Expected,
+        "FAILURE" => StatusState::Failure,
+        "PENDING" => StatusState::Pending,
+        "SUCCESS" => StatusState::Success,
         _ => return Err("unknown status state".into()),
     })
+}
+
+fn check_run_conclusion(value: Option<&str>) -> Result<Option<CheckRunConclusion>> {
+    let Some(value) = value else {
+        return Ok(None);
+    };
+    Ok(Some(match value {
+        "ACTION_REQUIRED" => CheckRunConclusion::ActionRequired,
+        "CANCELLED" => CheckRunConclusion::Cancelled,
+        "FAILURE" => CheckRunConclusion::Failure,
+        "NEUTRAL" => CheckRunConclusion::Neutral,
+        "SKIPPED" => CheckRunConclusion::Skipped,
+        "STALE" => CheckRunConclusion::Stale,
+        "STARTUP_FAILURE" => CheckRunConclusion::StartupFailure,
+        "SUCCESS" => CheckRunConclusion::Success,
+        "TIMED_OUT" => CheckRunConclusion::TimedOut,
+        _ => return Err("unknown check conclusion".into()),
+    }))
 }
 
 fn conflict_state(value: &str) -> Result<ConflictState> {
@@ -255,54 +273,43 @@ fn review_decision(value: &str) -> Result<ReviewDecision> {
     })
 }
 
-fn failed_checks(contexts: Vec<Context>, host: &Host, url: &str) -> Result<FailedChecks> {
-    let mut failed = Vec::new();
+fn fetched_checks(contexts: Vec<Context>, host: &Host) -> Result<Vec<FetchedCheck>> {
+    let mut checks = Vec::new();
     for context in contexts {
-        let (name, url_option) = match context {
+        let (name, result, url) = match context {
             Context::CheckRun {
                 name,
                 conclusion,
                 details_url,
-            } => match conclusion.as_deref() {
-                Some(
-                    "ACTION_REQUIRED" | "CANCELLED" | "FAILURE" | "STALE" | "STARTUP_FAILURE"
-                    | "TIMED_OUT",
-                ) => (name, details_url),
-                None | Some("SUCCESS" | "NEUTRAL" | "SKIPPED") => continue,
-                _ => return Err("unknown check conclusion".into()),
-            },
+            } => (
+                name,
+                CheckResult::Run(check_run_conclusion(conclusion.as_deref())?),
+                details_url,
+            ),
             Context::StatusContext {
                 context,
                 state,
                 target_url,
-            } => {
-                if status(&state)? != Status::Failing {
-                    continue;
-                }
-                (context, target_url)
-            }
+            } => (context, CheckResult::Status(status(&state)?), target_url),
             Context::Unknown => {
                 tracing::warn!("Skipping a GitHub check of an unknown type");
                 continue;
             }
         };
-        let target = match url_option.and_then(|u| OpenTarget::new(&u, host).ok()) {
-            Some(target) => target,
-            None => OpenTarget::new(&format!("{url}/checks"), host)?,
-        };
-        failed.push(FailedCheck::new(name, target)?);
+        let target = url.and_then(|url| OpenTarget::new(&url, host).ok());
+        checks.push(FetchedCheck::new(name, result, target));
     }
-    Ok(FailedChecks::new(failed)?)
+    Ok(checks)
 }
 
 pub struct Listed {
-    viewer: Login,
+    viewer: Viewer,
     pub id: String,
     title: String,
     target: OpenTarget,
     author: Actor,
     draft: bool,
-    push: Option<Timestamp>,
+    commits: Vec<BranchCommit>,
     requests: Vec<ReviewRequestTarget>,
     reviews: Vec<ReviewOpinion>,
     conflict: ConflictState,
@@ -310,7 +317,7 @@ pub struct Listed {
     decision: Option<ReviewDecision>,
     updated: Timestamp,
     counts: DiscussionCounts,
-    rollup: Option<Status>,
+    rollup: Option<StatusState>,
 }
 
 impl Listed {
@@ -350,7 +357,6 @@ impl Listed {
             .into_iter()
             .map(|node| branch_commit(node.commit))
             .collect::<Result<Vec<_>>>()?;
-        let push = attention::latest_viewer_push(&author, &commits, &viewer, updated);
         let requests = pr
             .review_requests
             .nodes
@@ -378,13 +384,13 @@ impl Listed {
             .map(review_decision)
             .transpose()?;
         Ok(Self {
-            viewer: account.login().clone(),
+            viewer,
             id: pr.id,
             title: pr.title,
             target: OpenTarget::new(&pr.url, host)?,
             draft: pr.is_draft,
             author,
-            push,
+            commits,
             requests,
             reviews,
             conflict,
@@ -397,7 +403,7 @@ impl Listed {
     }
 
     pub fn failing(&self) -> bool {
-        self.rollup == Some(Status::Failing)
+        self.rollup.is_some_and(StatusState::is_failing)
     }
 
     pub fn needs_detail(&self, previous: Option<&PullRequestSnapshot>) -> bool {
@@ -416,18 +422,15 @@ impl Listed {
         detail: Option<response::PullRequest>,
     ) -> Result<PullRequestSnapshot> {
         let host = reference.host();
-        let (mut seen_comments, mut seen_reviews) = previous
-            .map(|old| (old.seen_comments().clone(), old.seen_reviews().clone()))
-            .unwrap_or_default();
+        let mut thread_ids = Vec::new();
         let (threads, top, latest_review, contexts) = if let Some(detail) = detail {
-            let threads = detail
-                .review_threads
-                .nodes
-                .into_iter()
-                .filter_map(|thread| {
-                    review_thread(thread, &self.viewer, host, &mut seen_comments).transpose()
-                })
-                .collect::<Result<Vec<_>>>()?;
+            let mut threads = Vec::new();
+            for thread in detail.review_threads.nodes {
+                if let Some((id, unresolved)) = review_thread(thread, &self.viewer, host)? {
+                    thread_ids.push(id);
+                    threads.extend(unresolved);
+                }
+            }
             let mut top = detail
                 .comments
                 .nodes
@@ -471,21 +474,27 @@ impl Listed {
         };
         let rollup = match self.rollup {
             None => CheckRollup::None,
-            Some(Status::Pending) => CheckRollup::Pending,
-            Some(Status::Passing) => CheckRollup::Passing,
-            Some(Status::Failing) => match contexts {
-                Some(items) => {
-                    CheckRollup::Failing(failed_checks(items, host, self.target.as_str())?)
-                }
+            Some(state) if state.is_pending() => CheckRollup::Pending,
+            Some(state) if state.is_failing() => match contexts {
+                Some(items) => CheckRollup::Failing(FailedChecks::from_fetched(
+                    fetched_checks(items, host)?,
+                    &self.target,
+                )?),
                 None => previous
                     .ok_or("missing previous checks")?
                     .merge_inputs()
                     .check_rollup()
                     .clone(),
             },
+            Some(_) => CheckRollup::Passing,
         };
-        seen_comments.extend(top.iter().map(|c| c.id().clone()));
-        seen_reviews.extend(self.reviews.iter().map(|r| r.id().clone()));
+        let push = attention::current_viewer_push(
+            &self.author,
+            &self.commits,
+            &self.viewer,
+            self.updated,
+            previous,
+        );
         Ok(PullRequestSnapshot::new(
             reference,
             self.title,
@@ -499,7 +508,7 @@ impl Listed {
         .with_reviews(self.requests, self.reviews)
         .with_comments(threads, top)
         .with_viewer_latest_review(latest_review)
-        .with_latest_viewer_push(attention::retained_viewer_push(previous, self.push))
-        .with_seen_ids(seen_comments, seen_reviews))
+        .with_latest_viewer_push(push)
+        .with_seen_since(previous, thread_ids))
     }
 }

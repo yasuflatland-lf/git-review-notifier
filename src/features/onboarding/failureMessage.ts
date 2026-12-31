@@ -1,12 +1,16 @@
 import type { Translator } from "@/i18n";
 import type { LoginFailureDto } from "@/ipc/generated/LoginFailureDto";
-import { scopeName } from "./scopeName";
+import type { PermissionChoiceDto } from "@/ipc/generated/PermissionChoiceDto";
 
-export function failureMessage(failure: LoginFailureDto, t: Translator) {
+export function failureMessage(
+  failure: LoginFailureDto,
+  choices: PermissionChoiceDto[],
+  t: Translator,
+) {
   switch (failure.kind) {
     case "missingScope":
       return t("login.failed.missing_scope", {
-        scope: scopeName(failure.scope, t),
+        scope: choices.find((choice) => choice.scope === failure.scope)?.scopeName ?? "",
       });
     case "denied":
       return t("login.failed.denied");

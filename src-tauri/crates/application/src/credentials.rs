@@ -3,6 +3,19 @@ use grn_domain::{
 };
 use std::{fmt, time::Duration};
 
+/// What GitHub calls an access scope, and where the viewer creates a token that has it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ScopeDetails {
+    pub name: String,
+    pub token_page: OpenTarget,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PermissionChoice {
+    pub scope: AccessScope,
+    pub details: ScopeDetails,
+}
+
 #[derive(Clone, PartialEq, Eq)]
 pub struct SecretToken(String);
 
