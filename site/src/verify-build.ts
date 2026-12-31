@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { loadInstallers } from "./load-installers.ts";
+import { loadRelease } from "./load-installers.ts";
 import { repo } from "./paths.ts";
 
 function downloads(html: string): Set<string> {
@@ -35,8 +35,31 @@ function downloads(html: string): Set<string> {
   return urls;
 }
 
+function verifyLatestVersion(file: string, version: string) {
+  const source = readFileSync(file, "utf8");
+  let data: unknown;
+  try {
+    data = JSON.parse(source);
+  } catch (cause) {
+    throw new Error(`Invalid JSON in ${file}`, { cause });
+  }
+  if (
+    typeof data !== "object" ||
+    data === null ||
+    Array.isArray(data) ||
+    Object.keys(data).length !== 2 ||
+    !("format" in data) ||
+    !("version" in data)
+  ) {
+    throw new Error(`${file}: expected an object with exactly the keys format and version`);
+  }
+  if (data.format !== 1) throw new Error(`${file}: format must be the number 1`);
+  if (data.version !== version) throw new Error(`${file}: expected version ${version}`);
+}
+
 export function verifyBuild(releaseFile: string, dist: string) {
-  const expected = new Set(Object.values(loadInstallers(releaseFile)).map((url) => url.href));
+  const { installers, version } = loadRelease(releaseFile);
+  const expected = new Set(Object.values(installers).map((url) => url.href));
   for (const page of ["index.html", "en/index.html"]) {
     const file = join(dist, page);
     const actual = downloads(readFileSync(file, "utf8"));
@@ -48,6 +71,7 @@ export function verifyBuild(releaseFile: string, dist: string) {
       );
     }
   }
+  verifyLatestVersion(join(dist, "latest.json"), version);
 }
 
 if (import.meta.main) {
