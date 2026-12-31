@@ -3,7 +3,7 @@ type: Domain Rule
 title: Attention rules
 description: Rules that place a pull request in a category and decide whether it is counted.
 tags: [domain, attention, badge]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T07:50:14Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T08:09:34Z" }
 sources:
   - id: issue-359
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/359
@@ -59,7 +59,7 @@ The viewer's pull request has unanswered activity when any of these holds.
 
 A reply inside a review thread answers only that thread. It does not answer a top-level comment or a change request (designer's call).
 
-Under this definition, replying in a thread clears that thread's activity, and pushing a fix clears all of it. A push counts as an answer to every thread. If each fixed comment also needed a reply, the count would stay up longer than the work does.
+Under this definition, replying in a thread clears that thread's activity. When the viewer pushes a [commit that counts](#the-viewers-latest-push), it answers every thread whose last comment predates the commit. It also answers all earlier top-level comments and reviews requesting changes.[^review-summaries] If each fixed comment also needed a reply, the count would stay up longer than the work does.
 
 Bot comments do not count as comments from another human. Only bots the viewer has switched on in settings are treated like humans.[^design-session] The same holds for a bot's reviews: a change request or an approval from a bot that is not switched on is ignored in every condition on this page.
 
@@ -79,7 +79,7 @@ The app uses commit time and does not fetch push history.[^review-summaries]
 |---|---|
 | The viewer commits and pushes | Yes |
 | The viewer amends or rebases their commits and force-pushes | Yes, at the new commit time.[^issue-359] |
-| The viewer presses "Commit suggestion" | Yes. In check 4 the same account wrote the suggestion and pressed the button.[^issue-359] |
+| The viewer presses "Commit suggestion" | Yes when the viewer also wrote the suggestion, as in check 4.[^issue-359] We have not tested which account GitHub records as the author when someone else wrote the suggestion. If the author is not the viewer, the commit does not count. |
 | A colleague pushes their own commit | No |
 | A colleague rebases the viewer's commits and force-pushes | No. The colleague is the committer. |
 | Anyone presses "Update branch" by merge | No. The commit has two parents.[^issue-359] |
@@ -116,7 +116,7 @@ The badge counts all pull requests in the "To do" tab of the [panel](../ui/panel
 
 | Category | What happens on GitHub | Result |
 |---|---|---|
-| Reply or fix | The viewer posts a top-level comment, replies in a review thread, or pushes | Once no unanswered activity remains, the row moves to "Approved" if an approval stands. Otherwise it stays in "Reply or fix" while a blocker applies and disappears when none does. |
+| Reply or fix | The viewer posts a top-level comment, replies in a review thread, or pushes a [commit that counts](#the-viewers-latest-push) and is newer than the comment or review | Once no unanswered activity remains, the row moves to "Approved" if an approval stands. Otherwise it stays in "Reply or fix" while a blocker applies and disappears when none does. |
 | Reply or fix | Clears the conflict or fixes the failed checks | With no unanswered activity or standing approval, the row disappears when the last blocker clears or the viewer marks the pull request as a draft. |
 | Approved | Merges or closes the pull request | The row disappears. |
 | Review | Submits a review | Once GitHub removes the personal request, the app checks rows 5 and 6. A new personal request brings the row back to "Review". |

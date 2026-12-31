@@ -63,6 +63,23 @@
             {
               "commit": {
                 "committedDate": "2026-12-29T10:00:00Z",
+                "committedViaWeb": true,
+                "author": {
+                  "user": {
+                    "login": "me"
+                  }
+                },
+                "committer": {
+                  "user": null
+                },
+                "parents": {
+                  "totalCount": 1
+                }
+              }
+            },
+            {
+              "commit": {
+                "committedDate": "2026-12-29T10:30:00Z",
                 "committedViaWeb": false,
                 "author": {
                   "user": {
@@ -71,7 +88,7 @@
                 },
                 "committer": {
                   "user": {
-                    "login": "me"
+                    "login": "kim"
                   }
                 },
                 "parents": {

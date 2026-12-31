@@ -59,6 +59,16 @@ fn commits_that_count_as_the_viewers_latest_push() {
             Some(1),
         ),
         (
+            "latest of three qualifying commits out of order",
+            "me",
+            vec![
+                commit(me, me, false, false, 4),
+                commit(me, me, false, false, 5),
+                commit(me, me, false, false, 3),
+            ],
+            Some(5),
+        ),
+        (
             "web commit, unlinked committer",
             "me",
             vec![commit(me, None, true, false, 2)],

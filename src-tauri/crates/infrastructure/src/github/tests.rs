@@ -900,7 +900,7 @@ async fn reopened_thread_already_has_a_seen_comment() {
 }
 
 #[test]
-fn latest_viewer_push_skips_a_later_colleague_commit_and_merge() {
+fn latest_viewer_push_counts_the_web_commit_but_skips_later_commits_by_kim_and_a_merge() {
     let pr = converted(summary()["data"]["nodes"][0].take(), fixture("comments"));
     assert_eq!(
         pr.latest_viewer_push(),
