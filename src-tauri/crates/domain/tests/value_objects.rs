@@ -425,6 +425,28 @@ fn marked_text() -> impl Strategy<Value = MarkedText> {
     })
 }
 
+/// Favor cuts next to whitespace while keeping every character boundary possible.
+fn marked_text_with_pattern() -> impl Strategy<Value = (MarkedText, (usize, usize))> {
+    marked_text().prop_flat_map(|value| {
+        let text = value.text();
+        let mut boundaries: Vec<_> = text.char_indices().map(|(i, _)| i).collect();
+        boundaries.push(text.len());
+        for (i, ch) in text.char_indices() {
+            if ch.is_whitespace() {
+                boundaries.push(i);
+                boundaries.push(i + ch.len_utf8());
+            }
+        }
+        let boundary = select(boundaries);
+        let offset = 0..=text.len() + 3;
+        let range = prop_oneof![
+            8 => (boundary.clone(), boundary).prop_map(|(a, b)| (a.min(b), a.max(b))),
+            2 => (offset.clone(), offset),
+        ];
+        (Just(value), range)
+    })
+}
+
 fn characters(value: &MarkedText) -> Vec<(char, bool)> {
     value
         .text()
@@ -552,7 +574,7 @@ proptest! {
 
     #[test]
     fn removing_a_pattern_matches_a_character_model(
-        value in marked_text(), start in 0usize..=34, end in 0usize..=34,
+        (value, (start, end)) in marked_text_with_pattern(),
     ) {
         let result = value.clone().without_pattern(start..end);
         let text = value.text();
