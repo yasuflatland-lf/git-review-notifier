@@ -10,9 +10,16 @@ use grn_desktop::{
 };
 use grn_domain::language::Locale;
 use grn_infrastructure::{
-    auth::GitHubAuth, clock::SystemClock, credential_store::KeyringCredentialStore,
-    github::GitHubSource, messages::Messages, os::Os, settings_store::FileSettingsStore,
-    snapshot_store::FileSnapshotStore, system_languages::OsLanguages,
+    auth::GitHubAuth,
+    clock::SystemClock,
+    credential_store::KeyringCredentialStore,
+    github::GitHubSource,
+    messages::Messages,
+    os::Os,
+    settings_store::FileSettingsStore,
+    snapshot_store::FileSnapshotStore,
+    system_languages::OsLanguages,
+    update::{NoLatestVersion, NoUpdateStore},
 };
 use grn_presentation::{restore::restore, state::AppState, sync_loop};
 use std::{sync::Arc, time::Duration};
@@ -59,6 +66,8 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         .filter(|s| !s.is_empty())
         .map(String::from);
     let mut ports = Ports {
+        latest_version_source: Arc::new(NoLatestVersion),
+        update_store: Arc::new(NoUpdateStore),
         pull_request_source: Arc::new(GitHubSource::new(http.clone())),
         authentication: Arc::new(GitHubAuth::new(http, client_id)),
         credential_store: Arc::new(KeyringCredentialStore),

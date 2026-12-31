@@ -12,4 +12,5 @@ mod repository_list;
 mod search;
 mod settings;
 mod tracking;
+mod update;
 mod value_objects;
