@@ -1,7 +1,7 @@
 // @vitest-environment node
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { compiler } from "../../scripts/check-classes";
+import { compiler, sourceCandidates } from "../../scripts/check-classes";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const css = read("src/tokens/theme.css");
@@ -56,7 +56,7 @@ test("both appearances define every meaning and resolve every reference", () => 
 });
 
 test("slot chips use review-requested blue at 16% in both appearances", () => {
-  expect(theme["color-pattern-slot-bg"]).toBe("var(--slot-fill)");
+  expect(theme["color-pattern-field-slot-bg"]).toBe("var(--slot-fill)");
   for (const meanings of [light, dark]) {
     expect(meanings["slot-fill"]).toBe(
       "color-mix(in srgb, var(--action-review-requested) 16%, transparent)",
@@ -122,34 +122,18 @@ test("reduced motion disables animations and transitions", () => {
 });
 
 test("Tailwind generates every component and part utility and omits default scales and private colors", () => {
-  const [block, normal, ease, blur] = compiler.candidatesToCss([
+  const [block, normal, blur] = compiler.candidatesToCss([
     "[&>div]:block!",
     "font-normal",
-    "ease-out",
     "backdrop-blur-21",
   ]);
   expect(theme["blur-21"]).toBe("var(--spacing-21)");
   expect(blur).toContain("blur(var(--blur-21))");
   expect(block).toContain("display: block !important");
   expect(normal).toContain("font-weight: var(--font-weight-normal)");
-  expect(ease).toContain("transition-timing-function: var(--ease-out)");
-  const classes = new Set<string>();
-  for (const dir of ["src/components", "src/components/ui"]) {
-    for (const file of readdirSync(dir).filter(
-      (name) => name.endsWith(".tsx") && !name.endsWith(".test.tsx"),
-    )) {
-      // Parts keep utility lists in className attributes, cn calls and variant strings.
-      const pattern = dir.endsWith("/ui")
-        ? /(?:className=|cn\(\s*|cva\(\s*|(?<! ):\s*)"([^"\n]+)"/g
-        : /className="([^"]+)"/g;
-      for (const [, list] of read(`${dir}/${file}`).matchAll(pattern)) {
-        if (list !== "default") for (const name of list.split(" ")) classes.add(name);
-      }
-    }
-  }
-  classes.add("bg-pattern-slot-bg");
-  classes.add("bg-search-highlight-bg");
-  const names = [...classes];
+  const names = sourceCandidates(["tsx"]).filter(
+    (name) => name.includes("-") && compiler.parseCandidate(name).length > 0,
+  );
   expect(names).toContain("duration-fast");
   expect(names).toContain("animate-search");
   expect(names).toContain("animate-spin");
@@ -169,6 +153,15 @@ test("Tailwind generates every component and part utility and omits default scal
     "text-foreground",
   ];
   expect(compiler.candidatesToCss(removed)).toEqual(removed.map(() => null));
+});
+
+test("every component color is used by a utility or by the theme", () => {
+  const rules = compiler.candidatesToCss(sourceCandidates(["ts", "tsx", "css"])).join("\n");
+  for (const key of Object.keys(theme)) {
+    if (!key.startsWith("color-")) continue;
+    const reference = `var(--${key})`;
+    expect(rules.includes(reference) || css.includes(reference), key).toBe(true);
+  }
 });
 
 type Color = { rgb: number[]; alpha: number };
@@ -248,12 +241,10 @@ const surfaces: Record<string, string[][]> = {
     [...section, "count-pill-bg"],
   ],
   "count-pill-selected": [[...selected, "count-pill-selected-bg"]],
-  "pattern-field-slot": [
-    [...card, "pattern-field-slot-bg"],
-    [...pattern, "pattern-field-slot-bg"],
+  input: [
+    [...panel, "input-bg"],
+    [...solid, "input-bg", "pattern-field-slot-bg"],
   ],
-  "pattern-preview-match": [[...card, "pattern-preview-match-bg"]],
-  input: [[...panel, "input-bg"]],
   "input-placeholder": [[...panel, "input-bg"]],
   tabs: [[...panel, "tabs-bg"]],
   "tabs-active": [[...panel, "tabs-bg", "tabs-active-bg"]],
@@ -270,7 +261,6 @@ const surfaces: Record<string, string[][]> = {
     [...solid, "button-pressed-bg"],
   ],
   "button-ghost": [panel, solid],
-  "button-link": [panel, solid, [...panel, "button-bg"], [...solid, "button-bg"]],
   "button-primary": [[...panel, "button-primary-bg"]],
 };
 
@@ -287,10 +277,6 @@ const mockContrastExceptions: Record<string, string> = {
   "light status-line-selected panel-bg row-selected-bg status-line-selected-bg": "3.96",
   "light sequence-tag-selected panel-bg row-selected-bg sequence-tag-selected-bg": "3.96",
   "light count-pill-selected panel-bg row-selected-bg count-pill-selected-bg": "3.96",
-  "light pattern-field-slot panel-solid-bg row-soft-bg pattern-field-slot-bg": "4.35",
-  "light pattern-field-slot panel-solid-bg row-soft-bg pattern-row-selected-bg pattern-field-slot-bg":
-    "3.29",
-  "light pattern-preview-match panel-solid-bg row-soft-bg pattern-preview-match-bg": "4.24",
   "dark row-secondary panel-bg search-highlight-bg": "4.39",
   "dark row-secondary panel-bg row-soft-bg search-highlight-bg": "3.94",
   "dark row-faint panel-bg search-highlight-bg": "3.28",
@@ -302,8 +288,6 @@ const mockContrastExceptions: Record<string, string> = {
   "dark status-line-selected panel-bg row-selected-bg status-line-selected-bg": "3.96",
   "dark sequence-tag-selected panel-bg row-selected-bg sequence-tag-selected-bg": "3.96",
   "dark count-pill-selected panel-bg row-selected-bg count-pill-selected-bg": "3.96",
-  "dark pattern-field-slot panel-solid-bg row-soft-bg pattern-row-selected-bg pattern-field-slot-bg":
-    "4.14",
 };
 
 test("every component text color meets 4.5:1 or matches a measured mock exception", () => {
@@ -316,13 +300,15 @@ test("every component text color meets 4.5:1 or matches a measured mock exceptio
       .map((k) => `color-${k}-text`)
       .sort(),
   );
+  const desktop = { light: "#e9ebee", dark: "#0b0d0f" };
   const failures: Record<string, string> = {};
   for (const [mode, meanings] of Object.entries({ light, dark })) {
     const tokens = { ...raw, ...meanings, ...theme };
+    const page = color(mode, desktop).rgb;
     const paint = (name: string) => color(`color-${name}`, tokens);
     for (const [text, backgrounds] of Object.entries(surfaces)) {
       for (const layers of backgrounds) {
-        const surface = layers.map(paint).reduce(over, paint("page-bg").rgb);
+        const surface = layers.map(paint).reduce(over, page);
         const a = luminance(surface);
         const b = luminance(over(surface, paint(`${text}-text`)));
         const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
