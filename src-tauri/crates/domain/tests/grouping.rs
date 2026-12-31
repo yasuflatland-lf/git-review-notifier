@@ -497,3 +497,14 @@ proptest! {
         prop_assert_eq!(Sequence::new(position, length).is_ok(), valid);
     }
 }
+
+#[test]
+fn a_rule_keeps_the_result_of_parsing_its_template() {
+    for text in ["PLA-{id}", "{id}"] {
+        let expected = PatternTemplate::parse(text);
+        for enabled in [true, false] {
+            let rule = PatternRule::new(PatternKind::FillInTemplate, text.into(), enabled);
+            assert_eq!(rule.template(), expected.as_ref());
+        }
+    }
+}
