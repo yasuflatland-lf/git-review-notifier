@@ -121,13 +121,11 @@ pub(crate) fn settings_change() -> impl Strategy<Value = SettingsChange> {
                 collapsed,
             )
         }),
-        pattern_rules()
-            .prop_filter("enabled rules must parse", |rules| {
-                rules
-                    .iter()
-                    .all(|rule| !rule.enabled() || rule.parse().is_ok())
-            })
-            .prop_map(SettingsChange::Patterns),
+        pattern_rules().prop_filter_map("enabled rules must parse", |rules| {
+            PatternList::new(rules)
+                .ok()
+                .map(|list| SettingsChange::Patterns(list.into_rules()))
+        }),
         any::<bool>().prop_map(SettingsChange::LaunchAtLogin),
     ]
 }
