@@ -3,11 +3,14 @@ type: Architecture Decision
 title: Sync strategy
 description: How the app learns about activity on GitHub, with the fetch interval, the fetch steps, and failure handling.
 tags: [architecture, sync, polling, rate-limit]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:50:15Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T03:07:32Z" }
 sources:
+  - id: issue-325
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/325
+    title: Look up pull requests that left the snapshot on GitHub
   - id: query-costs
     resource: Project measurements from read-only queries against the GitHub GraphQL API (2026-12-31)
-    title: GitHub GraphQL dry run measurements
+    title: GitHub GraphQL query costs
   - id: issue-323
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/323
     title: Fetch the open pull requests the viewer reviewed
@@ -44,18 +47,32 @@ A was chosen because the screens are made of pull request state: whose turn it i
 
 # Fetch steps
 
-One sync fetches in two steps.
+One sync fetches in three steps.
 
 | Step | Covers | Fields | Purpose |
 |---|---|---|---|
 | 1. List | Open pull requests the viewer wrote, those with a review requested from the viewer, and those by others that the viewer reviewed[^issue-323] | Title, author, update time, draft or not, review request targets, each reviewer's latest opinion, the inputs to merge readiness, comment and thread counts | Detects change cheaply and supplies most of each row |
 | 2. Detail | New pull requests, those with a changed update time or discussion counts, and those whose checks started failing | Up to 10 recent comments per thread, the last 100 top-level comments, names and URLs of failed checks | Supplies comment text and open targets |
+| 3. Departure lookup | Pull requests missing from the new snapshot[^issue-325] | State, close time, merger and last closing actor | Confirms which pull requests were merged or closed |
 
 Step 1 runs three ID searches in one query. Each returns up to 100 pull requests, most recently updated first. [Panel](../ui/panel.md) says what is shown beyond that. The app removes duplicate IDs and fetches summaries in batches of 20, one batch at a time. On 2026-12-29, a single query asking for `mergeStateStatus` on 100 search results returned HTTP 502. GitHub ends requests that take more than 10 seconds and returns HTTP 502 or 504.[^gh-graphql-limits] [GitHub integration](github-integration.md) gives the exact field names.
 
 The app compares only snapshots for the same account. A change in the number of unresolved threads counts even if nobody adds a comment (designer's call). Step 2 also runs when the previous entry lacks discussion counts or the checks start failing, since the rollup can change without a new update time (designer's call). Otherwise the app reuses the previous comments and any failed checks that still apply.
 
-The split keeps the app inside the rate limit. GitHub charges a query by the number of items it could return.[^gh-graphql-limits] Asking for threads and comments on every pull request each time would spend a large share of the limit even when nothing changed.
+Step 3 compares the previous snapshot for this account with the snapshot after step 2. A summary that returned `MERGED` or `CLOSED` leaves the pull request missing. An entry kept after a failed refresh stays in the snapshot. The app looks up missing references in batches of 20, one batch at a time. It sends no request when nothing left the snapshot.[^issue-325]
+
+A pull request may have dropped out of the newest 100 results.[^issue-325] For each search that reached 100, the cutoff is the oldest `updatedAt` among the summaries for IDs that search returned (designer's call). The app uses the previous entry to decide which searches could have included it (designer's call).
+
+| Previous entry | Possible searches |
+|---|---|
+| The viewer wrote it | Authored |
+| Another author, review requests only | Requested |
+| Another author, viewer review time only | Reviewed |
+| Another author, both signals or neither | Requested and reviewed |
+
+The app skips the lookup only if every possible search reached 100 and the previous update time is strictly earlier than each cutoff. A tie or a missing cutoff leaves the pull request eligible for lookup (designer's call).
+
+The split reduces rate limit use. GitHub charges a query by the number of items it could return.[^gh-graphql-limits] Asking for threads and comments on every pull request each time would spend a large share of the limit even when nothing changed.
 
 # Triggers
 
@@ -85,7 +102,7 @@ The builder measures the real cost of the queries from the usage figure GitHub r
 
 If a sync after the first one costs more than 20 points, reduce the number of items requested (designer's call). At 20 points a sync, an hour costs 1,200 points, a quarter of the limit.
 
-On 2026-12-31, GitHub reported one point for the list query with all three searches, one per summary batch and one per detail query. The totals below sum the costs reported by `rateLimit(dryRun: true)` for the same account with and without the search for reviewed pull requests.[^query-costs]
+On 2026-12-31, GitHub reported one point for the list query with all three searches, one per summary batch and one per detail query. A batch of 20 aliased departure lookups cost one point both with `rateLimit(dryRun: true)` and on a real run.[^query-costs] The totals below exclude departures and sum the costs reported by `rateLimit(dryRun: true)` for the same account with and without the search for reviewed pull requests.[^query-costs]
 
 | Searches | Unique pull requests | First sync | No changes | One changed pull request |
 |---|---|---|---|---|
@@ -94,9 +111,11 @@ On 2026-12-31, GitHub reported one point for the list query with all three searc
 
 Both cases need one list query and four summary batches. The first sync also fetches details for every pull request, so it can exceed the budget. Both later syncs stayed within budget, so the search for reviewed pull requests keeps the limit of 100.[^issue-323]
 
-Step 1 covers at most 300 distinct pull requests. One list query and 15 summary batches cost 16 points at the measured rates.
+Step 1 covers at most 300 distinct pull requests. One list query and 15 summary batches cost 16 points at the measured rates. Step 3 adds no points when no pull requests leave the snapshot. Each batch of up to 20 lookups costs one point, for a maximum of 15 points if all 300 previous entries need a lookup.
 
 # Failure handling
+
+A step 3 failure, including a rate limit or connection failure, affects only that batch. The sync succeeds without those departures and the missing entries stay out of the snapshot.[^issue-325] The following rules apply to steps 1 and 2.
 
 The app leaves out pull requests the token cannot read and fails the sync for any other incomplete list result (designer's call).
 
@@ -131,4 +150,5 @@ Each account has a JSON snapshot file with format version 2.[^issue-318] If the 
 [^gh-rest-notifications]: GitHub Docs, REST API endpoints for notifications
 [^issue-318]: Review thread and snapshot fields, issue #318
 [^issue-323]: Fetch the open pull requests the viewer reviewed, issue #323
-[^query-costs]: The project measured query costs on 2026-12-31 using read-only GitHub GraphQL queries with `rateLimit(dryRun: true)`.
+[^query-costs]: The project measured query costs on 2026-12-31 using read-only GitHub GraphQL queries. The project also ran the departure query without `dryRun` to confirm its cost.
+[^issue-325]: Look up pull requests that left the snapshot on GitHub, issue #325

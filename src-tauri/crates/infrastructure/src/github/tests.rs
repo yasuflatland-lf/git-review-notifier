@@ -1,5 +1,6 @@
 use super::*;
 use grn_domain::{
+    departure::DepartureOutcome,
     identity::{ActorKind, Host, Login},
     pull_request::{
         CheckRollup, ConflictState, DiscussionCounts, MergeState, PullRequestSnapshot,
@@ -354,8 +355,10 @@ async fn preserves_only_the_affected_entry() {
         replies.insert(0, ok(list));
         replies.insert(0, ok(fixture("list")));
         replies.push(ok(fixture("more")));
+        let expected = replies.len();
         let server = server(replies).await;
         let result = fetch(&server, Some(&old)).await.unwrap();
+        assert_eq!(server.received_requests().await.unwrap().len(), expected);
         assert_eq!(first(&result.snapshot), first(&old));
         assert_eq!(result.snapshot.pull_requests().len(), 2);
     }
@@ -400,7 +403,7 @@ async fn rejects_incomplete_searches_and_invalid_responses() {
 }
 
 #[tokio::test]
-async fn authorization_and_limits_stop_both_steps() {
+async fn authorization_and_limits_stop_list_and_detail() {
     for step in 0..=2 {
         for (reply, error) in [
             (ResponseTemplate::new(401), SourceError::Unauthorized),
@@ -532,8 +535,20 @@ async fn logs_cost_and_warning_without_secrets_or_response_text() {
     for _ in 0..3 {
         assert_eq!(fetch(&failures, None).await, Err(SourceError::Unavailable));
     }
+    let invalid = server([
+        ok(empty_search()),
+        ok(lookup([ended("private response", 1)])),
+    ])
+    .await;
+    let result = fetch(&invalid, Some(&previous_requests(1))).await.unwrap();
+    assert!(result.departed.is_empty());
     let output = String::from_utf8(OUTPUT.take()).unwrap();
-    assert_eq!(output.matches("cost=1").count(), 3);
+    assert_eq!(output.matches("cost=1").count(), 4);
+    assert!(
+        output
+            .lines()
+            .any(|line| line.contains("WARN") && line.contains("Departed"))
+    );
     assert!(output.contains("unknown mergeable"));
     assert!(
         output
@@ -963,15 +978,10 @@ async fn skips_closed_or_merged_summaries_even_with_field_errors() {
         let mut data = summary();
         data["data"]["nodes"][0]["state"] = json!(state);
         data["errors"] = json!([{"path":["nodes",0,"title"]}]);
-        let server = server([ok(one()), ok(data)]).await;
-        assert!(
-            fetch(&server, Some(&old))
-                .await
-                .unwrap()
-                .snapshot
-                .pull_requests()
-                .is_empty()
-        );
+        let server = server([ok(one()), ok(data), ok(lookup([ended(state, 1)]))]).await;
+        let result = fetch(&server, Some(&old)).await.unwrap();
+        assert!(result.snapshot.pull_requests().is_empty());
+        assert_eq!(result.departed.len(), 1);
     }
 }
 
@@ -1152,5 +1162,248 @@ fn maps_check_conclusions() {
             },
             "{conclusion:?}"
         );
+    }
+}
+
+fn empty_search() -> Value {
+    let mut list = one();
+    list["data"]["authored"]["nodes"] = json!([]);
+    list
+}
+
+fn previous_requests(count: u32) -> Snapshot {
+    let requests = (1..=count)
+        .map(|number| {
+            let mut node = summary()["data"]["nodes"][0].take();
+            node["number"] = json!(number);
+            node["url"] = json!(format!("https://github.com/org/repo/pull/{number}"));
+            let reference = convert::reference(&node, account("me").host()).unwrap();
+            let detail =
+                serde_json::from_value(fixture("comments")["data"]["node"].take()).unwrap();
+            Listed::new(node, &account("me"))
+                .unwrap()
+                .snapshot(reference, None, Some(detail))
+                .unwrap()
+        })
+        .collect();
+    Snapshot::new(transport::now(), Viewer::new(account("me")), requests).unwrap()
+}
+
+fn ended(state: &str, day: u32) -> Value {
+    json!({"state":state,"closedAt":format!("2026-12-{day:02}T12:00:00Z"),
+        "mergedBy":null, "timelineItems":{"nodes":[]}})
+}
+
+fn lookup(nodes: impl IntoIterator<Item = Value>) -> Value {
+    let mut data = json!({});
+    for (i, node) in nodes.into_iter().enumerate() {
+        data[format!("pr{i}")] = json!({"pullRequest":node});
+    }
+    json!({"data":data})
+}
+
+#[tokio::test]
+async fn departures_use_the_merger_or_last_closer_and_ignore_open_requests() {
+    let mut person = ended("MERGED", 5);
+    person["mergedBy"] = json!({"__typename":"User","login":"kai"});
+    let mut bot = ended("CLOSED", 4);
+    bot["timelineItems"]["nodes"] = json!([{"actor":{"__typename":"Bot","login":"cleanup"}}]);
+    let mut deleted = ended("CLOSED", 3);
+    deleted["timelineItems"]["nodes"] = json!([{"actor":null}]);
+    let mut queue = ended("MERGED", 2);
+    queue["mergedBy"] = json!({"__typename":"Bot","login":"merge-queue"});
+    let server = server([
+        ok(empty_search()),
+        ok(lookup([
+            person,
+            bot,
+            deleted,
+            queue,
+            ended("MERGED", 1),
+            json!({"state":"OPEN","closedAt":null}),
+        ])),
+    ])
+    .await;
+    let result = fetch(&server, Some(&previous_requests(6))).await.unwrap();
+    let actual: Vec<_> = result
+        .departed
+        .iter()
+        .map(|d| {
+            (
+                d.reference().number(),
+                d.outcome(),
+                d.by().map(|a| (a.login().as_str(), a.kind())),
+            )
+        })
+        .collect();
+    use DepartureOutcome::{Closed, Merged};
+    assert_eq!(
+        actual,
+        [
+            (1, Merged, Some(("kai", ActorKind::Human))),
+            (2, Closed, Some(("cleanup", ActorKind::Bot))),
+            (3, Closed, None),
+            (4, Merged, Some(("merge-queue", ActorKind::Bot))),
+            (5, Merged, None),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn skips_only_inaccessible_or_invalid_departures() {
+    let mut data = lookup([
+        Value::Null,
+        Value::Null,
+        ended("UNKNOWN", 1),
+        ended("MERGED", 2),
+        ended("CLOSED", 3),
+        ended("MERGED", 4),
+    ]);
+    data["data"]["pr0"] = Value::Null;
+    data["data"]["pr3"]["pullRequest"]["closedAt"] = json!("bad");
+    data["errors"] = json!([{"type":"FORBIDDEN","path":["pr0"]},{"type":"NOT_FOUND","path":["pr1","pullRequest"]},{"path":["pr5","pullRequest","mergedBy"]}]);
+    let server = server([ok(empty_search()), ok(data)]).await;
+    let result = fetch(&server, Some(&previous_requests(6))).await.unwrap();
+    assert_eq!(result.departed.len(), 1);
+    assert_eq!(result.departed[0].reference().number(), 5);
+    assert!(result.departed[0].by().is_none());
+}
+
+#[tokio::test]
+async fn batches_departures_by_reference_and_sorts_across_batches() {
+    let server = server([
+        ok(empty_search()),
+        ok(lookup((1..=20).map(|day| ended("MERGED", day)))),
+        ok(lookup([ended("CLOSED", 21)])),
+    ])
+    .await;
+    let result = fetch(&server, Some(&previous_requests(21))).await.unwrap();
+    assert_eq!(
+        result
+            .departed
+            .iter()
+            .map(|d| d.reference().number())
+            .collect::<Vec<_>>(),
+        (1..=21).rev().collect::<Vec<_>>()
+    );
+    let requests = server.received_requests().await.unwrap();
+    assert_eq!(requests.len(), 3);
+    for (request, numbers) in requests[1..].iter().zip([1..=20, 21..=21]) {
+        let body = request.body_json::<Value>().unwrap();
+        assert_eq!(body["operationName"], "Departed");
+        let query = body["query"].as_str().unwrap();
+        assert_eq!(
+            query.matches("repository(").count(),
+            numbers.clone().count()
+        );
+        assert!(!query.contains("org"));
+        assert!(query.contains("rateLimit"));
+        assert!(query.contains("timelineItems(last: 1, itemTypes: CLOSED_EVENT)"));
+        for (i, number) in numbers.enumerate() {
+            assert!(query.contains(&format!(
+                "pr{i}: repository(owner: $owner{i}, name: $name{i})"
+            )));
+            assert!(query.contains(&format!("pullRequest(number: $number{i})")));
+            assert_eq!(body["variables"][format!("owner{i}")], "org");
+            assert_eq!(body["variables"][format!("name{i}")], "repo");
+            assert_eq!(body["variables"][format!("number{i}")], number);
+        }
+    }
+}
+
+#[tokio::test]
+async fn failed_departure_batch_does_not_stop_the_next_batch_or_restore_entries() {
+    let old = previous_requests(21);
+    for failure in [
+        ResponseTemplate::new(503),
+        ResponseTemplate::new(429),
+        ResponseTemplate::new(200).set_body_string("{"),
+        ok(json!({"data":null})),
+        ok(json!({"errors":[{"type":"INTERNAL"}],"data":lookup([ended("MERGED",2)])["data"]})),
+    ] {
+        let server = server([
+            ok(empty_search()),
+            failure,
+            ok(lookup([ended("MERGED", 1)])),
+        ])
+        .await;
+        let result = fetch(&server, Some(&old)).await.unwrap();
+        assert!(result.snapshot.pull_requests().is_empty());
+        assert_eq!(result.departed.len(), 1);
+        assert_eq!(result.departed[0].reference().number(), 21);
+    }
+}
+
+#[tokio::test]
+async fn only_older_entries_fall_off_a_truncated_search() {
+    let old = initial().await;
+    for (cutoff, expected) in [("13", 0), ("12", 1), ("11", 1)] {
+        let mut list = empty_search();
+        let ids: Vec<_> = (1..=100)
+            .map(|i| json!({"id":format!("other{i}")}))
+            .collect();
+        list["data"]["authored"]["nodes"] = json!(ids);
+        let mut responses = vec![ok(list)];
+        for batch in ids.chunks(20) {
+            let nodes: Vec<_> = batch.iter().map(|item| {
+                let hour = if item["id"] == "other98" { cutoff } else { "14" };
+                json!({"state":"MERGED","id":item["id"],"updatedAt":format!("2026-12-29T{hour}:00:00Z")})
+            }).collect();
+            responses.push(ok(json!({"data":{"nodes":nodes}})));
+        }
+        let before_lookup = responses.len();
+        if expected == 1 {
+            responses.push(ok(lookup([ended("MERGED", 30)])));
+        }
+        let server = server(responses).await;
+        let result = fetch(&server, Some(&old)).await.unwrap();
+        assert_eq!(
+            server.received_requests().await.unwrap().len(),
+            before_lookup + expected
+        );
+        assert_eq!(result.departed.len(), expected);
+    }
+}
+
+#[tokio::test]
+async fn truncation_must_cover_every_possible_search_for_another_authors_pull_request() {
+    for (requested, reviewed) in [(true, false), (false, true), (true, true), (false, false)] {
+        let mut data = summary();
+        let node = &mut data["data"]["nodes"][0];
+        node["author"]["login"] = json!("kai");
+        if requested {
+            node["reviewRequests"]["nodes"] =
+                json!([{"requestedReviewer":{"__typename":"User","login":"me"}}]);
+        }
+        let mut detail = fixture("comments");
+        if !reviewed {
+            detail["data"]["node"]["viewerLatestReview"] = Value::Null;
+        }
+        let initial = server([ok(one()), ok(data), ok(detail)]).await;
+        let old = fetch(&initial, None).await.unwrap().snapshot;
+        for (sets, skip) in [
+            (vec!["requested"], requested && !reviewed),
+            (vec!["reviewed"], reviewed && !requested),
+            (vec!["requested", "reviewed"], true),
+        ] {
+            let mut list = empty_search();
+            for set in sets {
+                list["data"][set]["nodes"] = json!(vec![json!({"id":"other"}); 100]);
+            }
+            let mut responses = vec![
+                ok(list),
+                ok(json!({"data":{"nodes":[
+                    {"id":"other","state":"CLOSED","updatedAt":"2026-12-30T12:00:00Z"}
+                ]}})),
+            ];
+            if !skip {
+                responses.push(ok(lookup([ended("MERGED", 31)])));
+            }
+            let expected = responses.len();
+            let server = server(responses).await;
+            let result = fetch(&server, Some(&old)).await.unwrap();
+            assert_eq!(result.departed.is_empty(), skip);
+            assert_eq!(server.received_requests().await.unwrap().len(), expected);
+        }
     }
 }

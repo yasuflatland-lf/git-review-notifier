@@ -12,16 +12,19 @@ use grn_application::{
     credentials::SecretToken, errors::SourceError, fetched::Fetched, ports::PullRequestSource,
 };
 use grn_domain::{
-    identity::{Account, Login, Viewer},
-    pull_request::Snapshot,
+    departure::Departure,
+    identity::{Account, Login, PullRequestRef, Viewer},
+    pull_request::{PullRequestSnapshot, Snapshot},
+    time::Timestamp,
 };
 use reqwest::Client;
 use response::{Detail, GraphError, List, Nodes, PullRequest};
 use serde_json::{Value, json};
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, fmt::Write};
 use url::Url;
 
 const LIST: &str = include_str!("queries/list.graphql");
+const DEPARTED: &str = include_str!("queries/departed.graphql");
 const DETAIL: &str = include_str!("queries/detail.graphql");
 // Stop after 1,000 contexts. Keep the previous entry if the result is still incomplete.
 const MAX_PAGES: usize = 10;
@@ -52,13 +55,13 @@ impl GitHubSource {
         &self,
         endpoint: &Url,
         token: &SecretToken,
-    ) -> Result<(Login, Vec<(Value, bool)>, bool), SourceError> {
+    ) -> Result<(Login, Vec<(Value, bool)>, SearchLimits), SourceError> {
         let (list, errors) = self
             .request::<List>(endpoint, token, LIST, "Search", json!({}))
             .await?;
         let login = Login::new(&list.viewer.login)
             .map_err(|_| unavailable("Search", "invalid viewer login"))?;
-        let (ids, truncated) = search_ids(list, errors)?;
+        let (ids, limits) = search_ids(list, errors)?;
         let mut summaries = Vec::new();
         for batch in ids.chunks(SUMMARY_BATCH) {
             let (data, errors) = self
@@ -69,7 +72,62 @@ impl GitHubSource {
             }
             summaries.extend(node_results(data.nodes, errors, None)?);
         }
-        Ok((login, summaries, truncated))
+        Ok((login, summaries, limits))
+    }
+
+    async fn departures(
+        &self,
+        endpoint: &Url,
+        token: &SecretToken,
+        missing: &[&PullRequestRef],
+    ) -> Vec<Departure> {
+        let mut departures = Vec::new();
+        'batches: for batch in missing.chunks(SUMMARY_BATCH) {
+            let (query, variables) = departure_query(batch);
+            let (data, errors) = match self
+                .request::<Value>(endpoint, token, &query, "Departed", variables)
+                .await
+            {
+                Ok(response) => response,
+                Err(error) => {
+                    tracing::warn!(operation = "Departed", ?error, "Could not look up batch");
+                    continue;
+                }
+            };
+            // Transport logs GraphQL errors. Only errors scoped to an alias or
+            // access restrictions on null results allow a partial batch.
+            let mut failed = BTreeSet::new();
+            for error in &errors {
+                match error.path.as_deref() {
+                    Some([Value::String(alias), ..]) if alias.starts_with("pr") => {
+                        failed.insert(alias.as_str());
+                    }
+                    None if matches!(error.kind.as_deref(), Some("FORBIDDEN" | "NOT_FOUND")) => {}
+                    _ => continue 'batches,
+                }
+            }
+            for (i, reference) in batch.iter().enumerate() {
+                let alias = format!("pr{i}");
+                if failed.contains(alias.as_str()) {
+                    continue;
+                }
+                let node = &data[&alias]["pullRequest"];
+                match convert::departure(reference, node) {
+                    Ok(Some(departure)) => departures.push(departure),
+                    Ok(None) => {}
+                    Err(_) => tracing::warn!(
+                        operation = "Departed",
+                        index = i,
+                        "Skipping unreadable pull request"
+                    ),
+                }
+            }
+        }
+        departures.sort_by_key(|(closed_at, _)| std::cmp::Reverse(*closed_at));
+        departures
+            .into_iter()
+            .map(|(_, departure)| departure)
+            .collect()
     }
 
     async fn detail_page(
@@ -211,7 +269,84 @@ fn node_results(
     Ok(result)
 }
 
-fn search_ids(list: List, errors: Vec<GraphError>) -> Result<(Vec<String>, bool), SourceError> {
+fn departure_query(batch: &[&PullRequestRef]) -> (String, Value) {
+    let mut variables = json!({});
+    let mut declarations = String::new();
+    let mut fields = String::new();
+    for (i, reference) in batch.iter().enumerate() {
+        let repo = reference.repository();
+        variables[format!("owner{i}")] = json!(repo.owner());
+        variables[format!("name{i}")] = json!(repo.name());
+        variables[format!("number{i}")] = json!(reference.number());
+        writeln!(
+            declarations,
+            "$owner{i}: String! $name{i}: String! $number{i}: Int!"
+        )
+        .unwrap();
+        writeln!(
+            fields,
+            "pr{i}: repository(owner: $owner{i}, name: $name{i}) {{
+                pullRequest(number: $number{i}) {{ ...DepartureFields }}
+            }}"
+        )
+        .unwrap();
+    }
+    let query = format!(
+        "query Departed({declarations}) {{ rateLimit {{ cost remaining resetAt }} {fields} }}\n{DEPARTED}"
+    );
+    (query, variables)
+}
+
+type SearchLimits = [Option<BTreeSet<String>>; 3];
+
+struct Cutoffs {
+    authored: Option<Timestamp>,
+    requested: Option<Timestamp>,
+    reviewed: Option<Timestamp>,
+}
+
+impl Cutoffs {
+    fn new(limits: SearchLimits, summaries: &[(Value, bool)]) -> Self {
+        let [authored, requested, reviewed] = limits.map(|ids| {
+            let ids = ids?;
+            summaries
+                .iter()
+                .filter_map(|(node, _)| {
+                    if !ids.contains(node["id"].as_str()?) {
+                        return None;
+                    }
+                    convert::timestamp(node["updatedAt"].as_str()?).ok()
+                })
+                .min()
+        });
+        Self {
+            authored,
+            requested,
+            reviewed,
+        }
+    }
+
+    fn fell_off(&self, old: &PullRequestSnapshot, viewer: &Login) -> bool {
+        let older = |cutoff: Option<Timestamp>| cutoff.is_some_and(|time| old.updated_at() < time);
+        if old.author().login() == viewer {
+            return older(self.authored);
+        }
+        match (
+            !old.review_requests().is_empty(),
+            old.viewer_latest_review().is_some(),
+        ) {
+            (true, false) => older(self.requested),
+            (false, true) => older(self.reviewed),
+            // With both signals or neither, either search could have included it.
+            _ => older(self.requested) && older(self.reviewed),
+        }
+    }
+}
+
+fn search_ids(
+    list: List,
+    errors: Vec<GraphError>,
+) -> Result<(Vec<String>, SearchLimits), SourceError> {
     let mut nodes = Vec::new();
     let searches = [
         ("authored", list.authored),
@@ -223,9 +358,14 @@ fn search_ids(list: List, errors: Vec<GraphError>) -> Result<(Vec<String>, bool)
         nodes.extend(result.nodes);
         (name, start..nodes.len())
     });
-    let truncated = searches
-        .iter()
-        .any(|(_, range)| range.len() >= SEARCH_LIMIT);
+    let limits = searches.each_ref().map(|(_, range)| {
+        (range.len() >= SEARCH_LIMIT).then(|| {
+            nodes[range.clone()]
+                .iter()
+                .filter_map(|node| node["id"].as_str().map(str::to_owned))
+                .collect()
+        })
+    });
     let mut ids = Vec::new();
     let mut seen = BTreeSet::new();
     for (node, _) in node_results(nodes, errors, Some(&searches))? {
@@ -237,7 +377,7 @@ fn search_ids(list: List, errors: Vec<GraphError>) -> Result<(Vec<String>, bool)
             ids.push(id.to_owned());
         }
     }
-    Ok((ids, truncated))
+    Ok((ids, limits))
 }
 
 #[async_trait]
@@ -252,7 +392,9 @@ impl PullRequestSource for GitHubSource {
         let endpoint = endpoints::graphql(account.host());
         #[cfg(test)]
         let endpoint = self.endpoint.clone().unwrap_or(endpoint);
-        let (login, summaries, truncated) = self.list(&endpoint, token).await?;
+        let (login, summaries, limits) = self.list(&endpoint, token).await?;
+        let truncated = limits.iter().any(Option::is_some);
+        let cutoffs = Cutoffs::new(limits, &summaries);
         let mut requests = Vec::new();
         let mut successes = 0;
         let mut failures = 0;
@@ -307,8 +449,18 @@ impl PullRequestSource for GitHubSource {
         let viewer = Viewer::new(Account::new(account.host().clone(), login));
         let snapshot = Snapshot::new(transport::now(), viewer, requests)
             .map_err(|_| unavailable("Summaries", "invalid snapshot"))?;
+        let missing: Vec<_> = previous
+            .into_iter()
+            .flat_map(|s| s.pull_requests())
+            .filter(|(reference, old)| {
+                !snapshot.pull_requests().contains_key(*reference)
+                    && !cutoffs.fell_off(old, account.login())
+            })
+            .map(|(reference, _)| reference)
+            .collect();
+        let departed = self.departures(&endpoint, token, &missing).await;
         Ok(Fetched {
-            departed: Vec::new(),
+            departed,
             snapshot,
             truncated,
         })

@@ -3,8 +3,11 @@ type: Integration
 title: GitHub integration
 description: The fields fetched, authentication, token storage, and what to swap when another host is added.
 tags: [architecture, github, graphql, auth, oauth]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:49:17Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T03:07:32Z" }
 sources:
+  - id: issue-325
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/325
+    title: Look up pull requests that left the snapshot on GitHub
   - id: issue-323
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/323
     title: Fetch the open pull requests the viewer reviewed
@@ -91,7 +94,22 @@ The app drops comments and reviews by deleted accounts and attributes their pull
 
 For the [Attention rules](../domain/attention.md), the app uses the latest commit's `committedDate` as the time of the viewer's latest push on their own pull requests (designer's call).[^gh-commits] It leaves that time unset on other people's pull requests. Comment excerpts keep the first 200 characters of `bodyText` after collapsing whitespace to single spaces (designer's call).
 
-The infrastructure layer converts values from GitHub into [Value objects](../domain/value-objects.md). When a value cannot be converted (an unknown enum value, for example), that pull request keeps its previous state for the sync and the problem is logged. A requested reviewer or a check whose type the app does not know is skipped and logged, and the rest of the pull request is read (designer's call).
+The infrastructure layer converts values from GitHub into [Value objects](../domain/value-objects.md). When a summary or detail value cannot be converted (an unknown enum value, for example), that pull request keeps its previous state for the sync and the problem is logged. A requested reviewer or a check whose type the app does not know is skipped and logged, and the rest of the pull request is read (designer's call).
+
+## Pull requests missing from the new snapshot
+
+The app looks up missing pull requests by repository owner, repository name and pull request number.[^issue-325] Each pull request has its own alias for `repository(owner:, name:) { pullRequest(number:) }`. The app passes all three values as GraphQL variables. Each batch also reads `rateLimit { cost remaining resetAt }`.
+
+| Field | How the app uses it |
+|---|---|
+| `state` | `MERGED` and `CLOSED` give the departure outcome. An `OPEN` pull request has no departure. |
+| `closedAt` | The app sorts departures across all batches by close time, newest first (designer's call). |
+| `mergedBy { __typename login }` | Identifies the person or bot that merged the pull request. |
+| `timelineItems(last: 1, itemTypes: CLOSED_EVENT)` | For a close without merging, the app reads `actor { __typename login }` from the last `ClosedEvent` in `nodes`. |
+
+A null merger, a null actor or an empty list of close events leaves the actor unknown. A merge queue can return a bot or no merger.[^issue-325]
+
+The app logs a warning and skips a pull request if its repository or pull request is inaccessible, a field has an error or a value cannot be read. A failed request yields no departures for that batch. The app logs the failure and continues with the next batch.[^issue-325]
 
 # Authentication
 
@@ -171,3 +189,4 @@ Supporting GitHub Enterprise means replacing the code that derives these from th
 [^gh-commits]: GitHub GraphQL API reference, Commits
 [^issue-318]: Review thread and snapshot fields, issue #318
 [^issue-323]: Fetch the open pull requests the viewer reviewed, issue #323
+[^issue-325]: Look up pull requests that left the snapshot on GitHub, issue #325

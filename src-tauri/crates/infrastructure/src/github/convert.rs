@@ -1,5 +1,6 @@
 use super::response::{self, Context, Reviewer, Summary};
 use grn_domain::{
+    departure::{Departure, DepartureOutcome},
     identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName},
     open_target::OpenTarget,
     pull_request::{
@@ -39,16 +40,54 @@ pub(super) fn timestamp(value: &str) -> Result<Timestamp> {
 }
 
 fn actor(author: response::Author) -> Result<Actor> {
-    let kind = if author.kind == "Bot" {
+    build_actor(&author.kind, &author.login, author.avatar_url)
+}
+
+fn build_actor(kind: &str, login: &str, avatar: String) -> Result<Actor> {
+    let kind = if kind == "Bot" {
         ActorKind::Bot
     } else {
         ActorKind::Human
     };
-    Ok(Actor::new(
-        Login::new(&author.login)?,
-        kind,
-        author.avatar_url,
-    ))
+    Ok(Actor::new(Login::new(login)?, kind, avatar))
+}
+
+pub(super) fn departure(
+    reference: &PullRequestRef,
+    node: &Value,
+) -> Result<Option<(Timestamp, Departure)>> {
+    let (outcome, by) = match node["state"].as_str() {
+        Some("OPEN") => return Ok(None),
+        Some("MERGED") => (
+            DepartureOutcome::Merged,
+            node.get("mergedBy").ok_or("missing merger")?,
+        ),
+        Some("CLOSED") => {
+            let events = node["timelineItems"]["nodes"]
+                .as_array()
+                .ok_or("invalid close events")?;
+            let by = match events.last() {
+                None => &Value::Null,
+                Some(event) => event.get("actor").ok_or("missing closer")?,
+            };
+            (DepartureOutcome::Closed, by)
+        }
+        _ => return Err("unknown pull request state".into()),
+    };
+    let closed_at = timestamp(node["closedAt"].as_str().ok_or("missing close time")?)?;
+    let actor = if by.is_null() {
+        None
+    } else {
+        Some(build_actor(
+            by["__typename"].as_str().ok_or("missing actor type")?,
+            by["login"].as_str().ok_or("missing actor login")?,
+            String::new(),
+        )?)
+    };
+    Ok(Some((
+        closed_at,
+        Departure::new(reference.clone(), outcome, actor),
+    )))
 }
 
 fn opinions(reviews: Vec<response::Review>, host: &Host) -> Result<Vec<ReviewOpinion>> {
