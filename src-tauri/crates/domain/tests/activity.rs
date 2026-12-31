@@ -121,7 +121,7 @@ fn review_requests_and_silent_categories() {
 fn comments_and_reviews_on_the_viewers_pull_request() {
     let pull = pull_request("app", 1, "me", "Update app", 42);
     let old = pull.clone().with_seen_ids(
-        [CommentId::new("seen".into())].into(),
+        [CommentId::new("seen".into()), CommentId::new("old".into())].into(),
         [ReviewId::new("review-old".into())].into(),
     );
     let current = pull
@@ -132,6 +132,7 @@ fn comments_and_reviews_on_the_viewers_pull_request() {
                 review_thread("seen", "ken", 40, ""),
             ],
             vec![
+                comment("old", "sora", 5, ""),
                 comment("other", "sora", 15, ""),
                 comment("first", "ken", 10, ""),
                 comment("latest", "ken", 35, ""),

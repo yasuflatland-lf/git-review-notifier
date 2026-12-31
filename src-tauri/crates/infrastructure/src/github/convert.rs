@@ -139,21 +139,40 @@ fn opinions(reviews: Vec<response::Review>, host: &Host) -> Result<Vec<ReviewOpi
 /// The panel shows a single line. Keep up to 200 Unicode characters after collapsing whitespace.
 const EXCERPT_CHARS: usize = 200;
 
+fn excerpt(text: &str) -> String {
+    text.split_whitespace()
+        .flat_map(|word| word.chars().chain([' ']))
+        .take(EXCERPT_CHARS)
+        .collect::<String>()
+        .trim_end()
+        .into()
+}
+
 fn comment(item: response::Comment, host: &Host) -> Result<Option<Comment>> {
     let Some(author) = item.author else {
         return Ok(None);
     };
-    let excerpt = item
-        .body_text
-        .split_whitespace()
-        .flat_map(|word| word.chars().chain([' ']))
-        .take(EXCERPT_CHARS)
-        .collect::<String>();
     Ok(Some(Comment::new(
         CommentId::new(item.id),
         actor(author)?,
         timestamp(&item.created_at)?,
-        excerpt.trim_end().into(),
+        excerpt(&item.body_text),
+        OpenTarget::new(&item.url, host)?,
+    )))
+}
+
+fn review_summary(item: response::ReviewSummary, host: &Host) -> Result<Option<Comment>> {
+    let (Some(author), Some(submitted_at)) = (item.author, item.submitted_at) else {
+        return Ok(None);
+    };
+    if item.body_text.trim().is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(Comment::new(
+        CommentId::new(item.id),
+        actor(author)?,
+        timestamp(&submitted_at)?,
+        excerpt(&item.body_text),
         OpenTarget::new(&item.url, host)?,
     )))
 }
@@ -409,12 +428,18 @@ impl Listed {
                     review_thread(thread, &self.viewer, host, &mut seen_comments).transpose()
                 })
                 .collect::<Result<Vec<_>>>()?;
-            let top = detail
+            let mut top = detail
                 .comments
                 .nodes
                 .into_iter()
                 .filter_map(|c| comment(c, host).transpose())
                 .collect::<Result<Vec<_>>>()?;
+            for review in detail.summary_reviews.nodes {
+                if let Some(summary) = review_summary(review, host)? {
+                    top.push(summary);
+                }
+            }
+            top.sort_by_key(Comment::time);
             let latest_review = detail
                 .viewer_latest_review
                 .filter(|review| review.state != "PENDING")

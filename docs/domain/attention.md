@@ -3,7 +3,7 @@ type: Domain Rule
 title: Attention rules
 description: Rules that place a pull request in a category and decide whether it is counted.
 tags: [domain, attention, badge]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T08:09:34Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T08:35:10Z" }
 sources:
   - id: issue-359
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/359
@@ -25,7 +25,7 @@ sources:
     title: User decisions on review follow-up
   - id: review-summaries
     resource: Design session with the user (2026-12-31)
-    title: User decisions on review summaries and the viewer's latest push
+    title: User decisions on review summaries, change requests and the viewer's latest push
 ---
 
 The attention rules take one pull request snapshot, the viewer, the known bots, the muted repositories, and the merge readiness, and return the category the pull request belongs to and whether it is counted. They are implemented as a function with no input or output. The [Glossary](../product/glossary.md) defines the terms.
@@ -57,9 +57,11 @@ The viewer's pull request has unanswered activity when any of these holds.
 2. A top-level comment from another human is newer than both the viewer's latest top-level comment and the viewer's latest push.
 3. A review requesting changes is newer than both the viewer's latest top-level comment and the viewer's latest push.[^review-summaries]
 
-A reply inside a review thread answers only that thread. It does not answer a top-level comment or a change request (designer's call).
+A review summary counts as a top-level comment on the viewer's own pull request.[^review-summaries] The viewer's own summary answers earlier top-level comments, including other summaries, and earlier change requests (designer's call).
 
-Under this definition, replying in a thread clears that thread's activity. When the viewer pushes a [commit that counts](#the-viewers-latest-push), it answers every thread whose last comment predates the commit. It also answers all earlier top-level comments and reviews requesting changes.[^review-summaries] If each fixed comment also needed a reply, the count would stay up longer than the work does.
+A reply in a review thread answers only that thread. Even replies in every thread of a review leave its summary or change request unanswered (designer's call).
+
+When the viewer pushes a [commit that counts](#the-viewers-latest-push), it answers every thread whose last comment predates the commit. It also answers all earlier top-level comments and reviews requesting changes.[^review-summaries] If each fixed comment also needed a reply, the count would stay up longer than the work does.
 
 Bot comments do not count as comments from another human. Only bots the viewer has switched on in settings are treated like humans.[^design-session] The same holds for a bot's reviews: a change request or an approval from a bot that is not switched on is ignored in every condition on this page.
 
@@ -129,5 +131,5 @@ The badge counts all pull requests in the "To do" tab of the [panel](../ui/panel
 [^issue-321]: Blockers before approval, issue #321
 [^issue-322]: Review follow-up, issue #322
 [^review-follow-up]: User decisions on review follow-up
-[^review-summaries]: User decisions on review summaries and the viewer's latest push
+[^review-summaries]: User decisions on review summaries, change requests and the viewer's latest push, 2026-12-31
 [^issue-359]: Checks on GitHub behavior, issue #359

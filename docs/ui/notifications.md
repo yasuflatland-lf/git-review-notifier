@@ -3,7 +3,7 @@ type: UI Spec
 title: Notifications
 description: OS notification text, batching, and what a click does.
 tags: [ui, notification, interaction]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T03:59:38Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T07:49:25Z" }
 sources:
   - id: issue-324
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/324
@@ -111,6 +111,8 @@ A state change on a pull request where someone also acted adds nothing to the fi
 | Merge or close | The pull request page |
 | More departures or absence summary | The panel |
 | Update available | The release page for that version on github.com |
+
+For a "Replied" event, the open target is the review when the commenter's oldest new comment is a review summary (designer's call).
 
 Whether a click on a notification can be detected has to be confirmed with a prototype on each OS. Where it cannot, the notification only informs and the viewer opens things from the panel. [Open questions](../product/open-questions.md) tracks this.
 

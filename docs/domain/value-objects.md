@@ -3,7 +3,7 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T07:49:39Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T08:35:10Z" }
 sources:
   - id: issue-361
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/361
@@ -140,6 +140,7 @@ The [update check](../architecture/update-check.md) compares versions and rememb
 |---|---|---|
 | `Timestamp` | A time in UTC | None |
 | `DiscussionCounts` | Total comments and unresolved review threads seen in the list step (designer's call) | None |
+| `CommentId` | The GitHub node ID of a comment or, for a review summary, the review's node ID (designer's call) | None |
 | `BranchCommit` | Optional author and committer logins, `CommittedViaWeb`, `MergeCommit`, and the commit time.[^issue-361] | Each login is absent when GitHub links no account to that role |
 | `CommittedViaWeb` | Whether the commit was made on GitHub's site.[^issue-361] | Yes or no |
 | `MergeCommit` | Whether the commit has two or more parents.[^issue-361] | Yes or no |

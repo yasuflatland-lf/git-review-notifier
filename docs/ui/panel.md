@@ -3,7 +3,7 @@ type: UI Spec
 title: Panel
 description: The list that opens from the tray icon, with its two tabs, row layout, interactions, and states.
 tags: [ui, panel, interaction]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T03:59:38Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T07:49:25Z" }
 sources:
   - id: issue-323
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/323
@@ -153,7 +153,7 @@ A person with both an unanswered change request and unanswered comments gets one
 
 In an "Approved" row, the avatars overlap. Names appear in order of approval, newest first. The line shows the time of the latest approval and opens that review (designer's call).
 
-"Changes requested" opens the review even if a comment came later. "Replied" opens the latest unanswered comment. Both kinds of review request open the pull request (designer's call).
+"Changes requested" opens the review even if a comment came later. "Replied" opens the latest unanswered comment. If that comment is a review summary, it opens the review (designer's call). Both kinds of review request open the pull request (designer's call).
 
 The count in a "Replied" notification is different: it is the number of comments new in that sync. [Notifications](notifications.md) defines it.
 

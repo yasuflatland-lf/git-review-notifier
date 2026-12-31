@@ -507,7 +507,7 @@ async fn save_replaces_the_file_without_modifying_existing_links() {
 }
 
 #[tokio::test]
-async fn loads_version_one_settings_and_version_two_snapshots() {
+async fn loads_version_one_settings_and_version_three_snapshots() {
     let temp = tempdir().unwrap();
     let dir = temp.path();
     let a = account("a");
@@ -536,7 +536,7 @@ async fn loads_version_one_settings_and_version_two_snapshots() {
         assert_eq!(settings.load(&a).await.unwrap(), Some(expected));
     }
     let path = account_file::path(dir, "snapshot", &a);
-    fs::write(&path, include_str!("../fixtures/snapshot-v2.json")).unwrap();
+    fs::write(&path, include_str!("../fixtures/snapshot-v3.json")).unwrap();
     assert_eq!(
         snapshots.load(&a).await.unwrap(),
         Some(tracked_with_counts(&a, Some(DiscussionCounts::new(7, 2))))
@@ -591,7 +591,7 @@ async fn missing_files_are_silent_and_invalid_files_warn() {
     ] {
         for path in &paths {
             let raw = if *path == account_file::path(&dir, "snapshot", &a) {
-                raw.replace(r#""version":1"#, r#""version":2"#)
+                raw.replace(r#""version":1"#, r#""version":3"#)
             } else {
                 raw.into()
             };
@@ -602,12 +602,13 @@ async fn missing_files_are_silent_and_invalid_files_warn() {
         assert_eq!(settings.load_current_account().await.unwrap(), None);
         assert_eq!(snapshots.load(&a).await.unwrap(), None);
     }
-    fs::write(
-        account_file::path(&dir, "snapshot", &a),
+    for old in [
         include_str!("../fixtures/snapshot-v1.json"),
-    )
-    .unwrap();
-    assert_eq!(snapshots.load(&a).await.unwrap(), None);
+        include_str!("../fixtures/snapshot-v2.json"),
+    ] {
+        fs::write(account_file::path(&dir, "snapshot", &a), old).unwrap();
+        assert_eq!(snapshots.load(&a).await.unwrap(), None);
+    }
     let unreadable: Vec<_> = fs::read_dir(dir)
         .unwrap()
         .map(Result::unwrap)
@@ -616,6 +617,6 @@ async fn missing_files_are_silent_and_invalid_files_warn() {
         .collect();
     assert_eq!(unreadable, [kept]);
     let warnings = fs::read_to_string(log).unwrap();
-    assert_eq!(warnings.matches("WARN").count(), 10);
-    assert_eq!(warnings.matches("unknown format version").count(), 4);
+    assert_eq!(warnings.matches("WARN").count(), 11);
+    assert_eq!(warnings.matches("unknown format version").count(), 5);
 }

@@ -48,6 +48,19 @@ query Detail($id: ID!, $cursor: String) {
           }
         }
       }
+      summaryReviews: reviews(last: 100, states: [COMMENTED]) {
+        nodes {
+          id
+          bodyText
+          submittedAt
+          url
+          author {
+            __typename
+            login
+            avatarUrl
+          }
+        }
+      }
       commits(last: 1) {
         nodes {
           commit {

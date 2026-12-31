@@ -3,8 +3,11 @@ type: Domain Rule
 title: Activity events
 description: Rules that derive the events behind notifications from the difference between two snapshots.
 tags: [domain, events, diff]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:48:54Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T08:35:10Z" }
 sources:
+  - id: review-summaries
+    resource: Design session with the user (2026-12-31)
+    title: User decisions on review summaries, change requests and the viewer's latest push
   - id: issue-324
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/324
     title: Derive merge and close events and their notifications
@@ -31,7 +34,7 @@ A missing pull request alone tells the app nothing about the outcome. [Sync stra
 | Event | Derived when | Actor | Open target |
 |---|---|---|---|
 | Review requested | The pull request is in "Review" now and was not before | The pull request author | The pull request |
-| Replied | The viewer's pull request has a comment from another human that was absent before | The commenter | That person's oldest new comment |
+| Replied | Another human left a comment, including a review summary, on the viewer's pull request and its identifier was absent from the previous snapshot's seen comments.[^review-summaries] | The commenter | That person's oldest new comment or review summary |
 | Replied | A pull request in "Review follow-up" has a [waiting reply](attention.md#review-follow-up) whose identifier was absent from the list of seen comments for that pull request in the previous snapshot.[^issue-322] | The commenter | That person's oldest new reply |
 | Changes requested | The viewer's pull request has a change-request review that was absent before | The reviewer | That review |
 | Approved | The viewer's pull request has an approving review that was absent before | The reviewer | The pull request |
@@ -68,7 +71,7 @@ An "Approved" event carries the merge readiness at that moment, so the approval 
 
 # Telling new from old
 
-Comments and reviews are recognized as new by the identifier GitHub gives them. Comparing timestamps alone drops or repeats items at the edge of a fetch. Each pull request in a snapshot holds the identifiers of the comments and reviews already seen.
+Comments and reviews are recognized as new by the identifier GitHub gives them. Comparing timestamps alone drops or repeats items at the edge of a fetch. Each pull request in a snapshot holds the identifiers of the comments and reviews already seen. Editing a review summary leaves its identifier unchanged, so the edit triggers no new event (designer's call).
 
 # New activity
 
@@ -92,3 +95,4 @@ Snapshots are saved to disk so that the comparison still works after a restart. 
 [^issue-322]: Review follow-up, issue #322
 [^issue-324]: Merge and close notifications, issue #324
 [^merge-notifications]: User decisions on merge notifications
+[^review-summaries]: User decisions on review summaries, change requests and the viewer's latest push, 2026-12-31
