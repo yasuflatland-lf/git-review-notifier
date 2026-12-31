@@ -22,7 +22,7 @@ The drawings in `public/notifications/` are copies of the SVGs in `src-tauri/ico
 
 ## Typography and color
 
-Use the Hiragino Kaku Gothic Pro stack, normal letter spacing and 16px body text on a 28px line. Desktop headings use 32px and 28px at weight 700. Use #333 for text and #4b1e78 for primary actions and links. Reserve light lavender for matching group keys and for hover states outside the grouping section.
+Use the Hiragino Kaku Gothic Pro stack, normal letter spacing and 16px body text on a 28px line. Desktop headings use 32px and 28px at weight 700. Use #333 for text and #4b1e78 for primary actions and links. Reserve light lavender for matching group keys and, outside the grouping section, for hover and selected states.
 
 The header’s GitHub link shows only the logo, with no outline, in a round 40px click target that turns light lavender on hover (user's decision).
 
