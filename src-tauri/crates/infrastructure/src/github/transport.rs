@@ -11,17 +11,8 @@ use reqwest::{
 };
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 use url::Url;
-
-pub fn now() -> Timestamp {
-    Timestamp::new(
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_millis() as i64,
-    )
-}
 
 fn mentions_limit(message: &str) -> bool {
     let lower = message.to_ascii_lowercase();
@@ -35,7 +26,7 @@ fn mentions_secondary(message: &str) -> bool {
     message.to_ascii_lowercase().contains("secondary")
 }
 
-fn limited(headers: &HeaderMap, ignore_reset: bool) -> SourceError {
+fn limited(headers: &HeaderMap, ignore_reset: bool, now: Timestamp) -> SourceError {
     let seconds = |name: &str| {
         headers
             .get(name)?
@@ -45,7 +36,7 @@ fn limited(headers: &HeaderMap, ignore_reset: bool) -> SourceError {
             .ok()?
             .checked_mul(1000)
     };
-    let current = now().millis();
+    let current = now.millis();
     let reset = seconds("retry-after")
         .map(|delay| current.saturating_add(delay))
         .or_else(|| seconds("x-ratelimit-reset").filter(|_| !ignore_reset))
@@ -110,7 +101,7 @@ impl GitHubSource {
             .get("x-ratelimit-remaining")
             .is_some_and(|v| v == "0");
         if status == StatusCode::TOO_MANY_REQUESTS {
-            return Err(limited(&headers, !exhausted));
+            return Err(limited(&headers, !exhausted, self.now()));
         }
         let body = response.bytes().await.map_err(|error| {
             tracing::warn!(
@@ -125,7 +116,7 @@ impl GitHubSource {
             let message = String::from_utf8_lossy(&body);
             if exhausted || headers.contains_key("retry-after") || mentions_limit(&message) {
                 let secondary = !exhausted && mentions_secondary(&message);
-                return Err(limited(&headers, secondary));
+                return Err(limited(&headers, secondary, self.now()));
             }
         }
         if !status.is_success() {
@@ -158,7 +149,7 @@ impl GitHubSource {
                     .iter()
                     .filter_map(limit_message)
                     .any(mentions_secondary);
-            return Err(limited(&headers, secondary));
+            return Err(limited(&headers, secondary, self.now()));
         }
         let data = data.ok_or_else(|| super::unavailable(operation, "missing data"))?;
         Ok((serde_json::from_value(data).map_err(invalid)?, errors))

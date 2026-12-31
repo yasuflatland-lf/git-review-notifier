@@ -82,6 +82,7 @@ pub struct Doubles {
     pub login_item: Arc<FakeLoginItem>,
     pub panel_shortcut: Arc<FakePanelShortcut>,
     pub clock: Arc<FixedClock>,
+    pub network_probe: Arc<FakeNetworkProbe>,
 }
 
 impl Doubles {
@@ -102,6 +103,7 @@ impl Doubles {
             login_item: self.login_item.clone(),
             panel_shortcut: self.panel_shortcut.clone(),
             clock: self.clock.clone(),
+            network_probe: self.network_probe.clone(),
         }
     }
 }
