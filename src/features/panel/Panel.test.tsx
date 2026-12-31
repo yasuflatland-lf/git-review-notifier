@@ -621,6 +621,20 @@ test("click and keyboard switches select the first row and focus restores To do"
   expect(view).not.toHaveBeenCalled();
 });
 
+test("switching tabs keeps the banner button selected", async () => {
+  await setup(fixtures.failedSyncs[1]);
+  const login = button("Log in again");
+  key("ArrowUp");
+  key("ArrowUp");
+  expect(selected()).toBe(login);
+  key("Tab");
+  button("Rotate signing keys");
+  expect(selected()).toBe(login);
+  key("Tab");
+  button(title);
+  expect(selected()).toBe(login);
+});
+
 test("search includes both tabs in order and keeps the current tab", async () => {
   await setup();
   key("Tab");

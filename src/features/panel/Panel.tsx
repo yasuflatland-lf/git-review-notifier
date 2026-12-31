@@ -198,7 +198,7 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
   }
   const selection = useSelection(visible, input, toggle, action?.id);
   function changeTab(next: PanelTab) {
-    selection.reset();
+    selection.scrollToTop();
     setTab(next);
   }
   usePanelKeys(close, {
