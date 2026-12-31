@@ -154,13 +154,9 @@ impl Case {
             let before = self.source.fetches.load(SeqCst);
             let result = tokio::spawn(async move { state.run_sync(run).await }).await;
             let count = self.source.fetches.load(SeqCst) - before;
-            // 1. Each run fetches at most once.
-            assert!(count <= 1);
-            // 2. Even queued runs cannot fetch after logout.
-            if !self.model.logged_in {
-                assert_eq!(count, 0);
-            }
             let fetches = current && self.model.logged_in;
+            // 1. Each run fetches at most once.
+            // 2. Even queued runs cannot fetch after logout.
             assert_eq!(count, usize::from(fetches));
             self.model.fetches += usize::from(fetches);
             if fetches && matches!(answer, Answer::Panics) {

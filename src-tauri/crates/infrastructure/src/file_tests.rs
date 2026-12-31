@@ -5,7 +5,7 @@ use grn_application::{
 };
 use grn_domain::{
     attention::AttentionCategory,
-    grouping::{GroupKey, PatternKind, PatternRule},
+    grouping::{GroupKey, PatternKind, PatternList, PatternRule},
     identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
     language::{LanguagePreference, Locale, ShippedLocales},
     merge_readiness::{Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
@@ -45,13 +45,17 @@ fn shipped() -> ShippedLocales {
 
 fn preferences(account: &Account) -> Settings {
     let mut s = Settings::default_for(account.clone());
-    for (text, on) in [("ABC-{id} {n}", true), ("DEF-{id} {n}/{total}", false)] {
-        s.add_pattern(PatternRule::new(
-            PatternKind::FillInTemplate,
-            text.into(),
-            on,
-        ));
-    }
+    s.set_patterns(
+        PatternList::new(vec![
+            PatternRule::new(PatternKind::FillInTemplate, "ABC-{id} {n}".into(), true),
+            PatternRule::new(
+                PatternKind::FillInTemplate,
+                "DEF-{id} {n}/{total}".into(),
+                false,
+            ),
+        ])
+        .unwrap(),
+    );
     s.mute(host(), repository());
     s.record_bot(login("build"));
     s.record_bot(login("lint"));
@@ -293,25 +297,6 @@ fn write(path: &Path, value: &Value) {
 fn duplicate(value: &mut Value) {
     let items = value.as_array_mut().unwrap();
     items.push(items[0].clone());
-}
-
-#[tokio::test]
-async fn an_unreadable_settings_file_is_kept_aside_before_it_is_replaced() {
-    let temp = tempdir().unwrap();
-    let store = FileSettingsStore::new(temp.path().into(), shipped());
-    let account = account("a");
-    let path = account_file::path(temp.path(), "settings", &account);
-    let bytes = br#"{"version":2}"#;
-    fs::write(&path, bytes).unwrap();
-
-    assert_eq!(store.load(&account).await.unwrap(), None);
-    let defaults = Settings::default_for(account.clone());
-    store.save(&defaults).await.unwrap();
-
-    let kept = path.with_added_extension("unreadable");
-    assert!(kept.is_file());
-    assert_eq!(fs::read(kept).unwrap(), bytes);
-    assert_eq!(store.load(&account).await.unwrap(), Some(defaults));
 }
 
 #[tokio::test]

@@ -9,7 +9,7 @@ use grn_application::{
     credentials::{
         Credentials, DeviceLogin, LoginMethod, LoginPoll, SecretToken, TokenOwner, TokenScope,
     },
-    ports::{Authentication, CheckTokenError, PollLoginError, RenewError, StartLoginError},
+    ports::{Authentication, CheckTokenError, Clock, PollLoginError, RenewError, StartLoginError},
 };
 use grn_domain::{
     identity::{Host, Login},
@@ -19,7 +19,7 @@ use grn_domain::{
 };
 use reqwest::{Client, RequestBuilder, Response, StatusCode, Url, header};
 use serde::{Deserialize, de::DeserializeOwned};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::{sync::Arc, time::Duration};
 
 #[derive(Debug)]
 struct MissingClientId;
@@ -76,16 +76,18 @@ shared_errors!(CredentialError { Denied, Unavailable } => RenewError);
 pub struct GitHubAuth {
     http: Client,
     client_id: Option<String>,
+    clock: Arc<dyn Clock>,
     #[cfg(test)]
     origin: Option<String>,
 }
 
 impl GitHubAuth {
     /// Disable redirects and retries on the client to keep each exchange to one HTTP request.
-    pub fn new(http: Client, client_id: Option<String>) -> Self {
+    pub fn new(http: Client, client_id: Option<String>, clock: Arc<dyn Clock>) -> Self {
         Self {
             http,
             client_id,
+            clock,
             #[cfg(test)]
             origin: None,
         }
@@ -171,6 +173,7 @@ impl Tokens {
     fn into_credentials(
         self,
         previous: Option<&Credentials>,
+        now: Timestamp,
     ) -> Result<Credentials, CredentialError> {
         if self.access_token.is_empty() || self.refresh_token.as_ref().is_some_and(String::is_empty)
         {
@@ -184,7 +187,10 @@ impl Tokens {
         Ok(Credentials {
             access_token: SecretToken::new(self.access_token),
             refresh_token: self.refresh_token.map(SecretToken::new),
-            expires_at: self.expires_in.map(expiry).transpose()?,
+            expires_at: self
+                .expires_in
+                .map(|seconds| expiry(now, seconds))
+                .transpose()?,
             scope,
             method: previous.map_or(LoginMethod::DeviceFlow, |old| old.method.clone()),
         })
@@ -197,14 +203,13 @@ struct Profile {
     avatar_url: String,
 }
 
-fn expiry(seconds: u64) -> Result<Timestamp, Unavailable> {
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_err(|_| Unavailable)?;
-    let expires = now
-        .checked_add(Duration::from_secs(seconds))
-        .ok_or(Unavailable)?;
-    let millis = i64::try_from(expires.as_millis()).map_err(|_| Unavailable)?;
+fn expiry(now: Timestamp, seconds: u64) -> Result<Timestamp, Unavailable> {
+    if now.millis() < 0 {
+        return Err(Unavailable);
+    }
+    let seconds = i64::try_from(seconds).map_err(|_| Unavailable)?;
+    let delay = seconds.checked_mul(1000).ok_or(Unavailable)?;
+    let millis = now.millis().checked_add(delay).ok_or(Unavailable)?;
     Ok(Timestamp::new(millis))
 }
 
@@ -248,7 +253,7 @@ impl Authentication for GitHubAuth {
             user_code: codes.user_code,
             verification: OpenTarget::new(&codes.verification_uri, host)
                 .map_err(|_| StartLoginError::Unavailable)?,
-            expires_at: expiry(codes.expires_in)?,
+            expires_at: expiry(self.clock.now(), codes.expires_in)?,
             interval: Duration::from_secs(codes.interval),
             device_code: SecretToken::new(codes.device_code),
         })
@@ -265,9 +270,9 @@ impl Authentication for GitHubAuth {
         let host = Host::new(url.host_str().ok_or(PollLoginError::Unavailable)?)
             .map_err(|_| PollLoginError::Unavailable)?;
         match self.exchange(&host, &form).await? {
-            TokenResponse::Granted(tokens) => {
-                Ok(LoginPoll::Granted(tokens.into_credentials(None)?))
-            }
+            TokenResponse::Granted(tokens) => Ok(LoginPoll::Granted(
+                tokens.into_credentials(None, self.clock.now())?,
+            )),
             TokenResponse::Error { error } => match error.as_str() {
                 "authorization_pending" => Ok(LoginPoll::Pending),
                 "slow_down" => Ok(LoginPoll::SlowDown),
@@ -326,7 +331,9 @@ impl Authentication for GitHubAuth {
             ("refresh_token", refresh_token.expose()),
         ];
         match self.exchange(host, &form).await? {
-            TokenResponse::Granted(tokens) => Ok(tokens.into_credentials(Some(credentials))?),
+            TokenResponse::Granted(tokens) => {
+                Ok(tokens.into_credentials(Some(credentials), self.clock.now())?)
+            }
             TokenResponse::Error { error }
                 if matches!(
                     error.as_str(),

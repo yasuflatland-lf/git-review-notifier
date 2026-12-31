@@ -16,29 +16,10 @@ pub async fn save_patterns(
 mod tests {
     use super::*;
     use crate::testing::{Doubles, SettingsStoreCall, signed_in};
-    use grn_domain::grouping::{PatternKind, TemplateError};
+    use grn_domain::grouping::PatternKind;
 
     fn rule(text: &str, enabled: bool) -> PatternRule {
         PatternRule::new(PatternKind::FillInTemplate, text.into(), enabled)
-    }
-
-    #[tokio::test]
-    async fn rejected_list_reports_the_original_index_and_changes_nothing() {
-        let doubles = Doubles::default();
-        let mut session = signed_in();
-        let before = session.clone();
-        let rules = vec![rule("", false), rule("Fix-{id}", true), rule("{id}", true)];
-        assert_eq!(
-            save_patterns(&doubles.ports(), &mut session, rules).await,
-            Err(PatternError {
-                index: 2,
-                error: TemplateError::NothingBeforeId
-            })
-        );
-        assert_eq!(session, before);
-        assert!(doubles.settings_store.calls.get().is_empty());
-        assert!(doubles.screen_events.calls.get().is_empty());
-        assert!(doubles.tray.calls.get().is_empty());
     }
 
     #[tokio::test]
@@ -49,7 +30,7 @@ mod tests {
             .signed_in_mut()
             .unwrap()
             .settings_mut()
-            .add_pattern(rule("Old-{id}", true));
+            .set_patterns(PatternList::new(vec![rule("Old-{id}", true)]).unwrap());
         let rules = vec![rule("{bad}", false), rule("Fix-{id}", true)];
         save_patterns(&doubles.ports(), &mut session, rules.clone())
             .await

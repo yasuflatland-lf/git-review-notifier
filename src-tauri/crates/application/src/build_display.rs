@@ -134,7 +134,7 @@ mod tests {
     };
     use grn_domain::{
         display::Entry,
-        grouping::{PatternKind, PatternRule},
+        grouping::{PatternKind, PatternList, PatternRule},
         identity::{Actor, ActorKind, Host, Login},
         language::{LanguagePreference, ShippedLocales},
         merge_readiness::{Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
@@ -199,11 +199,14 @@ mod tests {
             .collect();
         let mut session = with_requests(requests, READY, true);
         let settings = session.signed_in_mut().unwrap().settings_mut();
-        settings.add_pattern(PatternRule::new(
-            PatternKind::FillInTemplate,
-            "P-{id}".into(),
-            true,
-        ));
+        settings.set_patterns(
+            PatternList::new(vec![PatternRule::new(
+                PatternKind::FillInTemplate,
+                "P-{id}".into(),
+                true,
+            )])
+            .unwrap(),
+        );
         settings.mute(Host::new("github.com").unwrap(), repository());
         settings.record_bot(bot.login().clone());
         settings.set_bot_treatment(bot.login(), true).unwrap();

@@ -7,7 +7,7 @@ import { SettingsPage } from "@/components/SettingsPage";
 import { SettingsRow } from "@/components/SettingsRow";
 import { useT } from "@/i18n";
 import { useIpc } from "@/ipc/IpcProvider";
-import { observe } from "./observe";
+import { observe } from "@/ipc/observe";
 import type { PageProps } from "./pages";
 
 function useAvatarUrl() {
@@ -45,7 +45,7 @@ export function AccountPage({ state }: PageProps) {
         <div>
           <SettingsRow
             variant="account"
-            before={<Avatar url={avatarUrl} login={login} />}
+            before={<Avatar url={avatarUrl} login={login} size="lg" />}
             label={login}
             description={host}
           >

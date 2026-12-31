@@ -1,5 +1,7 @@
 use super::*;
-use crate::fixtures::{GatedSource, account, fetched, review_request, setup, token};
+use crate::fixtures::{
+    GatedSource, account, fetched, review_request, setup, setup_unscripted, token,
+};
 use grn_application::{
     credentials::{SecretToken, TokenOwner, TokenScope},
     errors::{SourceError, StoreError},
@@ -354,7 +356,7 @@ async fn close_on_a_failed_login_preserves_a_login_completed_afterwards() {
 #[tokio::test]
 async fn startup_only_applies_saved_settings_and_always_publishes() {
     for saved in [false, true] {
-        let (d, state, _) = setup();
+        let (d, state, _) = setup_unscripted();
         let mut settings = Settings::default_for(account());
         settings.set_launch_at_login(false);
         {

@@ -35,6 +35,32 @@ test("keeps each approver's highlight and avatar on the shared line", () => {
   ]);
 });
 
+test("shows one uppercase letter when an avatar image fails", ({ onTestFinished }) => {
+  vi.stubGlobal(
+    "Image",
+    class extends EventTarget {
+      complete = true;
+      src = "";
+      naturalWidth = 0;
+    },
+  );
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  const { ready } = listFixtures();
+  render(
+    <ActorActionLine
+      line={ready.actorLines[0]}
+      titleId="title"
+      selected={false}
+      now={now}
+      onOpen={vi.fn()}
+    />,
+  );
+  screen.getByText("M");
+  screen.getByText("K");
+});
+
 test.each([
   ["wire", "plain"],
   ["team", "plain"],

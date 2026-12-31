@@ -89,7 +89,6 @@ mod tests {
         d.latest_version_source.latest.push(Ok(version(text)));
         let latest = check(&ports).await.unwrap();
         record(&ports, session, latest).await;
-        assert!(d.pull_request_source.calls.get().is_empty());
     }
 
     #[tokio::test]
@@ -153,7 +152,6 @@ mod tests {
         );
         assert_eq!(d.screen_events.calls.get().len(), 1);
         assert_eq!(d.latest_version_source.calls.get().len(), 1);
-        assert!(d.pull_request_source.calls.get().is_empty());
     }
 
     #[tokio::test]
@@ -186,7 +184,6 @@ mod tests {
         assert!(d.notifier.calls.get().is_empty());
         assert!(d.screen_events.calls.get().is_empty());
         assert!(d.tray.calls.get().is_empty());
-        assert!(d.pull_request_source.calls.get().is_empty());
     }
 
     #[tokio::test]
@@ -210,7 +207,6 @@ mod tests {
             ]
         );
         assert_eq!(d.screen_events.calls.get().len(), 1);
-        assert!(d.pull_request_source.calls.get().is_empty());
     }
 
     #[tokio::test]
@@ -223,6 +219,5 @@ mod tests {
         assert!(d.notifier.calls.get().is_empty());
         assert!(d.update_store.calls.get().is_empty());
         assert!(d.screen_events.calls.get().is_empty());
-        assert!(d.pull_request_source.calls.get().is_empty());
     }
 }

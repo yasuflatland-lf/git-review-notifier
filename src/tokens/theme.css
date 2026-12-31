@@ -35,7 +35,6 @@
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
   --font-weight-bold: 700;
-  --ease-out: ease-out;
   --transition-duration-fast: 89ms;
   --transition-duration-medium: 144ms;
   --width-panel: 377px;
@@ -49,7 +48,6 @@
 
 /* Raw colors from the prototype. */
 :root {
-  --raw-gray-100: #e9ebee;
   --raw-gray-50-a90: rgba(248, 248, 250, 0.9);
   --raw-gray-50: #f8f8fa;
   --raw-black-a06: rgba(0, 0, 0, 0.06);
@@ -78,7 +76,6 @@
   --raw-black-a35: rgba(0, 0, 0, 0.35);
   --raw-yellow-200: #ffe27a;
   --raw-yellow-500: #e0b83a;
-  --raw-gray-950: #0b0d0f;
   --raw-gray-900-a88: rgba(30, 31, 34, 0.88);
   --raw-gray-900: #1e1f22;
   --raw-white-a08: rgba(255, 255, 255, 0.08);
@@ -101,13 +98,11 @@
 
 /* Meanings follow the OS appearance. */
 :root {
-  --page: var(--raw-gray-100);
   --surface: var(--raw-gray-50-a90);
   --background: var(--raw-gray-50);
   --muted: var(--raw-black-a06);
   --hover: var(--raw-black-a05);
   --pressed: var(--raw-black-a16);
-  --link: var(--raw-blue-600);
   --control-active: var(--raw-white);
   --separator: var(--raw-black-a09);
   --border: var(--raw-black-a16);
@@ -147,20 +142,17 @@
   --status-blocked-fill: color-mix(in srgb, var(--status-blocked) 12%, transparent);
   --search-highlight: color-mix(in srgb, var(--highlight) 34%, transparent);
   --slot-fill: color-mix(in srgb, var(--action-review-requested) 16%, transparent);
-  --match-fill: color-mix(in srgb, var(--highlight) 24%, transparent);
   --selected-pattern-fill: color-mix(in srgb, var(--primary) 22%, transparent);
   --failure-fill: color-mix(in srgb, var(--status-blocked) 16%, transparent);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: var(--raw-gray-950);
     --surface: var(--raw-gray-900-a88);
     --background: var(--raw-gray-900);
     --muted: var(--raw-white-a08);
     --hover: var(--raw-white-a06);
     --pressed: var(--raw-white-a30);
-    --link: var(--raw-blue-400);
     --control-active: var(--raw-white-a17);
     --separator: var(--raw-white-a09);
     --border: var(--raw-white-a15);
@@ -208,7 +200,6 @@
     --status-blocked-fill: color-mix(in srgb, var(--status-blocked) 12%, transparent);
     --search-highlight: color-mix(in srgb, var(--highlight) 34%, transparent);
     --slot-fill: color-mix(in srgb, var(--action-review-requested) 16%, transparent);
-    --match-fill: color-mix(in srgb, var(--highlight) 24%, transparent);
     --selected-pattern-fill: color-mix(in srgb, var(--primary) 22%, transparent);
     --failure-fill: color-mix(in srgb, var(--status-blocked) 16%, transparent);
   }
@@ -216,7 +207,6 @@
 
 /* Only component colors become utilities. */
 @theme static {
-  --color-page-bg: var(--page);
   --color-panel-bg: var(--surface);
   --color-panel-solid-bg: var(--background);
   --color-panel-border: var(--border);
@@ -231,7 +221,6 @@
   --color-row-secondary-text: var(--text-secondary);
   --color-row-faint-text: var(--text-faint);
   --color-new-dot-bg: var(--new-activity);
-  --color-pattern-slot-bg: var(--slot-fill);
   --color-search-highlight-bg: var(--search-highlight);
   --color-search-selected-highlight-bg: var(--selection-ring);
   --color-action-badge-review-requested-text: var(--action-review-requested);
@@ -269,10 +258,7 @@
   --color-count-pill-selected-bg: var(--selected-fill);
   --color-count-pill-selected-text: var(--on-selected);
   --color-count-pill-selected-ring: var(--selection-ring);
-  --color-pattern-field-slot-text: var(--action-review-requested);
   --color-pattern-field-slot-bg: var(--slot-fill);
-  --color-pattern-preview-match-text: var(--highlight);
-  --color-pattern-preview-match-bg: var(--match-fill);
   --color-pattern-row-selected-bg: var(--selected-pattern-fill);
   --color-pattern-row-selected-bar: var(--primary);
   --color-control-focus: var(--ring);
@@ -292,6 +278,7 @@
   --color-alert-text: var(--foreground);
   --color-alert-failure-bg: var(--failure-fill);
   --color-alert-failure-text: var(--status-blocked);
+  --color-failure-text: var(--status-blocked);
   --color-switch-bg: var(--muted);
   --color-switch-border: var(--border);
   --color-switch-checked-bg: var(--primary);
@@ -304,7 +291,6 @@
   --color-select-item-active-bg: var(--selected);
   --color-select-item-active-text: var(--on-selected);
   --color-select-item-ring: var(--selection-ring);
-  --color-select-separator: var(--separator);
   --color-scroll-thumb-bg: var(--border);
   --color-skeleton-bg: var(--muted);
   --color-button-bg: var(--muted);
@@ -314,7 +300,6 @@
   --color-button-ghost-text: var(--text-secondary);
   --color-button-primary-bg: var(--primary);
   --color-button-primary-text: var(--on-selected);
-  --color-button-link-text: var(--link);
   --color-button-pressed-bg: var(--pressed);
   --color-button-pressed-ring: var(--selection-ring);
   --shadow-tabs-active: var(--control-shadow);
@@ -322,9 +307,9 @@
 }
 
 @utility panel-surface {
-  background: var(--background);
+  background: var(--color-panel-solid-bg);
   @supports (backdrop-filter: blur(1px)) {
-    background: var(--surface);
+    background: var(--color-panel-bg);
     backdrop-filter: blur(var(--spacing-34)) saturate(1.6);
   }
   & [data-slot="scroll-area-viewport"] {
