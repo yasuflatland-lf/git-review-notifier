@@ -5,6 +5,9 @@ description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
 generated: { by: "codex/gpt-6", at: "2026-12-31T14:50:52Z" }
 sources:
+  - id: issue-395
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/395
+    title: Parse each pattern template once, when the rule is built
   - id: issue-394
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/394
     title: Evaluate and classify a snapshot in one domain function
@@ -85,8 +88,8 @@ The domain layer wraps strings, numbers, and booleans in types that carry meanin
 |---|---|---|
 | `PatternTemplate` | A parsed fill-in template | Not one of the rejected forms in [Grouping](grouping.md) |
 | `PatternKind` | Fill-in template | Regular expressions join later |
-| `PatternRule` | `PatternKind`, the source text, enabled or not | The unit stored in settings |
-| `PatternList` | An ordered list of `PatternRule` | No enabled rule has a rejected template |
+| `PatternRule` | `PatternKind`, the source text, enabled or not, and the result of parsing the text | The unit stored in settings |
+| `PatternList` | An ordered list of `PatternRule`, built when the viewer saves patterns from the settings screen | No enabled rule has a rejected template when the list is built. Settings keep the saved rules as `PatternRule`. A saved rule the app can no longer parse is kept and skipped, as [Grouping](grouping.md) says.[^issue-395] |
 | `GroupKey` | A group name | Not empty |
 | `Sequence` | Position, and length when present | Position is 1 or more. With a length, position does not exceed it. |
 | `Group` | A `GroupKey` and its ordered pull requests | Holds two or more pull requests, each appearing once (designer's call). A group left by search holds one or more pull requests, each appearing once. |
@@ -234,3 +237,4 @@ These functions take value objects and return value objects. A function that nee
 [^review-follow-up]: User decisions on review follow-up
 [^issue-324]: Merge and close notifications, issue #324
 [^issue-361]: Count only the viewer's own commits as their latest push, issue #361
+[^issue-395]: User decision on keeping saved patterns, 2026-12-31, issue #395
