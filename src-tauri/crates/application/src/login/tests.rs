@@ -368,9 +368,11 @@ async fn device_completion_reports_missing_scope_or_failed_save() {
             .poll_device_login
             .push(Ok(LoginPoll::Granted(credentials())));
         d.authentication.check_token.push(Ok(owner(grant.clone())));
-        d.credential_store
-            .save
-            .push(Err(StoreError::Failed("locked".into())));
+        if matches!(grant, TokenScope::Granted(_)) {
+            d.credential_store
+                .save
+                .push(Err(StoreError::Failed("locked".into())));
+        }
         assert_eq!(poll_login(&d.ports(), &mut session).await, Finished);
         assert_eq!(session.signed_in().map(|s| s.account().clone()), None);
         assert_eq!(
@@ -734,10 +736,7 @@ async fn a_failed_login_as_the_same_account_keeps_the_stored_tokens() {
     let d = Doubles::default();
     let ports = d.ports();
     let mut session = signed_in();
-    session
-        .signed_in_mut()
-        .unwrap()
-        .set_scope(AccessScope::PrivateIncluded);
+    let before = session.clone();
     ports
         .credential_store
         .save(&account(), &credentials())
@@ -746,15 +745,16 @@ async fn a_failed_login_as_the_same_account_keeps_the_stored_tokens() {
     d.authentication
         .check_token
         .push(Ok(owner(TokenScope::Granted(AccessScope::PublicOnly))));
-    d.settings_store
-        .save_current_account
-        .push(Err(StoreError::Failed("disk full".into())));
-    let result = login_with_token(&ports, &mut session, credentials().access_token).await;
-    let stored = ports.credential_store.load(&account()).await.unwrap();
-    match result {
-        Err(_) => assert_eq!(stored, Some(credentials())),
-        Ok(()) => assert_eq!(session.signed_in().unwrap().scope(), stored.unwrap().scope),
-    }
+    d.credential_store
+        .save
+        .push(Err(StoreError::Failed("locked".into())));
+    let result = login_with_token(&ports, &mut session, SecretToken::new("new-token".into())).await;
+    assert_eq!(result, Err(LoginFailure::Unavailable));
+    assert_eq!(session, before);
+    assert_eq!(
+        ports.credential_store.load(&account()).await.unwrap(),
+        Some(credentials())
+    );
 }
 
 #[tokio::test]
