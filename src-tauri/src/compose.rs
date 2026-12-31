@@ -8,7 +8,7 @@ use grn_desktop::{
     browser::SystemBrowser, login_item::OsLoginItem, notifier::OsNotifier,
     panel_shortcut::GlobalPanelShortcut, tray::TauriTray,
 };
-use grn_domain::language::Locale;
+use grn_domain::{language::Locale, update::AppVersion};
 use grn_infrastructure::{
     auth::GitHubAuth,
     clock::SystemClock,
@@ -19,7 +19,7 @@ use grn_infrastructure::{
     settings_store::FileSettingsStore,
     snapshot_store::FileSnapshotStore,
     system_languages::OsLanguages,
-    update::{NoLatestVersion, NoUpdateStore},
+    update::{FileUpdateStore, SiteLatestVersion},
 };
 use grn_presentation::{restore::restore, state::AppState, sync_loop};
 use std::{sync::Arc, time::Duration};
@@ -66,8 +66,8 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         .filter(|s| !s.is_empty())
         .map(String::from);
     let mut ports = Ports {
-        latest_version_source: Arc::new(NoLatestVersion),
-        update_store: Arc::new(NoUpdateStore),
+        latest_version_source: Arc::new(SiteLatestVersion::new(http.clone())),
+        update_store: Arc::new(FileUpdateStore::new(app.path().app_data_dir()?)),
         pull_request_source: Arc::new(GitHubSource::new(http.clone())),
         authentication: Arc::new(GitHubAuth::new(http, client_id)),
         credential_store: Arc::new(KeyringCredentialStore),
@@ -85,7 +85,14 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         panel_shortcut: Arc::new(GlobalPanelShortcut::new(app.clone(), presses, os)),
         clock: Arc::new(SystemClock),
     };
-    let (session, saved) = async_runtime::block_on(restore(&ports, shipped));
+    let (mut session, saved) = async_runtime::block_on(restore(&ports, shipped));
+    session.set_running_version(AppVersion::parse(env!("CARGO_PKG_VERSION")).ok());
+    if session.running_version().is_none() {
+        tracing::warn!(
+            version = env!("CARGO_PKG_VERSION"),
+            "Update check is off for this build"
+        );
+    }
     let locale = async_runtime::block_on(locale::current_locale(&ports, &session));
     ports.tray = Arc::new(LocalizedTray {
         app: app.clone(),

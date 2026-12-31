@@ -4,7 +4,7 @@ title: Update check
 description: How the app checks for a newer stable version and remembers which version it announced.
 tags: [architecture, updates, notifications]
 status: draft
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:24:34Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:41:19Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-31)
@@ -21,12 +21,7 @@ sources:
   - id: issue-336
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/336
     title: Add the update check procedure and its schedule
-  - id: issue-338
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/338
-    title: Switch the update check on
 ---
-
-The update check is not running until #338 ([9/9]) is merged.[^issue-338]
 
 Once a day the app checks a file on the project site for a newer stable version. It sends one OS notification per version and keeps an update banner in the panel until the viewer runs the newer version. Both open that version's release page on github.com. The app never downloads or installs an update.[^design-session]
 
@@ -78,4 +73,3 @@ The check runs independently of login and [sync](sync-strategy.md). The app hold
 [^issue-334]: Latest version request, issue #334
 [^issue-335]: Update state file, issue #335
 [^issue-336]: Update check and schedule, issue #336
-[^issue-338]: Switch the update check on, issue #338

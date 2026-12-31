@@ -16,6 +16,14 @@ fn loaded<T>(item: &str, result: Result<Option<T>, StoreError>) -> Option<T> {
 }
 
 pub async fn restore(ports: &Ports, shipped_locales: ShippedLocales) -> (Session, bool) {
+    let (mut session, saved) = restore_account(ports, shipped_locales).await;
+    if let Some(update) = loaded("update", ports.update_store.load().await) {
+        session.set_update(update);
+    }
+    (session, saved)
+}
+
+async fn restore_account(ports: &Ports, shipped_locales: ShippedLocales) -> (Session, bool) {
     let Some(account) = loaded("account", ports.settings_store.load_current_account().await) else {
         return (Session::new(shipped_locales), false);
     };

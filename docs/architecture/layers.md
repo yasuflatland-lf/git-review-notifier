@@ -3,8 +3,11 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:29:54Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:41:19Z" }
 sources:
+  - id: issue-338
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/338
+    title: Switch the update check on
   - id: issue-336
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/336
     title: Add the update check procedure and its schedule
@@ -131,8 +134,8 @@ The application layer declares these ports for everything outside the app. Infra
 
 | Port | Trait | What it does | First implementation |
 |---|---|---|---|
-| Latest version source | `LatestVersionSource` | Reads the latest stable version for the [update check](update-check.md).[^issue-332] | `NoLatestVersion` returns `Unavailable` |
-| Update store | `UpdateStore` | Loads and saves the installation's `UpdateState` | `NoUpdateStore` returns no state and discards saves |
+| Latest version source | `LatestVersionSource` | Reads the latest stable version for the [update check](update-check.md).[^issue-332] | `latest.json` on the project site[^issue-338] |
+| Update store | `UpdateStore` | Loads and saves the installation's `UpdateState` | A file in the app data directory (`update.json`)[^issue-338] |
 | Pull request source | `PullRequestSource` | Takes an account, an access token and the previous snapshot if available. Returns a snapshot and reports whether either search reached 100 pull requests. | GitHub GraphQL API |
 | Authentication | `Authentication` | Starts and polls a device login, checks tokens and renews credentials | OAuth device flow, pasted token |
 | Credential store | `CredentialStore` | Saves, loads and deletes credentials per account | The OS credential store |
@@ -206,3 +209,4 @@ In any layer, a test can state a property that a rule or pure function must sati
 [^issue-159]: Content security policy and a narrower capability for the screens, issue #159
 [^issue-170]: Move the Rust presentation code that needs no Tauri to its own crate, issue #170
 [^issue-171]: Move the adapters that need Tauri to their own crate, issue #171
+[^issue-338]: Switch the update check on, issue #338
