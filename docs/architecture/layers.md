@@ -3,8 +3,11 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T12:51:27Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T15:05:58Z" }
 sources:
+  - id: issue-405
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/405
+    title: Log through `tracing` in the application crate
   - id: issue-379
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/379
     title: Move the network check behind a port
@@ -59,7 +62,7 @@ Sync and notification live in Rust because they must run while the panel is clos
 | Crate | Path | Depends on |
 |---|---|---|
 | `grn-domain` | `src-tauri/crates/domain` | Only `thiserror` and `url` |
-| `grn-application` | `src-tauri/crates/application` | `grn-domain`, `async-trait`, `thiserror`. No async runtime. |
+| `grn-application` | `src-tauri/crates/application` | `grn-domain`, `async-trait`, `thiserror`, `tracing`. No async runtime.[^issue-405] |
 | `grn-infrastructure` | `src-tauri/crates/infrastructure` | `grn-domain`, `grn-application` and any libraries the adapters need. No Tauri. |
 | `grn-desktop` | `src-tauri/crates/desktop` | `grn-domain`, `grn-application`, `grn-infrastructure` and the libraries its adapters need, including Tauri |
 | `grn-presentation` | `src-tauri/crates/presentation` | `grn-domain`, `grn-application`, `serde`, `tokio`, `async-trait`, `tracing`. No Tauri. |
@@ -223,4 +226,5 @@ In any layer, a test can state a property that a rule or pure function must sati
 [^issue-323]: Fetch the open pull requests the viewer reviewed, issue #323
 [^issue-338]: Switch the update check on, issue #338
 [^issue-324]: Merge and close notifications, issue #324
+[^issue-405]: Application logging, issue #405 (user decision, 2026-12-31)
 [^issue-379]: Move the network check behind a port, issue #379
