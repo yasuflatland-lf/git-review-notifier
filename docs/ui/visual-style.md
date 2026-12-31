@@ -53,7 +53,7 @@ The more two things differ, the wider the gap between them. Each boundary uses a
 
 # Login screen
 
-The [login screen](onboarding.md) is a short form and uses wider gaps than the list. The user chose these values.[^login-spacing]
+The [login screen](onboarding.md) is a short form and uses wider gaps than the list. The user approved these values.[^login-spacing]
 
 | Boundary | Gap |
 |---|---|
@@ -64,7 +64,7 @@ The [login screen](onboarding.md) is a short form and uses wider gaps than the l
 | The last choice or the link, and the button below it. The content and the panel edge. | 21 |
 | The banner, the permission choice, and the token form | 34 |
 
-The token field and the buttons that move the login forward are at least 34 tall, with 13px text and a corner radius of 8. Apple's default control size on macOS is 28 by 28 points. Apple also suggests about 12 points of padding around a control with a bezel and about 24 around one without.[^hig-accessibility] "Cancel" keeps the standard button size (designer's call).
+The token field and the buttons that move the login forward are at least 34 tall, with 13px text and a corner radius of 8. Apple's default control size on macOS is 28 by 28 points. Apple also suggests about 12 points of padding around a control with a bezel and about 24 around one without.[^hig-accessibility] "Cancel" keeps the standard button size.[^login-spacing]
 
 # Type
 
