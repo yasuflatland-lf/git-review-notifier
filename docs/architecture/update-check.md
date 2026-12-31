@@ -4,7 +4,7 @@ title: Update check
 description: How the app checks for a newer stable version and remembers which version it announced.
 tags: [architecture, updates, notifications]
 status: draft
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:23:04Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:24:34Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-31)
@@ -67,7 +67,9 @@ The app announces an available version only when someone is logged in and `annou
 
 # Schedule
 
-The first check is due 10 seconds after startup. From the time a check finishes, the app waits 24 hours after success or 1 hour after failure. A check starts on the first online tick at or after the due time, even if the computer slept through it. If the clock moves back and the due time lies more than 24 hours ahead, the check is due immediately. Checks never overlap.[^issue-336]
+The first check is due 10 seconds after startup. From the time a check finishes, the app waits 24 hours after success or 1 hour after failure. Checks never overlap.[^issue-336]
+
+An offline tick never starts a check or changes the due time. A check starts on the first online tick at or after the due time, even if the computer slept through it. If the clock moves back, an online tick starts a check early only when the due time is more than 24 hours away.[^issue-336]
 
 The check runs independently of login and [sync](sync-strategy.md). The app holds no session lock during the request. A failed check logs a warning, leaves the remembered state alone and sends nothing to the screen. The viewer sees no error, and neither the tray icon nor sync changes.[^issue-336]
 
