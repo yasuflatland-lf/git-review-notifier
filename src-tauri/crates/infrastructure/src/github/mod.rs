@@ -58,9 +58,7 @@ impl GitHubSource {
             .await?;
         let login = Login::new(&list.viewer.login)
             .map_err(|_| unavailable("Search", "invalid viewer login"))?;
-        let truncated =
-            list.authored.nodes.len() >= SEARCH_LIMIT || list.requested.nodes.len() >= SEARCH_LIMIT;
-        let ids = search_ids(list, errors)?;
+        let (ids, truncated) = search_ids(list, errors)?;
         let mut summaries = Vec::new();
         for batch in ids.chunks(SUMMARY_BATCH) {
             let (data, errors) = self
@@ -140,14 +138,14 @@ impl PullRequest {
 }
 
 /// Returns each readable node with a flag that is true when an error touched it. An error on a
-/// hidden `requestedReviewer` does not count. Only the search response sets `authored_len`: its two
-/// result lists are concatenated, authored pull requests first.
+/// hidden `requestedReviewer` does not count. For a search, each alias names a range in the concatenated
+/// nodes. Summary errors index a single list directly.
 fn node_results(
     nodes: Vec<Value>,
     errors: Vec<GraphError>,
-    authored_len: Option<usize>,
+    searches: Option<&[(&str, std::ops::Range<usize>)]>,
 ) -> Result<Vec<(Value, bool)>, SourceError> {
-    let operation = if authored_len.is_some() {
+    let operation = if searches.is_some() {
         "Search"
     } else {
         "Summaries"
@@ -164,9 +162,14 @@ fn node_results(
             }
             return Err(unavailable(operation, "unexpected GraphQL error path"));
         };
-        let (offset, end, path) = match (authored_len, path) {
-            (Some(n), [key, rest @ ..]) if key == "authored" => (0, n, rest),
-            (Some(n), [key, rest @ ..]) if key == "requested" => (n, nodes.len(), rest),
+        let (offset, end, path) = match (searches, path) {
+            (Some(lists), [key, rest @ ..]) => {
+                let (_, range) = lists
+                    .iter()
+                    .find(|(name, _)| key == name)
+                    .ok_or_else(|| unavailable(operation, "unexpected GraphQL error path"))?;
+                (range.start, range.end, rest)
+            }
             (None, path) => (0, nodes.len(), path),
             _ => return Err(unavailable(operation, "unexpected GraphQL error path")),
         };
@@ -180,11 +183,11 @@ fn node_results(
             .ok_or_else(|| unavailable(operation, "invalid node index"))?
             + offset;
         if nodes[index].is_null() {
-            let deleted = authored_len.is_none() && error.kind.as_deref() == Some("NOT_FOUND");
+            let deleted = searches.is_none() && error.kind.as_deref() == Some("NOT_FOUND");
             if !denied && !deleted {
                 return Err(unavailable(operation, "unexpected GraphQL node error"));
             }
-        } else if authored_len.is_some() {
+        } else if searches.is_some() {
             return Err(unavailable(operation, "unexpected GraphQL node error"));
         } else if fields.iter().any(|v| v == "requestedReviewer") {
             continue;
@@ -208,13 +211,24 @@ fn node_results(
     Ok(result)
 }
 
-fn search_ids(list: List, errors: Vec<GraphError>) -> Result<Vec<String>, SourceError> {
-    let mut nodes = list.authored.nodes;
-    let authored = nodes.len();
-    nodes.extend(list.requested.nodes);
+fn search_ids(list: List, errors: Vec<GraphError>) -> Result<(Vec<String>, bool), SourceError> {
+    let mut nodes = Vec::new();
+    let searches = [
+        ("authored", list.authored),
+        ("requested", list.requested),
+        ("reviewed", list.reviewed),
+    ]
+    .map(|(name, result)| {
+        let start = nodes.len();
+        nodes.extend(result.nodes);
+        (name, start..nodes.len())
+    });
+    let truncated = searches
+        .iter()
+        .any(|(_, range)| range.len() >= SEARCH_LIMIT);
     let mut ids = Vec::new();
     let mut seen = BTreeSet::new();
-    for (node, _) in node_results(nodes, errors, Some(authored))? {
+    for (node, _) in node_results(nodes, errors, Some(&searches))? {
         let id = node["id"]
             .as_str()
             .filter(|id| !id.is_empty())
@@ -223,7 +237,7 @@ fn search_ids(list: List, errors: Vec<GraphError>) -> Result<Vec<String>, Source
             ids.push(id.to_owned());
         }
     }
-    Ok(ids)
+    Ok((ids, truncated))
 }
 
 #[async_trait]

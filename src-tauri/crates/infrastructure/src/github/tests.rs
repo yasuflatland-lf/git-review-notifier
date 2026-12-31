@@ -85,6 +85,79 @@ async fn snapshot_viewer_is_the_token_owner() {
 }
 
 #[tokio::test]
+async fn reviewed_and_requested_overlap_is_summarized_once() {
+    let mut list = fixture("list");
+    list["data"]["reviewed"]["nodes"] = json!([{"id":"PR2"}, {"id":"PR3"}]);
+    let mut summaries = fixture("summaries");
+    let mut third = summaries["data"]["nodes"][0].clone();
+    third["id"] = json!("PR3");
+    third["number"] = json!(3);
+    third["url"] = json!("https://github.com/org/repo/pull/3");
+    third["author"]["login"] = json!("kai");
+    summaries["data"]["nodes"]
+        .as_array_mut()
+        .unwrap()
+        .push(third);
+    let server = server(
+        [
+            list,
+            summaries,
+            fixture("comments"),
+            fixture("more"),
+            fixture("comments"),
+        ]
+        .map(ok),
+    )
+    .await;
+    let result = fetch(&server, None).await.unwrap();
+    assert_eq!(result.snapshot.pull_requests().len(), 3);
+    let requests = server.received_requests().await.unwrap();
+    let query = requests[0].body_json::<Value>().unwrap();
+    assert!(
+        query["query"]
+            .as_str()
+            .unwrap()
+            .contains("is:pr is:open reviewed-by:@me -author:@me archived:false sort:updated-desc")
+    );
+    let batch = requests[1].body_json::<Value>().unwrap();
+    assert_eq!(batch["variables"]["ids"], json!(["PR1", "PR2", "PR3"]));
+}
+
+#[tokio::test]
+async fn reviewed_alone_reaching_the_limit_marks_the_fetch_truncated() {
+    let mut list = one();
+    list["data"]["reviewed"]["nodes"] = Value::Array(vec![json!({"id":"PR1"}); 100]);
+    let server = server([ok(list), ok(summary()), ok(fixture("comments"))]).await;
+    assert!(fetch(&server, None).await.unwrap().truncated);
+}
+
+#[tokio::test]
+async fn reviewed_forbidden_node_is_skipped_after_both_other_lists() {
+    let mut list = fixture("list");
+    list["data"]["reviewed"]["nodes"] = json!([{"id":"PR2"}, null]);
+    list["errors"] = json!([{"type":"FORBIDDEN","path":["reviewed","nodes",1]}]);
+    let server = server(
+        [
+            list,
+            fixture("summaries"),
+            fixture("comments"),
+            fixture("more"),
+        ]
+        .map(ok),
+    )
+    .await;
+    assert_eq!(
+        fetch(&server, None)
+            .await
+            .unwrap()
+            .snapshot
+            .pull_requests()
+            .len(),
+        2
+    );
+}
+
+#[tokio::test]
 async fn merges_searches_and_follows_failed_checks() {
     let mut list = fixture("list");
     let duplicate = list["data"]["authored"]["nodes"][0].clone();
@@ -576,7 +649,8 @@ fn pathless_forbidden_allows_missing_nodes_or_an_intact_search() {
         let mut list = fixture("list");
         list["data"]["authored"]["nodes"][0] = node.clone();
         let errors = serde_json::from_value(json!([{"type":"FORBIDDEN"}])).unwrap();
-        let ids = search_ids(serde_json::from_value(list["data"].take()).unwrap(), errors).unwrap();
+        let (ids, _) =
+            search_ids(serde_json::from_value(list["data"].take()).unwrap(), errors).unwrap();
         assert_eq!(ids.len(), if node.is_null() { 1 } else { 2 });
         assert_eq!(ids.last().unwrap(), "PR2");
     }
@@ -601,6 +675,7 @@ fn error_path_entry() -> impl Strategy<Value = Value> {
     let fields = vec![
         "authored",
         "requested",
+        "reviewed",
         "nodes",
         "requestedReviewer",
         "title",
@@ -690,7 +765,11 @@ proptest! {
             path,
         }).collect();
 
-        if let Ok(results) = node_results(nodes.clone(), errors, authored_len) {
+        let searches = authored_len.map(|n| {
+            let end = n + (nodes.len() - n) / 2;
+            [("authored", 0..n), ("requested", n..end), ("reviewed", end..nodes.len())]
+        });
+        if let Ok(results) = node_results(nodes.clone(), errors, searches.as_ref().map(|s| s.as_slice())) {
             prop_assert!(results.len() <= nodes.len());
             let mut remaining = nodes.iter();
             for (node, _) in results {

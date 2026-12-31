@@ -3,8 +3,11 @@ type: Integration
 title: GitHub integration
 description: The fields fetched, authentication, token storage, and what to swap when another host is added.
 tags: [architecture, github, graphql, auth, oauth]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T01:55:05Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:49:17Z" }
 sources:
+  - id: issue-323
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/323
+    title: Fetch the open pull requests the viewer reviewed
   - id: issue-318
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/318
     title: Model review threads as a value object and store the viewer's latest review
@@ -49,10 +52,13 @@ The app uses GitHub's GraphQL API. On github.com the endpoint is `https://api.gi
 |---|---|
 | Open pull requests the viewer wrote | `is:pr is:open author:@me archived:false sort:updated-desc` |
 | Open pull requests with a review requested from the viewer | `is:pr is:open review-requested:@me archived:false sort:updated-desc` |
+| Open pull requests by others that the viewer reviewed | `is:pr is:open reviewed-by:@me -author:@me archived:false sort:updated-desc` |
 
-Both searches use `sort:updated-desc` to return the most recently updated pull requests first (designer's call). Both exclude archived repositories. `author:@me` selects the viewer's own pull requests. `review-requested:@me` includes requests to the viewer and to teams the viewer belongs to. GitHub removes the request from the results after review. The app needs both kinds of request, so it skips the direct-only qualifier `user-review-requested:@me`.[^gh-search]
+All three searches use `sort:updated-desc` to return the most recently updated pull requests first (designer's call). All three exclude archived repositories. `author:@me` selects the viewer's own pull requests. `review-requested:@me` includes requests to the viewer and to teams the viewer belongs to. GitHub removes the request from the results after review. The app needs both kinds of request, so it skips the direct-only qualifier `user-review-requested:@me`.[^gh-search]
 
-The search query also reads the viewer's login, and the snapshot records that login as its viewer.
+`reviewed-by:@me` selects pull requests the viewer has reviewed. `-author:@me` leaves out the viewer's own pull requests.[^gh-search][^issue-323]
+
+The list query also reads the viewer's login, and the snapshot records that login as its viewer.
 
 ## Fields read from a pull request
 
@@ -164,3 +170,4 @@ Supporting GitHub Enterprise means replacing the code that derives these from th
 [^gh-search]: Searching issues and pull requests
 [^gh-commits]: GitHub GraphQL API reference, Commits
 [^issue-318]: Review thread and snapshot fields, issue #318
+[^issue-323]: Fetch the open pull requests the viewer reviewed, issue #323

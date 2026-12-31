@@ -5,6 +5,9 @@ description: The list that opens from the tray icon, with its two tabs, row layo
 tags: [ui, panel, interaction]
 generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T03:59:38Z" }
 sources:
+  - id: issue-323
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/323
+    title: Fetch the open pull requests the viewer reviewed
   - id: issue-321
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/321
     title: Show failed checks and conflicts on the viewer's pull requests before approval
@@ -209,7 +212,7 @@ The keys work even if a button has focus. On the login screen, only Esc applies 
 | A newer version exists | A notice shows the version. "Download" opens the release page in the browser. The banner has no close button.[^issue-337] |
 | A screen failed while drawing | A failure banner reads "This window couldn't be shown." with a "Reload" button, which loads the window again. The settings window shows the same banner (designer's call). |
 | Not logged in | The [login screen](onboarding.md) replaces the list |
-| Either fetched set reached its limit of 100 | A line at the end reads "Some older pull requests are not shown" |
+| Any fetched set reached its limit of 100[^issue-323] | A line at the end reads "Some older pull requests are not shown" |
 
 The panel shows at most one banner between the header and the list.[^issue-337] It stays visible on either tab, even when the tab is empty. Up and Down can select the banner button on both tabs. Switching tabs keeps the button selected, and Enter activates it.
 
@@ -231,3 +234,4 @@ A row gets the dot when an event arrived after the panel was last closed. The do
 [^issue-337]: Show the update banner in the panel, issue #337
 [^issue-322]: Review follow-up, issue #322
 [^review-follow-up]: User decisions on review follow-up
+[^issue-323]: Fetch the open pull requests the viewer reviewed, issue #323
