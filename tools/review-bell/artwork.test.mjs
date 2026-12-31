@@ -12,20 +12,30 @@ test("app preserves the approved source byte for byte", () => {
   assert.equal(reviewBellSvg(source, "app"), source);
 });
 
-test("mac changes only the fill and stroke colors", () => {
-  const expected = source
-    .replaceAll('fill="white"', 'fill="#000"')
-    .replaceAll('stroke="white"', 'stroke="#000"')
-    .replaceAll('fill="#101010"', 'fill="#efefef"')
-    .replaceAll('stroke="#101010"', 'stroke="#efefef"');
-  assert.equal(reviewBellSvg(source, "mac"), expected);
+test("mac is a black bell with the mark cut out and no square", () => {
+  const svg = reviewBellSvg(source, "mac");
+  assert.doesNotMatch(svg, /<rect|#101010|#efefef/);
+  assert.match(svg, /viewBox="2\.42 5\.07 118\.36 118\.36"/);
+  const [, mask] = svg.match(/<mask id="mark"[^>]*>([\s\S]*?)<\/mask>/);
+  assert.equal(mask.match(/<circle /g).length, 2);
+  assert.match(svg, /<path mask="url\(#mark\)" d="M64 21/);
+  // White belongs only to the mask, where it means "keep".
+  assert.doesNotMatch(svg.replace(mask, ""), /white/);
 });
 
-test("mac leaves color names in other attributes and text alone", () => {
-  const annotated = source.replace("<svg ", '<svg data-fill="white" data-stroke="#101010" ');
-  const svg = annotated.replace("</svg>", "<title>white #101010</title></svg>");
-  assert.match(reviewBellSvg(svg, "mac"), /data-fill="white" data-stroke="#101010"/);
-  assert.match(reviewBellSvg(svg, "mac"), /<title>white #101010<\/title>/);
+test("mac keeps the outlines of the source", () => {
+  const paths = (svg) => svg.match(/\sd="[^"]*"/g);
+  const drawn = paths(reviewBellSvg(source, "mac"));
+  for (const path of paths(source)) assert.ok(drawn.includes(path), path);
+});
+
+test("mac rejects a drawing whose parts it cannot find", () => {
+  for (const part of ["<rect ", '<g fill="#101010">', '<path d="M64 21', 'viewBox="0 0 128 128"'])
+    assert.throws(
+      () => reviewBellSvg(source.replace(part, "<x "), "mac"),
+      /review-bell\.svg/,
+      part,
+    );
 });
 
 test("unknown variants are rejected", () => {

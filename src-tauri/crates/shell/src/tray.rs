@@ -33,7 +33,7 @@ pub(crate) fn install(
 ) -> tauri::Result<()> {
     app.manage(PanelClick::default());
     TrayIconBuilder::with_id(TRAY_ID)
-        .icon(image)
+        .icon_templated(image)
         .menu(&menu(app, text, locale)?)
         .show_menu_on_left_click(false)
         .on_menu_event(on_menu)

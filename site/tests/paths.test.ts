@@ -48,7 +48,7 @@ for (const setting of [undefined, "/git-review-notifier/", "/git-review-notifier
       "notifications/reply.svg",
       "notifications/mergeable.svg",
       "review-bell.svg",
-      "review-bell-invert.svg",
+      "review-bell-menu-bar.svg",
       "wallpaper.svg",
     ]) {
       const url = base + file;
