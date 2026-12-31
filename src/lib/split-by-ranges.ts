@@ -1,6 +1,11 @@
 export type TextRange = { start: number; end: number };
 type TextPart = { text: string; start: number; marked: boolean };
 
+/**
+ * Offsets count UTF-16 code units. Callers supply ranges sorted by start.
+ * A range starting inside the previous range is clipped to the previous end.
+ * A range ending at or before that end is skipped.
+ */
 export function splitByRanges(text: string, ranges: readonly TextRange[]): TextPart[] {
   const parts: TextPart[] = [];
   let cursor = 0;
