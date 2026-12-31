@@ -37,7 +37,7 @@ On macOS the icon never shows a dot. New activity puts the count in a black circ
 
 A thin `#efefef` outline keeps the black badge visible on a dark menu bar (designer's call). The badge takes a pill shape for two digits and `99+` (designer's call). When the count is zero, the bell alone appears and nothing indicates new activity (designer's call).
 
-Only [review-bell.svg](assets/review-bell.svg) is edited by hand. From this source, `tools/review-bell/render.mjs` generates [review-bell-invert.svg](assets/review-bell-invert.svg) and `tools/tray-icons/render.mjs` renders the plain 44 × 44 px bell and 100 wider images with badges for 1 through 99 and `99+` ahead of time.
+Only [review-bell.svg](assets/review-bell.svg) is edited by hand. From this source, `tools/review-bell/render.mjs` generates [review-bell-menu-bar.svg](assets/review-bell-menu-bar.svg) and `tools/tray-icons/render.mjs` renders the plain 44 × 44 px bell and 100 wider images with badges for 1 through 99 and `99+` ahead of time.
 
 # States
 
