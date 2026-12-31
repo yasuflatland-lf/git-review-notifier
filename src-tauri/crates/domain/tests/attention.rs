@@ -211,12 +211,12 @@ fn categories_and_counting() {
             Some((TeamRequest, false)),
         ),
         (
-            "no named request",
+            "no review requests",
             pull_request("repo", 1, "a", "Fix", 10)
                 .with_reviews(vec![], vec![opinion("b1", "b", 1, Approve)]),
             &READY,
             &normal,
-            Some((TeamRequest, false)),
+            None,
         ),
         (
             "own draft",
@@ -504,4 +504,62 @@ fn early_blockers_count_only_on_non_drafts_without_approval() {
     let approved = with_checks("me", false, Unstable, failed)
         .with_reviews(vec![], vec![opinion("a1", "a", 1, Approve)]);
     assert_eq!(attention(&approved, &normal), Some((Approved, true)));
+}
+
+#[test]
+fn follow_up_requires_a_waiting_reply_in_a_participating_thread() {
+    use grn_domain::attention::{AttentionCategory::ReviewFollowUp, follow_up_replies};
+    let viewer = viewer("me");
+    let bots = KnownBots::new(vec![(login("on[bot]"), true), (login("off[bot]"), false)]).unwrap();
+    let base = pull_request("repo", 1, "ken", "Fix", 10);
+    let reply = |name| {
+        base.clone()
+            .with_comments(vec![participated_thread("reply", name, 5)], vec![])
+    };
+    let waiting = Some((ReviewFollowUp, false));
+    for (pr, expected) in [
+        (reply("ken"), waiting),
+        (reply("ken").with_reviews(vec![Team], vec![]), waiting),
+        (
+            reply("ken").with_reviews(vec![Me], vec![]),
+            Some((Review, true)),
+        ),
+        (
+            reply("ken").with_viewer_latest_review(Some(Timestamp::new(4))),
+            waiting,
+        ),
+        (
+            reply("ken").with_viewer_latest_review(Some(Timestamp::new(5))),
+            None,
+        ),
+        (
+            reply("ken").with_viewer_latest_review(Some(Timestamp::new(6))),
+            None,
+        ),
+        (reply("me"), None),
+        (reply("on[bot]"), waiting),
+        (reply("off[bot]"), None),
+        (reply("ken").with_comments(vec![], vec![]), None),
+        (
+            base.clone()
+                .with_comments(vec![review_thread("other", "ken", 5, "")], vec![]),
+            None,
+        ),
+        (
+            base.clone()
+                .with_comments(vec![], vec![comment("top", "ken", 5, "")]),
+            None,
+        ),
+        (base.clone(), None),
+    ] {
+        assert_eq!(
+            classify(&pr, &viewer, &bots, &MutedRepositories::default(), &READY)
+                .map(|a| (a.category(), a.counted())),
+            expected,
+            "{pr:?}"
+        );
+    }
+    let own = pull_request("repo", 1, "me", "Fix", 10)
+        .with_comments(vec![participated_thread("reply", "ken", 5)], vec![]);
+    assert!(follow_up_replies(&own, &viewer, &bots).is_empty());
 }

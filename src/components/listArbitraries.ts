@@ -47,7 +47,7 @@ const section = fc.record({
   entries: fc.array(fc.oneof(row, group), { maxLength: 4 }),
 });
 
-const categories = ["respond", "review", "approved", "teamRequest"] as const;
+const categories = ["respond", "review", "approved", "reviewFollowUp", "teamRequest"] as const;
 const keys = fc.oneof(
   fc
     .shuffledSubarray(categories)

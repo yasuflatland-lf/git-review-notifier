@@ -138,10 +138,38 @@ mod tests {
         identity::{Actor, ActorKind, Host, Login},
         language::{LanguagePreference, ShippedLocales},
         merge_readiness::{Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
-        pull_request::{Comment, CommentId, ReviewId, ReviewOpinion, ReviewVerdict},
+        pull_request::{
+            Comment, CommentId, ReviewId, ReviewOpinion, ReviewThread, ReviewVerdict,
+            ViewerTookPart,
+        },
         time::Timestamp,
         update::{AppVersion, UpdateState},
     };
+
+    #[test]
+    fn follow_up_marks_watching_and_the_tray_without_increasing_the_count() {
+        let pr = request(repository(), 1, "ken", "Fix");
+        let reply = Comment::new(
+            CommentId::new("reply".into()),
+            pr.author().clone(),
+            Timestamp::new(9),
+            "Fixed".into(),
+            pr.target().clone(),
+        );
+        let pr = pr
+            .with_reviews(vec![], vec![])
+            .with_comments(vec![ReviewThread::new(reply, ViewerTookPart::Yes)], vec![]);
+        let session = with_requests(vec![pr], READY, true);
+        let state = panel(&session);
+        assert!(state.tree.watching_has_new_activity());
+        let [Entry::Row(row)] = state.tree.watching()[0].entries() else {
+            panic!()
+        };
+        assert!(row.new_activity());
+        let tray = tray_state(&session);
+        assert_eq!(tray.badge.count(), 0);
+        assert!(tray.new_activity);
+    }
 
     #[test]
     fn panel_shows_grouped_muted_rows_with_activity_from_an_enabled_bot() {

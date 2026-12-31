@@ -256,7 +256,7 @@ export class MockClient implements IpcClient {
     return structuredClone(
       this.fixtures.previews.get(source) ?? {
         slots: [],
-        outcome: { kind: "result", groups: [], unmatched: 11 },
+        outcome: { kind: "result", groups: [], unmatched: 12 },
       },
     );
   }

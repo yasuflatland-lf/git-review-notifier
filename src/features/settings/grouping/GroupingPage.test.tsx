@@ -56,7 +56,7 @@ test("the first pattern previews on mount and selecting a source shows its rows"
   await userEvent.click(button(opsSource));
   expect(input().value).toBe(opsSource);
   screen.getByText(opsHeading);
-  screen.getByText(t("settings.grouping.unmatched", { count: 9 }));
+  screen.getByText(t("settings.grouping.unmatched", { count: 10 }));
 });
 
 test("adding focuses an enabled blank row and each keystroke previews the draft", async () => {

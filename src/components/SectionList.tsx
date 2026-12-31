@@ -32,6 +32,7 @@ const categories = {
   respond: "panel.section.respond",
   approved: "panel.section.approved",
   review: "panel.section.review",
+  reviewFollowUp: "panel.section.review_follow_up",
   teamRequest: "panel.section.team_request",
 } as const;
 

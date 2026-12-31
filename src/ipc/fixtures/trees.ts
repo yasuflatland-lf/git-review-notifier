@@ -139,6 +139,16 @@ export function createTrees(now: number) {
     url: waiting.url,
     readiness: { kind: "waiting", reasons: [{ kind: "moreApprovalsNeeded" }] },
   };
+  const followUp = row(api, 1421, "Validate session tokens");
+  followUp.newActivity = true;
+  followUp.actorLines = [
+    line(`${followUp.url}#discussion_r7750`, 15, {
+      kind: "replied",
+      by: actor("ken"),
+      unansweredComments: 1,
+      excerpt: '"Fixed. I added a test for expired tokens."',
+    }),
+  ];
   const team = row(api, 1420, "Update retry pipeline");
   team.newActivity = true;
   team.actorLines = [
@@ -157,6 +167,7 @@ export function createTrees(now: number) {
       watching: [
         category("review", 2, group("OPS-17", web, 2, [rotate, registry])),
         category("approved", 1, single(waiting)),
+        category("reviewFollowUp", 1, single(followUp)),
         category("teamRequest", 1, single(team)),
       ],
     },
@@ -174,7 +185,7 @@ export function createTrees(now: number) {
         repo(api, 3, false, single(short(fix)), single(short(failing)), single(short(ready))),
       ],
       watching: [
-        repo(api, 2, false, single(short(waiting)), single(short(team))),
+        repo(api, 3, false, single(short(waiting)), single(short(followUp)), single(short(team))),
         repo(web, 2, true, group("OPS-17", web, 2, [short(rotate), short(registry)])),
       ],
     },

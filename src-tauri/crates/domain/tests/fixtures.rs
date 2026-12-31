@@ -136,3 +136,7 @@ pub fn with_checks(
         MergeInputs::new(ConflictState::Mergeable, state, None, rollup),
     )
 }
+
+pub fn participated_thread(id: &str, author: &str, time: i64) -> ReviewThread {
+    ReviewThread::new(comment(id, author, time, id), ViewerTookPart::Yes)
+}

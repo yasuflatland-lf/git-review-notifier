@@ -32,7 +32,7 @@ it("answers the scripted inputs", async () => {
   expect(await client.previewPattern(plaSource)).toEqual(fixtures.previews.get(plaSource));
   expect(await client.previewPattern("unknown")).toEqual({
     slots: [],
-    outcome: { kind: "result", groups: [], unmatched: 11 },
+    outcome: { kind: "result", groups: [], unmatched: 12 },
   });
   await expect(client.loginWithToken("missing-scope")).rejects.toEqual({
     kind: "failed",

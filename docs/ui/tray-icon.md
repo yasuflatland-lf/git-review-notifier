@@ -3,7 +3,7 @@ type: UI Spec
 title: Tray icon
 description: Icon states, how the count is shown, and the differences between operating systems.
 tags: [ui, tray, platform]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T09:02:42Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:36:09Z" }
 sources:
   - id: count-badge
     resource: Session with the user (2026-12-30)
@@ -20,6 +20,9 @@ sources:
   - id: tauri-tray-api
     resource: https://docs.rs/tauri/latest/tauri/tray/struct.TrayIcon.html
     title: tauri crate, TrayIcon
+  - id: issue-322
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/322
+    title: "Review follow-up, issue #322"
 ---
 
 The tray icon sits in the macOS menu bar, the Windows notification area, and the Linux tray. A glance at it tells the viewer whether they need to act. A left click toggles the [Panel](panel.md) on macOS and Windows.
@@ -42,7 +45,7 @@ Only [review-bell.svg](assets/review-bell.svg) is edited by hand. From this sour
 |---|---|---|
 | Nothing to do | The icon alone, with no number | "To do" is empty. "Watching" can still have rows. |
 | Your turn | The icon and the badge count | The count equals the number of pull requests in "To do" before filtering. [Attention rules](../domain/attention.md) defines the count. |
-| New activity | macOS shows a black badge for a nonzero count. Windows and Linux add a small dot. | An event arrived outside the muted repositories since the panel was last closed |
+| New activity | macOS shows a black badge for a nonzero count. Windows and Linux add a small dot. | An event arrived in either tab outside the muted repositories since the panel was last closed. A reply in "Watching" can signal new activity without increasing the count.[^issue-322] |
 | Cannot fetch | The icon and `!` | The panel shows a fetch failure, or the viewer is logged out or must log in again (designer's call) |
 
 A count above 99 is shown as `99+`. Closing the panel returns the macOS count to plain text and clears the dot on Windows and Linux. When the app cannot fetch, `!` takes precedence over the count, badge and dot (designer's call).
@@ -82,3 +85,4 @@ GNOME may hide tray icons unless an extension is installed. On Linux, the first-
 [^tauri-tray]: Tauri v2, System Tray
 [^tauri-tray-api]: tauri crate, TrayIcon
 [^count-badge]: User decision to show new activity as a black circle behind the count on macOS
+[^issue-322]: Review follow-up, issue #322

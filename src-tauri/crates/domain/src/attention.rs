@@ -60,6 +60,7 @@ pub enum AttentionCategory {
     Respond,
     Review,
     Approved,
+    ReviewFollowUp,
     TeamRequest,
 }
 
@@ -111,6 +112,9 @@ impl Attention {
         counted: Counted,
         muted: Muted,
     ) -> Result<Self, ValueError> {
+        if counted.is_yes() && category == AttentionCategory::ReviewFollowUp {
+            return Err(ValueError::CountedReviewFollowUp);
+        }
         if counted.is_yes() && category == AttentionCategory::TeamRequest {
             return Err(ValueError::CountedTeamRequest);
         }
@@ -168,8 +172,12 @@ pub fn classify(
         .contains(&ReviewRequestTarget::Me)
     {
         (AttentionCategory::Review, true)
-    } else {
+    } else if !follow_up_replies(pull_request, viewer, bots).is_empty() {
+        (AttentionCategory::ReviewFollowUp, false)
+    } else if !pull_request.review_requests().is_empty() {
         (AttentionCategory::TeamRequest, false)
+    } else {
+        return None;
     };
 
     let is_muted = muted.contains(pull_request.reference());
@@ -179,6 +187,27 @@ pub fn classify(
         Muted::from(is_muted),
     )
     .ok()
+}
+
+pub fn follow_up_replies<'a>(
+    pull_request: &'a PullRequestSnapshot,
+    viewer: &Viewer,
+    bots: &KnownBots,
+) -> Vec<&'a Comment> {
+    if viewer_is_author(pull_request, viewer) {
+        return Vec::new();
+    }
+    pull_request
+        .unresolved_threads()
+        .iter()
+        .filter(|thread| thread.viewer_took_part())
+        .map(|thread| thread.last_comment())
+        .filter(|comment| {
+            comment.author().login() != viewer.account().login()
+                && bots.treats_as_human(comment.author())
+                && Some(comment.time()) > pull_request.viewer_latest_review()
+        })
+        .collect()
 }
 
 pub fn viewer_is_author(pull_request: &PullRequestSnapshot, viewer: &Viewer) -> bool {
@@ -270,20 +299,30 @@ pub fn unanswered_activity<'a>(
     let recent = top_level
         .iter()
         .filter(|comment| Some(comment.time()) > reply);
-    for comment in pull_request
+    let comments = pull_request
         .unresolved_threads()
         .iter()
         .map(|thread| thread.last_comment())
         .chain(recent)
-    {
+        .filter(|comment| {
+            comment.author().login() != me
+                && bots.treats_as_human(comment.author())
+                && Some(comment.time()) > push
+        });
+    group_unanswered(entries, comments)
+}
+
+pub(crate) fn group_unanswered<'a>(
+    mut entries: BTreeMap<&'a Login, Unanswered<'a>>,
+    comments: impl IntoIterator<Item = &'a Comment>,
+) -> Vec<Unanswered<'a>> {
+    for comment in comments {
         let by = comment.author();
-        if by.login() != me && bots.treats_as_human(by) && Some(comment.time()) > push {
-            entries
-                .entry(by.login())
-                .or_insert_with(|| Unanswered::new(by))
-                .comments
-                .push(comment);
-        }
+        entries
+            .entry(by.login())
+            .or_insert_with(|| Unanswered::new(by))
+            .comments
+            .push(comment);
     }
     for entry in entries.values_mut() {
         entry.comments.sort_by_key(|comment| comment.time());
