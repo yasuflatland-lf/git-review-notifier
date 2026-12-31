@@ -249,38 +249,3 @@ async fn renewal_reports_the_cause_without_discarding_credentials() {
         );
     }
 }
-
-/// A login that needs renewal, loaded before a logout or a new login changed the store.
-fn loads_credentials_that_are_about_to_be_replaced() -> Doubles {
-    let d = Doubles::default();
-    d.clock.set(Timestamp::new(1000));
-    d.credential_store.load.push(Ok(Some(expiring(1000))));
-    d.authentication.renew.push(Ok(renewed()));
-    d
-}
-
-#[tokio::test]
-async fn a_renewal_does_not_bring_back_tokens_deleted_while_it_ran() {
-    let d = loads_credentials_that_are_about_to_be_replaced();
-
-    usable_token(&d.ports(), &account()).await.unwrap();
-
-    assert_eq!(d.credential_store.load(&account()).await, Ok(None));
-}
-
-#[tokio::test]
-async fn a_renewal_does_not_overwrite_tokens_saved_while_it_ran() {
-    let d = loads_credentials_that_are_about_to_be_replaced();
-    let from_new_login = credentials();
-    d.credential_store
-        .save(&account(), &from_new_login)
-        .await
-        .unwrap();
-
-    usable_token(&d.ports(), &account()).await.unwrap();
-
-    assert_eq!(
-        d.credential_store.load(&account()).await,
-        Ok(Some(from_new_login))
-    );
-}

@@ -30,7 +30,7 @@ export interface IpcClient {
   setBotTrusted(login: string, trusted: boolean): Promise<void>;
   setLanguage(preference: LanguagePreferenceDto): Promise<void>;
   setLaunchAtLogin(enabled: boolean): Promise<void>;
-  setShortcut(keys?: ShortcutDto): Promise<void>;
+  setShortcut(keys: ShortcutDto): Promise<void>;
   savePatterns(patterns: PatternRuleDto[]): Promise<void>;
   previewPattern(source: string): Promise<PatternPreviewDto>;
   onPanelState(listener: (state: PanelStateDto) => void): () => void;

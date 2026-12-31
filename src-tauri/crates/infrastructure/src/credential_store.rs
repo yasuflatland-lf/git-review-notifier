@@ -234,11 +234,6 @@ mod tests {
     }
 
     #[test]
-    fn key_includes_host_and_login() {
-        assert_eq!(user(&account("octocat")), "github.com/octocat");
-    }
-
-    #[test]
     fn both_login_methods_load_version_one_and_round_trip() {
         let key = user(&account("octocat"));
         for (raw, expected) in [

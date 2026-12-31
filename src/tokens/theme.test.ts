@@ -251,6 +251,7 @@ const surfaces: Record<string, string[][]> = {
   avatar: [[...panel, "avatar-bg"]],
   alert: [[...panel, "alert-bg"]],
   "alert-failure": [[...panel, "alert-failure-bg"]],
+  failure: [solid, card, panel],
   select: [[...panel, "select-bg"], ["select-menu-bg"]],
   "select-label": [[...panel, "select-bg"], ["select-menu-bg"]],
   "select-item-active": [["select-menu-bg", "select-item-active-bg"]],
