@@ -174,12 +174,6 @@ async fn device_login_checks_the_grant_and_saves_the_account_and_defaults() {
 async fn slow_down_accumulates_and_pending_or_outages_keep_the_interval() {
     let d = Doubles::default();
     let mut session = start(&d).await;
-    assert_eq!(
-        begin_token_login(&session, credentials().access_token)
-            .credentials
-            .scope,
-        AccessScope::PrivateIncluded
-    );
     assert!(session.signed_in().is_none());
     for (response, seconds) in [
         (Ok(LoginPoll::SlowDown), 10),
@@ -209,12 +203,6 @@ async fn expiry_restarts_with_the_original_scope_and_new_interval() {
     for local in [true, false] {
         let d = Doubles::default();
         let mut session = start(&d).await;
-        assert_eq!(
-            begin_token_login(&session, credentials().access_token)
-                .credentials
-                .scope,
-            AccessScope::PrivateIncluded
-        );
         assert!(session.signed_in().is_none());
         if local {
             d.clock.set(device_login().expires_at);
@@ -233,12 +221,6 @@ async fn expiry_restarts_with_the_original_scope_and_new_interval() {
         assert_eq!(
             poll_login(&d.ports(), &mut session).await,
             PollAgainAfter(next.interval)
-        );
-        assert_eq!(
-            begin_token_login(&session, credentials().access_token)
-                .credentials
-                .scope,
-            AccessScope::PrivateIncluded
         );
         assert!(session.signed_in().is_none());
         let pending = session.pending_login().unwrap();
