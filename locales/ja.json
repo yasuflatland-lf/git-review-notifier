@@ -175,6 +175,15 @@
   "notification.checks_failed": "チェックに失敗しました",
   "notification.conflicts": "コンフリクトが発生しました",
   "notification.became_blocked": "マージできなくなりました",
+  "notification.merged.by": "{actor} があなたの PR をマージしました",
+  "notification.merged.unknown": "あなたの PR がマージされました",
+  "notification.merged.other": "{author} の PR がマージされました",
+  "notification.closed.by": "{actor} があなたの PR をクローズしました",
+  "notification.closed.unknown": "あなたの PR がクローズされました",
+  "notification.departure.detail": "{title}・{repository} #{number}",
+  "notification.more_departures": {
+    "other": "ほかに{count}件の PR がマージまたはクローズされました"
+  },
   "notification.absence_summary": {
     "other": "不在の間に{count}件の動き"
   },

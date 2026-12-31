@@ -187,6 +187,16 @@
   "notification.checks_failed": "Checks failed",
   "notification.conflicts": "Conflicts",
   "notification.became_blocked": "No longer mergeable",
+  "notification.merged.by": "{actor} merged your pull request",
+  "notification.merged.unknown": "Your pull request was merged",
+  "notification.merged.other": "{author}'s pull request was merged",
+  "notification.closed.by": "{actor} closed your pull request",
+  "notification.closed.unknown": "Your pull request was closed",
+  "notification.departure.detail": "{title} · {repository} #{number}",
+  "notification.more_departures": {
+    "one": "{count} more pull request was merged or closed",
+    "other": "{count} more pull requests were merged or closed"
+  },
   "notification.absence_summary": {
     "one": "{count} update while you were away",
     "other": "{count} updates while you were away"

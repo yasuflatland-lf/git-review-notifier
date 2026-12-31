@@ -88,6 +88,7 @@ fn review(number: u32, author: &str) -> PullRequestSnapshot {
 
 fn fetched(requests: Vec<PullRequestSnapshot>) -> Fetched {
     Fetched {
+        departed: Vec::new(),
         snapshot: Snapshot::new(Timestamp::new(59_000), Viewer::new(account()), requests).unwrap(),
         truncated: false,
     }
@@ -511,6 +512,7 @@ async fn a_snapshot_for_another_viewer_fails_without_applying_changes() {
     let (d, _) = setup();
     let pr = request(2, actor("bot", ActorKind::Bot), MergeState::Clean);
     d.pull_request_source.fetch.push(Ok(Fetched {
+        departed: Vec::new(),
         snapshot: Snapshot::new(
             Timestamp::new(59_000),
             Viewer::new(other_account()),
@@ -734,5 +736,35 @@ async fn finish_applies_to_the_session_as_it_is_now() {
     assert_eq!(
         d.snapshot_store.calls.get(),
         [SnapshotStoreCall::Save(Box::new(tracked.clone()))]
+    );
+}
+
+#[tokio::test]
+async fn sends_a_merge_from_the_pull_request_source() {
+    use grn_domain::{
+        activity::Ownership,
+        departure::{Departure, DepartureOutcome},
+    };
+    let (d, mut session) = setup();
+    let pr = review(1, "ken");
+    previous(&mut session, vec![pr.clone()]);
+    let mut result = fetched(vec![]);
+    result.departed.push(Departure::new(
+        pr.reference().clone(),
+        DepartureOutcome::Merged,
+        Some(actor("sora", ActorKind::Human)),
+    ));
+    d.pull_request_source.fetch.push(Ok(result));
+    assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);
+    let calls = d.notifier.calls.get();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(
+        calls[0].0.content(),
+        &NotificationContent::Merged {
+            reference: pr.reference().clone(),
+            title: pr.title().into(),
+            by: Some(actor("sora", ActorKind::Human)),
+            ownership: Ownership::Other(pr.author().clone())
+        }
     );
 }

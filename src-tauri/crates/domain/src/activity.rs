@@ -2,6 +2,7 @@ use std::{collections::BTreeMap, mem::discriminant};
 
 use crate::{
     attention::{self, Attention, AttentionCategory, MutedRepositories},
+    departure::{Departure, DepartureOutcome},
     error::ValueError,
     identity::{Actor, KnownBots, Login, PullRequestRef, Viewer},
     merge_readiness::{Blocker, Blockers, MergeReadiness, early_blockers},
@@ -16,8 +17,16 @@ pub enum EventKind {
     Replied(u32),
     ChangesRequested(u32),
     Approved(MergeReadiness),
+    Merged(Ownership),
+    Closed,
     BecameMergeable,
     BecameBlocked(Blocker, ApprovalStatus),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Ownership {
+    Viewer,
+    Other(Actor),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -142,26 +151,7 @@ pub struct Derivation {
 }
 
 impl Derivation {
-    fn normal(
-        events: Vec<ActivityEvent>,
-        event_times: BTreeMap<PullRequestRef, Timestamp>,
-    ) -> Self {
-        Self {
-            events,
-            summary: None,
-            event_times,
-        }
-    }
-
-    fn absence(count: u32, event_times: BTreeMap<PullRequestRef, Timestamp>) -> Self {
-        Self {
-            events: Vec::new(),
-            summary: AbsenceSummary::new(count).ok(),
-            event_times,
-        }
-    }
-
-    /// Empty whenever `summary` is present, and on a first sync.
+    /// Empty on first sync. After an absence only departures remain.
     pub fn events(&self) -> &[ActivityEvent] {
         &self.events
     }
@@ -185,6 +175,7 @@ const ABSENCE_THRESHOLD_MILLIS: i64 = 5 * 60 * 1_000;
 pub fn derive(
     previous: Option<Previous<'_>>,
     current: &[Evaluated<'_>],
+    departures: &[Departure],
     viewer: &Viewer,
     bots: &KnownBots,
     muted: &MutedRepositories,
@@ -195,7 +186,11 @@ pub fn derive(
             .iter()
             .filter(|item| item.attention.as_ref().is_some_and(Attention::counted))
             .count();
-        return Derivation::absence(counted as u32, BTreeMap::new());
+        return Derivation {
+            events: Vec::new(),
+            summary: AbsenceSummary::new(counted as u32).ok(),
+            event_times: BTreeMap::new(),
+        };
     };
 
     let by_ref: BTreeMap<_, _> = previous
@@ -256,14 +251,58 @@ pub fn derive(
     for event in &events {
         event_times.insert(event.reference.clone(), now);
     }
+    let mut summary = None;
     if now.millis().saturating_sub(previous.fetched_at.millis()) >= ABSENCE_THRESHOLD_MILLIS {
         let count = events
             .iter()
             .filter(|event| !muted.contains(event.reference()))
             .count();
-        return Derivation::absence(count as u32, event_times);
+        summary = AbsenceSummary::new(count as u32).ok();
+        events.clear();
     }
-    Derivation::normal(events, event_times)
+    // Departures have no row to mark and stay separate from the absence count.
+    for departure in departures {
+        event_times.remove(departure.reference());
+        if let Some(old) = by_ref.get(departure.reference())
+            && let Some(event) = departure_event(old, departure, viewer, now)
+        {
+            events.push(event);
+        }
+    }
+    Derivation {
+        events,
+        summary,
+        event_times,
+    }
+}
+
+fn departure_event(
+    old: &Evaluated<'_>,
+    departure: &Departure,
+    viewer: &Viewer,
+    now: Timestamp,
+) -> Option<ActivityEvent> {
+    if departure
+        .by()
+        .is_some_and(|actor| actor.login() == viewer.account().login())
+    {
+        return None;
+    }
+    let pr = old.pull_request;
+    let kind = match (departure.outcome(), attention::viewer_is_author(pr, viewer)) {
+        (DepartureOutcome::Merged, true) => EventKind::Merged(Ownership::Viewer),
+        (DepartureOutcome::Closed, true) => EventKind::Closed,
+        (DepartureOutcome::Merged, false)
+            if matches!(
+                old.category(),
+                Some(AttentionCategory::Review | AttentionCategory::ReviewFollowUp)
+            ) =>
+        {
+            EventKind::Merged(Ownership::Other(pr.author().clone()))
+        }
+        _ => return None,
+    };
+    Some(old.event(kind, departure.by(), pr.target(), now))
 }
 
 struct Replies<'a> {

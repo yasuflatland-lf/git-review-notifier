@@ -394,6 +394,28 @@ fn content() -> impl Strategy<Value = NotificationContent> {
                 scope,
             }
         }),
+        (
+            pull_request(),
+            NAME,
+            prop::option::of(person()),
+            prop_oneof![Just(Ownership::Viewer), person().prop_map(Ownership::Other),]
+        )
+            .prop_map(
+                |(reference, title, by, ownership)| NotificationContent::Merged {
+                    reference,
+                    title,
+                    by,
+                    ownership,
+                }
+            ),
+        (pull_request(), NAME, prop::option::of(person())).prop_map(|(reference, title, by)| {
+            NotificationContent::Closed {
+                reference,
+                title,
+                by,
+            }
+        }),
+        COUNT.prop_map(NotificationContent::MoreDepartures),
         COUNT.prop_map(|count| NotificationContent::AbsenceSummary(
             AbsenceSummary::new(count).unwrap()
         )),
@@ -415,5 +437,67 @@ proptest! {
                 prop_assert!(!line.contains(['{', '}']), "{}: {}", tag, line);
             }
         }
+    }
+}
+
+#[test]
+fn departures_name_the_person_or_the_other_author() {
+    let title = "Bump retry default to 3";
+    let detail = "Bump retry default to 3 · acme/api #1398";
+    let reference = PullRequestRef::new(
+        Host::new("github.com").unwrap(),
+        RepositoryName::new("acme".into(), "api".into()).unwrap(),
+        1398,
+    )
+    .unwrap();
+    let merged = |ownership, by| NotificationContent::Merged {
+        reference: reference.clone(),
+        title: title.into(),
+        ownership,
+        by,
+    };
+    let closed = |by| NotificationContent::Closed {
+        reference: reference.clone(),
+        title: title.into(),
+        by,
+    };
+    check(
+        merged(Ownership::Viewer, Some(actor("mika"))),
+        ("mika merged your pull request", detail),
+    );
+    check(
+        merged(Ownership::Other(actor("ken")), Some(actor("mika"))),
+        ("ken's pull request was merged", detail),
+    );
+    check(
+        closed(Some(actor("ken"))),
+        ("ken closed your pull request", detail),
+    );
+    for by in [
+        None,
+        Some(Actor::new(
+            Login::new("auto[bot]").unwrap(),
+            ActorKind::Bot,
+            String::new(),
+        )),
+    ] {
+        check(
+            merged(Ownership::Viewer, by.clone()),
+            ("Your pull request was merged", detail),
+        );
+        check(closed(by), ("Your pull request was closed", detail));
+    }
+}
+
+#[test]
+fn more_departures_uses_singular_and_plural_forms() {
+    for (n, line) in [
+        (1, "1 more pull request was merged or closed"),
+        (3, "3 more pull requests were merged or closed"),
+    ] {
+        check(
+            NotificationContent::MoreDepartures(n),
+            (line, "Click to open the list"),
+        );
     }
 }

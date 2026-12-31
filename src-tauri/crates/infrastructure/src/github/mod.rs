@@ -294,6 +294,7 @@ impl PullRequestSource for GitHubSource {
         let snapshot = Snapshot::new(transport::now(), viewer, requests)
             .map_err(|_| unavailable("Summaries", "invalid snapshot"))?;
         Ok(Fetched {
+            departed: Vec::new(),
             snapshot,
             truncated,
         })

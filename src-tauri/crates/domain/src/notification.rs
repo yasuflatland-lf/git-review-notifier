@@ -1,5 +1,5 @@
 use crate::{
-    activity::{AbsenceSummary, ActivityEvent, ApprovalStatus, EventKind},
+    activity::{AbsenceSummary, ActivityEvent, ApprovalStatus, EventKind, Ownership},
     attention::{Action, MutedRepositories},
     grouping::GroupKey,
     identity::{Actor, PullRequestRef, RepositoryName},
@@ -92,8 +92,12 @@ impl Notification {
                 Action::Replied => NotificationIcon::Reply,
                 Action::ReviewRequested | Action::ChangesRequested => NotificationIcon::PullRequest,
             },
-            NotificationContent::BecameMergeable { .. } => NotificationIcon::Mergeable,
-            NotificationContent::BecameBlocked { .. }
+            NotificationContent::Merged { .. } | NotificationContent::BecameMergeable { .. } => {
+                NotificationIcon::Mergeable
+            }
+            NotificationContent::Closed { .. }
+            | NotificationContent::MoreDepartures(_)
+            | NotificationContent::BecameBlocked { .. }
             | NotificationContent::ReviewRequests { .. }
             | NotificationContent::AbsenceSummary(_) => NotificationIcon::PullRequest,
         }
@@ -155,6 +159,18 @@ pub enum NotificationContent {
         count: u32,
         scope: ReviewRequestScope,
     },
+    Merged {
+        reference: PullRequestRef,
+        title: String,
+        by: Option<Actor>,
+        ownership: Ownership,
+    },
+    Closed {
+        reference: PullRequestRef,
+        title: String,
+        by: Option<Actor>,
+    },
+    MoreDepartures(u32),
     AbsenceSummary(AbsenceSummary),
 }
 
@@ -164,21 +180,66 @@ pub fn batch(
     muted: &MutedRepositories,
     groups: &BTreeMap<PullRequestRef, GroupKey>,
 ) -> Vec<Notification> {
-    if let Some(summary) = summary {
-        return vec![Notification::absence_summary(summary.clone())];
+    const LIMIT: usize = 5;
+    let mut departed = BTreeSet::new();
+    let mut departures = Vec::new();
+    let mut visible = Vec::new();
+    for event in events.iter().filter(|e| !muted.contains(e.reference())) {
+        match event.kind() {
+            EventKind::Merged(_) | EventKind::Closed => {
+                if departed.insert(event.reference()) && departures.len() < LIMIT {
+                    departures.push(departure_notification(event));
+                }
+            }
+            EventKind::BecameMergeable | EventKind::BecameBlocked(..) => visible.push(event),
+            _ if event.actor().is_some() => visible.push(event),
+            _ => {}
+        }
     }
+    let mut result = if let Some(summary) = summary {
+        vec![Notification::absence_summary(summary.clone())]
+    } else {
+        visible.retain(|e| !departed.contains(e.reference()));
+        batch_activity(visible, groups)
+    };
+    result.extend(departures);
+    if departed.len() > LIMIT {
+        result.push(Notification {
+            content: NotificationContent::MoreDepartures((departed.len() - LIMIT) as u32),
+            target: NotificationTarget::Panel,
+        });
+    }
+    result
+}
 
-    let mut visible: Vec<_> = events
-        .iter()
-        .filter(|event| {
-            !muted.contains(event.reference())
-                && (event.actor().is_some()
-                    || matches!(
-                        event.kind(),
-                        EventKind::BecameMergeable | EventKind::BecameBlocked(..)
-                    ))
-        })
-        .collect();
+fn departure_notification(event: &ActivityEvent) -> Notification {
+    let reference = event.reference().clone();
+    let title = event.title().to_owned();
+    let by = event.actor().cloned();
+    let content = match event.kind() {
+        EventKind::Merged(ownership) => NotificationContent::Merged {
+            reference,
+            title,
+            by,
+            ownership: ownership.clone(),
+        },
+        EventKind::Closed => NotificationContent::Closed {
+            reference,
+            title,
+            by,
+        },
+        _ => unreachable!("only departures reach this function"),
+    };
+    Notification {
+        content,
+        target: NotificationTarget::Open(event.target().clone()),
+    }
+}
+
+fn batch_activity(
+    mut visible: Vec<&ActivityEvent>,
+    groups: &BTreeMap<PullRequestRef, GroupKey>,
+) -> Vec<Notification> {
     // Stable sorts preserve input order for simultaneous events.
     visible.sort_by_key(|event| event.time());
 
@@ -294,7 +355,10 @@ fn actor_line(event: &ActivityEvent) -> Option<Line<'_>> {
             Action::ReviewRequested,
             Repository(event.reference().repository().clone()),
         ),
-        EventKind::BecameBlocked(..) | EventKind::BecameMergeable => return None,
+        EventKind::Merged(_)
+        | EventKind::Closed
+        | EventKind::BecameBlocked(..)
+        | EventKind::BecameMergeable => return None,
     };
     Some(Line {
         actor,

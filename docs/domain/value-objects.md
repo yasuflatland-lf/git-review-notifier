@@ -3,8 +3,11 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:36:09Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:48:54Z" }
 sources:
+  - id: issue-324
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/324
+    title: Derive merge and close events and their notifications
   - id: issue-318
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/318
     title: Model review threads as a value object and store the viewer's latest review
@@ -89,12 +92,15 @@ A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` c
 
 | Type | Contents | Invariant |
 |---|---|---|
-| `EventKind` | Review requested, replied (number of new comments), changes requested (number of new comments), approved (`MergeReadiness` at that moment), became mergeable, or became blocked (the `Blocker` and `ApprovalStatus`) | A comment count is 0 or more |
+| `Departure` | `PullRequestRef`, `DepartureOutcome` and the `Actor` who merged or closed the pull request, if known[^issue-324] | None |
+| `DepartureOutcome` | Merged or closed | Closed means closed without merging |
+| `Ownership` | Viewer or other author (`Actor`) | The author is the person who wrote the pull request |
+| `EventKind` | Review requested, replied (number of new comments), changes requested (number of new comments), approved (`MergeReadiness` at that moment), became mergeable, became blocked (the `Blocker` and `ApprovalStatus`), merged (`Ownership`) or closed | A comment count is 0 or more |
 | `ApprovalStatus` | Before approval or approved | Approved means at least one approval stands |
 | `ActivityEvent` | `EventKind`, `PullRequestRef`, pull request title, actor when there is one, `OpenTarget`, `Timestamp` | None |
 | `OpenTarget` | A URL for the browser | An https URL on the same host as the `Host` |
-| `Notification` | A `NotificationContent` and a `NotificationTarget`. The `NotificationIcon` is derived from the content. | Review requests and the absence summary open the panel. The other three open an `OpenTarget`. Pull request activity has at least one action. |
-| `NotificationContent` | One of the five cases below | None |
+| `Notification` | A `NotificationContent` and a `NotificationTarget`. The `NotificationIcon` is derived from the content. | Batched review requests, more departures and the absence summary open the panel. The other cases open an `OpenTarget`. Pull request activity has at least one action. |
+| `NotificationContent` | One of the cases below | None |
 | `NotificationIcon` | Approved, mergeable, reply, or pull request | None |
 | `NotificationTarget` | An `OpenTarget` or the panel | None |
 | `AbsenceSummary` | Number of events | 1 or more |
@@ -105,7 +111,10 @@ A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` c
 | Became mergeable | `PullRequestRef` and title |
 | Became blocked | `PullRequestRef`, title, `Blocker` and whether an approval stands (`approved`) |
 | Review requests | `Actor`, number of pull requests and scope (a group in a repository, one repository, or a number of repositories) |
-| Absence summary | Number of events |
+| Merged | `PullRequestRef`, title, optional actor and `Ownership` |
+| Closed | `PullRequestRef`, title and optional actor |
+| More departures | Number of merges and closes beyond the individual notifications |
+| Absence summary | Number of updates excluding departures |
 
 `OpenTarget` checks the host so that the app never opens an arbitrary URL found in fetched data. An open target cannot include a user name, a password, or a port other than the default (designer's call). A failed check whose result page is on another host, such as an external CI service, gets the pull request's checks tab on GitHub as its `OpenTarget`.
 
@@ -191,3 +200,4 @@ These functions take value objects and return value objects. A function that nee
 [^design-session]: User decisions from the design session
 [^issue-318]: Review thread and snapshot fields, issue #318
 [^review-follow-up]: User decisions on review follow-up
+[^issue-324]: Merge and close notifications, issue #324

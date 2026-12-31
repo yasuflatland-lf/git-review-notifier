@@ -158,6 +158,7 @@ async fn apply(
             fetched_at: snapshot.fetched_at(),
         }),
         &current,
+        &fetched.departed,
         snapshot.viewer(),
         settings.known_bots(),
         settings.muted_repositories(),

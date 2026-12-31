@@ -3,8 +3,11 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T01:57:10Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:48:54Z" }
 sources:
+  - id: issue-324
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/324
+    title: Derive merge and close events and their notifications
   - id: issue-171
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/171
     title: Move the adapters that need Tauri to their own crate
@@ -123,7 +126,7 @@ The application layer declares these ports for everything outside the app. Infra
 
 | Port | Trait | What it does | First implementation |
 |---|---|---|---|
-| Pull request source | `PullRequestSource` | Takes an account, an access token and the previous snapshot if available. Returns a snapshot and reports whether either search reached 100 pull requests. | GitHub GraphQL API |
+| Pull request source | `PullRequestSource` | Takes an account, an access token and the previous snapshot if available. Returns a snapshot, departures in newest-first order and a flag indicating whether either search reached 100 pull requests.[^issue-324] | GitHub GraphQL API |
 | Authentication | `Authentication` | Starts and polls a device login, checks tokens and renews credentials | OAuth device flow, pasted token |
 | Credential store | `CredentialStore` | Saves, loads and deletes credentials per account | The OS credential store |
 | Snapshot store | `SnapshotStore` | Saves, loads and deletes tracked pull requests per account | A file in the app data directory |
@@ -194,3 +197,4 @@ In any layer, a test can state a property that a rule or pure function must sati
 [^issue-159]: Content security policy and a narrower capability for the screens, issue #159
 [^issue-170]: Move the Rust presentation code that needs no Tauri to its own crate, issue #170
 [^issue-171]: Move the adapters that need Tauri to their own crate, issue #171
+[^issue-324]: Merge and close notifications, issue #324
