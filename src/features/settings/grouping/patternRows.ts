@@ -1,33 +1,24 @@
 import type { PatternRuleDto } from "@/ipc/generated/PatternRuleDto";
 
-export type Pattern = PatternRuleDto & { id: number; accepted: string | null };
+export type Pattern = PatternRuleDto & { id: number };
 
-/** Rows for saved rules: ids 0, 1, 2, ... and `accepted` equal to `source`. */
+/** Rows for saved rules, with ids 0, 1, 2, ... */
 export function fromRules(rules: readonly PatternRuleDto[]): Pattern[] {
-  return rules.map((rule, id) => ({ ...rule, id, accepted: rule.source }));
+  return rules.map((rule, id) => ({ ...rule, id }));
 }
 
-/** What a save sends: each row's last accepted text, in order, without rows never accepted. */
+/** What a save sends: the rows in order, without their ids. */
 export function toRules(rows: readonly Pattern[]): PatternRuleDto[] {
-  return rows.flatMap(({ kind, accepted, enabled }) =>
-    accepted === null ? [] : [{ kind, source: accepted, enabled }],
-  );
+  return rows.map(({ kind, source, enabled }) => ({ kind, source, enabled }));
 }
 
-/** A new enabled, empty, never accepted row at the end. */
-export function append(rows: readonly Pattern[], id: number): Pattern[] {
-  return [...rows, { id, source: "", enabled: true, accepted: null, kind: "fillInTemplate" }];
+/** A new enabled row at the end. */
+export function append(rows: readonly Pattern[], id: number, source: string): Pattern[] {
+  return [...rows, { id, source, enabled: true, kind: "fillInTemplate" }];
 }
 
 export function editSource(rows: readonly Pattern[], id: number, source: string): Pattern[] {
   return rows.map((row) => (row.id === id ? { ...row, source } : row));
-}
-
-/** Records `source` as accepted when the row still shows it. Returns `rows` itself when nothing changes. */
-export function accept(rows: readonly Pattern[], id: number, source: string): readonly Pattern[] {
-  const current = rows.find((row) => row.id === id);
-  if (current?.source !== source || current.accepted === source) return rows;
-  return rows.map((row) => (row === current ? { ...row, accepted: source } : row));
 }
 
 export function setEnabled(rows: readonly Pattern[], id: number, enabled: boolean): Pattern[] {

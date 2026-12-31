@@ -1,5 +1,12 @@
 import { GripVertical, Plus, Trash2 } from "lucide-react";
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import {
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { EmptyState } from "@/components/EmptyState";
@@ -8,19 +15,22 @@ import { UndoToast } from "@/components/UndoToast";
 import { useT } from "@/i18n";
 import type { usePatterns } from "./usePatterns";
 
-type Props = { patterns: ReturnType<typeof usePatterns>; onAdd: () => void };
+type Props = {
+  patterns: ReturnType<typeof usePatterns>;
+  addButton: RefObject<HTMLButtonElement | null>;
+  onAdd: () => void;
+};
 
-export function PatternList({ patterns, onAdd }: Props) {
+export function PatternList({ patterns, addButton, onAdd }: Props) {
   const t = useT();
   const { rows, selected, select, toggle, move, remove, deleted, dismiss, undo } = patterns;
   const [drag, setDrag] = useState<{ id: number; pointer: number }>();
-  const add = useRef<HTMLButtonElement>(null);
   const current = useRef<HTMLButtonElement>(null);
   const focus = useRef<HTMLElement | boolean>(false);
 
   useLayoutEffect(() => {
     if (!focus.current) return;
-    const target = focus.current === true ? (current.current ?? add.current) : focus.current;
+    const target = focus.current === true ? (current.current ?? addButton.current) : focus.current;
     target?.focus();
     focus.current = false;
   });
@@ -56,10 +66,9 @@ export function PatternList({ patterns, onAdd }: Props) {
         {rows.length === 0 && <EmptyState text={t("settings.grouping.empty")} />}
         {rows.map((row, index) => {
           const active = selected === row;
-          const name = row.source || t("settings.grouping.blank");
           return (
             <fieldset
-              aria-label={name}
+              aria-label={row.source}
               key={row.id}
               data-pattern-index={index}
               aria-current={active || undefined}
@@ -101,7 +110,7 @@ export function PatternList({ patterns, onAdd }: Props) {
                       select(row.id);
                     }}
                   >
-                    <span className="truncate">{name}</span>
+                    <span className="truncate">{row.source}</span>
                   </Button>
                 }
                 value={row.enabled}
@@ -124,7 +133,7 @@ export function PatternList({ patterns, onAdd }: Props) {
           );
         })}
       </Card>
-      <Button ref={add} size="sm" onClick={onAdd}>
+      <Button ref={addButton} size="sm" onClick={onAdd}>
         <Plus aria-hidden />
         {t("settings.grouping.add")}
       </Button>

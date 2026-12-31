@@ -1,87 +1,74 @@
-import {
-  createContext,
-  type ReactNode,
-  useCallback,
-  useContext,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { createContext, type ReactNode, useContext, useRef, useState } from "react";
 import { hasKind, useCommandFailure } from "@/ipc/commandFailure";
 import type { PatternErrorDto } from "@/ipc/generated/PatternErrorDto";
-import type { PatternPreviewDto } from "@/ipc/generated/PatternPreviewDto";
 import type { PatternRuleDto } from "@/ipc/generated/PatternRuleDto";
 import { useIpc } from "@/ipc/IpcProvider";
-import { send } from "@/ipc/send";
-import { accept, fromRules, type Pattern, toRules } from "./patternRows";
+import { fromRules, type Pattern, toRules } from "./patternRows";
+
+type Edit = (rows: readonly Pattern[]) => readonly Pattern[];
 
 export type PatternStore = {
   rows: readonly Pattern[];
-  saveFailure: PatternErrorDto | undefined;
-  /** Applies `edit` to the latest rows. Does nothing when `edit` returns its argument.
-   *  Saves `toRules` of the result unless `save` is false. */
-  change: (edit: (rows: readonly Pattern[]) => readonly Pattern[], save?: boolean) => void;
+  saveFailure: boolean;
+  /** Applies `edit` to the latest rows at once and saves them. Does nothing when `edit` returns its
+   *  argument. */
+  change: (edit: Edit) => void;
+  /** Saves `edit` of the rows and applies it once saved. Resolves to whether it was saved. `edit`
+   *  can run more than once. */
+  confirm: (edit: Edit) => Promise<boolean>;
   /** An id no row has had. */
   newId: () => number;
-  /** Asks Rust for a preview of `source` for the row. Resolves to `undefined` when a later request
-   *  for the same row was made, the row was forgotten, or the command failed. When the preview is
-   *  not rejected, the store accepts `source` for the row and saves, even after the page has closed. */
-  preview: (id: number, source: string) => Promise<PatternPreviewDto | undefined>;
-  /** Drops the pending preview of a removed row. */
-  forget: (id: number) => void;
 };
 
 function usePatternRows(initial: PatternRuleDto[]): PatternStore {
   const client = useIpc();
-  const { failure: saveFailure, run } = useCommandFailure((reason) =>
+  const { failure, clear, run } = useCommandFailure((reason) =>
     hasKind<PatternErrorDto>(reason, "rejected") ? reason : undefined,
   );
+  const [confirmFailed, setConfirmFailed] = useState(false);
   const [rows, setRows] = useState<readonly Pattern[]>(() => fromRules(initial));
   const nextId = useRef(rows.length);
-  // Pending previews need the latest order and switches even after the page closes.
+  // A confirmation in progress needs the changes made since it started.
   const latest = useRef(rows);
-  const requests = useRef(new Map<number, symbol>());
 
-  const change = useCallback<PatternStore["change"]>(
-    (edit, save = true) => {
-      const next = edit(latest.current);
-      if (next === latest.current) return;
-      latest.current = next;
-      setRows(next);
-      if (save) run(client.savePatterns(toRules(next)));
-    },
-    [client, run],
-  );
+  function apply(next: readonly Pattern[]) {
+    latest.current = next;
+    setRows(next);
+  }
 
-  const preview = useCallback(
-    (id: number, source: string) => {
-      const request = Symbol();
-      requests.current.set(id, request);
-      const command = client.previewPattern(source).then((value) => {
-        if (requests.current.get(id) !== request) return;
-        if (value.outcome.kind !== "rejected") change((rows) => accept(rows, id, source));
-        return value;
-      });
-      send(command);
-      return command.catch(() => undefined);
-    },
-    [client, change],
-  );
+  function change(edit: Edit) {
+    const next = edit(latest.current);
+    if (next === latest.current) return;
+    apply(next);
+    setConfirmFailed(false);
+    run(client.savePatterns(toRules(next)));
+  }
 
-  useLayoutEffect(() => {
-    const pending = requests.current;
-    return () => pending.clear();
-  }, []);
+  async function confirm(edit: Edit) {
+    clear();
+    setConfirmFailed(false);
+    let base: readonly Pattern[];
+    try {
+      do {
+        base = latest.current;
+        await client.savePatterns(toRules(edit(base)));
+        // A change made during the save wrote the file without this edit, so save both.
+      } while (base !== latest.current);
+    } catch (error) {
+      if (!hasKind<PatternErrorDto>(error, "rejected")) console.error(error);
+      setConfirmFailed(true);
+      return false;
+    }
+    apply(edit(base));
+    return true;
+  }
 
   return {
     rows,
-    saveFailure,
+    saveFailure: failure !== undefined || confirmFailed,
     change,
+    confirm,
     newId: () => nextId.current++,
-    preview,
-    forget: (id) => {
-      requests.current.delete(id);
-    },
   };
 }
 
