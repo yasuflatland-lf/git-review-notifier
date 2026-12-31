@@ -1,36 +1,6 @@
-use crate::{
-    shell::ShellActions,
-    tray::{PanelClick, TRAY_ID},
-};
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, Ordering},
-};
-use tauri::{
-    AppHandle, LogicalSize, Manager, PhysicalPosition, PhysicalRect, Runtime, WebviewWindow,
-    WebviewWindowBuilder, WindowEvent,
-};
+use crate::{panel_size::PANEL_WIDTH, tray::TRAY_ID};
+use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalRect, Runtime, WebviewWindow};
 use tauri_plugin_positioner::{Position, WindowExt};
-
-const PANEL_WIDTH: f64 = 377.;
-const PANEL_MIN_HEIGHT: f64 = 55.;
-const PANEL_MAX_HEIGHT: f64 = 610.;
-
-// The panel starts hidden. Keep transitions independent of native visibility events.
-#[derive(Default)]
-pub struct PanelOpen(AtomicBool);
-
-// Serialize creation and locale changes, including simultaneous menu and IPC requests.
-pub struct SettingsTitle(pub tauri::async_runtime::Mutex<String>);
-
-fn panel<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWindow<R>> {
-    app.get_webview_window("panel")
-        .ok_or(tauri::Error::WindowNotFound)
-}
-
-fn is_panel_open<R: Runtime>(app: &AppHandle<R>) -> bool {
-    app.state::<PanelOpen>().0.load(Ordering::SeqCst)
-}
 
 // Seed the plugin even if a shortcut opens the panel before the first tray event.
 fn seed_tray_position<R: Runtime>(app: &AppHandle<R>) {
@@ -133,7 +103,7 @@ fn position_linux<R: Runtime>(window: &WebviewWindow<R>) -> tauri::Result<()> {
     window.set_position(top_right(monitor.work_area(), monitor.scale_factor()))
 }
 
-fn position<R: Runtime>(window: &WebviewWindow<R>) {
+pub(crate) fn position<R: Runtime>(window: &WebviewWindow<R>) {
     #[cfg(target_os = "macos")]
     match position_below_icon(window) {
         Ok(true) => return,
@@ -156,139 +126,10 @@ fn position<R: Runtime>(window: &WebviewWindow<R>) {
     }
 }
 
-pub fn show_panel<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
-    let window = panel(app)?;
-    window.unminimize()?;
-    position(&window);
-    window.show()?;
-    if !app.state::<PanelOpen>().0.swap(true, Ordering::SeqCst) {
-        app.state::<Arc<dyn ShellActions>>().panel_opened();
-    }
-    if !cfg!(target_os = "linux") {
-        return window.set_focus();
-    }
-    // Queue focus behind GTK's show. Dispatching from the main thread runs inline.
-    tauri::async_runtime::spawn(async move {
-        let panel = window.clone();
-        if let Err(error) = window.run_on_main_thread(move || {
-            if let Err(error) = panel.set_focus() {
-                tracing::warn!(%error, "Could not focus panel");
-            }
-        }) {
-            tracing::warn!(%error, "Could not schedule panel focus");
-        }
-    });
-    Ok(())
-}
-
-pub fn hide_panel<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
-    let open = app.state::<PanelOpen>();
-    // Hiding can itself deliver a focus loss.
-    if open.0.swap(false, Ordering::SeqCst) {
-        if let Err(error) = panel(app).and_then(|window| window.hide()) {
-            open.0.store(true, Ordering::SeqCst);
-            return Err(error);
-        }
-        app.state::<Arc<dyn ShellActions>>().panel_closed();
-    }
-    Ok(())
-}
-
-pub fn toggle_panel<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
-    if is_panel_open(app) {
-        hide_panel(app)
-    } else {
-        show_panel(app)
-    }
-}
-
-pub fn on_event<R: Runtime>(window: &tauri::Window<R>, event: &WindowEvent) {
-    if window.label() != "panel" {
-        return;
-    }
-    let app = window.app_handle();
-    match event {
-        WindowEvent::CloseRequested { api, .. } => api.prevent_close(),
-        WindowEvent::Focused(false) if is_panel_open(app) => {
-            app.state::<PanelClick>().blurred();
-        }
-        _ => return,
-    }
-    if let Err(error) = hide_panel(app) {
-        tracing::warn!(%error, "Could not hide panel");
-    }
-}
-
-fn panel_height(height: f64) -> tauri::Result<f64> {
-    if !height.is_finite() {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidInput,
-            "Non-finite panel height",
-        )
-        .into());
-    }
-    Ok(height.clamp(PANEL_MIN_HEIGHT, PANEL_MAX_HEIGHT))
-}
-
-pub fn resize_panel<R: Runtime>(app: &AppHandle<R>, height: f64) -> tauri::Result<()> {
-    let window = panel(app)?;
-    let size = LogicalSize::new(PANEL_WIDTH, panel_height(height)?);
-    if cfg!(target_os = "linux") {
-        // GTK ignores size changes on non-resizable windows.
-        window.set_resizable(true)?;
-        window.set_min_size(Some(size))?;
-        window.set_max_size(Some(size))?;
-    }
-    window.set_size(size)?;
-    if is_panel_open(app) {
-        position(&window);
-    }
-    Ok(())
-}
-
-pub async fn open_settings<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
-    let state = app.state::<SettingsTitle>();
-    let title = state.0.lock().await;
-    if let Some(window) = app.get_webview_window("settings") {
-        window.unminimize()?;
-        window.show()?;
-        return window.set_focus();
-    }
-    WebviewWindowBuilder::new(
-        app,
-        "settings",
-        tauri::WebviewUrl::App("index.html?window=settings".into()),
-    )
-    .title(title.as_str())
-    .inner_size(754., 466.)
-    .decorations(true)
-    .skip_taskbar(true)
-    .build()?
-    .set_focus()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use proptest::{collection::vec, prelude::*, sample::select};
-
-    #[test]
-    fn panel_size_matches_the_window_configuration_and_the_theme() {
-        let config: serde_json::Value =
-            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
-        let panel = config["app"]["windows"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|window| window["label"] == "panel")
-            .expect("missing panel window");
-        assert_eq!(panel["width"].as_f64(), Some(PANEL_WIDTH));
-        assert_eq!(panel["height"].as_f64(), Some(PANEL_MAX_HEIGHT));
-
-        let theme = include_str!("../../src/tokens/theme.css");
-        assert!(theme.contains(&format!("--width-panel: {PANEL_WIDTH}px;")));
-        assert!(theme.contains(&format!("--max-height-panel: {PANEL_MAX_HEIGHT}px;")));
-    }
 
     #[test]
     fn places_panel_in_points_on_the_status_item_screen() {
@@ -432,22 +273,6 @@ mod tests {
                 prop_assert_eq!(result, None);
             }
         }
-
-        #[test]
-        fn panel_height_stays_within_the_limits(input in prop_oneof![
-            proptest::num::f64::ANY.prop_filter("finite", |x| x.is_finite()),
-            54.0..=611.0,
-            select(vec![54., 55., 56., 609., 610., 611.]),
-        ]) {
-            let height = panel_height(input).unwrap();
-            prop_assert!((55.0..=610.0).contains(&height));
-            if (55.0..=610.0).contains(&input) {
-                prop_assert_eq!(height, input);
-            }
-            for invalid in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-                prop_assert!(panel_height(invalid).is_err());
-            }
-        }
     }
 
     #[test]
@@ -457,48 +282,5 @@ mod tests {
             size: (1920, 1032).into(),
         };
         assert_eq!(top_right(&area, 2.), PhysicalPosition::new(-754, 48));
-    }
-
-    #[test]
-    fn repeated_requests_and_blur_pair_panel_callbacks() {
-        use tauri::test;
-        #[derive(Default)]
-        struct Recorder(std::sync::Mutex<Vec<bool>>);
-        impl ShellActions for Recorder {
-            fn panel_opened(&self) {
-                self.0.lock().unwrap().push(true);
-            }
-            fn panel_closed(&self) {
-                self.0.lock().unwrap().push(false);
-            }
-            fn refresh(&self) {
-                unreachable!()
-            }
-            fn quit(&self) {
-                unreachable!()
-            }
-        }
-        let calls = Arc::new(Recorder::default());
-        let app = test::mock_builder()
-            .plugin(tauri_plugin_positioner::init())
-            .manage(PanelOpen::default())
-            .manage(PanelClick::default())
-            .manage(calls.clone() as Arc<dyn ShellActions>)
-            .build(test::mock_context(test::noop_assets()))
-            .unwrap();
-        let panel = WebviewWindowBuilder::new(&app, "panel", Default::default())
-            .visible(false)
-            .build()
-            .unwrap();
-        let app = app.handle();
-        hide_panel(app).unwrap();
-        show_panel(app).unwrap();
-        show_panel(app).unwrap();
-        resize_panel(app, 200.).unwrap();
-        on_event(&panel.as_ref().window(), &WindowEvent::Focused(false));
-        hide_panel(app).unwrap();
-        toggle_panel(app).unwrap();
-        toggle_panel(app).unwrap();
-        assert_eq!(*calls.0.lock().unwrap(), [true, false, true, false]);
     }
 }

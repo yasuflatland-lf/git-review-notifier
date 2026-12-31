@@ -5,6 +5,9 @@ use grn_application::{
 use grn_presentation::ipc::dto::{PanelStateDto, SettingsStateDto};
 use tauri::{AppHandle, Emitter, Runtime};
 
+const PANEL_STATE: &str = "panel-state";
+const SETTINGS_STATE: &str = "settings-state";
+
 pub(crate) struct TauriScreenEvents<R: Runtime = tauri::Wry>(AppHandle<R>);
 
 impl<R: Runtime> TauriScreenEvents<R> {
@@ -16,13 +19,13 @@ impl<R: Runtime> TauriScreenEvents<R> {
 #[async_trait::async_trait]
 impl<R: Runtime> ScreenEvents for TauriScreenEvents<R> {
     async fn panel_changed(&self, state: &PanelState) {
-        if let Err(error) = self.0.emit("panel-state", PanelStateDto::from(state)) {
-            tracing::warn!(%error, event = "panel-state", "Failed to emit screen event");
+        if let Err(error) = self.0.emit(PANEL_STATE, PanelStateDto::from(state)) {
+            tracing::warn!(%error, event = PANEL_STATE, "Failed to emit screen event");
         }
     }
     async fn settings_changed(&self, state: &SettingsState) {
-        if let Err(error) = self.0.emit("settings-state", SettingsStateDto::from(state)) {
-            tracing::warn!(%error, event = "settings-state", "Failed to emit screen event");
+        if let Err(error) = self.0.emit(SETTINGS_STATE, SettingsStateDto::from(state)) {
+            tracing::warn!(%error, event = SETTINGS_STATE, "Failed to emit screen event");
         }
     }
 }
@@ -42,11 +45,22 @@ mod tests {
     use tauri::{Listener, test};
 
     #[test]
+    fn the_screens_listen_for_the_same_event_names() {
+        let client = include_str!("../../../src/ipc/tauriClient.ts");
+        for name in [PANEL_STATE, SETTINGS_STATE] {
+            assert!(
+                client.contains(&format!(r#""{name}""#)),
+                "missing event {name}"
+            );
+        }
+    }
+
+    #[test]
     fn emits_both_states() {
         let app = test::mock_app();
         let events = TauriScreenEvents::new(app.handle().clone());
         let (tx, rx) = mpsc::channel();
-        for name in ["panel-state", "settings-state"] {
+        for name in [PANEL_STATE, SETTINGS_STATE] {
             let tx = tx.clone();
             app.listen(name, move |event| {
                 tx.send((
@@ -87,12 +101,12 @@ mod tests {
             events.settings_changed(&settings).await;
         });
         let (name, payload) = rx.try_recv().unwrap();
-        assert_eq!(name, "panel-state");
+        assert_eq!(name, PANEL_STATE);
         assert_eq!(payload["query"], "retry test");
         assert_eq!(payload["access"]["kind"], "loggedIn");
         assert_eq!(payload["truncated"], true);
         let (name, payload) = rx.try_recv().unwrap();
-        assert_eq!(name, "settings-state");
+        assert_eq!(name, SETTINGS_STATE);
         assert_eq!(payload["account"]["login"], "mika");
         assert_eq!(payload["scope"], "publicOnly");
     }

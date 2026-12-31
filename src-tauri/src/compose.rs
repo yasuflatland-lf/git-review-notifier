@@ -1,14 +1,16 @@
-use crate::{ipc::screen_events::TauriScreenEvents, shell::ShellActions, shell_actions, tray};
+use crate::{
+    ipc::screen_events::TauriScreenEvents, localized_tray::LocalizedTray, settings_window,
+    shell::ShellActions, shell_actions, tray,
+};
 use grn_application::{
     locale,
-    ports::{Clock, Ports, Tray},
-    view_state::TrayState,
+    ports::{Clock, Ports},
 };
 use grn_desktop::{
     browser::SystemBrowser, login_item::OsLoginItem, notifier::OsNotifier,
     panel_shortcut::GlobalPanelShortcut, tray::TauriTray,
 };
-use grn_domain::{language::Locale, update::AppVersion};
+use grn_domain::update::AppVersion;
 use grn_infrastructure::{
     auth::GitHubAuth,
     clock::SystemClock,
@@ -24,31 +26,10 @@ use grn_infrastructure::{
 };
 use grn_presentation::{restore::restore, state::AppState, sync_loop};
 use std::{sync::Arc, time::Duration};
-use tauri::{AppHandle, Manager, async_runtime};
-use tokio::sync::{Mutex, mpsc};
+use tauri::{Manager, async_runtime};
+use tokio::sync::mpsc;
 
-struct LocalizedTray {
-    app: AppHandle,
-    messages: Arc<Messages>,
-    tray: Arc<dyn Tray>,
-    locale: Mutex<Locale>,
-}
-
-#[async_trait::async_trait]
-impl Tray for LocalizedTray {
-    async fn show(&self, state: &TrayState, locale: &Locale) {
-        self.tray.show(state, locale).await;
-        let mut last = self.locale.lock().await;
-        if *last != *locale {
-            match tray::locale_changed(&self.app, &self.messages, locale).await {
-                Ok(()) => *last = locale.clone(),
-                Err(error) => tracing::warn!(%error, "Could not update tray language"),
-            }
-        }
-    }
-}
-
-pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os = "macos")]
     app.set_activation_policy(tauri::ActivationPolicy::Accessory);
     let app = app.handle();
@@ -97,18 +78,23 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         );
     }
     let locale = async_runtime::block_on(locale::current_locale(&ports, &session));
-    ports.tray = Arc::new(LocalizedTray {
-        app: app.clone(),
-        messages: messages.clone(),
-        tray: ports.tray,
-        locale: Mutex::new(locale.clone()),
-    });
+    ports.tray = Arc::new(LocalizedTray::new(
+        app.clone(),
+        messages.clone(),
+        ports.tray,
+        locale.clone(),
+    ));
     let (state, runs) = AppState::new(ports, session, &locale);
     app.manage(state.clone());
     app.manage(Arc::new(shell_actions::Actions {
         app: app.clone(),
         state: state.clone(),
     }) as Arc<dyn ShellActions>);
+    app.manage(settings_window::SettingsTitle::new(messages.text(
+        &locale,
+        settings_window::TITLE_KEY,
+        &[],
+    )));
     tray::install(app, &messages, &locale, os)?;
     shell_actions::listen(app.clone(), state.clone(), clicked, pressed);
     async_runtime::spawn(async move {
