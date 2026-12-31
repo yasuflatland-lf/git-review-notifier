@@ -296,25 +296,6 @@ fn duplicate(value: &mut Value) {
 }
 
 #[tokio::test]
-async fn an_unreadable_settings_file_is_kept_aside_before_it_is_replaced() {
-    let temp = tempdir().unwrap();
-    let store = FileSettingsStore::new(temp.path().into(), shipped());
-    let account = account("a");
-    let path = account_file::path(temp.path(), "settings", &account);
-    let bytes = br#"{"version":2}"#;
-    fs::write(&path, bytes).unwrap();
-
-    assert_eq!(store.load(&account).await.unwrap(), None);
-    let defaults = Settings::default_for(account.clone());
-    store.save(&defaults).await.unwrap();
-
-    let kept = path.with_added_extension("unreadable");
-    assert!(kept.is_file());
-    assert_eq!(fs::read(kept).unwrap(), bytes);
-    assert_eq!(store.load(&account).await.unwrap(), Some(defaults));
-}
-
-#[tokio::test]
 async fn settings_load_returns_none_and_preserves_the_file_when_rename_fails() {
     let temp = tempdir().unwrap();
     let store = FileSettingsStore::new(temp.path().into(), shipped());

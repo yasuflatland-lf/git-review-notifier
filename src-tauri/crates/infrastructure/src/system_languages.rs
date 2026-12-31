@@ -26,40 +26,30 @@ mod tests {
     use proptest::{collection::vec, prelude::*, sample::select};
 
     #[tokio::test]
-    async fn os_preferences_exclude_empty_and_placeholder_tags() {
-        for tag in OsLanguages.preferred().await {
-            assert!(!matches!(tag.as_str(), "" | "C" | "POSIX"), "{tag:?}");
-        }
-    }
+    async fn preferred_tags_keep_first_occurrences_in_order() {
+        let mut samples = OsLanguages.preferred().await;
+        samples
+            .extend(["", "C", "POSIX", "en-US", "en-GB", "ja-JP", "pt-BR", "de"].map(String::from));
+        let inputs = vec(select(samples), 0..=12);
 
-    proptest! {
-        #![proptest_config(crate::proptest_config::config(256))]
-
-        #[test]
-        fn preferred_tags_keep_first_occurrences_in_order(
-            locales in vec(
-                select(vec!["", "C", "POSIX", "en-US", "en-GB", "ja-JP", "pt-BR", "de"]),
-                0..=12,
-            ),
-        ) {
-            let input = locales.iter().copied().map(String::from);
-            let tags = preferred_tags(input);
+        proptest!(crate::proptest_config::config(256), |(locales in inputs)| {
+            let tags = preferred_tags(locales.iter().cloned());
             let excluded = ["", "C", "POSIX"];
             let mut seen = std::collections::HashSet::new();
             let mut remaining = locales.iter();
             for tag in &tags {
                 prop_assert!(!excluded.contains(&tag.as_str()));
-                prop_assert!(seen.insert(tag.as_str()));
-                prop_assert!(remaining.any(|&locale| locale == tag));
+                prop_assert!(seen.insert(tag));
+                prop_assert!(remaining.any(|locale| locale == tag));
             }
             for locale in &locales {
-                prop_assert!(excluded.contains(locale) || seen.contains(locale));
+                prop_assert!(excluded.contains(&locale.as_str()) || seen.contains(locale));
             }
 
-            let first = |tag: &String| locales.iter().position(|&locale| locale == tag);
+            let first = |tag: &String| locales.iter().position(|locale| locale == tag);
             for pair in tags.windows(2) {
                 prop_assert!(first(&pair[0]) < first(&pair[1]));
             }
-        }
+        });
     }
 }

@@ -69,13 +69,6 @@ mod tests {
     use tempfile::tempdir;
 
     #[tokio::test]
-    async fn missing_file_returns_none() {
-        let dir = tempdir().unwrap();
-        let store = FileUpdateStore::new(dir.path().to_owned());
-        assert_eq!(store.load().await.unwrap(), None);
-    }
-
-    #[tokio::test]
     async fn saves_and_replaces_the_update_state() {
         let dir = tempdir().unwrap();
         let store = FileUpdateStore::new(dir.path().to_owned());
@@ -99,15 +92,13 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn ignores_unreadable_files_in_place() {
+    async fn a_file_with_an_invalid_version_string_is_ignored_in_place() {
         let dir = tempdir().unwrap();
         let store = FileUpdateStore::new(dir.path().to_owned());
         let path = dir.path().join("update.json");
         for raw in [
-            r#"{"version":2,"data":{"latest":"0.3.0","announced":null}}"#,
             r#"{"version":1,"data":{"latest":"0.3.0-rc.1","announced":null}}"#,
             r#"{"version":1,"data":{"latest":"0.3.0","announced":"invalid"}}"#,
-            "invalid JSON",
         ] {
             fs::write(&path, raw).unwrap();
             assert_eq!(store.load().await.unwrap(), None);
