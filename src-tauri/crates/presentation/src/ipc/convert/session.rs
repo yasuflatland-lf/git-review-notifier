@@ -1,22 +1,13 @@
 use crate::ipc::dto::{
-    AccountDto, LoginFailureDto, LoginStateDto, PanelAccessDto, PanelStateDto, SyncFailureDto,
-    SyncPhaseDto, SyncStatusDto, UpdateDto,
+    AccountDto, LoginFailureDto, LoginStateDto, PanelAccessDto, PanelStateDto, PermissionChoiceDto,
+    SyncFailureDto, SyncStatusDto, UpdateDto,
 };
 use grn_application::{
-    session::{LoginFailure, LoginState, SyncFailure, SyncPhase, SyncStatus},
+    credentials::PermissionChoice,
+    session::{LoginFailure, LoginState, SyncFailure, SyncStatus},
     view_state::{PanelAccess, PanelState},
 };
 use grn_domain::{identity::Account, update::release_page};
-
-impl From<&SyncPhase> for SyncPhaseDto {
-    fn from(value: &SyncPhase) -> Self {
-        match value {
-            SyncPhase::Idle => Self::Idle,
-            SyncPhase::FirstSync => Self::FirstSync,
-            SyncPhase::Syncing => Self::Syncing,
-        }
-    }
-}
 
 impl From<&PanelState> for PanelStateDto {
     fn from(value: &PanelState) -> Self {
@@ -34,6 +25,16 @@ impl From<&PanelState> for PanelStateDto {
                 version: version.to_string(),
                 url: release_page(version).as_str().into(),
             }),
+        }
+    }
+}
+
+impl From<&PermissionChoice> for PermissionChoiceDto {
+    fn from(value: &PermissionChoice) -> Self {
+        Self {
+            scope: (&value.scope).into(),
+            scope_name: value.details.name.clone(),
+            token_url: value.details.token_page.as_str().into(),
         }
     }
 }

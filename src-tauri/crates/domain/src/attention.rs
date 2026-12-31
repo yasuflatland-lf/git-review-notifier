@@ -301,6 +301,20 @@ pub fn retained_viewer_push(
     saved.max(current)
 }
 
+/// Combines the latest qualifying commit with the push saved at the previous sync.
+pub fn current_viewer_push(
+    author: &Actor,
+    commits: &[BranchCommit],
+    viewer: &Viewer,
+    updated_at: Timestamp,
+    previous: Option<&PullRequestSnapshot>,
+) -> Option<Timestamp> {
+    retained_viewer_push(
+        previous,
+        latest_viewer_push(author, commits, viewer, updated_at),
+    )
+}
+
 fn viewer_latest_top_level_comment(
     pull_request: &PullRequestSnapshot,
     viewer: &Viewer,
