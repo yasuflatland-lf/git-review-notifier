@@ -3,8 +3,11 @@ type: UI Spec
 title: Settings
 description: The settings window for grouping, muted repositories, bots, language, panel sections, startup, and the shortcut.
 tags: [ui, settings, grouping]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T12:51:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T14:50:20Z" }
 sources:
+  - id: issue-400
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/400
+    title: "[29/50] Show command failures in the settings window through one helper"
   - id: issue-388
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/388
     title: "[17/50] Remove the unreachable path that clears the shortcut"
@@ -74,6 +77,8 @@ For a rejected template, the reason appears in one line under the input field, a
 
 While a draft is rejected, the viewer can still reorder, switch, and delete patterns. Each save uses the last accepted text for each row and skips rows that have never had an accepted pattern (designer's call).
 
+If the app refuses a save, a line under the pattern list says so. The saved patterns stay as they were.[^issue-400] The line stays until the next save (designer's call).
+
 Deleting the selected row selects the next row, or the previous one if the deleted row was last. Focus moves to the selected pattern or to "Add pattern" if the list is empty. Undo restores the most recently deleted row at its previous position and selects it (designer's call).
 
 The input field shows `{id}`, `{n}`, and `{total}` as tinted chips. The result area tints the part of each title that the pattern matched. The viewer can then check how the rule was read before relying on it.
@@ -118,6 +123,8 @@ The page lists the bots found during syncs, each with a switch that treats the b
 
 The second line under "Panel sections" reads "Sections follow what you need to do" for "For you" and "Sections follow repositories" for "By repository" (designer's call).[^issue-319]
 
+If the system cannot change "Launch at login", a line under the row says so and the switch keeps its previous value. The line disappears when the viewer tries again or leaves the page.[^issue-400]
+
 The app records the next key the viewer presses while holding Control, Alt, Shift, Command on macOS, or the Windows key on Windows (designer's call). It ignores modifiers pressed on their own and keys pressed without a modifier (designer's call). Pressing Esc, with or without modifiers, or moving focus away cancels recording (designer's call). Tab and Shift+Tab move focus as usual (designer's call).
 
 A new recording replaces the shortcut. The app has no way to clear it.[^issue-388]
@@ -142,3 +149,4 @@ The first version handles one account. There is no action to add another.[^desig
 [^issue-319]: Move the view choice from the panel header to General settings, issue #319
 [^issue-175]: Settings: say when log out fails, issue #175
 [^issue-388]: User decision on replacing the shortcut, 2026-12-31, issue #388
+[^issue-400]: User decision to show failed changes to launch at login and refused pattern saves, 2026-12-31, issue #400

@@ -9,17 +9,18 @@ use crate::{
     settings,
 };
 use grn_domain::{
-    activity::{self, Evaluated, Previous},
-    attention, grouping,
+    activity::{self, Previous},
+    error::ValueError,
+    grouping,
     identity::Account,
     language::ShippedLocales,
-    merge_readiness::{self, MergeReadiness},
     notification::{self, Notification},
-    pull_request::{PullRequestSnapshot, Snapshot},
+    pull_request::Snapshot,
     settings::{AccessScope, Settings},
     time::Timestamp,
-    tracking::TrackedPullRequests,
 };
+#[cfg(test)]
+use grn_domain::{merge_readiness::MergeReadiness, pull_request::PullRequestSnapshot};
 
 /// What one sync takes out of the session before it fetches.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -104,13 +105,10 @@ pub async fn finish(
         signed_in.set_scope(granted);
     }
     let outcome = match response.result {
-        Ok(fetched) if fetched.snapshot.viewer().account() != &account => {
-            SyncOutcome::Failed(SyncFailure::GitHubFailing)
-        }
-        Ok(fetched) => {
-            apply(ports, signed_in, &shipped, fetched).await;
-            SyncOutcome::Succeeded
-        }
+        Ok(fetched) => match apply(ports, signed_in, &shipped, fetched).await {
+            Ok(()) => SyncOutcome::Succeeded,
+            Err(_) => SyncOutcome::Failed(SyncFailure::GitHubFailing),
+        },
         Err(failure) => SyncOutcome::Failed(failure),
     };
     signed_in.sync_mut().failure = record(&outcome, ports.clock.now());
@@ -127,31 +125,22 @@ async fn apply(
     signed_in: &mut SignedIn,
     shipped: &ShippedLocales,
     fetched: Fetched,
-) {
+) -> Result<(), ValueError> {
     let now = ports.clock.now();
     let snapshot = fetched.snapshot;
     let settings = signed_in.settings();
     let tracked = signed_in.tracked();
-    let current: Vec<_> = snapshot
-        .pull_requests()
-        .iter()
-        .map(|(reference, pr)| {
-            let readiness = merge_readiness::evaluate(
-                pr.merge_inputs(),
-                pr.draft(),
-                tracked.readiness().get(reference),
-            );
-            classify(pr, &snapshot, settings, readiness)
-        })
-        .collect();
+    let current = tracked.evaluate_fetched(
+        &snapshot,
+        settings.known_bots(),
+        settings.muted_repositories(),
+    )?;
     let added_bot = signed_in.settings_mut().record_bots(&snapshot);
 
     let settings = signed_in.settings();
     let tracked = signed_in.tracked();
     let previous_snapshot = tracked.snapshot();
-    let previous = previous_snapshot
-        .map(|snapshot| classify_previous(tracked, snapshot, settings))
-        .unwrap_or_default();
+    let previous = tracked.evaluate_stored(settings.known_bots(), settings.muted_repositories());
     let activity = activity::derive(
         previous_snapshot.map(|snapshot| Previous {
             items: &previous,
@@ -178,8 +167,7 @@ async fn apply(
         .collect();
     signed_in
         .tracked_mut()
-        .record_sync(snapshot, readiness, activity.into_event_times())
-        .expect("snapshot and tracking both match the session account");
+        .record_sync(snapshot, readiness, activity.into_event_times())?;
     signed_in.set_truncated(fetched.truncated);
     if let Err(error) = ports.snapshot_store.save(signed_in.tracked()).await {
         eprintln!("save tracked pull requests: {error}");
@@ -188,6 +176,7 @@ async fn apply(
         eprintln!("save settings: {error}");
     }
     signed_in.sync_mut().last_success = Some(now);
+    Ok(())
 }
 
 fn batch_notifications(
@@ -195,55 +184,12 @@ fn batch_notifications(
     settings: &Settings,
     activity: &activity::Derivation,
 ) -> Vec<Notification> {
-    let groups = snapshot
-        .pull_requests()
-        .iter()
-        .filter_map(|(reference, pr)| {
-            grouping::apply_patterns(settings.patterns(), pr.title())
-                .map(|matched| (reference.clone(), matched.key))
-        })
-        .collect();
     notification::batch(
         activity.events(),
         activity.summary(),
         settings.muted_repositories(),
-        &groups,
+        &grouping::group_keys(settings.patterns(), snapshot),
     )
-}
-
-fn classify_previous<'a>(
-    tracked: &TrackedPullRequests,
-    snapshot: &'a Snapshot,
-    settings: &Settings,
-) -> Vec<Evaluated<'a>> {
-    snapshot
-        .pull_requests()
-        .iter()
-        .filter_map(|(reference, pr)| {
-            let readiness = tracked.readiness().get(reference)?;
-            Some(classify(pr, snapshot, settings, readiness.clone()))
-        })
-        .collect()
-}
-
-fn classify<'a>(
-    pr: &'a PullRequestSnapshot,
-    snapshot: &Snapshot,
-    settings: &Settings,
-    readiness: MergeReadiness,
-) -> Evaluated<'a> {
-    let attention = attention::classify(
-        pr,
-        snapshot.viewer(),
-        settings.known_bots(),
-        settings.muted_repositories(),
-        &readiness,
-    );
-    Evaluated {
-        pull_request: pr,
-        attention,
-        readiness,
-    }
 }
 
 #[cfg(test)]

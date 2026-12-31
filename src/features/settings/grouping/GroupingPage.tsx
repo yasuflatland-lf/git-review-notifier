@@ -3,9 +3,11 @@ import { Caption } from "@/components/Caption";
 import { Card } from "@/components/Card";
 import { PatternField } from "@/components/PatternField";
 import { PatternPreview } from "@/components/PatternPreview";
+import { RowFailure } from "@/components/RowFailure";
 import { SettingsPage } from "@/components/SettingsPage";
 import { useT } from "@/i18n";
 import { useIpc } from "@/ipc/IpcProvider";
+import { send } from "@/ipc/send";
 import type { PageProps } from "../pages";
 import { PatternList } from "./PatternList";
 import { usePatterns } from "./usePatterns";
@@ -44,6 +46,7 @@ export function GroupingPage({ state }: PageProps) {
           patterns.add();
         }}
       />
+      {patterns.saveFailure && <RowFailure>{t("settings.grouping.save_failed")}</RowFailure>}
       {selected && (
         <>
           <div className="space-y-5">
@@ -73,7 +76,7 @@ export function GroupingPage({ state }: PageProps) {
                 <PatternPreview
                   preview={result}
                   dimmed={error !== null}
-                  onOpen={(url) => client.openTarget(url).catch(console.error)}
+                  onOpen={(url) => send(client.openTarget(url))}
                 />
               </Card>
             )}

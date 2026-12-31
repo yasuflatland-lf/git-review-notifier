@@ -7,6 +7,7 @@ import type { LoginErrorDto } from "@/ipc/generated/LoginErrorDto";
 import type { LoginFailureDto } from "@/ipc/generated/LoginFailureDto";
 import type { PermissionChoiceDto } from "@/ipc/generated/PermissionChoiceDto";
 import { useIpc } from "@/ipc/IpcProvider";
+import { send } from "@/ipc/send";
 
 type Props = {
   choice: PermissionChoiceDto;
@@ -62,7 +63,7 @@ export function TokenLogin({ choice, error, onError, pending, onPendingChange }:
         />
         {error && <FailureText>{error}</FailureText>}
       </div>
-      <Button variant="link" onClick={() => ipc.openTarget(choice.tokenUrl)}>
+      <Button variant="link" onClick={() => send(ipc.openTarget(choice.tokenUrl))}>
         {t("login.token.create")}
       </Button>
       <Button type="submit" variant="primary" disabled={!token || pending}>

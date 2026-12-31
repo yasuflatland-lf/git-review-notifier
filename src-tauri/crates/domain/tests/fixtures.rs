@@ -52,7 +52,7 @@ pub fn comment(id: &str, author: &str, time: i64, excerpt: &str) -> Comment {
         CommentId::new(id.into()),
         actor(author),
         Timestamp::new(time),
-        excerpt.into(),
+        Excerpt::new(excerpt),
         target(id),
     )
 }
@@ -126,6 +126,18 @@ pub fn with_checks(
     state: MergeState,
     rollup: CheckRollup,
 ) -> PullRequestSnapshot {
+    request_with_inputs(
+        author,
+        MergeInputs::new(ConflictState::Mergeable, state, None, rollup),
+        draft,
+    )
+}
+
+pub fn with_merge_inputs(inputs: MergeInputs, draft: bool) -> PullRequestSnapshot {
+    request_with_inputs("sora", inputs, draft)
+}
+
+fn request_with_inputs(author: &str, inputs: MergeInputs, draft: bool) -> PullRequestSnapshot {
     PullRequestSnapshot::new(
         reference("repo", 1),
         "Fix".into(),
@@ -133,7 +145,7 @@ pub fn with_checks(
         actor(author),
         draft,
         Timestamp::new(10),
-        MergeInputs::new(ConflictState::Mergeable, state, None, rollup),
+        inputs,
     )
 }
 

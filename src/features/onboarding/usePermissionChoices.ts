@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { IpcClient } from "@/ipc/client";
 import type { PermissionChoiceDto } from "@/ipc/generated/PermissionChoiceDto";
 import { useIpc } from "@/ipc/IpcProvider";
+import { send } from "@/ipc/send";
 
 const requests = new WeakMap<IpcClient, Promise<PermissionChoiceDto[] | undefined>>();
 
@@ -12,9 +13,10 @@ export function usePermissionChoices(): PermissionChoiceDto[] | undefined {
   useEffect(() => {
     let request = requests.get(client);
     if (!request) {
-      request = client.permissionChoices().catch((error) => {
+      const read = client.permissionChoices();
+      send(read);
+      request = read.catch(() => {
         requests.delete(client);
-        console.error(error);
         return undefined;
       });
       requests.set(client, request);

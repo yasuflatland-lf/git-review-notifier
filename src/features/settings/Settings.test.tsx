@@ -151,6 +151,18 @@ test("launch at login changes immediately", async () => {
   expect((await client.settingsState()).launchAtLogin).toBe(false);
 });
 
+test("a failed launch at login change says so until the next change", async () => {
+  const { client, user } = mount("general");
+  vi.spyOn(client, "setLaunchAtLogin").mockRejectedValueOnce({ kind: "systemFailed" });
+  const toggle = await screen.findByRole("switch", { name: t("settings.general.launch_at_login") });
+  await user.click(toggle);
+  expect(screen.getByRole("alert").textContent).toBe(t("settings.general.launch_at_login_failed"));
+  expect(toggle.getAttribute("aria-checked")).toBe("true");
+  await user.click(toggle);
+  expect(toggle.getAttribute("aria-checked")).toBe("false");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
 test("recording uses the physical key and keeps the previous shortcut on a clash", async () => {
   const { user, client } = mount("general");
   const button = await screen.findByRole("button", { name: shortcutName });
