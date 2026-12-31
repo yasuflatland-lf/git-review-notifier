@@ -3,7 +3,7 @@ type: Architecture Decision
 title: Sync strategy
 description: How the app learns about activity on GitHub, with the fetch interval, the fetch steps, and failure handling.
 tags: [architecture, sync, polling, rate-limit]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T03:07:32Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T07:50:14Z" }
 sources:
   - id: issue-325
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/325
@@ -51,7 +51,7 @@ One sync fetches in three steps.
 
 | Step | Covers | Fields | Purpose |
 |---|---|---|---|
-| 1. List | Open pull requests the viewer wrote, those with a review requested from the viewer, and those by others that the viewer reviewed[^issue-323] | Title, author, update time, draft or not, review request targets, each reviewer's latest opinion, the inputs to merge readiness, comment and thread counts | Detects change cheaply and supplies most of each row |
+| 1. List | Open pull requests the viewer wrote, those with a review requested from the viewer, and those by others that the viewer reviewed[^issue-323] | Title, author, update time, draft or not, review request targets, each reviewer's latest opinion, the inputs to merge readiness, the last 100 branch commits, comment and thread counts | Detects change cheaply and supplies most of each row |
 | 2. Detail | New pull requests, those with a changed update time or discussion counts, and those whose checks started failing | Up to 10 recent comments per thread, the last 100 top-level comments, names and URLs of failed checks | Supplies comment text and open targets |
 | 3. Departure lookup | Pull requests missing from the new snapshot[^issue-325] | State, close time, merger and last closing actor | Confirms which pull requests were merged or closed |
 
@@ -102,7 +102,7 @@ The builder measures the real cost of the queries from the usage figure GitHub r
 
 If a sync after the first one costs more than 20 points, reduce the number of items requested (designer's call). At 20 points a sync, an hour costs 1,200 points, a quarter of the limit.
 
-On 2026-12-31, GitHub reported one point for the list query with all three searches, one per summary batch and one per detail query. A batch of 20 aliased departure lookups cost one point both with `rateLimit(dryRun: true)` and on a real run.[^query-costs] The totals below exclude departures and sum the costs reported by `rateLimit(dryRun: true)` for the same account with and without the search for reviewed pull requests.[^query-costs]
+On 2026-12-31, with the summary query that read only the last commit, GitHub reported one point for the list query with all three searches, one per summary batch and one per detail query. A batch of 20 aliased departure lookups cost one point both with `rateLimit(dryRun: true)` and on a real run.[^query-costs] The totals below exclude departures and sum the costs reported by `rateLimit(dryRun: true)` for the same account with and without the search for reviewed pull requests.[^query-costs]
 
 | Searches | Unique pull requests | First sync | No changes | One changed pull request |
 |---|---|---|---|---|
@@ -110,6 +110,8 @@ On 2026-12-31, GitHub reported one point for the list query with all three searc
 | Authored and requested only | 62 | 67 points | 5 points | 6 points |
 
 Both cases need one list query and four summary batches. The first sync also fetches details for every pull request, so it can exceed the budget. Both later syncs stayed within budget, so the search for reviewed pull requests keeps the limit of 100.[^issue-323]
+
+In a separate measurement on 2026-12-31, the summary query read up to 100 commits per pull request and the check rollup for the last commit only. With `rateLimit(dryRun: true)`, a batch of 20 cost one point, the same as with the single-commit query. The three searches found 69 unique pull requests. Each of the four live summary batches cost one point and took 1.5 to 5.0 seconds. None returned errors or HTTP 502 or 504.[^query-costs] The app keeps the limit of 100 commits per pull request.
 
 Step 1 covers at most 300 distinct pull requests. One list query and 15 summary batches cost 16 points at the measured rates. Step 3 adds no points when no pull requests leave the snapshot. Each batch of up to 20 lookups costs one point, for a maximum of 15 points if all 300 previous entries need a lookup.
 
@@ -150,5 +152,5 @@ Each account has a JSON snapshot file with format version 2.[^issue-318] If the 
 [^gh-rest-notifications]: GitHub Docs, REST API endpoints for notifications
 [^issue-318]: Review thread and snapshot fields, issue #318
 [^issue-323]: Fetch the open pull requests the viewer reviewed, issue #323
-[^query-costs]: The project measured query costs on 2026-12-31 using read-only GitHub GraphQL queries. The project also ran the departure query without `dryRun` to confirm its cost.
+[^query-costs]: The project measured query costs on 2026-12-31 using read-only GitHub GraphQL queries. The project also ran the summary and departure queries without `dryRun` to confirm their costs.
 [^issue-325]: Look up pull requests that left the snapshot on GitHub, issue #325

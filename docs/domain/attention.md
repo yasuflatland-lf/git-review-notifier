@@ -3,8 +3,11 @@ type: Domain Rule
 title: Attention rules
 description: Rules that place a pull request in a category and decide whether it is counted.
 tags: [domain, attention, badge]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T07:10:44Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T07:50:14Z" }
 sources:
+  - id: issue-359
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/359
+    title: Checks on GitHub behavior
   - id: issue-321
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/321
     title: Show failed checks and conflicts on the viewer's pull requests before approval
@@ -62,6 +65,37 @@ Bot comments do not count as comments from another human. Only bots the viewer h
 
 A review request is different, because the request is addressed to the viewer whoever opened the pull request. A pull request opened by a bot, such as a dependency update, is in "Review" and counted when it requests the viewer's review.
 
+# The viewer's latest push
+
+On the viewer's own pull request, the app checks the last 100 commits. The viewer's latest push is the latest commit time among those that meet all three conditions below.[^review-summaries] The time stays unset if none qualify or if someone else wrote the pull request.
+
+1. GitHub links the author to the viewer's account.
+2. GitHub links the committer to the viewer's account, or the commit was made on GitHub's site.
+3. The commit has fewer than two parents.
+
+The app uses commit time and does not fetch push history.[^review-summaries]
+
+| Case | Counts as the viewer's push |
+|---|---|
+| The viewer commits and pushes | Yes |
+| The viewer amends or rebases their commits and force-pushes | Yes, at the new commit time.[^issue-359] |
+| The viewer presses "Commit suggestion" | Yes. In check 4 the same account wrote the suggestion and pressed the button.[^issue-359] |
+| A colleague pushes their own commit | No |
+| A colleague rebases the viewer's commits and force-pushes | No. The colleague is the committer. |
+| Anyone presses "Update branch" by merge | No. The commit has two parents.[^issue-359] |
+| The viewer merges the base branch locally and pushes | No |
+| "Update branch" by rebase, pressed by another person | No. This is inferred from check 3 in issue #359, which used one account. The account that ran the rebase was the committer and `committedViaWeb` was false.[^issue-359] |
+| A bot commits, or GitHub links the author's email to no account | No |
+| The viewer co-authors a commit whose author is a colleague | No. Co-authorship does not satisfy the author condition. |
+| The viewer commits, a comment arrives, then the viewer pushes | Yes, at the original commit time. The later comment stays unanswered.[^review-summaries] |
+
+## Known limits
+
+- An amend or rebase by the viewer counts even when it changes no content.
+- A commit with an unlinked author email never counts. The viewer can reply in a thread to answer that thread or write a top-level comment to answer top-level comments and change requests.
+- Commit times depend on the clock of the machine that made the commit.
+- The app cannot see a qualifying commit older than the last 100 commits on the pull request.[^review-summaries]
+
 # Review follow-up
 
 A reply awaits the viewer when an unresolved thread contains a comment by the viewer and ends with a comment from another human.[^issue-322] The same bot settings apply as for unanswered activity. A personal review request takes precedence over a reply (designer's call).
@@ -96,3 +130,4 @@ The badge counts all pull requests in the "To do" tab of the [panel](../ui/panel
 [^issue-322]: Review follow-up, issue #322
 [^review-follow-up]: User decisions on review follow-up
 [^review-summaries]: User decisions on review summaries and the viewer's latest push
+[^issue-359]: Checks on GitHub behavior, issue #359

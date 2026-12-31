@@ -3,8 +3,11 @@ type: Integration
 title: GitHub integration
 description: The fields fetched, authentication, token storage, and what to swap when another host is added.
 tags: [architecture, github, graphql, auth, oauth]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T03:07:32Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T07:50:14Z" }
 sources:
+  - id: issue-361
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/361
+    title: Count only the viewer's own commits as their latest push
   - id: issue-325
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/325
     title: Look up pull requests that left the snapshot on GitHub
@@ -76,7 +79,8 @@ The official reference lists every field below.[^gh-graphql-pulls]
 | `reviewDecision` | The overall review decision: `APPROVED`, `CHANGES_REQUESTED`, `REVIEW_REQUIRED` |
 | `mergeable` | Conflict state: `MERGEABLE`, `CONFLICTING`, `UNKNOWN` |
 | `mergeStateStatus` | Detailed merge state: `CLEAN`, `HAS_HOOKS`, `UNSTABLE`, `BLOCKED`, `BEHIND`, `DIRTY`, `DRAFT`, `UNKNOWN` |
-| `statusCheckRollup` | The rollup state and individual checks. [Merge readiness](../domain/merge-readiness.md) maps all five states.[^gh-commits] |
+| `recentCommits: commits(last: 100)` with `committedDate`, `committedViaWeb`, `author { user { login } }`, `committer { user { login } }` and `parents { totalCount }` | Inputs to the viewer's latest push.[^gh-commits] [^issue-361] |
+| `statusCheckRollup` on `commits(last: 1)` | The rollup state and individual checks. [Merge readiness](../domain/merge-readiness.md) maps all five states.[^gh-commits] |
 | `totalCommentsCount` | Change detection through `DiscussionCounts`. A null value counts as zero. |
 | `reviewThreads(last: 100)` with `isResolved` | The count of unresolved threads for `DiscussionCounts` (designer's call) |
 | `viewerLatestReview { state submittedAt }` | The submission time of the viewer's latest review. The app leaves it unset if the review is absent, pending or has no submission time.[^issue-318] |
@@ -92,7 +96,9 @@ The snapshot records the selected comment's identifier as seen for every fetched
 
 The app drops comments and reviews by deleted accounts and attributes their pull requests to `ghost` (designer's call).
 
-For the [Attention rules](../domain/attention.md), the app uses the latest commit's `committedDate` as the time of the viewer's latest push on their own pull requests (designer's call).[^gh-commits] It leaves that time unset on other people's pull requests. Comment excerpts keep the first 200 characters of `bodyText` after collapsing whitespace to single spaces (designer's call).
+The domain computes [the viewer's latest push](../domain/attention.md#the-viewers-latest-push) from the branch commits. The snapshot keeps only the resulting time.[^issue-361]
+
+Comment excerpts keep the first 200 characters of `bodyText` after collapsing whitespace to single spaces (designer's call).
 
 The infrastructure layer converts values from GitHub into [Value objects](../domain/value-objects.md). When a summary or detail value cannot be converted (an unknown enum value, for example), that pull request keeps its previous state for the sync and the problem is logged. A requested reviewer or a check whose type the app does not know is skipped and logged, and the rest of the pull request is read (designer's call).
 
@@ -190,3 +196,4 @@ Supporting GitHub Enterprise means replacing the code that derives these from th
 [^issue-318]: Review thread and snapshot fields, issue #318
 [^issue-323]: Fetch the open pull requests the viewer reviewed, issue #323
 [^issue-325]: Look up pull requests that left the snapshot on GitHub, issue #325
+[^issue-361]: Count only the viewer's own commits as their latest push, issue #361

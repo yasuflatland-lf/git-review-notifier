@@ -5,13 +5,14 @@ use grn_domain::{
     attention::{
         Attention,
         AttentionCategory::{Approved, Respond, Review, TeamRequest},
-        Counted, Muted, MutedRepositories, classify, count, standing_approvals,
+        Counted, Muted, MutedRepositories, classify, count, latest_viewer_push, standing_approvals,
         unanswered_activity,
     },
     identity::KnownBots,
     merge_readiness::{Blocker, WaitReason},
     pull_request::{
-        CheckRollup, ConflictState, MergeInputs, MergeState, PullRequestSnapshot, ReviewOpinion,
+        BranchCommit, CheckRollup, CommittedViaWeb, ConflictState, MergeCommit, MergeInputs,
+        MergeState, PullRequestSnapshot, ReviewOpinion,
         ReviewRequestTarget::{Me, Team},
         ReviewVerdict::{Approved as Approve, ChangesRequested},
     },
@@ -34,6 +35,85 @@ fn draft_request(author: &str) -> PullRequestSnapshot {
             CheckRollup::None,
         ),
     )
+}
+
+#[test]
+fn commits_that_count_as_the_viewers_latest_push() {
+    let commit = |author: Option<&str>, committer: Option<&str>, web, merge, at| {
+        BranchCommit::new(
+            author.map(login),
+            committer.map(login),
+            CommittedViaWeb::from(web),
+            MergeCommit::from(merge),
+            Timestamp::new(at),
+        )
+    };
+    let me = Some("me");
+    let colleague = Some("kim");
+    let mine = || commit(me, me, false, false, 1);
+    let cases = [
+        (
+            "viewer authored and committed, one parent",
+            "me",
+            vec![mine()],
+            Some(1),
+        ),
+        (
+            "web commit, unlinked committer",
+            "me",
+            vec![commit(me, None, true, false, 2)],
+            Some(2),
+        ),
+        (
+            "colleague authored",
+            "me",
+            vec![commit(colleague, me, false, false, 1)],
+            None,
+        ),
+        (
+            "colleague committed",
+            "me",
+            vec![commit(me, colleague, false, false, 1)],
+            None,
+        ),
+        (
+            "unlinked committer outside the web",
+            "me",
+            vec![commit(me, None, false, false, 1)],
+            None,
+        ),
+        (
+            "two parents",
+            "me",
+            vec![commit(me, me, false, true, 1)],
+            None,
+        ),
+        (
+            "unlinked author",
+            "me",
+            vec![commit(None, me, false, false, 1)],
+            None,
+        ),
+        ("another person's pull request", "kim", vec![mine()], None),
+        (
+            "later colleague commit and merge",
+            "me",
+            vec![
+                mine(),
+                commit(colleague, colleague, false, false, 2),
+                commit(me, me, false, true, 3),
+            ],
+            Some(1),
+        ),
+        ("no commits", "me", vec![], None),
+    ];
+    for (case, author, commits, expected) in cases {
+        assert_eq!(
+            latest_viewer_push(&actor(author), &commits, &viewer("me")),
+            expected.map(Timestamp::new),
+            "{case}"
+        );
+    }
 }
 
 #[test]

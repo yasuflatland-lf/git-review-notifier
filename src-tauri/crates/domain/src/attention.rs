@@ -3,7 +3,8 @@ use crate::{
     identity::{Actor, Host, KnownBots, Login, PullRequestRef, RepositoryName, Viewer},
     merge_readiness::{MergeReadiness, early_blockers},
     pull_request::{
-        Comment, PullRequestSnapshot, ReviewOpinion, ReviewRequestTarget, ReviewVerdict,
+        BranchCommit, Comment, PullRequestSnapshot, ReviewOpinion, ReviewRequestTarget,
+        ReviewVerdict,
     },
     time::Timestamp,
 };
@@ -262,6 +263,26 @@ impl<'a> Unanswered<'a> {
             comments: Vec::new(),
         }
     }
+}
+
+pub fn latest_viewer_push(
+    author: &Actor,
+    commits: &[BranchCommit],
+    viewer: &Viewer,
+) -> Option<Timestamp> {
+    let me = viewer.account().login();
+    if author.login() != me {
+        return None;
+    }
+    commits
+        .iter()
+        .filter(|commit| {
+            commit.author() == Some(me)
+                && (commit.committer() == Some(me) || commit.via_web().is_yes())
+                && !commit.merge().is_yes()
+        })
+        .map(BranchCommit::committed_at)
+        .max()
 }
 
 fn viewer_latest_top_level_comment(
