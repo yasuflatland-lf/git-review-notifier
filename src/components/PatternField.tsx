@@ -7,13 +7,15 @@ import { Input } from "./ui/input";
 
 type Props = {
   ref?: Ref<HTMLInputElement>;
+  label: string;
   source: string;
   slots: Utf16RangeDto[];
   errorKey: MessageKey | null;
   onChange: (source: string) => void;
+  onConfirm?: () => void;
 };
 
-export function PatternField({ ref, source, slots, errorKey, onChange }: Props) {
+export function PatternField({ ref, label, source, slots, errorKey, onChange, onConfirm }: Props) {
   const t = useT();
   const error = useId();
   const mirror = useRef<HTMLDivElement>(null);
@@ -44,12 +46,17 @@ export function PatternField({ ref, source, slots, errorKey, onChange }: Props) 
           ref={ref}
           spellCheck={false}
           autoComplete="off"
-          aria-label={t("settings.grouping.selected")}
+          aria-label={label}
           aria-invalid={errorKey !== null}
           aria-describedby={errorKey ? error : undefined}
           className="relative bg-transparent font-mono"
           value={source}
           onChange={(event) => onChange(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" || event.nativeEvent.isComposing || event.keyCode === 229)
+              return;
+            onConfirm?.();
+          }}
           onScroll={alignMirror}
           onSelect={alignMirror}
         />

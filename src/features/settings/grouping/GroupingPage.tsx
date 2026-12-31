@@ -55,6 +55,7 @@ export function GroupingPage({ state }: PageProps) {
             </Caption>
             <PatternField
               ref={input}
+              label={t("settings.grouping.selected")}
               source={selected.source}
               slots={
                 preview?.value.slots.filter(

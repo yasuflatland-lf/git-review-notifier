@@ -6,7 +6,15 @@ import { PatternField } from "./PatternField";
 
 function Editor() {
   const [source, setSource] = useState("");
-  return <PatternField source={source} slots={[]} errorKey={null} onChange={setSource} />;
+  return (
+    <PatternField
+      label="Selected pattern"
+      source={source}
+      slots={[]}
+      errorKey={null}
+      onChange={setSource}
+    />
+  );
 }
 test("the labelled field accepts keyboard edits without parsing", async () => {
   const user = userEvent.setup();
@@ -26,6 +34,7 @@ test("the mirror clamps stale UTF-16 ranges, follows scroll and links the error"
   const { container } = render(
     <PatternField
       ref={ref}
+      label="Selected pattern"
       source={source}
       slots={[
         { start: 3, end: 7 },
@@ -51,4 +60,24 @@ test("the mirror clamps stale UTF-16 ranges, follows scroll and links the error"
   input.scrollLeft = 7;
   fireEvent.select(input, { target: { selectionStart: 3, selectionEnd: 3 } });
   expect(mirror?.scrollLeft).toBe(7);
+});
+test("Enter confirms unless an input method is composing", () => {
+  const onConfirm = vi.fn();
+  render(
+    <PatternField
+      label="New pattern"
+      source="PLA-{id}"
+      slots={[]}
+      errorKey={null}
+      onChange={vi.fn()}
+      onConfirm={onConfirm}
+    />,
+  );
+  const input = screen.getByRole("textbox", { name: "New pattern" });
+  fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+  fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
+  fireEvent.keyDown(input, { key: "a" });
+  expect(onConfirm).not.toHaveBeenCalled();
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(onConfirm).toHaveBeenCalledOnce();
 });
