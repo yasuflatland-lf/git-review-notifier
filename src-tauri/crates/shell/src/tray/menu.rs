@@ -1,6 +1,6 @@
-use crate::{panel_window, settings_window, shell::ShellActions};
+use crate::text::ShellText;
+use crate::{actions::ShellActions, panel_window, settings_window};
 use grn_domain::language::Locale;
-use grn_infrastructure::messages::Messages;
 use std::sync::Arc;
 use tauri::{
     AppHandle, Manager,
@@ -35,7 +35,7 @@ impl MenuItemId {
 
 pub(crate) fn menu(
     app: &AppHandle,
-    messages: &Messages,
+    text: &dyn ShellText,
     locale: &Locale,
 ) -> tauri::Result<Menu<tauri::Wry>> {
     let menu = Menu::new(app)?;
@@ -44,7 +44,7 @@ pub(crate) fn menu(
         menu.append(&MenuItem::with_id(
             app,
             key,
-            messages.text(locale, key, &[]),
+            text.text(locale, key),
             true,
             None::<&str>,
         )?)?;

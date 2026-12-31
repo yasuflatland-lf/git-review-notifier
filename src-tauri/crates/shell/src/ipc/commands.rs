@@ -9,7 +9,7 @@ use grn_presentation::{ipc::dto::*, state::AppState};
 use std::sync::Arc;
 use tauri::State;
 
-pub(crate) fn register<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
+pub fn register<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
     builder.invoke_handler(tauri::generate_handler![
         panel_state,
         set_view,
@@ -273,7 +273,7 @@ mod tests {
 
     #[test]
     fn start_login_opens_the_panel_only_from_settings() {
-        use crate::shell::ShellActions;
+        use crate::actions::ShellActions;
         use grn_application::{ports::StartLoginError, session::Session, testing::Doubles};
         use grn_domain::language::Locale;
         use std::sync::{

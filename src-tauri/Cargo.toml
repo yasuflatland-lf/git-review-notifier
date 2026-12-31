@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/domain", "crates/application", "crates/infrastructure", "crates/desktop", "crates/presentation"]
+members = ["crates/domain", "crates/application", "crates/infrastructure", "crates/desktop", "crates/presentation", "crates/shell"]
 resolver = "3"
 
 [workspace.package]
@@ -32,6 +32,7 @@ grn-application = { path = "crates/application" }
 grn-infrastructure = { path = "crates/infrastructure" }
 grn-desktop = { path = "crates/desktop" }
 grn-presentation = { path = "crates/presentation" }
+grn-shell = { path = "crates/shell" }
 tauri = "2.13.1"
 tauri-plugin-positioner = "2.4.0"
 tauri-build = "2.8.1"
@@ -63,27 +64,20 @@ grn-application.workspace = true
 grn-infrastructure.workspace = true
 grn-desktop.workspace = true
 grn-presentation.workspace = true
+grn-shell.workspace = true
 tauri = { workspace = true, features = ["tray-icon"] }
 # The Tauri build reads plugin permissions from direct dependencies only.
 tauri-plugin-autostart.workspace = true
 tauri-plugin-global-shortcut.workspace = true
 tauri-plugin-opener.workspace = true
 tauri-plugin-positioner = { workspace = true, features = ["tray-icon"] }
-async-trait.workspace = true
 reqwest.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 tracing.workspace = true
 tracing-subscriber.workspace = true
-
-[target.'cfg(target_os = "macos")'.dependencies]
-objc2.workspace = true
-objc2-app-kit = { workspace = true, features = [
-    "NSButton", "NSControl", "NSResponder", "NSStatusBarButton", "NSStatusItem", "NSView", "NSWindow",
-] }
 
 [dev-dependencies]
 proptest.workspace = true
 grn-application = { workspace = true, features = ["test-support"] }
 tokio = { workspace = true, features = ["test-util"] }
 serde_json.workspace = true
-tauri = { workspace = true, features = ["test"] }

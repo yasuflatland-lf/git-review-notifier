@@ -21,7 +21,7 @@ mod tests {
     #[test]
     fn panel_size_matches_the_window_configuration_and_the_theme() {
         let config: serde_json::Value =
-            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+            serde_json::from_str(include_str!("../../../tauri.conf.json")).unwrap();
         let panel = config["app"]["windows"]
             .as_array()
             .unwrap()
@@ -31,7 +31,7 @@ mod tests {
         assert_eq!(panel["width"].as_f64(), Some(PANEL_WIDTH));
         assert_eq!(panel["height"].as_f64(), Some(PANEL_MAX_HEIGHT));
 
-        let theme = include_str!("../../src/tokens/theme.css");
+        let theme = include_str!("../../../../src/tokens/theme.css");
         assert!(theme.contains(&format!("--width-panel: {PANEL_WIDTH}px;")));
         assert!(theme.contains(&format!("--max-height-panel: {PANEL_MAX_HEIGHT}px;")));
     }

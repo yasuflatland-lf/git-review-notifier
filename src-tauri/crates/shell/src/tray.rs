@@ -1,36 +1,40 @@
 pub(crate) mod click;
 mod menu;
 
-use crate::panel_window;
+use crate::{panel_window, text::ShellText};
 use click::PanelClick;
-pub use grn_desktop::tray::TRAY_ID;
-use grn_desktop::tray::initial_image;
 use grn_domain::language::Locale;
-use grn_infrastructure::{messages::Messages, os::Os};
 use menu::{menu, on_menu};
+use tauri::image::Image;
 use tauri::{
     AppHandle, Manager,
     tray::{MouseButton, TrayIconBuilder, TrayIconEvent},
 };
 
-pub(crate) fn set_menu(app: &AppHandle, messages: &Messages, locale: &Locale) -> tauri::Result<()> {
+pub const TRAY_ID: &str = "main";
+
+pub(crate) fn set_menu(
+    app: &AppHandle,
+    text: &dyn ShellText,
+    locale: &Locale,
+) -> tauri::Result<()> {
     let icon = app
         .tray_by_id(TRAY_ID)
         .ok_or_else(|| std::io::Error::other("Missing main tray icon"))?;
-    icon.set_menu(Some(menu(app, messages, locale)?))?;
+    icon.set_menu(Some(menu(app, text, locale)?))?;
     Ok(())
 }
 
 pub(crate) fn install(
     app: &AppHandle,
-    messages: &Messages,
+    image: Image<'static>,
+    text: &dyn ShellText,
     locale: &Locale,
-    os: Os,
 ) -> tauri::Result<()> {
     app.manage(PanelClick::default());
     TrayIconBuilder::with_id(TRAY_ID)
-        .icon(initial_image(os)?)
-        .menu(&menu(app, messages, locale)?)
+        .icon(image)
+        .menu(&menu(app, text, locale)?)
         .show_menu_on_left_click(false)
         .on_menu_event(on_menu)
         .on_tray_icon_event(|icon, event| {

@@ -1,6 +1,6 @@
 use tauri::{AppHandle, Manager, Runtime, WebviewWindowBuilder};
 
-pub(crate) const LABEL: &str = "settings";
+pub const LABEL: &str = "settings";
 pub(crate) const TITLE_KEY: &str = "settings.title";
 
 // Serialize creation and locale changes, including simultaneous menu and IPC requests.

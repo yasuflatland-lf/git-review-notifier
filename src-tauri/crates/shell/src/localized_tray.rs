@@ -1,36 +1,36 @@
+use crate::text::ShellText;
 use crate::{settings_window, tray};
 use grn_application::{ports::Tray, view_state::TrayState};
 use grn_domain::language::Locale;
-use grn_infrastructure::messages::Messages;
 use std::sync::Arc;
 use tauri::AppHandle;
 use tokio::sync::Mutex;
 
-pub(crate) struct LocalizedTray {
+pub struct LocalizedTray {
     app: AppHandle,
-    messages: Arc<Messages>,
+    text: Arc<dyn ShellText>,
     tray: Arc<dyn Tray>,
     locale: Mutex<Locale>,
 }
 
 impl LocalizedTray {
-    pub(crate) fn new(
+    pub fn new(
         app: AppHandle,
-        messages: Arc<Messages>,
+        text: Arc<dyn ShellText>,
         tray: Arc<dyn Tray>,
         locale: Locale,
     ) -> Self {
         Self {
             app,
-            messages,
+            text,
             tray,
             locale: Mutex::new(locale),
         }
     }
 
     async fn locale_changed(&self, locale: &Locale) -> tauri::Result<()> {
-        tray::set_menu(&self.app, &self.messages, locale)?;
-        let title = self.messages.text(locale, settings_window::TITLE_KEY, &[]);
+        tray::set_menu(&self.app, self.text.as_ref(), locale)?;
+        let title = self.text.text(locale, settings_window::TITLE_KEY);
         settings_window::set_title(&self.app, title).await
     }
 }
