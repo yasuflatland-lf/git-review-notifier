@@ -6,12 +6,22 @@ query Detail($id: ID!, $cursor: String) {
   }
   node(id: $id) {
     ... on PullRequest {
+      viewerLatestReview {
+        state
+        submittedAt
+      }
       reviewThreads(last: 100) {
         nodes {
           isResolved
           comments(last: 10) {
             nodes {
               state
+              replyTo {
+                state
+                author {
+                  login
+                }
+              }
               id
               createdAt
               bodyText

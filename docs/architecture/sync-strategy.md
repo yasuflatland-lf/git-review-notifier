@@ -3,8 +3,11 @@ type: Architecture Decision
 title: Sync strategy
 description: How the app learns about activity on GitHub, with the fetch interval, the fetch steps, and failure handling.
 tags: [architecture, sync, polling, rate-limit]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T06:33:16Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T01:55:05Z" }
 sources:
+  - id: issue-318
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/318
+    title: Model review threads as a value object and store the viewer's latest review
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -106,8 +109,9 @@ After a login failure, the app schedules no timer but still accepts triggers (de
 
 After each successful sync the snapshot is written to a file. The first sync after a restart compares against the saved snapshot. "Absence" in [Activity events](../domain/activity-events.md) covers the cases where no snapshot exists or five or more minutes have passed.
 
-Each account has a JSON snapshot file with format version 1. If the app cannot read or validate the file or does not recognize its version, it logs a warning and proceeds without a saved snapshot (designer's call).
+Each account has a JSON snapshot file with format version 2.[^issue-318] If the app cannot read or validate the file or does not recognize its version, it logs a warning and proceeds without a saved snapshot (designer's call).
 
 [^design-session]: User decisions from the design session
 [^gh-graphql-limits]: GitHub Docs, Rate limits and query limits for the GraphQL API
 [^gh-rest-notifications]: GitHub Docs, REST API endpoints for notifications
+[^issue-318]: Review thread and snapshot fields, issue #318

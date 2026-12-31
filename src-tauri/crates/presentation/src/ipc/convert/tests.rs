@@ -33,6 +33,26 @@ fn marked(text: &str) -> MarkedText {
 }
 
 #[test]
+fn panel_update_is_null_or_a_version_and_release_url() {
+    use grn_application::build_display::panel_state;
+    use grn_domain::update::{AppVersion, UpdateState};
+
+    let mut session = Session::new(ShippedLocales::new(vec!["en".into()]).unwrap());
+    let locale = Locale::new("en", session.shipped_locales()).unwrap();
+    let payload = |session: &Session| json!(PanelStateDto::from(&panel_state(session, &locale)));
+    session.set_running_version(Some(AppVersion::parse("0.2.0").unwrap()));
+    assert_eq!(payload(&session).get("update"), Some(&json!(null)));
+    session.set_update(UpdateState::default().with_latest(AppVersion::parse("0.3.0").unwrap()));
+    assert_eq!(
+        payload(&session)["update"],
+        json!({
+            "version": "0.3.0",
+            "url": "https://github.com/yasuflatland-lf/git-review-notifier/releases/tag/v0.3.0"
+        })
+    );
+}
+
+#[test]
 fn utf16_ranges_preserve_touching_offsets() {
     assert_eq!(
         json!(utf16_ranges("é🚀test", &[2..6, 6..10])),
@@ -729,6 +749,7 @@ proptest! {
             tree: DisplayTree::new(vec![], None),
             sync: SyncStatus::default(),
             truncated: false,
+            update: None,
         };
         prop_assert_eq!(SearchQuery::parse(&PanelStateDto::from(&state).query), state.query);
     }

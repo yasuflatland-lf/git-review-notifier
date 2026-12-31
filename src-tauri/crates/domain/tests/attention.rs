@@ -49,8 +49,10 @@ fn categories_and_counting() {
             .with_reviews(vec![], vec![opinion("a1", "a", 1, Approve)])
     };
     let thread = |name| {
-        pull_request("repo", 1, "me", "Fix", 10)
-            .with_comments(vec![comment(&format!("{name}2"), name, 2, "")], vec![])
+        pull_request("repo", 1, "me", "Fix", 10).with_comments(
+            vec![review_thread(&format!("{name}2"), name, 2, "")],
+            vec![],
+        )
     };
     let changes = |name| {
         pull_request("repo", 1, "me", "Fix", 10).with_reviews(
@@ -87,7 +89,7 @@ fn categories_and_counting() {
             "reply answers only its thread",
             pull_request("repo", 1, "me", "Fix", 10)
                 .with_comments(
-                    vec![comment("me5", "me", 5, "")],
+                    vec![review_thread("me5", "me", 5, "")],
                     vec![comment("me3", "me", 3, ""), comment("a4", "a", 4, "")],
                 )
                 .with_latest_viewer_push(pushed),
@@ -161,7 +163,7 @@ fn categories_and_counting() {
         ),
         (
             "activity before approval category",
-            approved().with_comments(vec![comment("b3", "b", 3, "")], vec![]),
+            approved().with_comments(vec![review_thread("b3", "b", 3, "")], vec![]),
             &waiting,
             &normal,
             respond,
@@ -218,7 +220,7 @@ fn categories_and_counting() {
         ),
         (
             "own draft",
-            draft_request("me").with_comments(vec![comment("a2", "a", 2, "")], vec![]),
+            draft_request("me").with_comments(vec![review_thread("a2", "a", 2, "")], vec![]),
             &READY,
             &normal,
             respond,
@@ -283,9 +285,9 @@ fn unanswered_groups_by_login_and_orders_comments_across_sources() {
         )
         .with_comments(
             vec![
-                comment("b4", "b", 4, ""),
-                comment("a6", "a", 6, ""),
-                comment("a2", "a", 2, ""),
+                review_thread("b4", "b", 4, ""),
+                review_thread("a6", "a", 6, ""),
+                review_thread("a2", "a", 2, ""),
             ],
             vec![comment("me3", "me", 3, ""), comment("a5", "a", 5, "")],
         )
@@ -315,7 +317,7 @@ fn unanswered_groups_by_login_and_orders_comments_across_sources() {
 #[test]
 fn other_authors_have_no_unanswered_activity_for_the_viewer() {
     let pr = pull_request("repo", 1, "a", "Fix", 10)
-        .with_comments(vec![comment("b2", "b", 2, "")], vec![]);
+        .with_comments(vec![review_thread("b2", "b", 2, "")], vec![]);
     assert!(unanswered_activity(&pr, &viewer("me"), &KnownBots::default()).is_empty());
 }
 
@@ -413,7 +415,7 @@ fn shuffled_request() -> impl Strategy<Value = (PullRequestSnapshot, PullRequest
     prop_oneof![often_mine(), tied].prop_flat_map(|pr| {
         (
             Just(pr.opinions().to_vec()).prop_shuffle(),
-            Just(pr.unresolved_thread_comments().to_vec()).prop_shuffle(),
+            Just(pr.unresolved_threads().to_vec()).prop_shuffle(),
             Just(pr.top_level_comments().to_vec()).prop_shuffle(),
         )
             .prop_map(move |(opinions, threads, top)| {

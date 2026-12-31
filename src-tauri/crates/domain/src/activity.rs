@@ -253,8 +253,9 @@ fn discussion_events(
     let included = |actor: &Actor| actor.login() != viewer && bots.treats_as_human(actor);
     let mut replies = BTreeMap::new();
     for comment in pr
-        .unresolved_thread_comments()
+        .unresolved_threads()
         .iter()
+        .map(|thread| thread.last_comment())
         .chain(pr.top_level_comments())
     {
         if previous.is_some_and(|old| old.seen_comments().contains(comment.id()))

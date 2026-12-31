@@ -13,7 +13,7 @@ use grn_domain::{
     pull_request::{
         CheckRollup, Comment, CommentId, ConflictState, DiscussionCounts, FailedCheck,
         FailedChecks, MergeInputs, MergeState, PullRequestSnapshot, ReviewDecision, ReviewId,
-        ReviewOpinion, ReviewRequestTarget, ReviewVerdict, Snapshot,
+        ReviewOpinion, ReviewRequestTarget, ReviewThread, ReviewVerdict, Snapshot, ViewerTookPart,
     },
     section::SectionKey,
     settings::{CollapseKey, Modifier, Settings, Shortcut, View},
@@ -184,7 +184,14 @@ fn tracked_with_counts(account: &Account, counts: Option<DiscussionCounts>) -> T
                         ),
                     ],
                 )
-                .with_comments(vec![comment("thread", 14)], vec![comment("top", 15)])
+                .with_comments(
+                    vec![ReviewThread::new(
+                        comment("thread", 14),
+                        ViewerTookPart::Yes,
+                    )],
+                    vec![comment("top", 15)],
+                )
+                .with_viewer_latest_review(Some(Timestamp::new(17)))
                 .with_latest_viewer_push(Some(Timestamp::new(16)))
                 .with_seen_ids(
                     [CommentId::new("earlier".into())].into(),
@@ -500,7 +507,7 @@ async fn save_replaces_the_file_without_modifying_existing_links() {
 }
 
 #[tokio::test]
-async fn loads_version_one_files() {
+async fn loads_version_one_settings_and_version_two_snapshots() {
     let temp = tempdir().unwrap();
     let dir = temp.path();
     let a = account("a");
@@ -529,7 +536,7 @@ async fn loads_version_one_files() {
         assert_eq!(settings.load(&a).await.unwrap(), Some(expected));
     }
     let path = account_file::path(dir, "snapshot", &a);
-    fs::write(&path, include_str!("../fixtures/snapshot-v1.json")).unwrap();
+    fs::write(&path, include_str!("../fixtures/snapshot-v2.json")).unwrap();
     assert_eq!(
         snapshots.load(&a).await.unwrap(),
         Some(tracked_with_counts(&a, Some(DiscussionCounts::new(7, 2))))
@@ -583,6 +590,11 @@ async fn missing_files_are_silent_and_invalid_files_warn() {
         r#"{"version":1,"host":"github.com","login":"","data":null}"#,
     ] {
         for path in &paths {
+            let raw = if *path == account_file::path(&dir, "snapshot", &a) {
+                raw.replace(r#""version":1"#, r#""version":2"#)
+            } else {
+                raw.into()
+            };
             fs::write(path, raw).unwrap();
         }
         assert_eq!(settings.load(&a).await.unwrap(), None);
@@ -590,6 +602,12 @@ async fn missing_files_are_silent_and_invalid_files_warn() {
         assert_eq!(settings.load_current_account().await.unwrap(), None);
         assert_eq!(snapshots.load(&a).await.unwrap(), None);
     }
+    fs::write(
+        account_file::path(&dir, "snapshot", &a),
+        include_str!("../fixtures/snapshot-v1.json"),
+    )
+    .unwrap();
+    assert_eq!(snapshots.load(&a).await.unwrap(), None);
     let unreadable: Vec<_> = fs::read_dir(dir)
         .unwrap()
         .map(Result::unwrap)
@@ -598,6 +616,6 @@ async fn missing_files_are_silent_and_invalid_files_warn() {
         .collect();
     assert_eq!(unreadable, [kept]);
     let warnings = fs::read_to_string(log).unwrap();
-    assert_eq!(warnings.matches("WARN").count(), 9);
-    assert_eq!(warnings.matches("unknown format version").count(), 3);
+    assert_eq!(warnings.matches("WARN").count(), 10);
+    assert_eq!(warnings.matches("unknown format version").count(), 4);
 }

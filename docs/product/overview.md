@@ -3,8 +3,11 @@ type: Product Brief
 title: Overview
 description: What the app is, who it is for, and why it exists, with its goals, non-goals, and failure modes to avoid.
 tags: [product, goals]
-generated: { by: "claude-code/claude-sonnet-5-6", at: "2026-12-30T00:57:36Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:41:19Z" }
 sources:
+  - id: issue-338
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/338
+    title: Switch the update check on
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -21,11 +24,12 @@ Today the user opens the GitHub site to check on things. That habit misses two m
 
 1. The user learns about review requests addressed to them, and about replies, change requests, and approvals on their own pull requests, without opening the site.
 2. The number on the tray icon is the count of pull requests where the user acts next. When no number shows, the user has nothing to do. [Attention rules](../domain/attention.md) define the count.
-3. Clicking a notification or a row opens the matching comment or check result in the browser.
+3. Clicking a pull request notification or a row opens the matching comment or check result in the browser.
 4. When an approved pull request cannot be merged, the app shows why (a conflict, failed checks, and so on). [Merge readiness](../domain/merge-readiness.md) defines the reasons.
 5. The display centers on who did what to the user. A row is one pull request, and people and their actions are listed inside it.
 6. Pull requests with numbered titles such as `PLA-482 1/3` are grouped by patterns the user registers. [Grouping](../domain/grouping.md) defines the rules.
 7. The app runs on macOS, Windows, and Linux.
+8. The [update notice](../architecture/update-check.md) includes one notification per new version and a banner in the panel. Both open the release page.[^issue-338]
 
 # Non-goals
 
@@ -41,7 +45,7 @@ The first version leaves out the items below. Where the design keeps room for a 
 | Issues and Discussions | Not built. |
 | Read and unread tracking | Not built. State comes from GitHub. |
 | App-specific quiet hours | Not built. The app follows the OS setting. |
-| Auto-update, code signing, notarization | Not built. |
+| Installing updates, code signing, notarization | Not built. The app tells the viewer when a newer version exists and opens its release page. |
 
 # Failure modes to avoid
 
@@ -62,3 +66,4 @@ The repository is under the MIT License, and `LICENSE` at its root holds the tex
 
 [^design-session]: User decisions from the design session
 [^license-decision]: User decision on the license
+[^issue-338]: Switch the update check on, issue #338

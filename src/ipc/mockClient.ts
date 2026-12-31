@@ -48,6 +48,7 @@ function missingScope(failedLogins: PanelStateDto[]) {
 
 // Search "retry" in the panel or "api" in repositories. Pattern sources are in
 // fixtures.previews. The token "missing-scope" fails login and Control+K clashes.
+// Refresh shows the update banner above the list.
 export class MockClient implements IpcClient {
   private readonly mockWindow = import.meta.env.VITE_IPC === "mock" ? window : undefined;
   private readonly fixtures;
@@ -156,6 +157,7 @@ export class MockClient implements IpcClient {
   async refresh() {
     this.panel.access = { kind: "loggedIn" };
     this.panel.tree = sampleTree(this.fixtures, this.panel.view, this.panel.query);
+    this.panel.update = this.fixtures.withUpdate.update;
     this.panel.sync = { phase: "idle", failure: null, lastSuccess: this.now };
     this.emitPanel();
   }

@@ -269,8 +269,9 @@ pub fn unanswered_activity<'a>(
         .iter()
         .filter(|comment| Some(comment.time()) > reply);
     for comment in pull_request
-        .unresolved_thread_comments()
+        .unresolved_threads()
         .iter()
+        .map(|thread| thread.last_comment())
         .chain(recent)
     {
         let by = comment.author();

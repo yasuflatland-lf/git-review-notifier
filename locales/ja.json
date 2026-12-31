@@ -46,6 +46,8 @@
   "status.wait.draft": "ドラフト",
   "status.wait.computing": "マージできるか確認中",
   "status.wait.unknown": "GitHub がマージをブロックしています",
+  "banner.update_available": "バージョン {version} が利用できます。",
+  "banner.download": "ダウンロード",
   "banner.offline": "オフラインです。つながり次第、更新します。",
   "banner.login_expired": "ログインの有効期限が切れました。",
   "banner.login_revoked": "GitHub がこのログインを取り消しました。",
@@ -149,6 +151,8 @@
   "tray.tooltip": {
     "other": "{count}件処理が必要"
   },
+  "notification.update_available": "バージョン {version} が利用できます",
+  "notification.open_download": "クリックするとダウンロードページを開きます",
   "notification.review_requested": "{actor} からレビュー依頼",
   "notification.review_request.single": "{title}・{repository}",
   "notification.review_request.group": {
