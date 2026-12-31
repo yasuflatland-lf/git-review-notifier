@@ -34,7 +34,7 @@ export function ShowCode({ state }: { state: CodeState }) {
       <div className="flex flex-col items-center gap-8">
         <Caption>{t("login.code.title")}</Caption>
         <code className="font-mono text-18 font-semibold">{state.userCode}</code>
-        <Button variant="primary" onClick={() => send(copyAndOpen())}>
+        <Button variant="primary" size="lg" onClick={() => send(copyAndOpen())}>
           {t("login.code.copy")}
         </Button>
         <Caption className="tabular-nums">{t("login.code.time_left", { time })}</Caption>

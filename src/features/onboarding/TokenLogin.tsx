@@ -30,7 +30,7 @@ export function TokenLogin({ choice, error, onError, pending, onPendingChange }:
 
   if (!open)
     return (
-      <Button variant="ghost" onClick={() => setOpen(true)}>
+      <Button variant="ghost" size="lg" onClick={() => setOpen(true)}>
         {t("login.token.entry")}
       </Button>
     );
@@ -52,21 +52,23 @@ export function TokenLogin({ choice, error, onError, pending, onPendingChange }:
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-8">
-      <div className="flex flex-col gap-2">
-        <PasswordField
-          ref={input}
-          label={t("login.token.field")}
-          value={token}
-          readOnly={pending}
-          onChange={setToken}
-        />
-        {error && <FailureText>{error}</FailureText>}
+    <form onSubmit={submit} className="flex flex-col gap-21">
+      <div className="flex flex-col gap-13">
+        <div className="flex flex-col gap-2">
+          <PasswordField
+            ref={input}
+            label={t("login.token.field")}
+            value={token}
+            readOnly={pending}
+            onChange={setToken}
+          />
+          {error && <FailureText>{error}</FailureText>}
+        </div>
+        <Button variant="link" onClick={() => send(ipc.openTarget(choice.tokenUrl))}>
+          {t("login.token.create")}
+        </Button>
       </div>
-      <Button variant="link" onClick={() => send(ipc.openTarget(choice.tokenUrl))}>
-        {t("login.token.create")}
-      </Button>
-      <Button type="submit" variant="primary" disabled={!token || pending}>
+      <Button type="submit" variant="primary" size="lg" disabled={!token || pending}>
         {t("login.token.submit")}
       </Button>
     </form>

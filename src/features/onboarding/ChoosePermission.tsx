@@ -18,36 +18,38 @@ export function ChoosePermission({ choices, scope, pending, onChange, onStart }:
   const group = useId();
   const note = useId();
   return (
-    <fieldset className="flex min-w-1 flex-col gap-13">
-      <legend className="mb-13 font-semibold">{t("login.permission.title")}</legend>
-      {choices.map(({ scope: choice, scopeName }) => {
-        const includePrivate = choice === "privateIncluded";
-        return (
-          <div key={choice} className="flex flex-col gap-2">
-            <label className="flex cursor-pointer items-center gap-8 font-medium">
-              <input
-                type="radio"
-                name={group}
-                value={choice}
-                checked={scope === choice}
-                aria-describedby={includePrivate ? note : undefined}
-                onChange={() => onChange(choice)}
-                className="size-13 shrink-0 accent-button-primary-bg"
-              />
-              {t(includePrivate ? "login.permission.private" : "login.permission.public")}{" "}
-              <Caption as="code" weight="medium" className="ml-auto">
-                {scopeName}
-              </Caption>
-            </label>
-            {includePrivate && (
-              <Caption id={note} className="pl-21">
-                {t("login.permission.write_access")}
-              </Caption>
-            )}
-          </div>
-        );
-      })}
-      <Button variant="primary" disabled={pending} onClick={onStart}>
+    <fieldset className="flex min-w-1 flex-col gap-21">
+      <legend className="mb-8 font-semibold">{t("login.permission.title")}</legend>
+      <div className="flex flex-col gap-13">
+        {choices.map(({ scope: choice, scopeName }) => {
+          const includePrivate = choice === "privateIncluded";
+          return (
+            <div key={choice} className="flex flex-col gap-2">
+              <label className="flex cursor-pointer items-center gap-8 font-medium">
+                <input
+                  type="radio"
+                  name={group}
+                  value={choice}
+                  checked={scope === choice}
+                  aria-describedby={includePrivate ? note : undefined}
+                  onChange={() => onChange(choice)}
+                  className="size-13 shrink-0 accent-button-primary-bg"
+                />
+                {t(includePrivate ? "login.permission.private" : "login.permission.public")}{" "}
+                <Caption as="code" weight="medium" className="ml-auto">
+                  {scopeName}
+                </Caption>
+              </label>
+              {includePrivate && (
+                <Caption id={note} className="pl-21">
+                  {t("login.permission.write_access")}
+                </Caption>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <Button variant="primary" size="lg" disabled={pending} onClick={onStart}>
         {t("login.github")}
       </Button>
     </fieldset>
