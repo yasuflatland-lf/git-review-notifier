@@ -9,7 +9,7 @@ use grn_domain::{
         latest_viewer_push, retained_viewer_push, standing_approvals, unanswered_activity,
     },
     identity::KnownBots,
-    merge_readiness::{Blocker, MergeReadiness, WaitReason},
+    merge_readiness::{Blocker, WaitReason},
     pull_request::{
         BranchCommit, CheckRollup, CommittedViaWeb, ConflictState, MergeCommit, MergeInputs,
         MergeState, PullRequestSnapshot, ReviewOpinion,
@@ -166,9 +166,6 @@ fn a_future_commit_does_not_answer_a_reply_after_a_rebase() {
         MergeCommit::No,
         Timestamp::new(4),
     )];
-    let ready = MergeReadiness::Ready {
-        non_required_check_failed: false,
-    };
     for saved in [None, Some(Timestamp::new(6))] {
         let previous = pull_request("repo", 1, "me", "Fix", 3)
             .with_comments(vec![review_thread("first", "kim", 2, "")], vec![])
@@ -188,7 +185,7 @@ fn a_future_commit_does_not_answer_a_reply_after_a_rebase() {
             &viewer,
             &KnownBots::default(),
             &MutedRepositories::default(),
-            &ready,
+            &READY,
         );
         assert_eq!(attention.map(|a| a.category()), Some(Respond));
     }
@@ -731,7 +728,7 @@ fn early_blockers_count_only_on_non_drafts_without_approval() {
     let normal = MutedRepositories::default();
     let muted = MutedRepositories::new(vec![(host(), repository("repo"))]).unwrap();
     let attention = |pr: &PullRequestSnapshot, repos| {
-        let readiness = grn_domain::merge_readiness::evaluate(pr.merge_inputs(), pr.draft(), None);
+        let readiness = grn_domain::merge_readiness::evaluate(pr, None);
         classify(pr, &viewer("me"), &KnownBots::default(), repos, &readiness)
             .map(|a| (a.category(), a.counted()))
     };

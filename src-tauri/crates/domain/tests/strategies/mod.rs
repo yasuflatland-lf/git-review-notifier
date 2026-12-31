@@ -397,7 +397,7 @@ pub fn evaluated_from_inputs<'a>(
                 .iter()
                 .find(|item| item.pull_request.reference() == pr.reference())
                 .map(|item| &item.readiness);
-            let readiness = merge_readiness::evaluate(pr.merge_inputs(), pr.draft(), old);
+            let readiness = merge_readiness::evaluate(pr, old);
             Evaluated {
                 pull_request: pr,
                 attention: classify(pr, snapshot.viewer(), bots, muted, &readiness),
