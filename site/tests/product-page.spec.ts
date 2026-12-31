@@ -51,6 +51,25 @@ for (const lang of ["ja", "en"] as const) {
   const copy = catalogs[lang];
   const path = routes[lang];
 
+  test(`${lang} header follows the viewport`, async ({ page }) => {
+    await page.goto(path);
+    const links = page.getByRole("banner").getByRole("link");
+    for (const [width, inset] of [
+      [320, 16],
+      [768, 32],
+      [1040, 48],
+      [1440, 48],
+      [1920, 48],
+    ] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      const logo = await links.first().boundingBox();
+      const github = await links.last().boundingBox();
+      if (!logo || !github) throw new Error("Missing header link");
+      expect(logo.x, `${width}px`).toBe(inset);
+      expect(github.x + github.width, `${width}px`).toBe(width - inset);
+    }
+  });
+
   test(`${lang} hero alignment`, async ({ page }) => {
     await page.goto(path);
     for (const width of [320, 393, 600, 767, 768, 1360]) {

@@ -32,7 +32,7 @@ const nameClass = [Astro.slots.has("nav") && "max-[375px]:sr-only", "max-[410px]
   </head>
   <body class={fill ? "flex min-h-dvh flex-col" : undefined}>
     <header class="relative z-10 shadow-[0_5px_10px_-7px_#0003]">
-      <div class="wrap flex h-16 items-center justify-between md:h-18">
+      <div class="wrap-fluid flex h-16 items-center justify-between md:h-18">
         <a class="flex items-center gap-2 whitespace-nowrap text-sm font-bold md:gap-label md:text-lg" href={home}>
           <img src={bell} alt="" class="size-8 md:size-[38px]" />
           <span class:list={nameClass}>{copy.name}</span>
