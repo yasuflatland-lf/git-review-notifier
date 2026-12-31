@@ -184,7 +184,6 @@ async fn merges_searches_and_follows_failed_checks() {
     assert_eq!(prs.len(), 2);
     let mine = first(&result.snapshot);
     assert_eq!(mine.discussion_counts(), Some(DiscussionCounts::new(2, 1)));
-    assert_eq!(mine.latest_viewer_push(), Some(mine.updated_at()));
     assert_eq!(mine.opinions()[0].verdict(), ReviewVerdict::Approved);
     assert_eq!(mine.unresolved_threads().len(), 1);
     assert_eq!(
@@ -239,6 +238,7 @@ async fn merges_searches_and_follows_failed_checks() {
     let (_, threads) = query.split_once("reviewThreads(").unwrap();
     let thread_comments = threads.split("comments(").nth(1).unwrap();
     assert!(thread_comments.contains("publishedAt"));
+    assert!(DETAIL.contains("summaryReviews: reviews(last: 100, states: [COMMENTED])"));
     assert_eq!(
         requests[4].body_json::<Value>().unwrap()["variables"],
         json!({"id":"PR2","cursor":"next"})
@@ -907,6 +907,15 @@ async fn reopened_thread_already_has_a_seen_comment() {
 }
 
 #[test]
+fn latest_viewer_push_counts_the_web_commit_but_skips_later_commits_by_kim_and_a_merge() {
+    let pr = converted(summary()["data"]["nodes"][0].take(), fixture("comments"));
+    assert_eq!(
+        pr.latest_viewer_push(),
+        Some(convert::timestamp("2026-12-29T10:00:00Z").unwrap())
+    );
+}
+
+#[test]
 fn participation_checks_the_first_comment_and_recent_submitted_replies() {
     for (first, state, recent, expected) in [
         ("me", "SUBMITTED", "kim", true),
@@ -1045,6 +1054,31 @@ fn converted(node: Value, detail: Value) -> PullRequestSnapshot {
         .unwrap()
         .snapshot(reference, None, Some(detail))
         .unwrap()
+}
+
+#[test]
+fn review_summaries_join_top_level_comments_in_time_order() {
+    let pr = converted(
+        summary()["data"]["nodes"][0].take(),
+        fixture("review-summaries"),
+    );
+    let comments = pr.top_level_comments();
+    assert_eq!(
+        comments.iter().map(|c| c.id().value()).collect::<Vec<_>>(),
+        ["PRR1", "C1", "PRR6"]
+    );
+    let review = &comments[0];
+    assert_eq!(review.author().login().as_str(), "kim");
+    assert_eq!(review.excerpt(), "Please explain.");
+    assert_eq!(
+        review.time(),
+        convert::timestamp("2026-12-29T11:59:00Z").unwrap()
+    );
+    assert_eq!(
+        review.target().as_str(),
+        "https://github.com/org/repo/pull/1#pullrequestreview-1"
+    );
+    assert!(pr.seen_comments().contains(review.id()));
 }
 
 #[test]

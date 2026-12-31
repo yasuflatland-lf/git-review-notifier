@@ -1,12 +1,14 @@
 use super::response::{self, Context, Reviewer, Summary};
 use grn_domain::{
+    attention,
     departure::{Departure, DepartureOutcome},
-    identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName},
+    identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
     open_target::OpenTarget,
     pull_request::{
-        CheckRollup, Comment, CommentId, ConflictState, DiscussionCounts, FailedCheck,
-        FailedChecks, MergeInputs, MergeState, PullRequestSnapshot, ReviewDecision, ReviewId,
-        ReviewOpinion, ReviewRequestTarget, ReviewThread, ReviewVerdict,
+        BranchCommit, CheckRollup, Comment, CommentId, CommittedViaWeb, ConflictState,
+        DiscussionCounts, FailedCheck, FailedChecks, MergeCommit, MergeInputs, MergeState,
+        PullRequestSnapshot, ReviewDecision, ReviewId, ReviewOpinion, ReviewRequestTarget,
+        ReviewThread, ReviewVerdict,
     },
     time::Timestamp,
 };
@@ -36,6 +38,22 @@ pub(super) fn timestamp(value: &str) -> Result<Timestamp> {
     let date = OffsetDateTime::parse(value, &Rfc3339).map_err(|_| "invalid timestamp")?;
     Ok(Timestamp::new(
         date.unix_timestamp_nanos().div_euclid(1_000_000) as i64,
+    ))
+}
+
+fn branch_commit(commit: response::RecentCommit) -> Result<BranchCommit> {
+    let login = |actor: Option<response::GitActor>| {
+        actor
+            .and_then(|actor| actor.user)
+            .map(|user| Login::new(&user.login))
+            .transpose()
+    };
+    Ok(BranchCommit::new(
+        login(commit.author)?,
+        login(commit.committer)?,
+        CommittedViaWeb::from(commit.committed_via_web),
+        MergeCommit::from(commit.parents.total_count >= 2),
+        timestamp(&commit.committed_date)?,
     ))
 }
 
@@ -121,21 +139,40 @@ fn opinions(reviews: Vec<response::Review>, host: &Host) -> Result<Vec<ReviewOpi
 /// The panel shows a single line. Keep up to 200 Unicode characters after collapsing whitespace.
 const EXCERPT_CHARS: usize = 200;
 
+fn excerpt(text: &str) -> String {
+    text.split_whitespace()
+        .flat_map(|word| word.chars().chain([' ']))
+        .take(EXCERPT_CHARS)
+        .collect::<String>()
+        .trim_end()
+        .into()
+}
+
 fn comment(item: response::Comment, host: &Host) -> Result<Option<Comment>> {
     let Some(author) = item.author else {
         return Ok(None);
     };
-    let excerpt = item
-        .body_text
-        .split_whitespace()
-        .flat_map(|word| word.chars().chain([' ']))
-        .take(EXCERPT_CHARS)
-        .collect::<String>();
     Ok(Some(Comment::new(
         CommentId::new(item.id),
         actor(author)?,
         timestamp(item.published_at.as_deref().unwrap_or(&item.created_at))?,
-        excerpt.trim_end().into(),
+        excerpt(&item.body_text),
+        OpenTarget::new(&item.url, host)?,
+    )))
+}
+
+fn review_summary(item: response::ReviewSummary, host: &Host) -> Result<Option<Comment>> {
+    let (Some(author), Some(submitted_at)) = (item.author, item.submitted_at) else {
+        return Ok(None);
+    };
+    if item.body_text.trim().is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(Comment::new(
+        CommentId::new(item.id),
+        actor(author)?,
+        timestamp(&submitted_at)?,
+        excerpt(&item.body_text),
         OpenTarget::new(&item.url, host)?,
     )))
 }
@@ -302,18 +339,18 @@ impl Listed {
             .map(|r| status(&r.state))
             .transpose()?;
         let host = account.host();
-        let viewer_wrote = pr
-            .author
-            .as_ref()
-            .is_some_and(|a| a.login == account.login().as_str());
         let author = match pr.author {
             Some(a) => actor(a)?,
             None => Actor::new(Login::new("ghost")?, ActorKind::Human, String::new()),
         };
-        let push = head
-            .filter(|_| viewer_wrote)
-            .map(|h| timestamp(&h.commit.committed_date))
-            .transpose()?;
+        let viewer = Viewer::new(account.clone());
+        let commits = pr
+            .recent_commits
+            .nodes
+            .into_iter()
+            .map(|node| branch_commit(node.commit))
+            .collect::<Result<Vec<_>>>()?;
+        let push = attention::latest_viewer_push(&author, &commits, &viewer);
         let requests = pr
             .review_requests
             .nodes
@@ -391,12 +428,18 @@ impl Listed {
                     review_thread(thread, &self.viewer, host, &mut seen_comments).transpose()
                 })
                 .collect::<Result<Vec<_>>>()?;
-            let top = detail
+            let mut top = detail
                 .comments
                 .nodes
                 .into_iter()
                 .filter_map(|c| comment(c, host).transpose())
                 .collect::<Result<Vec<_>>>()?;
+            for review in detail.summary_reviews.nodes {
+                if let Some(summary) = review_summary(review, host)? {
+                    top.push(summary);
+                }
+            }
+            top.sort_by_key(Comment::time);
             let latest_review = detail
                 .viewer_latest_review
                 .filter(|review| review.state != "PENDING")

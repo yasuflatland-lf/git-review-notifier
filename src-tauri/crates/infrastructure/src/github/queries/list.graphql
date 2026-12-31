@@ -105,10 +105,30 @@ fragment Summary on PullRequest {
       isResolved
     }
   }
-  commits(last: 1) {
+  recentCommits: commits(last: 100) {
     nodes {
       commit {
         committedDate
+        committedViaWeb
+        author {
+          user {
+            login
+          }
+        }
+        committer {
+          user {
+            login
+          }
+        }
+        parents {
+          totalCount
+        }
+      }
+    }
+  }
+  commits(last: 1) {
+    nodes {
+      commit {
         statusCheckRollup {
           state
         }

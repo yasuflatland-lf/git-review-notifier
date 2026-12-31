@@ -3,8 +3,14 @@ type: Glossary
 title: Glossary
 description: Terms shared by the screens, this specification, and the code.
 tags: [product, ubiquitous-language]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T03:59:38Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T08:35:10Z" }
 sources:
+  - id: issue-361
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/361
+    title: Count only the viewer's own commits as their latest push
+  - id: review-summaries
+    resource: Design session with the user (2026-12-31)
+    title: User decisions on review summaries, change requests and the viewer's latest push
   - id: issue-324
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/324
     title: Derive merge and close events and their notifications
@@ -63,6 +69,10 @@ Screen copy, specification text, and code names all use the terms in these table
 | Term | Meaning | Code name |
 |---|---|---|
 | Action | What an actor did toward the viewer: requested a review, replied, requested changes, or approved | `Action` |
+| Top-level comment | A comment in the pull request's conversation outside any review thread, including a review summary.[^review-summaries] | `Comment` in `top_level_comments` |
+| Review summary | The text of a review submitted in the `COMMENTED` state (designer's call). | `Comment` in `top_level_comments` |
+| Branch commit | A commit on a pull request, with its author and committer logins when linked, whether it was made on GitHub's site, whether it is a merge, and its commit time.[^issue-361] | `BranchCommit` |
+| Viewer's latest push | The latest commit time among the viewer's own commits that count as an answer on their pull request. [Attention rules](../domain/attention.md#the-viewers-latest-push) define which commits count.[^issue-361] | `latest_viewer_push` |
 | Review thread | A discussion on a pull request that starts with a review comment and includes its replies.[^issue-318] | `ReviewThread` |
 | Personal request | A review request addressed to the viewer by name | `ReviewRequestTarget::Me` |
 | Merge readiness | Whether an approved pull request can be merged now: ready, blocked, or waiting | `MergeReadiness` |
@@ -127,3 +137,5 @@ Screen copy, specification text, and code names all use the terms in these table
 [^issue-321]: Blockers before approval, issue #321
 [^issue-322]: Review follow-up, issue #322
 [^issue-324]: Merge and close notifications, issue #324
+[^review-summaries]: User decisions on review summaries, change requests and the viewer's latest push, 2026-12-31
+[^issue-361]: Count only the viewer's own commits as their latest push, issue #361

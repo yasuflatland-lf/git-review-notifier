@@ -3,8 +3,10 @@ use crate::{
     identity::{Actor, Host, KnownBots, Login, PullRequestRef, RepositoryName, Viewer},
     merge_readiness::{MergeReadiness, early_blockers},
     pull_request::{
-        Comment, PullRequestSnapshot, ReviewOpinion, ReviewRequestTarget, ReviewVerdict,
+        BranchCommit, Comment, PullRequestSnapshot, ReviewOpinion, ReviewRequestTarget,
+        ReviewVerdict,
     },
+    time::Timestamp,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -263,6 +265,39 @@ impl<'a> Unanswered<'a> {
     }
 }
 
+pub fn latest_viewer_push(
+    author: &Actor,
+    commits: &[BranchCommit],
+    viewer: &Viewer,
+) -> Option<Timestamp> {
+    let me = viewer.account().login();
+    if author.login() != me {
+        return None;
+    }
+    commits
+        .iter()
+        .filter(|commit| {
+            commit.author() == Some(me)
+                && (commit.committer() == Some(me) || commit.via_web().is_yes())
+                && !commit.merge().is_yes()
+        })
+        .map(BranchCommit::committed_at)
+        .max()
+}
+
+fn viewer_latest_top_level_comment(
+    pull_request: &PullRequestSnapshot,
+    viewer: &Viewer,
+) -> Option<Timestamp> {
+    let me = viewer.account().login();
+    pull_request
+        .top_level_comments()
+        .iter()
+        .filter(|comment| comment.author().login() == me)
+        .map(Comment::time)
+        .max()
+}
+
 /// Returns an empty list if the viewer did not write the pull request.
 /// Entries are in login order. Each entry's comments are oldest first.
 pub fn unanswered_activity<'a>(
@@ -275,9 +310,13 @@ pub fn unanswered_activity<'a>(
     }
 
     let push = pull_request.latest_viewer_push();
+    let reply = viewer_latest_top_level_comment(pull_request, viewer);
     let mut entries = BTreeMap::new();
     for opinion in latest_opinions(pull_request, bots) {
-        if opinion.verdict() == ReviewVerdict::ChangesRequested && Some(opinion.time()) > push {
+        if opinion.verdict() == ReviewVerdict::ChangesRequested
+            && Some(opinion.time()) > push
+            && Some(opinion.time()) > reply
+        {
             let by = opinion.reviewer();
             entries.insert(
                 by.login(),
@@ -290,13 +329,8 @@ pub fn unanswered_activity<'a>(
     }
 
     let me = viewer.account().login();
-    let top_level = pull_request.top_level_comments();
-    let reply = top_level
-        .iter()
-        .filter(|comment| comment.author().login() == me)
-        .map(Comment::time)
-        .max();
-    let recent = top_level
+    let recent = pull_request
+        .top_level_comments()
         .iter()
         .filter(|comment| Some(comment.time()) > reply);
     let comments = pull_request

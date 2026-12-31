@@ -3,11 +3,17 @@ type: Integration
 title: GitHub integration
 description: The fields fetched, authentication, token storage, and what to swap when another host is added.
 tags: [architecture, github, graphql, auth, oauth]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T07:56:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T08:45:00Z" }
 sources:
   - id: issue-363
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/363
     title: Use the publication time for review thread comments
+  - id: issue-361
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/361
+    title: Count only the viewer's own commits as their latest push
+  - id: review-summaries
+    resource: Design session with the user (2026-12-31)
+    title: User decisions on review summaries, change requests and the viewer's latest push
   - id: github-checks
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/359
     title: Checks on scratch pull requests run on 2026-12-31
@@ -82,12 +88,14 @@ The official reference lists every field below.[^gh-graphql-pulls]
 | `reviewDecision` | The overall review decision: `APPROVED`, `CHANGES_REQUESTED`, `REVIEW_REQUIRED` |
 | `mergeable` | Conflict state: `MERGEABLE`, `CONFLICTING`, `UNKNOWN` |
 | `mergeStateStatus` | Detailed merge state: `CLEAN`, `HAS_HOOKS`, `UNSTABLE`, `BLOCKED`, `BEHIND`, `DIRTY`, `DRAFT`, `UNKNOWN` |
-| `statusCheckRollup` | The rollup state and individual checks. [Merge readiness](../domain/merge-readiness.md) maps all five states.[^gh-commits] |
+| `recentCommits: commits(last: 100)` with `committedDate`, `committedViaWeb`, `author { user { login } }`, `committer { user { login } }` and `parents { totalCount }` | Inputs to the viewer's latest push.[^gh-commits] [^issue-361] |
+| `statusCheckRollup` on `commits(last: 1)` | The rollup state and individual checks. [Merge readiness](../domain/merge-readiness.md) maps all five states.[^gh-commits] |
 | `totalCommentsCount` | Change detection through `DiscussionCounts`. A null value counts as zero. |
 | `reviewThreads(last: 100)` with `isResolved` | The count of unresolved threads for `DiscussionCounts` (designer's call) |
 | `viewerLatestReview { state submittedAt }` | The submission time of the viewer's latest review. The app leaves it unset if the review is absent, pending or has no submission time.[^issue-318] |
 | `comments(last: 10)` on each review thread, including `state`, `createdAt`, `publishedAt`, author login and `replyTo { state author { login } }` | The app selects the last comment whose state is not `PENDING`. A thread with only pending drafts contributes no comment (designer's call). |
-| `comments` | Top-level comments on the pull request |
+| `comments(last: 100)` | Comments in the pull request conversation |
+| `summaryReviews: reviews(last: 100, states: [COMMENTED])` | Review summaries. The app reads `id`, `bodyText`, `submittedAt`, `url` and the author's `__typename`, `login` and `avatarUrl`. |
 | `url` on a review comment | A link straight to the comment |
 
 The app does not read a team's name or members. Whether team data is readable with the `repo` scope alone is unconfirmed, and the `read:org` scope may be required. A requested reviewer that is a team, or that comes back empty because the token cannot see it, is treated as "not the viewer", and the row reads "Review requested from your team". The user decided against requesting `read:org` in the first version, so a row does not name the team.[^design-session]
@@ -98,9 +106,15 @@ The app uses a thread comment's `publishedAt` when available and `createdAt` oth
 
 The snapshot records the selected comment's identifier as seen for every fetched thread, including resolved threads. Only unresolved threads supply comments for display. Reopening a thread without a new comment therefore produces no reply event (designer's call).
 
+The infrastructure layer stores review summaries as top-level comments.[^review-summaries] Only `COMMENTED` reviews qualify. GitHub allows filtering `PullRequest.reviews` only by `states` and `author`.[^gh-graphql-pulls] The app skips reviews with blank or whitespace-only text, no author or no submission time (designer's call). A thread reply can create an empty review.[^github-checks] Such reviews take up places among the last 100 comment reviews, so the app misses any summary outside that window (designer's call).
+
+The app uses the review's node ID, reviewer, submission time and URL for the comment. It sorts the combined list by time, placing conversation comments first on ties (designer's call). On other people's pull requests, no attention or event rule reads these comments. A bot that wrote one still appears among the bots in settings (designer's call).
+
 The app drops comments and reviews by deleted accounts and attributes their pull requests to `ghost` (designer's call).
 
-For the [Attention rules](../domain/attention.md), the app uses the latest commit's `committedDate` as the time of the viewer's latest push on their own pull requests (designer's call).[^gh-commits] It leaves that time unset on other people's pull requests. Comment excerpts keep the first 200 characters of `bodyText` after collapsing whitespace to single spaces (designer's call).
+The domain computes [the viewer's latest push](../domain/attention.md#the-viewers-latest-push) from the branch commits. The snapshot keeps only the resulting time.[^issue-361]
+
+Comment excerpts keep the first 200 characters of `bodyText` after collapsing whitespace to single spaces (designer's call).
 
 The infrastructure layer converts values from GitHub into [Value objects](../domain/value-objects.md). When a summary or detail value cannot be converted (an unknown enum value, for example), that pull request keeps its previous state for the sync and the problem is logged. A requested reviewer or a check whose type the app does not know is skipped and logged, and the rest of the pull request is read (designer's call).
 
@@ -222,4 +236,6 @@ Supporting GitHub Enterprise means replacing the code that derives these from th
 [^issue-323]: Fetch the open pull requests the viewer reviewed, issue #323
 [^issue-325]: Look up pull requests that left the snapshot on GitHub, issue #325
 [^issue-363]: Use the publication time for review thread comments, issue #363
+[^issue-361]: Count only the viewer's own commits as their latest push, issue #361
 [^github-checks]: Checks on scratch pull requests run on 2026-12-31, issue #359
+[^review-summaries]: User decisions on review summaries, change requests and the viewer's latest push, 2026-12-31
