@@ -17,8 +17,15 @@ static WRITES: Mutex<()> = Mutex::new(());
 
 pub struct KeyringCredentialStore;
 
-stored_enum!(Scope, AccessScope, PrivateIncluded, PublicOnly);
-stored_enum!(Method, LoginMethod, DeviceFlow, PastedToken);
+grn_domain::mirror_enum! {
+    #[derive(Serialize, Deserialize)]
+    enum Scope mirrors AccessScope { PrivateIncluded, PublicOnly }
+}
+
+grn_domain::mirror_enum! {
+    #[derive(Serialize, Deserialize)]
+    enum Method mirrors LoginMethod { DeviceFlow, PastedToken }
+}
 
 #[derive(Serialize, Deserialize)]
 struct Payload {

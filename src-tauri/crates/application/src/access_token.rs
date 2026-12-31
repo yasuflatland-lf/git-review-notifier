@@ -90,7 +90,7 @@ async fn access_token(
         .load(account)
         .await
         .map_err(|error| {
-            eprintln!("load credentials: {error}");
+            tracing::warn!(%error, "Could not load credentials");
             SyncFailure::GitHubFailing
         })?
         .ok_or(SyncFailure::LoginRevoked)?;
@@ -120,7 +120,7 @@ async fn access_token(
         {
             Ok(_) => break,
             Err(error) if attempt == STORE_ATTEMPTS => {
-                eprintln!("save renewed credentials: {error}")
+                tracing::warn!(%error, "Could not save renewed credentials")
             }
             Err(_) => continue,
         }

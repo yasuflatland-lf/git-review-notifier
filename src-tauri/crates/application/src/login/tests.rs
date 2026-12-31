@@ -108,6 +108,25 @@ fn signed_in() -> Session {
 }
 
 #[tokio::test]
+async fn permission_choices_use_the_session_host_and_list_the_default_first() {
+    let session = crate::testing::logged_out();
+    let choices = permission_choices(&Doubles::default().ports(), &session).await;
+    assert_eq!(choices.len(), AccessScope::CHOICES.len());
+    for (choice, scope) in choices.iter().zip(AccessScope::CHOICES) {
+        let name = match scope {
+            AccessScope::PrivateIncluded => "scope-private",
+            AccessScope::PublicOnly => "scope-public",
+        };
+        assert_eq!(choice.scope, scope);
+        assert_eq!(choice.details.name, name);
+        assert_eq!(
+            choice.details.token_page.as_str(),
+            format!("https://{}/tokens/{name}", session.host().as_str())
+        );
+    }
+}
+
+#[tokio::test]
 async fn device_login_checks_the_grant_and_saves_the_account_and_defaults() {
     let d = Doubles::default();
     let mut session = start(&d).await;
