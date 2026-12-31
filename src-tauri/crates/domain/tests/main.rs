@@ -3,11 +3,13 @@ mod strategies;
 
 mod activity;
 mod attention;
+mod departure;
 mod display;
 mod grouping;
 mod language;
 mod merge_readiness;
 mod notification;
+mod refresh;
 mod repository_list;
 mod search;
 mod settings;

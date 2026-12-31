@@ -14,6 +14,7 @@ pub mod merge_readiness;
 pub mod notification;
 pub mod open_target;
 pub mod pull_request;
+pub mod refresh;
 pub mod repository_list;
 pub mod search;
 pub mod section;

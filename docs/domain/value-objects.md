@@ -5,6 +5,9 @@ description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
 generated: { by: "codex/gpt-6", at: "2026-12-31T14:50:52Z" }
 sources:
+  - id: issue-396
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/396
+    title: Move the departure cutoff and the sync failure policy into the domain
   - id: issue-395
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/395
     title: Parse each pattern template once, when the rule is built
@@ -106,6 +109,9 @@ A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` c
 
 | Type | Contents | Invariant |
 |---|---|---|
+| `SearchCutoffs` | An optional `Timestamp` for each search (authored, requested and reviewed)[^issue-396] | The oldest readable update time for a search that reached its limit, or nothing |
+| `DetailRequest` | Not needed, succeeded or failed | Describes the request even if the app could not convert the response |
+| `Refresh` | A `PullRequestRef`, a `DetailRequest` and an optional `PullRequestSnapshot` | When present, the entry has the same reference |
 | `Departure` | `PullRequestRef`, `DepartureOutcome` and the `Actor` who merged or closed the pull request, if known[^issue-324] | None |
 | `DepartureOutcome` | Merged or closed | Closed means closed without merging |
 | `Ownership` | Viewer or other author (`Actor`) | The author is the person who wrote the pull request |
@@ -220,6 +226,8 @@ These functions take value objects and return value objects. A function that nee
 | Classify | `PullRequestSnapshot`, `Viewer`, `KnownBots`, `MutedRepositories`, the pull request's `MergeReadiness` | `Attention`, or nothing | [Attention rules](attention.md) |
 | Retain the viewer's latest push | The previous `PullRequestSnapshot`, if any, and the latest qualifying `Timestamp` from the current commits, if any | The latest valid `Timestamp`, or nothing | [Attention rules](attention.md#the-viewers-latest-push) |
 | Evaluate merge readiness | `PullRequestSnapshot`, the previous `MergeReadiness` | `MergeReadiness` | [Merge readiness](merge-readiness.md) |
+| Pick departure lookups | Previous and current `Snapshot`, `SearchCutoffs` and `Viewer` | Missing pull requests eligible for lookup, in `PullRequestRef` order | [Sync strategy](../architecture/sync-strategy.md#fetch-steps) |
+| Assemble a snapshot | Fetch time, `Viewer`, the previous `Snapshot` if any and a list of `Refresh` values | A `Snapshot` or a `RefreshError` | [Sync strategy](../architecture/sync-strategy.md#failure-handling) |
 | Derive events | For the previous and current sync, each `PullRequestSnapshot` with its `Attention` when classified and its `MergeReadiness`. Also a list of `Departure`, the previous fetch time, `Viewer`, `KnownBots`, `MutedRepositories` and current time | The `ActivityEvent` list, an `AbsenceSummary` when the sync is an absence and the count is positive, and the current sync time for each open pull request that had an event, muted repositories included. Departures do not count toward the `AbsenceSummary` and get no recorded sync time. During an absence the list holds only merged and closed events. | [Activity events](activity-events.md) |
 | Batch notifications | A list of `ActivityEvent`, the `AbsenceSummary` when present, `MutedRepositories`, and each pull request's `GroupKey` when it has one | A list of `Notification` | [Notifications](../ui/notifications.md) |
 | Resolve language | `LanguagePreference`, OS language tags in order, `ShippedLocales` | A `Locale` | [Languages](../ui/languages.md) |
@@ -237,4 +245,5 @@ These functions take value objects and return value objects. A function that nee
 [^review-follow-up]: User decisions on review follow-up
 [^issue-324]: Merge and close notifications, issue #324
 [^issue-361]: Count only the viewer's own commits as their latest push, issue #361
+[^issue-396]: Move the departure cutoff and the sync failure policy into the domain, issue #396
 [^issue-395]: User decision on keeping saved patterns, 2026-12-31, issue #395
