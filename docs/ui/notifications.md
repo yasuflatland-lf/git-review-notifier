@@ -3,8 +3,11 @@ type: UI Spec
 title: Notifications
 description: OS notification text, batching, and what a click does.
 tags: [ui, notification, interaction]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T18:32:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:15:51Z" }
 sources:
+  - id: issue-332
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/332
+    title: Add the domain types, ports and panel state field for the update notice
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -14,7 +17,7 @@ Notifications report [Activity events](../domain/activity-events.md) through the
 
 # Text
 
-Every notification has two lines. The first says who did what. The second names the pull request and says what state it is in now.
+Every notification has two lines. For pull request activity, the first says who did what and the second names the pull request and says what state it is in now. The [update check](../architecture/update-check.md) sends a separate notification when a newer version is available.[^issue-332]
 
 | Event | First line | Second line |
 |---|---|---|
@@ -27,6 +30,7 @@ Every notification has two lines. The first says who did what. The second names 
 | Became mergeable | Ready to merge | Add audit log export |
 | Became blocked | No longer mergeable | Rename billing module · Conflicts |
 | Absence summary | 6 updates while you were away | Click to open the list |
+| Update available | Version 0.3.0 is available | Click to open the download page |
 
 An approval notification is sent for each approval.[^design-session] Its second line carries the [Merge readiness](../domain/merge-readiness.md) text, so the notification alone tells the viewer whether they can merge.
 
@@ -39,7 +43,7 @@ The icon tells the kind of notification before the text is read.[^design-session
 | Approved | The check circle on green. The user supplied the drawing, kept as [check-circle.svg](assets/check-circle.svg). |
 | Became mergeable | The pull request mark on green |
 | Replied | The reply arrow on blue. The user supplied the drawing, kept as [reply.svg](assets/reply.svg). |
-| Everything else | The pull request mark on blue |
+| Update available, review requested, changes requested, became blocked or absence summary | The pull request mark on blue |
 
 The user chose all three. An approval is green whatever the merge readiness, and the second line of the notification says when something still blocks the merge. A notification that batches several events takes the icon of the heaviest one, in the order given under "Batching".
 
@@ -55,7 +59,8 @@ Events from one sync are combined into one notification per pull request. A burs
 | Several events from one person on a pull request | Pick the heaviest. From heaviest: changes requested, approved, replied. |
 | Events from several people on a pull request | The first line lists them: "mika requested changes, ken replied". With three or more people it reads "mika and 2 others". |
 | Review requested by one person on several pull requests at once | One notification. The first line is "sora requested your review". The second line is "3 pull requests in PLA-482 · acme/platform" when all of them are in one group, "4 pull requests · acme/platform" when they share a repository, and "4 pull requests in 2 repositories" otherwise.[^design-session] |
-| Absence summary | Sent alone. No individual notifications go out. |
+| Absence summary | Sent alone. No individual pull request notifications go out. |
+| Update available | Sent alone. Muted repositories, bot settings and the absence summary have no effect on it. |
 
 A review request ranks below a reply (designer's call). Actions are listed heaviest first, and equal ones by event time, earliest first, then by input order (designer's call). The second line follows the heaviest action (designer's call). When that action is an approval, the first approval in this order supplies the merge readiness (designer's call). When it is a reply or a change request, the comment count is the total over the people whose heaviest action is that one (designer's call).
 
@@ -69,6 +74,7 @@ A state change on a pull request where someone also acted adds nothing to the fi
 | Several events on one pull request | The target of the earliest event that points at a comment or a review, and the pull request when none does |
 | Review requests on several pull requests | The panel |
 | Absence summary | The panel |
+| Update available | The release page for that version on github.com |
 
 Whether a click on a notification can be detected has to be confirmed with a prototype on each OS. Where it cannot, the notification only informs and the viewer opens things from the panel. [Open questions](../product/open-questions.md) tracks this.
 
@@ -85,4 +91,5 @@ Do Not Disturb and Focus modes follow the OS. The app has no quiet hours of its 
 
 How long a notification stays on screen and whether it remains in the notification center are left to the OS. The app does not withdraw notifications.
 
+[^issue-332]: Update notice, issue #332
 [^design-session]: User decisions from the design session

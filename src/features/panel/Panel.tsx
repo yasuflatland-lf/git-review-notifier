@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react";
 import { Banner } from "@/components/Banner";
 import { Caption } from "@/components/Caption";
 import { EmptyState } from "@/components/EmptyState";
@@ -108,6 +108,8 @@ function LoginSlot({ children }: { children: ReactNode }) {
   return children;
 }
 
+type PanelBanner = ComponentProps<typeof Banner> & { id: string };
+
 const failureMessages = {
   offline: "banner.offline",
   gitHubFailing: "banner.github_failing",
@@ -119,7 +121,7 @@ const failureMessages = {
 function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
   const ipc = useIpc();
   const t = useT();
-  const { tree, sync, view, locale } = state;
+  const { tree, sync, view, locale, update } = state;
   const { failure, lastSuccess } = sync;
   const failureLocale = failure ? locale : undefined;
   const search = useRef<SearchFieldHandle>(null);
@@ -188,13 +190,34 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
     if (next !== current) pendingCollapse.request(id, next, ipc.setCollapsed(key, next));
   }
 
-  let action: { id: string; label: string; onClick: () => void } | undefined;
-  if (failure?.kind === "gitHubFailing") {
-    action = { id: failure.kind, label: t("banner.refresh"), onClick: refresh };
-  } else if (failure?.kind === "loginExpired" || failure?.kind === "loginRevoked") {
-    action = { id: failure.kind, label: t("banner.log_in_again"), onClick: login };
+  let banner: PanelBanner | undefined;
+  if (failure) {
+    let button: PanelBanner["button"];
+    if (failure.kind === "gitHubFailing") {
+      button = { label: t("banner.refresh"), onClick: refresh };
+    } else if (failure.kind === "loginExpired" || failure.kind === "loginRevoked") {
+      button = { label: t("banner.log_in_again"), onClick: login };
+    }
+    banner = {
+      kind: "failure",
+      id: failure.kind,
+      text: t(
+        failureMessages[failure.kind],
+        failure.kind === "rateLimited"
+          ? { time: formatClockTime(failure.reset, locale) }
+          : undefined,
+      ),
+      button,
+    };
+  } else if (update) {
+    banner = {
+      kind: "notice",
+      id: "update",
+      text: t("banner.update_available", { version: update.version }),
+      button: { label: t("banner.download"), onClick: () => open(update.url) },
+    };
   }
-  const selection = useSelection(tree, input, toggle, action?.id);
+  const selection = useSelection(tree, input, toggle, banner?.button ? banner.id : undefined);
   usePanelKeys(close, {
     input,
     searchOpen,
@@ -215,22 +238,16 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
   });
 
   const modifier = currentPlatform() === "macos" ? "⌘" : "Ctrl+";
-  const banner = failure && (
+  const bannerRow = banner && (
     <div className="mx-5 mb-5">
       <Banner
-        kind="failure"
-        text={t(
-          failureMessages[failure.kind],
-          failure.kind === "rateLimited"
-            ? { time: formatClockTime(failure.reset, locale) }
-            : undefined,
-        )}
+        kind={banner.kind}
+        text={banner.text}
         button={
-          action && {
-            label: action.label,
-            onClick: action.onClick,
-            selected: selection.selectedId === action.id,
-            onSelect: () => selection.select(action.id),
+          banner.button && {
+            ...banner.button,
+            selected: selection.selectedId === banner.id,
+            onSelect: () => selection.select(banner.id),
           }
         }
       />
@@ -300,7 +317,7 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
         onSelect={selection.select}
         before={
           <>
-            {banner}
+            {bannerRow}
             {placeholder}
           </>
         }

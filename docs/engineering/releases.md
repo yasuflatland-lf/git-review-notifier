@@ -3,7 +3,7 @@ type: Engineering Standard
 title: Releases
 description: How to publish a version, and the format and rules of its release notes.
 tags: [engineering, release, release-notes]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T11:04:43Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:20:35Z" }
 sources:
   - id: release-notes-session
     resource: Session with the user (2026-12-30)
@@ -11,6 +11,9 @@ sources:
   - id: issue-267
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/267
     title: Site publication and installer checks, issue #267
+  - id: issue-333
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/333
+    title: Publish the latest version file on the site
   - id: release-event
     resource: https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#release
     title: GitHub Docs, Release events
@@ -64,7 +67,7 @@ GitHub looks for the workflow in the tagged commit.[^release-event] [^workflows]
 
 ## Recovery
 
-If lookup, installer validation, the build or the link check fails, nothing deploys. The previous site stays live. Fix the failure, including any missing or invalid release assets, then run Pages on `main`. Never commit generated HTML or tokens.[^issue-267] If a later run replaces a waiting release run and the site still shows the old release, start Pages on `main` by hand (designer's call).
+If lookup, installer validation, the build or verification fails, nothing deploys. The previous site stays live.[^issue-267] The app's update notice is late for as long as the site shows the old release.[^issue-333] Fix the failure, including any missing or invalid release assets, then run Pages on `main`. Never commit generated HTML or tokens.[^issue-267] If a later run replaces a waiting release run and the site still shows the old release, start Pages on `main` by hand (designer's call).
 
 ## Check a deployment
 
@@ -74,10 +77,12 @@ After the next stable publication, first confirm in Actions that publishing the 
 
 1. Open the reported deployment URL directly. Load both `/` and `/en/` relative to the site base, keeping any project path.
 2. Compare all eight installer anchors, four per page, with the release assets' `browser_download_url` values for both macOS disk images, the Windows setup executable and the Linux AppImage.
-3. Reload each route with the browser network panel open. Check that local styles, scripts and images load, including the wallpaper and both panel images.[^issue-267]
+3. Open [`latest.json`](https://yasuflatland-lf.github.io/git-review-notifier/latest.json) under the site base. Confirm that `version` shows the new release tag without the leading `v`.[^issue-333]
+4. Reload each route with the browser network panel open. Check that local styles, scripts and images load, including the wallpaper and both panel images.[^issue-267]
 
 [^release-notes-session]: User decisions on releases and their notes
 [^issue-267]: Site publication and installer checks, issue #267
+[^issue-333]: Publish the latest version file on the site, issue #333
 [^release-event]: GitHub Docs, Release events
 [^workflows]: GitHub Docs, Workflows
 [^first-release]: Published release v0.1.0 and its tagged commit

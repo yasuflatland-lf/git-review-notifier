@@ -18,15 +18,18 @@ function build(t: TestContext) {
   const pages = ["index.html", "en/index.html"].map((path) => join(dist, path));
   writeFileSync(file, JSON.stringify(release));
   for (const page of pages) writeFileSync(page, html);
-  return { file, pages, check: () => verifyBuild(file, dist) };
+  const latest = join(dist, "latest.json");
+  writeFileSync(latest, JSON.stringify({ format: 1, version: "1.2.3" }));
+  return { file, pages, latest, check: () => verifyBuild(file, dist) };
 }
 
 test("both pages must switch all four links when the release file changes", (t) => {
-  const { file, pages, check } = build(t);
+  const { file, pages, latest, check } = build(t);
   check();
   const next = (value: string) => value.replaceAll("1.2.3", "10.0.24");
   writeFileSync(file, next(JSON.stringify(release)));
   assert.throws(check, /missing.*v10\.0\.24.*unexpected.*v1\.2\.3/);
+  writeFileSync(latest, JSON.stringify({ format: 1, version: "10.0.24" }));
   for (const page of pages) writeFileSync(page, next(html));
   check();
   for (const page of pages) {
@@ -60,3 +63,24 @@ test("only anchor href attributes count", (t) => {
   );
   check();
 });
+
+test("rejects a missing latest.json", (t) => {
+  const { latest, check } = build(t);
+  rmSync(latest);
+  assert.throws(check, /ENOENT.*latest\.json/);
+});
+
+for (const [body, error] of [
+  ["{", /Invalid JSON in .*latest\.json/],
+  ["null", /latest\.json.*object/],
+  ['{"format":1,"version":"1.2.4"}', /latest\.json.*version.*1\.2\.3/],
+  ['{"format":2,"version":"1.2.3"}', /latest\.json.*format.*1/],
+  ['{"format":"1","version":"1.2.3"}', /latest\.json.*format.*1/],
+  ['{"format":1,"version":"1.2.3","url":""}', /latest\.json.*exactly/],
+] as const) {
+  test(`rejects latest.json containing ${body}`, (t) => {
+    const { latest, check } = build(t);
+    writeFileSync(latest, body);
+    assert.throws(check, error);
+  });
+}
