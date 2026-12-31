@@ -2,8 +2,7 @@ use crate::{
     error::ValueError,
     open_target::OpenTarget,
     pull_request::{
-        CheckRollup, ConflictState, FailedChecks, MergeInputs, MergeState, PullRequestSnapshot,
-        ReviewDecision,
+        CheckRollup, ConflictState, FailedChecks, MergeState, PullRequestSnapshot, ReviewDecision,
     },
 };
 
@@ -28,10 +27,10 @@ pub fn early_blockers(
 }
 
 pub fn evaluate(
-    inputs: &MergeInputs,
-    is_draft: bool,
+    pull_request: &PullRequestSnapshot,
     previous: Option<&MergeReadiness>,
 ) -> MergeReadiness {
+    let inputs = pull_request.merge_inputs();
     let conflict = inputs.conflict_state();
     let state = inputs.merge_state();
     if conflict == ConflictState::Unknown || state == MergeState::Unknown {
@@ -61,7 +60,7 @@ pub fn evaluate(
     if matches!(inputs.check_rollup(), CheckRollup::Pending) {
         reasons.push(WaitReason::ChecksRunning);
     }
-    if is_draft || state == MergeState::Draft {
+    if pull_request.draft() || state == MergeState::Draft {
         reasons.push(WaitReason::Draft);
     }
     if reasons.is_empty() && state == MergeState::Blocked {

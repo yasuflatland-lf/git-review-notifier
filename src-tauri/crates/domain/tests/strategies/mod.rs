@@ -8,8 +8,8 @@ use grn_domain::{
     merge_readiness::{self, Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
     open_target::OpenTarget,
     pull_request::{
-        CheckRollup, Comment, CommentId, ConflictState, FailedCheck, FailedChecks, MergeInputs,
-        MergeState, PullRequestSnapshot, ReviewDecision, ReviewId, ReviewOpinion,
+        CheckRollup, Comment, CommentId, ConflictState, Excerpt, FailedCheck, FailedChecks,
+        MergeInputs, MergeState, PullRequestSnapshot, ReviewDecision, ReviewId, ReviewOpinion,
         ReviewRequestTarget, ReviewThread, ReviewVerdict, Snapshot, ViewerTookPart,
     },
     time::Timestamp,
@@ -188,7 +188,7 @@ fn comments(prefix: &'static str) -> impl Strategy<Value = Vec<Comment>> {
                     CommentId::new(id.clone()),
                     author,
                     time,
-                    String::new(),
+                    Excerpt::new(""),
                     generated_target(&id),
                 )
             })
@@ -397,7 +397,7 @@ pub fn evaluated_from_inputs<'a>(
                 .iter()
                 .find(|item| item.pull_request.reference() == pr.reference())
                 .map(|item| &item.readiness);
-            let readiness = merge_readiness::evaluate(pr.merge_inputs(), pr.draft(), old);
+            let readiness = merge_readiness::evaluate(pr, old);
             Evaluated {
                 pull_request: pr,
                 attention: classify(pr, snapshot.viewer(), bots, muted, &readiness),

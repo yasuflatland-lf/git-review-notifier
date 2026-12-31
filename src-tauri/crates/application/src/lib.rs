@@ -1,6 +1,8 @@
 //! Application layer. The domain layer is the only other layer it may depend on.
 //! It uses no async runtime.
 
+#![deny(clippy::print_stdout, clippy::print_stderr)]
+
 pub mod access_token;
 pub mod build_display;
 pub mod change_language;

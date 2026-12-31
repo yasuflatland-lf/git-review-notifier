@@ -22,6 +22,13 @@ impl OpenTarget {
         Ok(Self(parsed))
     }
 
+    /// The pull request's checks tab: this target's text followed by `/checks`.
+    pub fn checks_tab(&self) -> Result<OpenTarget, ValueError> {
+        Url::parse(&format!("{}/checks", self.as_str()))
+            .map(Self)
+            .map_err(|_| ValueError::InvalidUrl)
+    }
+
     pub fn as_str(&self) -> &str {
         self.0.as_str()
     }

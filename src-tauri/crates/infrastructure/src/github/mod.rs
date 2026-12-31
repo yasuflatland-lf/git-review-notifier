@@ -15,9 +15,10 @@ use grn_application::{
     ports::{Clock, PullRequestSource},
 };
 use grn_domain::{
-    departure::Departure,
+    departure::{self, Departure, SearchCutoffs},
     identity::{Account, Login, PullRequestRef, Viewer},
-    pull_request::{PullRequestSnapshot, Snapshot},
+    pull_request::Snapshot,
+    refresh::{self, DetailRequest, Refresh, RefreshError},
     time::Timestamp,
 };
 use reqwest::Client;
@@ -308,48 +309,20 @@ fn departure_query(batch: &[&PullRequestRef]) -> (String, Value) {
 
 type SearchLimits = [Option<BTreeSet<String>>; 3];
 
-struct Cutoffs {
-    authored: Option<Timestamp>,
-    requested: Option<Timestamp>,
-    reviewed: Option<Timestamp>,
-}
-
-impl Cutoffs {
-    fn new(limits: SearchLimits, summaries: &[(Value, bool)]) -> Self {
-        let [authored, requested, reviewed] = limits.map(|ids| {
-            let ids = ids?;
-            summaries
-                .iter()
-                .filter_map(|(node, _)| {
-                    if !ids.contains(node["id"].as_str()?) {
-                        return None;
-                    }
-                    convert::timestamp(node["updatedAt"].as_str()?).ok()
-                })
-                .min()
-        });
-        Self {
-            authored,
-            requested,
-            reviewed,
-        }
-    }
-
-    fn fell_off(&self, old: &PullRequestSnapshot, viewer: &Login) -> bool {
-        let older = |cutoff: Option<Timestamp>| cutoff.is_some_and(|time| old.updated_at() < time);
-        if old.author().login() == viewer {
-            return older(self.authored);
-        }
-        match (
-            !old.review_requests().is_empty(),
-            old.viewer_latest_review().is_some(),
-        ) {
-            (true, false) => older(self.requested),
-            (false, true) => older(self.reviewed),
-            // With both signals or neither, either search could have included it.
-            _ => older(self.requested) && older(self.reviewed),
-        }
-    }
+fn cutoffs(limits: SearchLimits, summaries: &[(Value, bool)]) -> SearchCutoffs {
+    let [authored, requested, reviewed] = limits.map(|ids| {
+        let ids = ids?;
+        summaries
+            .iter()
+            .filter_map(|(node, _)| {
+                if !ids.contains(node["id"].as_str()?) {
+                    return None;
+                }
+                convert::timestamp(node["updatedAt"].as_str()?).ok()
+            })
+            .min()
+    });
+    SearchCutoffs::new(authored, requested, reviewed)
 }
 
 fn search_ids(
@@ -403,10 +376,8 @@ impl PullRequestSource for GitHubSource {
         let endpoint = self.endpoint.clone().unwrap_or(endpoint);
         let (login, summaries, limits) = self.list(&endpoint, token).await?;
         let truncated = limits.iter().any(Option::is_some);
-        let cutoffs = Cutoffs::new(limits, &summaries);
-        let mut requests = Vec::new();
-        let mut successes = 0;
-        let mut failures = 0;
+        let cutoffs = cutoffs(limits, &summaries);
+        let mut refreshes = Vec::new();
         for (node, failed) in summaries {
             if matches!(node["state"].as_str(), Some("CLOSED" | "MERGED")) {
                 continue;
@@ -424,49 +395,56 @@ impl PullRequestSource for GitHubSource {
             } else {
                 Listed::new(node, account)
             };
-            let mut operation = "Summaries";
-            let result = match listed {
+            let (detail, result) = match listed {
                 Ok(item) if item.needs_detail(old) => {
-                    operation = "Detail";
                     match self.detail(&endpoint, token, &item).await {
-                        Ok(detail) => {
-                            successes += 1;
-                            item.snapshot(reference.clone(), old, Some(detail))
-                        }
+                        Ok(detail) => (
+                            DetailRequest::Succeeded,
+                            item.snapshot(reference.clone(), old, Some(detail)),
+                        ),
                         Err(SourceError::Unavailable) => {
-                            failures += 1;
-                            Err("detail unavailable".into())
+                            (DetailRequest::Failed, Err("detail unavailable".into()))
                         }
                         Err(error) => return Err(error),
                     }
                 }
-                Ok(item) => item.snapshot(reference.clone(), old, None),
-                Err(reason) => Err(reason),
+                Ok(item) => (
+                    DetailRequest::NotNeeded,
+                    item.snapshot(reference.clone(), old, None),
+                ),
+                Err(reason) => (DetailRequest::NotNeeded, Err(reason)),
             };
-            match result {
-                Ok(snapshot) => requests.push(snapshot),
+            refreshes.push(match result {
+                Ok(snapshot) => Refresh::current(snapshot, detail),
                 Err(reason) => {
+                    let operation = if detail == DetailRequest::NotNeeded { "Summaries" } else { "Detail" };
                     tracing::warn!(operation, ?reference, %reason, "Could not refresh pull request");
-                    requests.extend(old.cloned());
+                    Refresh::unreadable(reference, detail)
                 }
-            }
+            });
         }
-        if successes == 0 && failures > 0 && (previous.is_none() || failures > 1) {
-            tracing::warn!(operation = "Detail", failures, "All detail requests failed");
-            return Err(SourceError::Unavailable);
-        }
+        let failures = refreshes
+            .iter()
+            .filter(|r| r.detail() == DetailRequest::Failed)
+            .count();
         let viewer = Viewer::new(Account::new(account.host().clone(), login));
-        let snapshot = Snapshot::new(self.now(), viewer, requests)
-            .map_err(|_| unavailable("Summaries", "invalid snapshot"))?;
-        let missing: Vec<_> = previous
-            .into_iter()
-            .flat_map(|s| s.pull_requests())
-            .filter(|(reference, old)| {
-                !snapshot.pull_requests().contains_key(*reference)
-                    && !cutoffs.fell_off(old, account.login())
-            })
-            .map(|(reference, _)| reference)
-            .collect();
+        let snapshot = refresh::assemble(self.now(), viewer, previous, refreshes).map_err(
+            |error| match error {
+                RefreshError::AllDetailsFailed => {
+                    tracing::warn!(operation = "Detail", failures, "All detail requests failed");
+                    SourceError::Unavailable
+                }
+                RefreshError::DuplicatePullRequest => unavailable("Summaries", "invalid snapshot"),
+            },
+        )?;
+        let missing = previous.map_or_else(Vec::new, |previous| {
+            departure::lookup_candidates(
+                previous,
+                &snapshot,
+                &cutoffs,
+                &Viewer::new(account.clone()),
+            )
+        });
         let departed = self.departures(&endpoint, token, &missing).await;
         Ok(Fetched {
             departed,
