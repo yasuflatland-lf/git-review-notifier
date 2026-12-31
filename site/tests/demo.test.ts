@@ -47,7 +47,7 @@ for (const [locale, { demo }] of Object.entries(catalogs)) {
         },
       },
     };
-    const hero = bell("6");
+    const hero = bell("7");
     Reflect.set(globalThis, "document", { querySelector: (key: keyof typeof hero) => hero[key] });
     t.after(() => {
       Reflect.deleteProperty(globalThis, "document");
@@ -71,7 +71,7 @@ for (const [locale, { demo }] of Object.entries(catalogs)) {
       assert.equal(nodes["[data-detail]"].textContent, expected.detail);
       assert.equal(nodes["[data-count]"].textContent, ["3", "2", "1", "1"][index]);
       assert.equal(nodes["[data-tray]"].seen, step !== 1);
-      assert.equal(hero["[data-count]"].textContent, "6");
+      assert.equal(hero["[data-count]"].textContent, "7");
       assert.equal(hero["[data-tray]"].seen, false);
     }
   });

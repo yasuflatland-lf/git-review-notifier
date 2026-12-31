@@ -1,3 +1,4 @@
+import { catalogs } from "../i18n/messages";
 import type { IpcClient } from "./client";
 import { createFixtures } from "./fixtures";
 import { marked } from "./fixtures/trees";
@@ -16,6 +17,7 @@ import type { ShortcutErrorDto } from "./generated/ShortcutErrorDto";
 import type { ViewDto } from "./generated/ViewDto";
 
 const viewKey = "grn.mock.view";
+const languageKey = "grn.mock.language";
 
 function sameRepository(a: RepositoryNameDto, b: RepositoryNameDto) {
   return a.owner === b.owner && a.name === b.name;
@@ -68,6 +70,7 @@ export class MockClient implements IpcClient {
     if (!initial) {
       const view = this.mockWindow?.localStorage.getItem(viewKey);
       if (view === "forYou" || view === "byRepository") this.applyView(view);
+      if (this.mockWindow) this.restoreLanguage(this.mockWindow.localStorage.getItem(languageKey));
     }
   }
 
@@ -116,6 +119,7 @@ export class MockClient implements IpcClient {
   }
 
   private readonly onStorage = ({ key, newValue }: StorageEvent) => {
+    if (key === languageKey) this.restoreLanguage(newValue);
     if (key === viewKey && (newValue === "forYou" || newValue === "byRepository")) {
       this.applyView(newValue);
     }
@@ -233,6 +237,17 @@ export class MockClient implements IpcClient {
   }
 
   async setLanguage(preference: LanguagePreferenceDto) {
+    if (preference.kind === "matchSystem") this.mockWindow?.localStorage.removeItem(languageKey);
+    else this.mockWindow?.localStorage.setItem(languageKey, preference.locale);
+    this.applyLanguage(preference);
+  }
+
+  private restoreLanguage(locale: string | null) {
+    if (locale === null) this.applyLanguage({ kind: "matchSystem" });
+    else if (catalogs.has(locale)) this.applyLanguage({ kind: "explicit", locale });
+  }
+
+  private applyLanguage(preference: LanguagePreferenceDto) {
     this.settings.language = structuredClone(preference);
     this.settings.locale = this.panel.locale =
       preference.kind === "matchSystem" ? this.fixtures.settings.locale : preference.locale;

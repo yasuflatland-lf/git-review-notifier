@@ -17,11 +17,11 @@
 
 The number in your tray is how many GitHub pull requests are waiting for you. No number means you have nothing to do.
 
-git-review-notifier is a desktop tray app for macOS, Windows, and Linux. It watches the pull requests you opened and the ones you were asked to review, and shows who did what and what you need to do next.
+git-review-notifier is a desktop tray app for macOS, Windows, and Linux. It watches pull requests you opened, were asked to review, or have already reviewed. It shows who did what and what you need to do next.
 
 <p>
-  <img src="docs/screenshots/panel.png" width="49%" alt="The panel in light mode, with one pull request to fix, two groups of review requests, and approved pull requests that show why they cannot merge yet">
-  <img src="docs/screenshots/panel-dark.png" width="49%" alt="The same panel in dark mode, with one pull request to fix, two groups of review requests, and approved pull requests that show why they cannot merge yet">
+  <img src="docs/screenshots/panel.png" width="49%" alt="Panel in light mode. To do shows 7 PRs. Watching has a new-activity dot. In Reply or fix, one PR has a change request and replies, and another has failed checks before approval. Review shows the collapsed PLA-482 group. One PR in Approved has failed checks.">
+  <img src="docs/screenshots/panel-dark.png" width="49%" alt="Panel in dark mode. To do shows 7 PRs. Watching has a new-activity dot. In Reply or fix, one PR has a change request and replies, and another has failed checks before approval. Review shows the collapsed PLA-482 group. One PR in Approved has failed checks.">
 </p>
 
 <img src="docs/screenshots/notifications.png" width="520" alt="A menu bar bell with a count of 4, and below it four notifications: a review request, a reply, an approval, and a pull request that became ready to merge">
@@ -34,7 +34,9 @@ I often work across several repositories on a single project. Every GitHub notif
 
 I put the ticket number in my issue and pull request titles. If a ticket takes three PRs, I label them `PLA-123 1/3`, `PLA-123 2/3`, and `PLA-123 3/3` to show the order for implementing and merging the changes. I couldn't find an app that would group PRs by ticket and sort them by sequence number.
 
-I wanted to get all my review requests in one place, regardless of the repository. For PRs I opened, I wanted a heads-up when someone finished a review and again when the PR merged.
+I wanted to get all my review requests in one place, regardless of the repository. I also wanted to know when someone replied to one of my review comments.
+
+For PRs I opened, I wanted to catch failed checks and conflicts even before approval. I wanted a heads-up when someone finished a review and a merge notification when a teammate merged the PR.
 
 ## Getting started
 
@@ -53,18 +55,20 @@ The token must be a classic personal access token with the `repo` scope, or `pub
 
 Click the tray icon to open the panel. On Linux, right-click it and choose "Open".
 
-The "To do" tab shows pull requests that count toward the tray number, and "Watching" shows the rest, including those from muted repositories.
+The "To do" tab shows pull requests that count toward the tray number, and "Watching" shows the rest, including those from muted repositories. Muted repositories never add to the count or send notifications.
 
-| Section       | What it lists                                                                                              | Counted                                          |
-| ------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| Reply or fix  | Your pull requests with unanswered activity, or non-drafts with conflicts or failed checks before approval | Yes                                              |
-| Review        | Pull requests that ask for your review by name                                                             | Yes                                              |
-| Approved      | Your approved pull requests, and whether they can merge                                                    | Yes, unless they wait on something you can't fix |
-| Team requests | Pull requests that ask your team for a review                                                              | No                                               |
+| Section                | What it lists                                                                                              | Counted                                          |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Reply or fix           | Your pull requests with unanswered activity, or non-drafts with conflicts or failed checks before approval | Yes                                              |
+| Review                 | Pull requests that ask for your review by name                                                             | Yes                                              |
+| Approved               | Your approved pull requests, and whether they can merge                                                    | Yes, unless they wait on something you can't fix |
+| Replies to your review | Other people's pull requests with a reply waiting for you in a review thread                               | No                                               |
+| Team requests          | Pull requests that ask your team for a review                                                              | No                                               |
 
 - Click a title to open the pull request in your browser, a person to go to their comment or review, or a failed check to see its result.
 - Start typing to search both tabs. When search is closed, press Tab or Shift+Tab to switch between "To do" and "Watching". Choose "For you" or "By repository" under "Panel sections" in General settings.
 - Notifications say who did what and where the pull request stands now, for example "mika approved" and "Ready to merge". Several events on one pull request arrive as one notification.
+- You get a notification when another person or a bot merges your pull request or when someone else closes it without merging. Merge notifications also cover other people's pull requests in "Review" or "Replies to your review". Merged pull requests have no row. Your own merges and closes are silent, even when GitHub merges the PR for you after you turn on auto-merge.
 - To group stacked pull requests, add a pattern under Grouping in the settings. `PLA-{id} {n}/{total}` puts `PLA-482 1/3`, `PLA-482 2/3`, and `PLA-482 3/3` under one heading.
 
 Once a day, the app asks the project site whether a newer version is available and sends no information about you with that request.

@@ -12,7 +12,7 @@
     "headline": ["Get PR notifications", "by project."],
     "intro": "Bring pull requests from different GitHub repositories together in one place, grouped by project.",
     "how": "How it works",
-    "panel": "The macOS panel shows six pull requests that need your attention, grouped review requests, approved PRs, and failed checks."
+    "panel": "The macOS panel shows 7 PRs in To do. Watching has a new-activity dot. In Reply or fix, one PR has a change request and replies, and another has failed checks before approval. Review shows the collapsed PLA-482 group. One PR in Approved has failed checks."
   },
   "downloads": {
     "title": "Download",
@@ -33,13 +33,13 @@
         "action": "Get a request",
         "heading": "New review request",
         "message": "From sora · acme/platform #903",
-        "detail": "The 3 next to the bell means three pull requests need your attention."
+        "detail": "The 3 next to the bell means there are three pull requests in “To do”. Your non-draft PRs with failed checks or conflicts count too, even before approval."
       },
       {
         "action": "Review",
         "heading": "Review submitted",
         "message": "One reply and one merge left.",
-        "detail": "You’ve submitted your review. Two pull requests still need your attention."
+        "detail": "After your review, two PRs remain in “To do”. If someone replies to your review comment, you get a notification. The reply appears in “Watching” and doesn’t change the count."
       },
       {
         "action": "Reply",
@@ -51,7 +51,7 @@
         "action": "Merge",
         "heading": "Ready to merge",
         "message": "Fix token refresh race",
-        "detail": "Your PR is ready to merge. Merge it on GitHub and the number disappears."
+        "detail": "Your PR is ready to merge. Merge it on GitHub and the number disappears. You get a notification if another person or a bot merges it or if someone else closes it without merging. Your own merges and closes are silent, even when GitHub merges the PR for you after you turn on auto-merge."
       }
     ]
   },
@@ -63,11 +63,11 @@
     ],
     "forYou": {
       "title": "For you",
-      "body": "In For you, review requests with the same ticket ID appear together across repositories. Each category has its own groups."
+      "body": "With “For you”, the default under “Panel sections” in General settings, review requests with the same ticket ID appear together across repositories. Each section has its own groups."
     },
     "byRepository": {
       "title": "See each repository within a project",
-      "body": "Switch to By repository to separate PRs by repository, even when they share a ticket ID."
+      "body": "Choose “By repository” in the same setting to separate PRs by repository on both tabs, even when they share a ticket ID."
     },
     "settings": {
       "title": "Set up grouping",

@@ -66,6 +66,28 @@ it("regroups the panel when another mock window changes the view", async ({ onTe
   expect((await new MockClient(now).panelState()).view).toBe("byRepository");
 });
 
+it("shares the mock language across windows and reloads", async ({ onTestFinished }) => {
+  const key = "grn.mock.language";
+  vi.stubEnv("VITE_IPC", "mock");
+  onTestFinished(() => {
+    vi.unstubAllEnvs();
+    localStorage.removeItem(key);
+  });
+  const panel = new MockClient(now);
+  const settings = new MockClient(now);
+  const changed = vi.fn();
+  onTestFinished(panel.onPanelState(changed));
+  await settings.setLanguage({ kind: "explicit", locale: "ja" });
+  expect((await new MockClient(now).panelState()).locale).toBe("ja");
+  window.dispatchEvent(new StorageEvent("storage", { key, newValue: localStorage.getItem(key) }));
+  expect(changed).toHaveBeenCalledWith(expect.objectContaining({ locale: "ja" }));
+
+  await settings.setLanguage({ kind: "matchSystem" });
+  window.dispatchEvent(new StorageEvent("storage", { key, newValue: localStorage.getItem(key) }));
+  expect((await panel.panelState()).locale).toBe(createFixtures(now).settings.locale);
+  expect((await new MockClient(now).settingsState()).language).toEqual({ kind: "matchSystem" });
+});
+
 it("stores what a command sends and publishes it", async () => {
   const client = new MockClient(now);
   const { panel, settings, trees, empty, withUpdate, loggedOut } = createFixtures(now);
