@@ -8,6 +8,9 @@ sources:
   - id: issue-361
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/361
     title: Count only the viewer's own commits as their latest push
+  - id: github-checks
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/359
+    title: Checks on scratch pull requests run on 2026-12-31
   - id: issue-325
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/325
     title: Look up pull requests that left the snapshot on GitHub
@@ -117,6 +120,29 @@ A null merger, a null actor or an empty list of close events leaves the actor un
 
 The app logs a warning and skips a pull request if its repository or pull request is inaccessible, a field has an error or a value cannot be read. A failed request yields no departures for that batch. The app logs the failure and continues with the next batch.[^issue-325]
 
+# Observed GitHub behavior
+
+These checks compared the review, comment and commit fields GitHub returned on scratch pull requests. One account ran all five checks and authored every pull request.[^github-checks]
+
+| Check | What was done | Result | Date | Status |
+|---|---|---|---|---|
+| 1 | The pull request author submitted a summary-only `COMMENT` review on each of two pull requests. | In both trials, the read right after submission still showed the old value of `updatedAt`. The reads about 30 seconds after submission in the first trial and 90 seconds after submission in the second showed the review's `submittedAt` as `updatedAt`. `totalCommentsCount` stayed at 1 through the last reads about 130 and 300 seconds after submission, respectively. In the first trial, that one comment came from a bot before the review. After a line comment followed each summary-only review, the count on both pull requests exceeded the combined number of issue and review comments by one. On the pull request without a summary-only review, the count matched that number. GitHub appears to count the summary later (inferred). | 2026-12-31 | timestamps and counts observed, later inclusion of the summary inferred |
+| 2 | The author drafted a line comment in a pending review, then submitted the review. | The comment's `createdAt` and `draftedAt` both recorded the drafting time, 07:14:20Z. Its `publishedAt` matched the review's `submittedAt`, 07:17:14Z. The review's own `publishedAt` matched its creation time, 07:14:19Z. | 2026-12-31 | observed |
+| 3 | The author first pushed a commit to the base branch, then ran `updatePullRequestBranch` with `REBASE` on two pull requests and `MERGE` on a third. The original commits on the second pull request had a committer with no linked account. The author rewrote two more branches locally, amending a commit on one and rebasing the other, then force-pushed both pull request branches. | In both GitHub rebases, each rewritten commit listed the pull request author as both author and committer, had one parent and had `committedViaWeb: false`. A rebase by another person would likely list that person as committer and still report `committedViaWeb: false` (inferred). The table below shows the results for the merge, amend and local rebase. | 2026-12-31 | observed for the author's runs, inferred for another person's rebase |
+| 4 | The same account wrote a suggestion and pressed "Commit suggestion" on GitHub. | GitHub listed that account as author. The committer was named `GitHub` with no linked account. The commit had one parent and `committedViaWeb: true`. | 2026-12-31 | observed |
+| 5 | The author replied in the thread from check 2 with `addPullRequestReviewThreadReply`. | `reviews(last: 10)` gained a `COMMENTED` review with empty `bodyText`. | 2026-12-31 | observed |
+
+The following commits from checks 3 and 4 all linked `author.user` to the pull request author. Each rewrite preserved `authoredDate` and changed `committedDate`. Commits that a step did not rewrite kept all the fields listed here. Times are in UTC on the check date.[^github-checks]
+
+| Commit | `committer.user` | Committer name and email | `committedViaWeb` | Parents | `authoredDate` | `committedDate` |
+|---|---|---|---|---|---|---|
+| Update branch with rebase, both commits in the first run | Account that ran the mutation | The account's name and email address | false | 1 | 07:09:37 | 07:16:16 |
+| Update branch with rebase, both commits in the second run | Account that ran the mutation | The account's name and email address | false | 1 | 07:29:40 | 07:30:27 |
+| Update branch with merge, new merge commit | None | `GitHub`, `noreply@github.com` | true | 2 | 07:16:18 | 07:16:18 |
+| Local amend and force-push, amended commit | Account that amended the commit | The account's name and email address | false | 1 | 07:09:49 | 07:15:18 |
+| Local rebase and force-push, both commits | Account that rebased the branch | The account's name and email address | false | 1 | 07:09:56 | 07:15:20 |
+| Commit suggestion, new commit | None | `GitHub`, `noreply@github.com` | true | 1 | 07:29:24 | 07:29:24 |
+
 # Authentication
 
 ## Method
@@ -197,3 +223,4 @@ Supporting GitHub Enterprise means replacing the code that derives these from th
 [^issue-323]: Fetch the open pull requests the viewer reviewed, issue #323
 [^issue-325]: Look up pull requests that left the snapshot on GitHub, issue #325
 [^issue-361]: Count only the viewer's own commits as their latest push, issue #361
+[^github-checks]: Checks on scratch pull requests run on 2026-12-31, issue #359
