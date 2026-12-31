@@ -66,7 +66,7 @@ fn resize_panel<R: tauri::Runtime>(
     height: f64,
 ) -> Result<(), CommandErrorDto> {
     crate::windows::resize_panel(&app, height).map_err(|error| {
-        eprintln!("Could not resize panel: {error}");
+        tracing::warn!(%error, "Could not resize panel");
         CommandErrorDto::WindowFailed
     })
 }
@@ -74,7 +74,7 @@ fn resize_panel<R: tauri::Runtime>(
 #[tauri::command]
 async fn open_settings<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<(), CommandErrorDto> {
     crate::windows::open_settings(&app).await.map_err(|error| {
-        eprintln!("Could not open settings: {error}");
+        tracing::warn!(%error, "Could not open settings");
         CommandErrorDto::WindowFailed
     })
 }
