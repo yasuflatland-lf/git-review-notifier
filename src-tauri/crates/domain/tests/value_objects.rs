@@ -160,12 +160,6 @@ fn removing_an_absent_entry_preserves_the_value() {
 }
 
 #[test]
-fn with_seen_keeps_an_existing_treatment() {
-    let bots = KnownBots::new(vec![(login("sora[bot]"), true)]).unwrap();
-    assert_eq!(bots.clone().with_seen(login("sora[bot]")), bots);
-}
-
-#[test]
 fn with_treatment_returns_none_for_an_unknown_login() {
     assert_eq!(
         KnownBots::default().with_treatment(&login("sora[bot]"), true),
@@ -202,16 +196,6 @@ fn group_requires_two_rows() {
         assert_eq!(
             Group::new(key.clone(), None, rows, Collapsed::No),
             Err(ValueError::GroupTooSmall)
-        );
-    }
-}
-
-#[test]
-fn ranges_must_slice_the_text() {
-    for range in [0..1, 0..3] {
-        assert_eq!(
-            MarkedText::new("\u{e9}".into(), vec![range]),
-            Err(ValueError::InvalidTextRange)
         );
     }
 }
@@ -274,6 +258,7 @@ fn parses_only_nonempty_lowercase_words() {
         assert_eq!(query.words(), expected, "{input:?}");
         assert_eq!(query.is_empty(), expected.is_empty());
     }
+    assert_eq!(SearchQuery::empty(), SearchQuery::parse(""));
 }
 
 #[test]

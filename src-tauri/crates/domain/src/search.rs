@@ -119,13 +119,3 @@ impl Matcher {
         self.found.iter().all(|&seen| seen)
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::SearchQuery;
-
-    #[test]
-    fn empty_equals_parsing_nothing() {
-        assert_eq!(SearchQuery::empty(), SearchQuery::parse(""));
-    }
-}
