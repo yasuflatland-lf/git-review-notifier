@@ -3,8 +3,11 @@ type: UI Spec
 title: Panel
 description: The list that opens from the tray icon, with its two tabs, row layout, interactions, and states.
 tags: [ui, panel, interaction]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:36:09Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:49:17Z" }
 sources:
+  - id: issue-323
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/323
+    title: Fetch the open pull requests the viewer reviewed
   - id: issue-321
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/321
     title: Show failed checks and conflicts on the viewer's pull requests before approval
@@ -203,7 +206,7 @@ The keys work even if a button has focus. On the login screen, only Esc applies 
 | Fetch failing | A banner at the top gives the reason and the fix in one line. The previous list stays, labeled "Last updated 12:04". |
 | A screen failed while drawing | A failure banner reads "This window couldn't be shown." with a "Reload" button, which loads the window again. The settings window shows the same banner (designer's call). |
 | Not logged in | The [login screen](onboarding.md) replaces the list |
-| Either fetched set reached its limit of 100 | A line at the end reads "Some older pull requests are not shown" |
+| Any fetched set reached its limit of 100[^issue-323] | A line at the end reads "Some older pull requests are not shown" |
 
 [First run and login](onboarding.md) defines the banner text. "Log in again" requests login with the access scope from settings. The banner and footer use the viewer's locale and a 24-hour clock for absolute times. Relative times update when the window gains focus, when a new panel state arrives and once a minute (designer's call).
 
@@ -216,3 +219,4 @@ A row gets the dot when an event arrived after the panel was last closed. The do
 [^panel-tabs]: User decisions on panel tabs and the count
 [^issue-322]: Review follow-up, issue #322
 [^review-follow-up]: User decisions on review follow-up
+[^issue-323]: Fetch the open pull requests the viewer reviewed, issue #323
