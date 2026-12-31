@@ -1203,6 +1203,25 @@ fn lookup(nodes: impl IntoIterator<Item = Value>) -> Value {
 }
 
 #[tokio::test]
+async fn skips_departure_lookup_when_nothing_left_the_snapshot() {
+    let old = initial().await;
+    let server = server([ok(one()), ok(summary())]).await;
+    let result = fetch(&server, Some(&old)).await.unwrap();
+    assert_eq!(first(&result.snapshot).reference(), first(&old).reference());
+    assert!(result.departed.is_empty());
+    let requests = server.received_requests().await.unwrap();
+    assert_eq!(requests.len(), 2);
+    assert_eq!(
+        requests[0].body_json::<Value>().unwrap()["operationName"],
+        "Search"
+    );
+    assert_eq!(
+        requests[1].body_json::<Value>().unwrap()["operationName"],
+        "Summaries"
+    );
+}
+
+#[tokio::test]
 async fn departures_use_the_merger_or_last_closer_and_ignore_open_requests() {
     let mut person = ended("MERGED", 5);
     person["mergedBy"] = json!({"__typename":"User","login":"kai"});
@@ -1267,6 +1286,19 @@ async fn skips_only_inaccessible_or_invalid_departures() {
     assert_eq!(result.departed.len(), 1);
     assert_eq!(result.departed[0].reference().number(), 5);
     assert!(result.departed[0].by().is_none());
+}
+
+#[tokio::test]
+async fn keeps_readable_departures_when_access_errors_have_no_path() {
+    for kind in ["FORBIDDEN", "NOT_FOUND"] {
+        let mut data = lookup([Value::Null, ended("MERGED", 1)]);
+        data["data"]["pr0"] = Value::Null;
+        data["errors"] = json!([{"type":kind}]);
+        let server = server([ok(empty_search()), ok(data)]).await;
+        let result = fetch(&server, Some(&previous_requests(2))).await.unwrap();
+        assert_eq!(result.departed.len(), 1, "{kind}");
+        assert_eq!(result.departed[0].reference().number(), 2, "{kind}");
+    }
 }
 
 #[tokio::test]
