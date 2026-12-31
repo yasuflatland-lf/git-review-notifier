@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import type { PatternPreviewDto } from "@/ipc/generated/PatternPreviewDto";
 import type { SettingsStateDto } from "@/ipc/generated/SettingsStateDto";
 import { useIpc } from "@/ipc/IpcProvider";
+import { send } from "@/ipc/send";
 import { type Pattern, usePatternList } from "./PatternsProvider";
 
 export function usePatterns(state: SettingsStateDto) {
   const client = useIpc();
-  const { rows, latest, requests, nextId, update } = usePatternList();
+  const { rows, latest, requests, nextId, update, saveFailure } = usePatternList();
   const [selectedId, select] = useState<number | undefined>(rows[0]?.id);
   const selected = rows.find((row) => row.id === selectedId);
   const [deleted, setDeleted] = useState<{ row: Pattern; index: number }>();
@@ -24,9 +25,8 @@ export function usePatterns(state: SettingsStateDto) {
     let visible = true;
     const request = Symbol();
     requests.current.set(id, request);
-    client
-      .previewPattern(source)
-      .then((value) => {
+    send(
+      client.previewPattern(source).then((value) => {
         if (requests.current.get(id) !== request) return;
         if (visible) setPreview({ id, source, value });
         if (value.outcome.kind === "rejected") return;
@@ -37,8 +37,8 @@ export function usePatterns(state: SettingsStateDto) {
             latest.current.map((row) => (row === current ? { ...row, accepted: source } : row)),
           );
         }
-      })
-      .catch(console.error);
+      }),
+    );
     return () => {
       visible = false;
     };
@@ -97,6 +97,7 @@ export function usePatterns(state: SettingsStateDto) {
 
   return {
     rows,
+    saveFailure,
     selected,
     select,
     edit,

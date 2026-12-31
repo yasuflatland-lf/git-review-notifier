@@ -1,6 +1,5 @@
 use crate::{
     attention::MutedRepositories,
-    error::ValueError,
     grouping::{GroupKey, PatternList, PatternRule},
     identity::{Account, ActorKind, Host, KnownBots, Login, RepositoryName},
     language::LanguagePreference,
@@ -8,6 +7,16 @@ use crate::{
     section::SectionKey,
 };
 use std::collections::BTreeSet;
+
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum SettingsError {
+    #[error("shortcut requires a modifier")]
+    MissingModifier,
+    #[error("shortcut requires a key")]
+    MissingKey,
+    #[error("duplicate collapse key")]
+    DuplicateCollapseKey,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum View {
@@ -19,6 +28,19 @@ pub enum View {
 pub enum AccessScope {
     PrivateIncluded,
     PublicOnly,
+}
+
+impl AccessScope {
+    /// The choices in the order the login screen lists them. The first is the default.
+    pub const CHOICES: [AccessScope; 2] = [Self::PrivateIncluded, Self::PublicOnly];
+
+    /// The choice that is not this one.
+    pub fn other(self) -> AccessScope {
+        match self {
+            Self::PrivateIncluded => Self::PublicOnly,
+            Self::PublicOnly => Self::PrivateIncluded,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -36,12 +58,54 @@ pub struct Shortcut {
 }
 
 impl Shortcut {
-    pub fn new(modifiers: Vec<Modifier>, key: String) -> Result<Self, ValueError> {
+    /// Builds a shortcut from a key press. `code` is the position of the key as the
+    /// UI Events `code` attribute names it, for example `KeyK`, `Digit1`, `Slash`, `F5`.
+    /// A leading `Key` or `Digit` is removed, so the stored keys are `K`, `1`, `Slash`, `F5`.
+    /// Errors: `SettingsError::MissingModifier` when `modifiers` is empty; `SettingsError::MissingKey`
+    /// when `code` is blank or names a modifier key (`Control`, `Alt`, `Shift` or `Meta`,
+    /// alone or followed by `Left` or `Right`).
+    pub fn record(modifiers: Vec<Modifier>, code: &str) -> Result<Self, SettingsError> {
+        let key = code
+            .strip_prefix("Key")
+            .or_else(|| code.strip_prefix("Digit"))
+            .unwrap_or(code);
+        let shortcut = Self::new(modifiers, key.into())?;
+        let base = code
+            .strip_suffix("Left")
+            .or_else(|| code.strip_suffix("Right"))
+            .unwrap_or(code);
+        if matches!(base, "Control" | "Alt" | "Shift" | "Meta") {
+            return Err(SettingsError::MissingKey);
+        }
+        Ok(shortcut)
+    }
+
+    /// The key as a US keyboard labels it. The eleven punctuation keys give their character:
+    /// Backquote \`, Backslash \\, BracketLeft [, BracketRight ], Comma ",", Equal =, Minus -,
+    /// Period ., Quote ', Semicolon ;, Slash /. Every other key gives `key()` unchanged.
+    pub fn key_label(&self) -> &str {
+        match self.key() {
+            "Backquote" => "`",
+            "Backslash" => "\\",
+            "BracketLeft" => "[",
+            "BracketRight" => "]",
+            "Comma" => ",",
+            "Equal" => "=",
+            "Minus" => "-",
+            "Period" => ".",
+            "Quote" => "'",
+            "Semicolon" => ";",
+            "Slash" => "/",
+            key => key,
+        }
+    }
+
+    pub fn new(modifiers: Vec<Modifier>, key: String) -> Result<Self, SettingsError> {
         if modifiers.is_empty() {
-            return Err(ValueError::MissingModifier);
+            return Err(SettingsError::MissingModifier);
         }
         if key.trim().is_empty() {
-            return Err(ValueError::MissingKey);
+            return Err(SettingsError::MissingKey);
         }
         Ok(Self {
             modifiers: modifiers.into_iter().collect(),
@@ -70,11 +134,11 @@ pub struct CollapseState {
 }
 
 impl CollapseState {
-    pub fn new(entries: Vec<CollapseKey>) -> Result<Self, ValueError> {
+    pub fn new(entries: Vec<CollapseKey>) -> Result<Self, SettingsError> {
         let mut keys = BTreeSet::new();
         for entry in entries {
             if !keys.insert(entry) {
-                return Err(ValueError::DuplicateCollapseKey);
+                return Err(SettingsError::DuplicateCollapseKey);
             }
         }
         Ok(Self { keys })

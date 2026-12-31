@@ -267,62 +267,6 @@ fn display_strips_only_unpaired_edge_brackets() {
     }
 }
 
-#[test]
-fn preview_preserves_key_order_and_sorts_members_by_sequence() {
-    let titles = [
-        (reference("app", 1), "A9 1".into()),
-        (reference("app", 2), "unrelated".into()),
-        (reference("app", 3), "é A2 0".into()),
-        (reference("app", 4), "A9 3".into()),
-        (reference("app", 5), "A1".into()),
-    ];
-    let member = |number, sequence, matched| PreviewMember {
-        pull_request: reference("app", number),
-        sequence,
-        matched,
-    };
-    assert_eq!(
-        preview("A{id} {n}", &titles),
-        PatternPreview::Result {
-            groups: vec![
-                PreviewGroup {
-                    key: key("A9"),
-                    members: vec![
-                        member(4, sequence(3, None), 0..4),
-                        member(1, sequence(1, None), 0..4)
-                    ]
-                },
-                PreviewGroup {
-                    key: key("A2"),
-                    members: vec![member(3, None, 3..7)]
-                },
-            ],
-            unmatched: 2,
-        }
-    );
-}
-
-#[test]
-fn preview_keeps_input_order_for_equal_positions_and_missing_sequences() {
-    let titles = [
-        (reference("app", 6), "A1 0/3".into()),
-        (reference("app", 5), "A1 2/3".into()),
-        (reference("app", 4), "A1 1/3".into()),
-        (reference("app", 3), "A1 4/3".into()),
-        (reference("app", 2), "A1 3/3".into()),
-        (reference("app", 1), "A1 2/5".into()),
-    ];
-    let PatternPreview::Result { groups, .. } = preview("A{id} {n}/{total}", &titles) else {
-        panic!("expected a valid template");
-    };
-    let numbers: Vec<_> = groups[0]
-        .members
-        .iter()
-        .map(|member| member.pull_request.number())
-        .collect();
-    assert_eq!(numbers, [2, 5, 1, 4, 6, 3]);
-}
-
 #[derive(Clone, Debug)]
 enum Piece {
     Literal(char),
@@ -438,6 +382,49 @@ proptest! {
     #![proptest_config(strategies::config())]
 
     #[test]
+    fn a_preview_lists_what_grouping_finds_in_first_seen_order(
+        source in prop::sample::select(vec![
+            "P-{id} {n}/{total}", "P-{id}", "P-{id} {n}", " {id}",
+            "[P-{id}] ({n} of {total})", "{id}", "P-{x}",
+        ]),
+        titles in prop::collection::vec(
+            r"(\[?P-[0-9]{1,2}\]?( \(?[0-9]{1,2}(/| of )[0-9]{1,2}\)?)?)? ?[ab é]{0,4}",
+            0..=6,
+        ),
+    ) {
+        let titles: Vec<_> = titles.into_iter().enumerate()
+            .map(|(i, title)| (reference("api", i as u32 + 1), title)).collect();
+        let actual = preview(source, &titles);
+        if let Err(error) = PatternTemplate::parse(source) {
+            prop_assert_eq!(actual, PatternPreview::Rejected(error));
+            return Ok(());
+        }
+        let rules = [PatternRule::new(PatternKind::FillInTemplate, source.into(), true)];
+        let found: Vec<_> = titles.iter().filter_map(|(pr, title)| {
+            apply_patterns(&rules, title).map(|matched| (pr, matched))
+        }).collect();
+        let mut keys = Vec::new();
+        for (_, matched) in &found {
+            if !keys.contains(&matched.key) {
+                keys.push(matched.key.clone());
+            }
+        }
+        let groups = keys.into_iter().map(|key| {
+            let mut members: Vec<_> = found.iter()
+                .filter(|(_, matched)| matched.key == key)
+                .map(|(pr, matched)| PreviewMember {
+                    pull_request: (*pr).clone(),
+                    sequence: matched.sequence,
+                    matched: matched.matched.clone(),
+                }).collect();
+            members.sort_by_key(|member| std::cmp::Reverse(member.sequence.map(|s| s.position())));
+            PreviewGroup { key, members }
+        }).collect();
+        let unmatched = (titles.len() - found.len()) as u32;
+        prop_assert_eq!(actual, PatternPreview::Result { groups, unmatched });
+    }
+
+    #[test]
     fn matching_agrees_with_the_reference(
         (pieces, parsed, input) in parsed_template().prop_flat_map(|(pieces, parsed)| {
             let inputs = comparison_title(&pieces);
@@ -517,5 +504,16 @@ proptest! {
     ) {
         let valid = position >= 1 && length.is_none_or(|limit| position <= limit);
         prop_assert_eq!(Sequence::new(position, length).is_ok(), valid);
+    }
+}
+
+#[test]
+fn a_rule_keeps_the_result_of_parsing_its_template() {
+    for text in ["PLA-{id}", "{id}"] {
+        let expected = PatternTemplate::parse(text);
+        for enabled in [true, false] {
+            let rule = PatternRule::new(PatternKind::FillInTemplate, text.into(), enabled);
+            assert_eq!(rule.template(), expected.as_ref());
+        }
     }
 }

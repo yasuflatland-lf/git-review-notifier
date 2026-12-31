@@ -1,7 +1,13 @@
-use crate::{error::ValueError, identity::Host, open_target::OpenTarget};
+use crate::{identity::Host, open_target::OpenTarget};
 use std::fmt;
 
 const REPOSITORY: &str = "yasuflatland-lf/git-review-notifier";
+
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum UpdateError {
+    #[error("invalid app version")]
+    InvalidAppVersion,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct AppVersion {
@@ -11,18 +17,18 @@ pub struct AppVersion {
 }
 
 impl AppVersion {
-    pub fn parse(text: &str) -> Result<AppVersion, ValueError> {
-        fn part(text: &str) -> Result<u64, ValueError> {
+    pub fn parse(text: &str) -> Result<AppVersion, UpdateError> {
+        fn part(text: &str) -> Result<u64, UpdateError> {
             if (text.starts_with('0') && text.len() > 1)
                 || !text.bytes().all(|b| b.is_ascii_digit())
             {
-                return Err(ValueError::InvalidAppVersion);
+                return Err(UpdateError::InvalidAppVersion);
             }
-            text.parse().map_err(|_| ValueError::InvalidAppVersion)
+            text.parse().map_err(|_| UpdateError::InvalidAppVersion)
         }
 
-        let (major, rest) = text.split_once('.').ok_or(ValueError::InvalidAppVersion)?;
-        let (minor, patch) = rest.split_once('.').ok_or(ValueError::InvalidAppVersion)?;
+        let (major, rest) = text.split_once('.').ok_or(UpdateError::InvalidAppVersion)?;
+        let (minor, patch) = rest.split_once('.').ok_or(UpdateError::InvalidAppVersion)?;
         Ok(Self {
             major: part(major)?,
             minor: part(minor)?,

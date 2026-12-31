@@ -1,6 +1,6 @@
 use crate::fixtures::{device, granted, setup, setup_unscripted, token, token_owner};
 use grn_application::{
-    credentials::{Credentials, DeviceLogin, LoginPoll, SecretToken, TokenOwner},
+    credentials::{Credentials, DeviceLogin, LoginPoll, ScopeDetails, SecretToken, TokenOwner},
     session::LoginState,
     testing::AuthenticationCall,
     view_state::PanelAccess,
@@ -23,7 +23,7 @@ async fn a_granted_device_login_triggers_a_sync() {
     }
     assert!(runs.try_recv().is_ok());
     assert_eq!(
-        state.session.lock().await.login_state(),
+        state.session().lock().await.login_state(),
         LoginState::Done(1)
     );
 }
@@ -69,7 +69,7 @@ async fn cancel_and_replacement_stop_a_poll_queued_on_the_session() {
         let (d, state, mut runs) = setup_unscripted();
         d.authentication.start_device_login.push(Ok(device(1)));
         state.start_login(AccessScope::PublicOnly).await;
-        let guard = state.session.lock().await;
+        let guard = state.session().lock().await;
         yield_now().await;
         advance(Duration::from_secs(2)).await;
         yield_now().await;
@@ -81,7 +81,7 @@ async fn cancel_and_replacement_stop_a_poll_queued_on_the_session() {
         } else {
             tokio::join!(state.cancel_login(), async { drop(guard) });
         }
-        let session = state.session.lock().await;
+        let session = state.session().lock().await;
         assert!(session.signed_in().is_none());
         if replace {
             assert!(matches!(session.login_state(), LoginState::ShowingCode(_)));
@@ -107,6 +107,10 @@ struct GatedAuthentication {
 
 #[async_trait::async_trait]
 impl grn_application::ports::Authentication for GatedAuthentication {
+    async fn scope_details(&self, _: &Host, _: AccessScope) -> ScopeDetails {
+        unreachable!()
+    }
+
     async fn start_device_login(
         &self,
         _: &Host,
@@ -147,12 +151,12 @@ async fn the_session_is_free_while_a_token_is_checked() {
 
     let (_, mut state, _) = setup_unscripted();
     let auth = Arc::new(GatedAuthentication::default());
-    Arc::get_mut(&mut state).unwrap().ports.authentication = auth.clone();
+    Arc::get_mut(&mut state).unwrap().ports_mut().authentication = auth.clone();
     let worker = state.clone();
     let task = tokio::spawn(async move { worker.login_with_token(token()).await });
     let limit = Duration::from_secs(1);
     timeout(limit, auth.started.notified()).await.unwrap();
-    let session = timeout(limit, state.session.lock()).await.unwrap();
+    let session = timeout(limit, state.session().lock()).await.unwrap();
     assert!(session.signed_in().is_none());
     drop(session);
     let panel = timeout(limit, state.panel()).await.unwrap();

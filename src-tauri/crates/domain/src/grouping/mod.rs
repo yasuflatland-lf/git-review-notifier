@@ -9,7 +9,17 @@ use std::{
     collections::{BTreeMap, HashSet},
 };
 
-use crate::{error::ValueError, identity::PullRequestRef, pull_request::Snapshot};
+use crate::{identity::PullRequestRef, pull_request::Snapshot};
+
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum GroupingError {
+    #[error("empty group key")]
+    EmptyGroupKey,
+    #[error("sequence position must be positive")]
+    ZeroPosition,
+    #[error("sequence position exceeds length")]
+    PositionPastLength,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PatternKind {
@@ -21,21 +31,26 @@ pub struct PatternRule {
     kind: PatternKind,
     text: String,
     enabled: bool,
+    template: Result<PatternTemplate, TemplateError>,
 }
 
 impl PatternRule {
+    /// Parses `text` as `kind` and keeps either the template or its error.
     pub fn new(kind: PatternKind, text: String, enabled: bool) -> Self {
+        let template = match kind {
+            PatternKind::FillInTemplate => PatternTemplate::parse(&text),
+        };
         Self {
             kind,
             text,
             enabled,
+            template,
         }
     }
 
-    pub fn parse(&self) -> Result<PatternTemplate, TemplateError> {
-        match self.kind {
-            PatternKind::FillInTemplate => PatternTemplate::parse(&self.text),
-        }
+    /// The parsed template, or the reason the template is rejected.
+    pub fn template(&self) -> Result<&PatternTemplate, &TemplateError> {
+        self.template.as_ref()
     }
 
     pub fn kind(&self) -> PatternKind {
@@ -70,8 +85,10 @@ impl PatternList {
     pub fn new(rules: Vec<PatternRule>) -> Result<Self, PatternError> {
         for (index, rule) in rules.iter().enumerate() {
             if rule.enabled() {
-                rule.parse()
-                    .map_err(|error| PatternError { index, error })?;
+                rule.template().map_err(|error| PatternError {
+                    index,
+                    error: error.clone(),
+                })?;
             }
         }
         Ok(Self { rules })
@@ -88,9 +105,9 @@ pub struct GroupKey {
 }
 
 impl GroupKey {
-    pub fn new(name: String) -> Result<Self, ValueError> {
+    pub fn new(name: String) -> Result<Self, GroupingError> {
         if name.is_empty() {
-            return Err(ValueError::EmptyGroupKey);
+            return Err(GroupingError::EmptyGroupKey);
         }
         Ok(Self { name })
     }
@@ -131,12 +148,12 @@ pub struct Sequence {
 }
 
 impl Sequence {
-    pub fn new(position: u32, length: Option<u32>) -> Result<Self, ValueError> {
+    pub fn new(position: u32, length: Option<u32>) -> Result<Self, GroupingError> {
         if position == 0 {
-            return Err(ValueError::ZeroPosition);
+            return Err(GroupingError::ZeroPosition);
         }
         if length.is_some_and(|n| position > n) {
-            return Err(ValueError::PositionPastLength);
+            return Err(GroupingError::PositionPastLength);
         }
         Ok(Self { position, length })
     }
@@ -159,7 +176,7 @@ pub fn apply_patterns(rules: &[PatternRule], title: &str) -> Option<TitleMatch> 
     rules
         .iter()
         .filter(|rule| rule.enabled())
-        .find_map(|rule| rule.parse().ok()?.match_title(title))
+        .find_map(|rule| rule.template().ok()?.match_title(title))
 }
 
 /// The group key of every pull request whose title matches an enabled pattern.

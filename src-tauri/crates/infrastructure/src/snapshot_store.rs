@@ -8,8 +8,9 @@ use grn_domain::{
     open_target::OpenTarget,
     pull_request::{
         CheckRollup, Comment, CommentId, ConflictState, DiscussionCounts, Excerpt, FailedCheck,
-        FailedChecks, MergeInputs, MergeState, PullRequestSnapshot, ReviewDecision, ReviewId,
-        ReviewOpinion, ReviewRequestTarget, ReviewThread, ReviewVerdict, Snapshot,
+        FailedChecks, MergeInputs, MergeState, PullRequestError, PullRequestSnapshot,
+        ReviewDecision, ReviewId, ReviewOpinion, ReviewRequestTarget, ReviewThread, ReviewVerdict,
+        Snapshot,
     },
     time::Timestamp,
     tracking::TrackedPullRequests,
@@ -144,7 +145,7 @@ fn restore_map<T, V>(
         }
         let value = convert(value, key.host())?;
         if map.insert(key, value).is_some() {
-            return Err(ValueError::DuplicatePullRequest.into());
+            return Err(PullRequestError::DuplicatePullRequest.into());
         }
     }
     Ok(map)
@@ -176,32 +177,46 @@ impl Reference {
             RepositoryName::new(self.owner, self.repository)?,
             self.number,
         )
+        .map_err(ValueError::from)
     }
 }
 
-stored_enum!(Kind, ActorKind, Human, Bot);
-stored_enum!(Verdict, ReviewVerdict, Approved, ChangesRequested);
-stored_enum!(ReviewTarget, ReviewRequestTarget, Me, Team);
-stored_enum!(Conflict, ConflictState, Mergeable, Conflicting, Unknown);
-stored_enum!(
-    State, MergeState, Clean, HasHooks, Unstable, Blocked, Behind, Dirty, Draft, Unknown
-);
-stored_enum!(
-    Decision,
-    ReviewDecision,
-    Approved,
-    ChangesRequested,
-    ReviewRequired
-);
-stored_enum!(
-    Reason,
-    WaitReason,
-    MoreApprovalsNeeded,
-    ChecksRunning,
-    Draft,
-    Computing,
-    Unknown
-);
+grn_domain::mirror_enum! {
+    #[derive(Serialize, Deserialize)]
+    enum Kind mirrors ActorKind { Human, Bot }
+}
+
+grn_domain::mirror_enum! {
+    #[derive(Serialize, Deserialize)]
+    enum Verdict mirrors ReviewVerdict { Approved, ChangesRequested }
+}
+
+grn_domain::mirror_enum! {
+    #[derive(Serialize, Deserialize)]
+    enum ReviewTarget mirrors ReviewRequestTarget { Me, Team }
+}
+
+grn_domain::mirror_enum! {
+    #[derive(Serialize, Deserialize)]
+    enum Conflict mirrors ConflictState { Mergeable, Conflicting, Unknown }
+}
+
+grn_domain::mirror_enum! {
+    #[derive(Serialize, Deserialize)]
+    enum State mirrors MergeState {
+        Clean, HasHooks, Unstable, Blocked, Behind, Dirty, Draft, Unknown,
+    }
+}
+
+grn_domain::mirror_enum! {
+    #[derive(Serialize, Deserialize)]
+    enum Decision mirrors ReviewDecision { Approved, ChangesRequested, ReviewRequired }
+}
+
+grn_domain::mirror_enum! {
+    #[derive(Serialize, Deserialize)]
+    enum Reason mirrors WaitReason { MoreApprovalsNeeded, ChecksRunning, Draft, Computing, Unknown }
+}
 
 #[derive(Serialize, Deserialize)]
 struct StoredActor {
@@ -483,12 +498,15 @@ impl From<&FailedChecks> for Checks {
 
 impl Checks {
     fn restore(self, host: &Host) -> Result<FailedChecks, ValueError> {
-        FailedChecks::new(
-            self.0
-                .into_iter()
-                .map(|(name, url)| FailedCheck::new(name, OpenTarget::new(&url, host)?))
-                .collect::<Result<_, _>>()?,
-        )
+        let checks = self
+            .0
+            .into_iter()
+            .map(|(name, url)| {
+                let target = OpenTarget::new(&url, host)?;
+                FailedCheck::new(name, target).map_err(ValueError::from)
+            })
+            .collect::<Result<_, ValueError>>()?;
+        FailedChecks::new(checks).map_err(ValueError::from)
     }
 }
 

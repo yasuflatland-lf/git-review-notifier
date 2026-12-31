@@ -3,23 +3,24 @@ import { Button } from "@/components/Button";
 import { Caption } from "@/components/Caption";
 import { useT } from "@/i18n";
 import type { AccessScopeDto } from "@/ipc/generated/AccessScopeDto";
-import { scopeName } from "./scopeName";
+import type { PermissionChoiceDto } from "@/ipc/generated/PermissionChoiceDto";
 
 type Props = {
+  choices: PermissionChoiceDto[];
   scope: AccessScopeDto;
   pending: boolean;
   onChange: (scope: AccessScopeDto) => void;
   onStart: () => void;
 };
 
-export function ChoosePermission({ scope, pending, onChange, onStart }: Props) {
+export function ChoosePermission({ choices, scope, pending, onChange, onStart }: Props) {
   const t = useT();
   const group = useId();
   const note = useId();
   return (
     <fieldset className="flex min-w-1 flex-col gap-13">
       <legend className="mb-13 font-semibold">{t("login.permission.title")}</legend>
-      {(["privateIncluded", "publicOnly"] as const).map((choice) => {
+      {choices.map(({ scope: choice, scopeName }) => {
         const includePrivate = choice === "privateIncluded";
         return (
           <div key={choice} className="flex flex-col gap-2">
@@ -35,7 +36,7 @@ export function ChoosePermission({ scope, pending, onChange, onStart }: Props) {
               />
               {t(includePrivate ? "login.permission.private" : "login.permission.public")}{" "}
               <Caption as="code" weight="medium" className="ml-auto">
-                {scopeName(choice, t)}
+                {scopeName}
               </Caption>
             </label>
             {includePrivate && (

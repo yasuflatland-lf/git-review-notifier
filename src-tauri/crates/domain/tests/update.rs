@@ -1,8 +1,7 @@
 use crate::strategies;
 use grn_domain::{
-    error::ValueError,
     notification::{Notification, NotificationContent, NotificationIcon, NotificationTarget},
-    update::{AppVersion, UpdateState, available, release_page, to_announce},
+    update::{AppVersion, UpdateError, UpdateState, available, release_page, to_announce},
 };
 use proptest::prelude::*;
 
@@ -33,7 +32,7 @@ fn accepts_only_three_plain_decimal_parts() {
     ] {
         assert_eq!(
             AppVersion::parse(invalid),
-            Err(ValueError::InvalidAppVersion),
+            Err(UpdateError::InvalidAppVersion),
             "{invalid:?}"
         );
     }

@@ -1,10 +1,17 @@
-use crate::{shell::ShellActions, windows};
+use crate::panel_window;
 use grn_application::sync_schedule::Trigger;
 use grn_domain::notification::NotificationTarget;
 use grn_presentation::{notification_clicks::handle_clicks, state::AppState};
 use std::sync::Arc;
 use tauri::{AppHandle, async_runtime};
 use tokio::sync::mpsc::Receiver;
+
+pub trait ShellActions: Send + Sync {
+    fn panel_opened(&self);
+    fn panel_closed(&self);
+    fn refresh(&self);
+    fn quit(&self);
+}
 
 pub struct Actions {
     pub app: AppHandle,
@@ -35,13 +42,13 @@ pub fn listen(
     let shortcut_app = app.clone();
     async_runtime::spawn(async move {
         while presses.recv().await.is_some() {
-            if let Err(error) = windows::toggle_panel(&shortcut_app) {
+            if let Err(error) = panel_window::toggle_panel(&shortcut_app) {
                 tracing::warn!(%error, "Could not toggle panel");
             }
         }
     });
     async_runtime::spawn(handle_clicks(state, clicks, move || {
-        if let Err(error) = windows::show_panel(&app) {
+        if let Err(error) = panel_window::show_panel(&app) {
             tracing::warn!(%error, "Could not show panel");
         }
     }));

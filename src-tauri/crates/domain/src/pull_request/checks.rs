@@ -1,4 +1,5 @@
-use crate::{error::ValueError, open_target::OpenTarget};
+use super::PullRequestError;
+use crate::open_target::OpenTarget;
 
 /// GitHub's `StatusState`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -81,9 +82,9 @@ pub struct FailedCheck {
 }
 
 impl FailedCheck {
-    pub fn new(name: String, target: OpenTarget) -> Result<Self, ValueError> {
+    pub fn new(name: String, target: OpenTarget) -> Result<Self, PullRequestError> {
         if name.is_empty() {
-            return Err(ValueError::EmptyCheckName);
+            return Err(PullRequestError::EmptyCheckName);
         }
         Ok(Self { name, target })
     }
@@ -111,7 +112,7 @@ impl FailedChecks {
     pub fn from_fetched(
         checks: Vec<FetchedCheck>,
         pull_request: &OpenTarget,
-    ) -> Result<Self, ValueError> {
+    ) -> Result<Self, PullRequestError> {
         let mut failed = Vec::new();
         for check in checks {
             if check.result.is_failure() {
@@ -125,9 +126,9 @@ impl FailedChecks {
         Self::new(failed)
     }
 
-    pub fn new(items: Vec<FailedCheck>) -> Result<Self, ValueError> {
+    pub fn new(items: Vec<FailedCheck>) -> Result<Self, PullRequestError> {
         if items.is_empty() {
-            return Err(ValueError::EmptyFailedChecks);
+            return Err(PullRequestError::EmptyFailedChecks);
         }
         Ok(Self { items })
     }

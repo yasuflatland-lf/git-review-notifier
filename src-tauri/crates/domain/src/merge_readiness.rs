@@ -1,10 +1,17 @@
 use crate::{
-    error::ValueError,
     open_target::OpenTarget,
     pull_request::{
         CheckRollup, ConflictState, FailedChecks, MergeState, PullRequestSnapshot, ReviewDecision,
     },
 };
+
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum MergeReadinessError {
+    #[error("blocked requires a blocker")]
+    EmptyBlockers,
+    #[error("waiting requires a reason")]
+    EmptyWaitReasons,
+}
 
 /// Blockers the author can act on before anyone approves.
 pub fn early_blockers(
@@ -144,9 +151,9 @@ pub struct Blockers {
 }
 
 impl Blockers {
-    pub fn new(mut items: Vec<Blocker>) -> Result<Self, ValueError> {
+    pub fn new(mut items: Vec<Blocker>) -> Result<Self, MergeReadinessError> {
         if items.is_empty() {
-            return Err(ValueError::EmptyBlockers);
+            return Err(MergeReadinessError::EmptyBlockers);
         }
         items.sort_by_key(|blocker| blocker.kind());
         Ok(Self { items })
@@ -170,9 +177,9 @@ impl WaitReasons {
         }
     }
 
-    pub fn new(items: Vec<WaitReason>) -> Result<Self, ValueError> {
+    pub fn new(items: Vec<WaitReason>) -> Result<Self, MergeReadinessError> {
         if items.is_empty() {
-            return Err(ValueError::EmptyWaitReasons);
+            return Err(MergeReadinessError::EmptyWaitReasons);
         }
         Ok(Self { items })
     }

@@ -89,38 +89,3 @@ async fn logout_leaves_everything_unchanged_after_three_failed_deletions() {
     assert!(d.tray.calls.get().is_empty());
     assert!(d.screen_events.calls.get().is_empty());
 }
-
-#[tokio::test]
-async fn logout_removes_the_tokens_or_keeps_the_viewer_logged_in() {
-    use crate::testing::fixtures::credentials;
-
-    for failures in [3, 1] {
-        let d = Doubles::default();
-        let ports = d.ports();
-        let mut session = signed_in();
-        ports
-            .credential_store
-            .save(&account(), &credentials())
-            .await
-            .unwrap();
-        for _ in 0..failures {
-            d.credential_store
-                .delete
-                .push(Err(StoreError::Failed("locked".into())));
-        }
-        let result = log_out(&ports, &mut session).await;
-        let stored = ports.credential_store.load(&account()).await.unwrap();
-        if failures == 3 {
-            assert!(result.is_err());
-            assert_eq!(
-                session.signed_in().map(|s| s.account().clone()),
-                Some(account())
-            );
-            assert_eq!(stored, Some(credentials()));
-        } else {
-            assert_eq!(result, Ok(()));
-            assert_eq!(session.signed_in().map(|s| s.account().clone()), None);
-            assert_eq!(stored, None);
-        }
-    }
-}

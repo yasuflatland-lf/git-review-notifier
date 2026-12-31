@@ -3,8 +3,11 @@ type: Engineering Standard
 title: CI
 description: GitHub Actions runs checks, builds the app, manages releases and publishes the site.
 tags: [engineering, ci, github-actions, build, release, sonarqube]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T12:49:14Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T15:57:19Z" }
 sources:
+  - id: issue-416
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/416
+    title: "[45/50] Move the Rust presentation code that needs Tauri to its own crate"
   - id: issue-373
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/373
     title: Run the review-bell tool tests in pnpm test
@@ -142,6 +145,7 @@ On each pull request, the Detect changes job compares the merge commit with its 
 | Directory | `src-tauri/src/` |
 | Directory | `src-tauri/crates/infrastructure/` |
 | Directory | `src-tauri/crates/desktop/`[^issue-171] |
+| Directory | `src-tauri/crates/shell/`[^issue-416] |
 | Directory | `src-tauri/capabilities/` |
 | Directory | `src-tauri/icons/` |
 | Directory | `locales/` |
@@ -242,3 +246,4 @@ The ruleset matches a check by its reported job name. A pull request that adds, 
 [^issue-288]: Show a 404 page for missing site addresses, issue #288
 [^issue-171]: Move the adapters that need Tauri to their own crate, issue #171
 [^issue-373]: Run the review-bell tool tests in pnpm test, issue #373
+[^issue-416]: Move the Rust presentation code that needs Tauri to its own crate, issue #416

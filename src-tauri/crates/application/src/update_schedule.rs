@@ -49,6 +49,8 @@ impl UpdateSchedule {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::testing::strategies;
+    use proptest::{prelude::*, sample::select};
 
     fn tick(ms: i64, online: bool) -> Tick {
         Tick {
@@ -78,34 +80,65 @@ mod tests {
         }
     }
 
-    #[test]
-    fn an_overdue_check_starts_on_the_first_online_tick() {
-        let mut schedule = UpdateSchedule::starting_at(Timestamp::new(0));
-        assert!(!schedule.on_tick(tick(10_000, false)));
-        assert!(schedule.on_tick(tick(10_001, true)));
-
-        schedule.on_finished(true, Timestamp::new(11_000));
-        assert!(schedule.on_tick(tick(300_000_000, true)));
+    #[derive(Clone, Debug)]
+    enum Time {
+        Absolute(i64),
+        FromDue(i64),
     }
 
-    #[test]
-    fn a_clock_change_must_put_the_due_time_more_than_a_day_ahead() {
-        for rollback in [1, 2 * 86_400_000] {
-            let mut schedule = UpdateSchedule::starting_at(Timestamp::new(0));
-            assert!(schedule.on_tick(tick(10_000, true)));
-            schedule.on_finished(true, Timestamp::new(12_000));
-            assert!(!schedule.on_tick(tick(12_000 - rollback, false)));
-            assert!(!schedule.on_tick(tick(12_000, true)));
-            assert!(schedule.on_tick(tick(12_000 - rollback, true)));
+    #[derive(Clone, Debug)]
+    enum Step {
+        Tick(Time, bool),
+        Finished(Time, bool),
+    }
+
+    fn step() -> impl Strategy<Value = Step> {
+        let time = || {
+            prop_oneof![
+                any::<i64>().prop_map(Time::Absolute),
+                select(vec![-86_400_001, -86_400_000, -1, 0, 1]).prop_map(Time::FromDue),
+            ]
+        };
+        prop_oneof![
+            (time(), any::<bool>()).prop_map(|(time, online)| Step::Tick(time, online)),
+            (time(), any::<bool>()).prop_map(|(time, succeeded)| Step::Finished(time, succeeded)),
+        ]
+    }
+
+    proptest! {
+        #![proptest_config(strategies::config())]
+
+        #[test]
+        fn any_tick_sequence_follows_the_update_schedule(
+            start in select(vec![0, 500, i64::MAX - 1]),
+            steps in prop::collection::vec(step(), 1..=40),
+        ) {
+            let mut schedule = UpdateSchedule::starting_at(Timestamp::new(start));
+            let max = i128::from(i64::MAX);
+            let mut due = (i128::from(start) + 10_000).min(max);
+            let mut running = false;
+            for step in steps {
+                let resolve = |time| match time {
+                    Time::Absolute(ms) => ms,
+                    Time::FromDue(offset) => (due + i128::from(offset)).clamp(i128::from(i64::MIN), max) as i64,
+                };
+                match step {
+                    Step::Tick(time, online) => {
+                        let now = resolve(time);
+                        let starts = !running && online && !(1..=86_400_000).contains(&(due - i128::from(now)));
+                        prop_assert_eq!(schedule.on_tick(tick(now, online)), starts);
+                        running |= starts;
+                    }
+                    Step::Finished(time, succeeded) if running => {
+                        let now = resolve(time);
+                        schedule.on_finished(succeeded, Timestamp::new(now));
+                        let delay = if succeeded { 86_400_000 } else { 3_600_000 };
+                        due = (i128::from(now) + delay).min(max);
+                        running = false;
+                    }
+                    Step::Finished(..) => {}
+                }
+            }
         }
-    }
-
-    #[test]
-    fn time_arithmetic_saturates_at_the_clock_limits() {
-        let mut schedule = UpdateSchedule::starting_at(Timestamp::new(i64::MAX - 1));
-        assert!(!schedule.on_tick(tick(i64::MAX - 1, true)));
-        assert!(schedule.on_tick(tick(i64::MAX, true)));
-        schedule.on_finished(true, Timestamp::new(i64::MAX));
-        assert!(schedule.on_tick(tick(i64::MIN, true)));
     }
 }

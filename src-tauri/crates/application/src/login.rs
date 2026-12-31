@@ -1,7 +1,8 @@
 use crate::{
     access_token::delete_credentials,
     credentials::{
-        Credentials, DeviceLogin, LoginMethod, LoginPoll, SecretToken, TokenOwner, TokenScope,
+        Credentials, DeviceLogin, LoginMethod, LoginPoll, PermissionChoice, SecretToken,
+        TokenOwner, TokenScope,
     },
     errors::StoreError,
     ports::{CheckTokenError, PollLoginError, Ports, StartLoginError},
@@ -18,6 +19,19 @@ use std::time::Duration;
 pub enum LoginStep {
     PollAgainAfter(Duration),
     Finished,
+}
+
+/// One entry per `AccessScope::CHOICES`, in that order, for the session's host.
+pub async fn permission_choices(ports: &Ports, session: &Session) -> Vec<PermissionChoice> {
+    let host = session.host();
+    let mut choices = Vec::with_capacity(AccessScope::CHOICES.len());
+    for scope in AccessScope::CHOICES {
+        choices.push(PermissionChoice {
+            scope,
+            details: ports.authentication.scope_details(&host, scope).await,
+        });
+    }
+    choices
 }
 
 pub async fn request_code(
@@ -216,21 +230,21 @@ async fn complete_login(
     let account_changed = previous != Some(&account);
     if account_changed && let Err(error) = store.save_current_account(Some(&account)).await {
         if let Err(error) = delete_credentials(ports, &account).await {
-            eprintln!("delete new credentials: {error}");
+            tracing::warn!(%error, "Could not delete the new credentials");
         }
         return Err(store_failure("save current account")(error));
     }
 
     if needs_defaults && let Err(error) = store.save(&settings).await {
-        eprintln!("save default settings: {error}");
+        tracing::warn!(%error, "Could not save default settings");
     }
 
     if account_changed && let Some(previous) = previous {
         if let Err(error) = delete_credentials(ports, previous).await {
-            eprintln!("warning: could not delete previous credentials: {error}");
+            tracing::warn!(%error, "Could not delete the previous credentials");
         }
         if let Err(error) = ports.snapshot_store.delete(previous).await {
-            eprintln!("delete previous snapshot: {error}");
+            tracing::warn!(%error, "Could not delete the previous snapshot");
         }
     }
     session.complete_login(settings, credentials.scope, Some(owner.avatar_url));
@@ -244,7 +258,7 @@ async fn complete_login(
 
 fn store_failure(step: &'static str) -> impl FnOnce(StoreError) -> LoginFailure {
     move |error| {
-        eprintln!("{step}: {error}");
+        tracing::warn!(step, %error, "A store failed during login");
         LoginFailure::Unavailable
     }
 }

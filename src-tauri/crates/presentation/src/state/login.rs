@@ -1,8 +1,11 @@
-use crate::state::AppState;
+use super::AppState;
 use grn_application::{
     credentials::SecretToken,
+    errors::StoreError,
+    log_out,
     login::{self, LoginStep},
     session::{LoginFailure, LoginState},
+    sync_schedule::Trigger,
 };
 use grn_domain::settings::AccessScope;
 use std::{sync::Arc, time::Duration};
@@ -74,6 +77,20 @@ impl AppState {
         login::finish_token_login(&self.ports, &mut session, check, owner).await?;
         self.login_attempt.advance();
         self.logged_in();
+        Ok(())
+    }
+
+    fn logged_in(&self) {
+        self.updates.request_announcement();
+        self.sync.reset();
+        self.trigger(Trigger::Refresh);
+    }
+
+    pub async fn log_out(&self) -> Result<(), StoreError> {
+        let mut session = self.session.lock().await;
+        log_out::log_out(&self.ports, &mut session).await?;
+        self.login_attempt.advance();
+        self.sync.reset();
         Ok(())
     }
 }
