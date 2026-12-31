@@ -6,6 +6,7 @@ import type { AccountDto } from "@/ipc/generated/AccountDto";
 import type { LoginFailureDto } from "@/ipc/generated/LoginFailureDto";
 import type { LoginStateDto } from "@/ipc/generated/LoginStateDto";
 import { useIpc } from "@/ipc/IpcProvider";
+import { send } from "@/ipc/send";
 import { ChoosePermission } from "./ChoosePermission";
 import { Done } from "./Done";
 import { failureMessage } from "./failureMessage";
@@ -22,7 +23,7 @@ export function Login({ state, account }: { state: LoginStateDto; account: Accou
   function startLogin() {
     setTokenError(null);
     setPending(true);
-    void ipc.startLogin(scope).finally(() => setPending(false));
+    send(ipc.startLogin(scope).finally(() => setPending(false)));
   }
 
   return (

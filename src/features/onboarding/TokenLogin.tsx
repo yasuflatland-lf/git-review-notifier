@@ -7,6 +7,7 @@ import type { AccessScopeDto } from "@/ipc/generated/AccessScopeDto";
 import type { LoginErrorDto } from "@/ipc/generated/LoginErrorDto";
 import type { LoginFailureDto } from "@/ipc/generated/LoginFailureDto";
 import { useIpc } from "@/ipc/IpcProvider";
+import { send } from "@/ipc/send";
 import { failureMessage } from "./failureMessage";
 
 type Props = {
@@ -64,7 +65,7 @@ export function TokenLogin({ scope, error, onError, pending, onPendingChange }: 
         />
         {error && <FailureText>{failureMessage(error, t)}</FailureText>}
       </div>
-      <Button variant="link" onClick={() => ipc.openTarget(url)}>
+      <Button variant="link" onClick={() => send(ipc.openTarget(url))}>
         {t("login.token.create")}
       </Button>
       <Button type="submit" variant="primary" disabled={!token || pending}>
