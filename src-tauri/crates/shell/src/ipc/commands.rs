@@ -4,7 +4,7 @@ use grn_application::{
     mute_repository, open_target, preview_pattern, settings, switch_view, sync_schedule::Trigger,
     update_patterns,
 };
-use grn_domain::identity::Login;
+use grn_domain::{error::ValueError, identity::Login};
 use grn_presentation::{ipc::dto::*, state::AppState};
 use std::sync::Arc;
 use tauri::State;
@@ -210,7 +210,8 @@ async fn set_bot_trusted(
     trusted: bool,
 ) -> Result<(), CommandErrorDto> {
     let mut session = state.session.lock().await;
-    settings::set_bot_trusted(&state.ports, &mut session, Login::new(&login)?, trusted).await;
+    let login = Login::new(&login).map_err(ValueError::from)?;
+    settings::set_bot_trusted(&state.ports, &mut session, login, trusted).await;
     Ok(())
 }
 

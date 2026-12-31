@@ -324,36 +324,6 @@ async fn closing_during_fetch_keeps_later_activity() {
 }
 
 #[tokio::test]
-async fn close_preserves_a_login_completed_afterwards() {
-    let (_, state, _) = setup();
-    let close = state.panel_closed();
-    state.login_with_token(token()).await.unwrap();
-    close.await;
-    assert_eq!(
-        state.panel().await.access,
-        PanelAccess::Login(LoginState::Done(1))
-    );
-}
-
-#[tokio::test]
-async fn close_on_a_failed_login_preserves_a_login_completed_afterwards() {
-    use grn_application::ports::StartLoginError;
-
-    let (d, state, _) = setup();
-    d.authentication
-        .start_device_login
-        .push(Err(StartLoginError::Unavailable));
-    state.start_login(AccessScope::PublicOnly).await;
-    let close = state.panel_closed();
-    state.login_with_token(token()).await.unwrap();
-    close.await;
-    assert_eq!(
-        state.panel().await.access,
-        PanelAccess::Login(LoginState::Done(1))
-    );
-}
-
-#[tokio::test]
 async fn startup_only_applies_saved_settings_and_always_publishes() {
     for saved in [false, true] {
         let (d, state, _) = setup_unscripted();

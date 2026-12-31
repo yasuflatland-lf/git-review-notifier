@@ -3,13 +3,18 @@ use std::collections::BTreeMap;
 use crate::{
     attention::{self, Attention, AttentionCategory, MutedRepositories},
     departure::{Departure, DepartureOutcome},
-    error::ValueError,
     identity::{Actor, KnownBots, Login, PullRequestRef, Viewer},
     merge_readiness::{Blocker, Blockers, MergeReadiness, early_blockers},
     open_target::OpenTarget,
     pull_request::{Comment, PullRequestSnapshot, ReviewVerdict},
     time::{Millis, Timestamp},
 };
+
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum ActivityError {
+    #[error("absence summary requires an event")]
+    EmptyAbsenceSummary,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EventKind {
@@ -95,9 +100,9 @@ pub struct AbsenceSummary {
 }
 
 impl AbsenceSummary {
-    pub fn new(event_count: u32) -> Result<Self, ValueError> {
+    pub fn new(event_count: u32) -> Result<Self, ActivityError> {
         if event_count == 0 {
-            return Err(ValueError::EmptyAbsenceSummary);
+            return Err(ActivityError::EmptyAbsenceSummary);
         }
         Ok(Self { event_count })
     }
