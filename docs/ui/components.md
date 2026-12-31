@@ -71,7 +71,7 @@ The screens are assembled from a small set of shared components. The same look a
 | `ToggleRow` | A name, an optional second line, and a switch | Name, second line, value, optional switch label | Settings |
 | `Avatar` | An account image or the uppercase first letter of the login if the image is missing or fails to load[^issue-387] | Image URL, login, size | The account page and `ActorActionLine` |
 | `SelectRow` | A name, an optional second line, and a list to choose from | Name, second line, options, value | Language and Panel sections in General |
-| `SettingsPage` | The frame of a settings page: a title row, an optional description, and a body that scrolls | Title, description | Every settings page |
+| `SettingsPage` | The frame of a settings page: a title row with optional tools, and a body that scrolls | Title, tools | Every settings page |
 | `SettingsSection` | A headed part of a settings page, with an optional note under the heading | Heading, note, content | Every settings page |
 | `MutedMark` | The mark for a muted repository | Nothing | Inside `PullRequestRow` and `SectionHeader` |
 

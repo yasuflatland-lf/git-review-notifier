@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { Button } from "@/components/Button";
+import { Caption } from "@/components/Caption";
 import { Card } from "@/components/Card";
 import { EmptyState } from "@/components/EmptyState";
 import { ToggleRow } from "@/components/ToggleRow";
@@ -133,10 +134,13 @@ export function PatternList({ patterns, addButton, onAdd }: Props) {
           );
         })}
       </Card>
-      <Button ref={addButton} size="sm" onClick={onAdd}>
-        <Plus aria-hidden />
-        {t("settings.grouping.add")}
-      </Button>
+      <div className="flex items-start gap-13">
+        <Caption className="min-w-1 flex-1">{t("settings.grouping.description")}</Caption>
+        <Button ref={addButton} size="sm" onClick={onAdd}>
+          <Plus aria-hidden />
+          {t("settings.grouping.add")}
+        </Button>
+      </div>
       {deleted && (
         <div className="fixed bottom-13 z-10">
           <UndoToast

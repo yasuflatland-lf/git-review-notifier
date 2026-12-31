@@ -35,7 +35,7 @@ Settings is a normal window opened from the footer of the [Panel](panel.md) or f
 
 The app saves settings in a separate JSON file for each account and records the current account in `current-account.json`. Both use format version 1. If the app cannot read or validate a file or does not recognize its version, it logs a warning and treats that file as missing (designer's call). Before treating an unreadable settings file as missing, the app appends `.unreadable` to its name, replacing any earlier file with that name (designer's call).
 
-Every page has the same frame: a title row, one line under it that says what the page does where that helps, and a body that scrolls beneath them. [Visual style](visual-style.md) gives the sizes.
+Every page has the same frame: a title row and a body that scrolls beneath it. [Visual style](visual-style.md) gives the sizes.
 
 # Pages
 
@@ -54,19 +54,25 @@ Each page is built from sections. A section has a heading, a note where that hel
 The viewer registers several patterns because title formats change.[^design-session] [Grouping](../domain/grouping.md) defines the rules.
 
 ```
+Patterns
 +--------------------------------------------------+
 | :: PLA-{id} {n}/{total}                     [On] |  pattern list
 | :: [PLA-{id}] ({n} of {total})              [On] |  (tried from the top)
 | :: OPS-{id} part {n}                       [Off] |
-| + Add pattern                                    |
 +--------------------------------------------------+
-| Selected pattern                                 |
-| [ PLA-{id} {n}/{total}                         ] |  input field
-| Text up to {id} is the group name. {n} sets the  |
-| order.                                           |
+Patterns are tried from the top...   [+ Add pattern]
+
+Selected pattern
++--------------------------------------------------+
+| Format                 [ PLA-{id} {n}/{total}  ] |  input field
+| Text up to {id} is                               |
+| the group name...                                |
+|--------------------------------------------------|
 |                        ✓ Saved   [Cancel] [Save] |
 +--------------------------------------------------+
-| Result on your open pull requests                |
+
+Result on your open pull requests
++--------------------------------------------------+
 | 3 pull requests group under PLA-482              |
 |   [PLA-482 3/3] Wire retry into webhook sender   |  matched part is tinted
 |   [PLA-482 2/3] Add retry policy type            |
@@ -88,7 +94,7 @@ The viewer registers several patterns because title formats change.[^design-sess
 
 The page selects and previews the first pattern when it opens. Clicking a pattern selects it and shows its preview. The viewer can collapse a group or open a pull request from the result area (designer's call).
 
-For a rejected template, the reason appears in one line under the input field, and the result area keeps its last valid content, dimmed. The reason text comes from the "Templates that are rejected" table in [Grouping](../domain/grouping.md).
+For a rejected template, the reason appears under the input field and wraps if it does not fit on one line, and the result area keeps its last valid content, dimmed. The reason text comes from the "Templates that are rejected" table in [Grouping](../domain/grouping.md).
 
 The viewer confirms a pattern before it is saved.[^pattern-confirm] "Add" and "Save" are disabled while the field is blank, unchanged, or rejected, and until the preview of the typed text arrives. Enter does nothing in those cases, or while an input method is composing (designer's call). A new pattern shows no reason and no result while its field is blank (designer's call).
 
@@ -102,7 +108,7 @@ Deleting the selected row selects the next row, or the previous one if the delet
 
 The input field shows `{id}`, `{n}`, and `{total}` as tinted chips. The result area tints the part of each title that the pattern matched. The viewer can then check how the rule was read before relying on it.
 
-The sentence "Patterns are tried from the top. The first match groups the pull request." sits under the page title and stays there while the page scrolls, because the order of this list changes the result and a list does not say so by itself.
+The sentence "Patterns are tried from the top. The first match groups the pull request." sits under the pattern card, beside "Add pattern", and scrolls with the list.[^macos-settings] It is there because the order of this list changes the result and a list does not say so by itself.
 
 With no patterns, nothing is grouped. The app ships with no patterns registered. The empty list reads "No pull requests are grouped." Only the list and "Add pattern" appear until the viewer chooses "Add pattern" (designer's call).
 

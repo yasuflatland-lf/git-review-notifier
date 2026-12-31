@@ -1,7 +1,7 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
-import { createTranslator } from "@/i18n";
+import { createTranslator, type MessageKey } from "@/i18n";
 import { opsSource, plaSource } from "@/ipc/fixtures";
 import type { PatternPreviewDto } from "@/ipc/generated/PatternPreviewDto";
 import { IpcProvider } from "@/ipc/IpcProvider";
@@ -47,6 +47,27 @@ async function mount() {
   const savedSources = () => save.mock.lastCall?.[0].map((rule) => rule.source);
   return { client, save, savedSources, preview, push: subscribe.mock.calls[0][0] };
 }
+
+test("the page has a section for the patterns, the selected pattern and the result", async () => {
+  await mount();
+  const region = (key: MessageKey) => within(screen.getByRole("region", { name: t(key) }));
+  const patterns = region("settings.grouping.patterns");
+  patterns.getByText(t("settings.grouping.description"));
+  patterns.getByRole("button", { name: t("settings.grouping.add") });
+  const selected = region("settings.grouping.selected");
+  selected.getByText(t("settings.grouping.format"));
+  selected.getByText(t("settings.grouping.hint"));
+  selected.getByRole("textbox");
+  selected.getByRole("button", { name: t("settings.grouping.save") });
+  region("settings.grouping.preview").getByText(plaHeading);
+});
+
+test("a new pattern renames its section", async () => {
+  await mount();
+  await press("add");
+  screen.getByRole("region", { name: t("settings.grouping.new") });
+  expect(screen.queryByRole("region", { name: t("settings.grouping.selected") })).toBeNull();
+});
 
 test("the first pattern previews on mount and selecting a source shows its rows", async () => {
   const { client, preview } = await mount();
