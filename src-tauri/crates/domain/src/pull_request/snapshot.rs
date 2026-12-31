@@ -1,10 +1,10 @@
 use super::{
+    PullRequestError,
     comment::{Comment, CommentId, DiscussionCounts, ReviewThread},
     merge_inputs::MergeInputs,
     review::{ReviewId, ReviewOpinion, ReviewRequestTarget},
 };
 use crate::{
-    error::ValueError,
     identity::{Actor, PullRequestRef, Viewer},
     open_target::OpenTarget,
     time::Timestamp,
@@ -224,14 +224,14 @@ impl Snapshot {
         fetched_at: Timestamp,
         viewer: Viewer,
         requests: Vec<PullRequestSnapshot>,
-    ) -> Result<Self, ValueError> {
+    ) -> Result<Self, PullRequestError> {
         let mut pull_requests = BTreeMap::new();
         for request in requests {
             if pull_requests
                 .insert(request.reference.clone(), request)
                 .is_some()
             {
-                return Err(ValueError::DuplicatePullRequest);
+                return Err(PullRequestError::DuplicatePullRequest);
             }
         }
         Ok(Self {

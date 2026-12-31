@@ -14,7 +14,7 @@ use grn_domain::{
 impl TryFrom<RepositoryNameDto> for RepositoryName {
     type Error = ValueError;
     fn try_from(value: RepositoryNameDto) -> Result<Self, Self::Error> {
-        Self::new(value.owner, value.name)
+        Self::new(value.owner, value.name).map_err(ValueError::from)
     }
 }
 

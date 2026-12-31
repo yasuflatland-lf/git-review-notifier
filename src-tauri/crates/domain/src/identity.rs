@@ -1,15 +1,32 @@
-use crate::error::ValueError;
 use std::collections::BTreeMap;
+
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum IdentityError {
+    #[error("empty host")]
+    EmptyHost,
+    #[error("unsupported GitHub host")]
+    UnsupportedHost,
+    #[error("empty login")]
+    EmptyLogin,
+    #[error("empty repository owner")]
+    EmptyOwner,
+    #[error("empty repository name")]
+    EmptyRepositoryName,
+    #[error("pull request number must be positive")]
+    ZeroPullRequestNumber,
+    #[error("duplicate bot login")]
+    DuplicateBot,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Host(String);
 
 impl Host {
-    pub fn new(value: &str) -> Result<Self, ValueError> {
+    pub fn new(value: &str) -> Result<Self, IdentityError> {
         match value {
-            "" => Err(ValueError::EmptyHost),
+            "" => Err(IdentityError::EmptyHost),
             "github.com" => Ok(Self(value.into())),
-            _ => Err(ValueError::UnsupportedHost),
+            _ => Err(IdentityError::UnsupportedHost),
         }
     }
 
@@ -22,9 +39,9 @@ impl Host {
 pub struct Login(String);
 
 impl Login {
-    pub fn new(value: &str) -> Result<Self, ValueError> {
+    pub fn new(value: &str) -> Result<Self, IdentityError> {
         if value.is_empty() {
-            return Err(ValueError::EmptyLogin);
+            return Err(IdentityError::EmptyLogin);
         }
         Ok(Self(value.into()))
     }
@@ -76,12 +93,12 @@ pub struct RepositoryName {
 }
 
 impl RepositoryName {
-    pub fn new(owner: String, name: String) -> Result<Self, ValueError> {
+    pub fn new(owner: String, name: String) -> Result<Self, IdentityError> {
         if owner.is_empty() {
-            return Err(ValueError::EmptyOwner);
+            return Err(IdentityError::EmptyOwner);
         }
         if name.is_empty() {
-            return Err(ValueError::EmptyRepositoryName);
+            return Err(IdentityError::EmptyRepositoryName);
         }
         Ok(Self { owner, name })
     }
@@ -113,9 +130,9 @@ pub struct PullRequestRef {
 }
 
 impl PullRequestRef {
-    pub fn new(host: Host, repository: RepositoryName, number: u32) -> Result<Self, ValueError> {
+    pub fn new(host: Host, repository: RepositoryName, number: u32) -> Result<Self, IdentityError> {
         if number == 0 {
-            return Err(ValueError::ZeroPullRequestNumber);
+            return Err(IdentityError::ZeroPullRequestNumber);
         }
         Ok(Self {
             host,
@@ -178,11 +195,11 @@ pub struct KnownBots {
 }
 
 impl KnownBots {
-    pub fn new(entries: Vec<(Login, bool)>) -> Result<Self, ValueError> {
+    pub fn new(entries: Vec<(Login, bool)>) -> Result<Self, IdentityError> {
         let mut bots = BTreeMap::new();
         for (login, treated_as_human) in entries {
             if bots.insert(login, treated_as_human).is_some() {
-                return Err(ValueError::DuplicateBot);
+                return Err(IdentityError::DuplicateBot);
             }
         }
         Ok(Self { bots })

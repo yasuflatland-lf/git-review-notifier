@@ -1,21 +1,23 @@
 use crate::fixtures::*;
 use crate::strategies;
 use grn_domain::{
-    activity::AbsenceSummary,
-    attention::{Attention, AttentionCategory, Counted, Muted, MutedRepositories},
-    display::{ActorLine, Collapsed, Group, NewActivity, Row},
+    activity::{AbsenceSummary, ActivityError},
+    attention::{Attention, AttentionCategory, AttentionError, Counted, Muted, MutedRepositories},
+    display::{ActorLine, Collapsed, DisplayError, Group, NewActivity, Row},
     error::ValueError,
     grouping::*,
     identity::*,
     language::*,
-    marked_text::MarkedText,
+    marked_text::{MarkedText, MarkedTextError},
     merge_readiness::*,
-    open_target::OpenTarget,
+    open_target::{OpenTarget, OpenTargetError},
     pull_request::*,
     search::SearchQuery,
     section::SectionKey,
     settings::*,
     time::Timestamp,
+    tracking::TrackingError,
+    update::UpdateError,
 };
 use proptest::{prelude::*, sample::select};
 
@@ -57,62 +59,107 @@ fn the_checks_tab_appends_to_the_pull_request_target() {
 
 #[test]
 fn constructors_reject_invalid_values() {
-    use ValueError::*;
     for (actual, expected) in [
-        (Host::new("").err(), EmptyHost),
-        (Host::new("example.org").err(), UnsupportedHost),
-        (Login::new("").err(), EmptyLogin),
         (
-            RepositoryName::new("".into(), "platform".into()).err(),
-            EmptyOwner,
+            Host::new("").err().map(ValueError::from),
+            ValueError::from(IdentityError::EmptyHost),
         ),
         (
-            RepositoryName::new("acme".into(), "".into()).err(),
-            EmptyRepositoryName,
+            Host::new("example.org").err().map(ValueError::from),
+            ValueError::from(IdentityError::UnsupportedHost),
         ),
         (
-            PullRequestRef::new(host(), repository("platform"), 0).err(),
-            ZeroPullRequestNumber,
+            Login::new("").err().map(ValueError::from),
+            ValueError::from(IdentityError::EmptyLogin),
+        ),
+        (
+            RepositoryName::new("".into(), "platform".into())
+                .err()
+                .map(ValueError::from),
+            ValueError::from(IdentityError::EmptyOwner),
+        ),
+        (
+            RepositoryName::new("acme".into(), "".into())
+                .err()
+                .map(ValueError::from),
+            ValueError::from(IdentityError::EmptyRepositoryName),
+        ),
+        (
+            PullRequestRef::new(host(), repository("platform"), 0)
+                .err()
+                .map(ValueError::from),
+            ValueError::from(IdentityError::ZeroPullRequestNumber),
         ),
         (
             KnownBots::new(vec![
                 (login("sora[bot]"), true),
                 (login("sora[bot]"), false),
             ])
-            .err(),
-            DuplicateBot,
+            .err()
+            .map(ValueError::from),
+            ValueError::from(IdentityError::DuplicateBot),
         ),
         (
-            Attention::new(AttentionCategory::ReviewFollowUp, Counted::Yes, Muted::No).err(),
-            CountedReviewFollowUp,
+            Attention::new(AttentionCategory::ReviewFollowUp, Counted::Yes, Muted::No)
+                .err()
+                .map(ValueError::from),
+            ValueError::from(AttentionError::CountedReviewFollowUp),
         ),
         (
-            Attention::new(AttentionCategory::TeamRequest, Counted::Yes, Muted::No).err(),
-            CountedTeamRequest,
+            Attention::new(AttentionCategory::TeamRequest, Counted::Yes, Muted::No)
+                .err()
+                .map(ValueError::from),
+            ValueError::from(AttentionError::CountedTeamRequest),
         ),
         (
-            Attention::new(AttentionCategory::Review, Counted::Yes, Muted::Yes).err(),
-            CountedMutedRepository,
+            Attention::new(AttentionCategory::Review, Counted::Yes, Muted::Yes)
+                .err()
+                .map(ValueError::from),
+            ValueError::from(AttentionError::CountedMutedRepository),
         ),
         (
             MutedRepositories::new(vec![
                 (host(), repository("platform")),
                 (host(), repository("platform")),
             ])
-            .err(),
-            DuplicateRepository,
+            .err()
+            .map(ValueError::from),
+            ValueError::from(AttentionError::DuplicateRepository),
         ),
-        (Blockers::new(vec![]).err(), EmptyBlockers),
-        (WaitReasons::new(vec![]).err(), EmptyWaitReasons),
-        (FailedChecks::new(vec![]).err(), EmptyFailedChecks),
         (
-            FailedCheck::new("".into(), target("platform/pull/1")).err(),
-            EmptyCheckName,
+            Blockers::new(vec![]).err().map(ValueError::from),
+            ValueError::from(MergeReadinessError::EmptyBlockers),
         ),
-        (GroupKey::new("".into()).err(), EmptyGroupKey),
-        (Sequence::new(0, None).err(), ZeroPosition),
-        (Sequence::new(5, Some(3)).err(), PositionPastLength),
-        (AbsenceSummary::new(0).err(), EmptyAbsenceSummary),
+        (
+            WaitReasons::new(vec![]).err().map(ValueError::from),
+            ValueError::from(MergeReadinessError::EmptyWaitReasons),
+        ),
+        (
+            FailedChecks::new(vec![]).err().map(ValueError::from),
+            ValueError::from(PullRequestError::EmptyFailedChecks),
+        ),
+        (
+            FailedCheck::new("".into(), target("platform/pull/1"))
+                .err()
+                .map(ValueError::from),
+            ValueError::from(PullRequestError::EmptyCheckName),
+        ),
+        (
+            GroupKey::new("".into()).err().map(ValueError::from),
+            ValueError::from(GroupingError::EmptyGroupKey),
+        ),
+        (
+            Sequence::new(0, None).err().map(ValueError::from),
+            ValueError::from(GroupingError::ZeroPosition),
+        ),
+        (
+            Sequence::new(5, Some(3)).err().map(ValueError::from),
+            ValueError::from(GroupingError::PositionPastLength),
+        ),
+        (
+            AbsenceSummary::new(0).err().map(ValueError::from),
+            ValueError::from(ActivityError::EmptyAbsenceSummary),
+        ),
         (
             Snapshot::new(
                 Timestamp::new(0),
@@ -122,35 +169,61 @@ fn constructors_reject_invalid_values() {
                     pull_request("platform", 1, "sora", "Title", 1),
                 ],
             )
-            .err(),
-            DuplicatePullRequest,
-        ),
-        (ShippedLocales::new(vec![]).err(), EmptyShippedLocales),
-        (ShippedLocales::new(vec!["ja".into()]).err(), MissingEnglish),
-        (
-            ShippedLocales::new(vec!["en".into(), "".into()]).err(),
-            EmptyLocaleTag,
+            .err()
+            .map(ValueError::from),
+            ValueError::from(PullRequestError::DuplicatePullRequest),
         ),
         (
-            ShippedLocales::new(vec!["en".into(), "ja".into(), "ja".into()]).err(),
-            DuplicateLocaleTag,
+            ShippedLocales::new(vec![]).err().map(ValueError::from),
+            ValueError::from(LanguageError::EmptyShippedLocales),
         ),
         (
-            Locale::new("fr", &shipped_locales(&["en"])).err(),
-            UnshippedLocale,
-        ),
-        (Shortcut::new(vec![], "K".into()).err(), MissingModifier),
-        (
-            Shortcut::new(vec![Modifier::Control], "".into()).err(),
-            MissingKey,
+            ShippedLocales::new(vec!["ja".into()])
+                .err()
+                .map(ValueError::from),
+            ValueError::from(LanguageError::MissingEnglish),
         ),
         (
-            CollapseState::new(vec![collapse_key(), collapse_key()]).err(),
-            DuplicateCollapseKey,
+            ShippedLocales::new(vec!["en".into(), "".into()])
+                .err()
+                .map(ValueError::from),
+            ValueError::from(LanguageError::EmptyLocaleTag),
         ),
         (
-            ActorLine::approved(vec![], Timestamp::new(0), target("platform/pull/1")).err(),
-            EmptyActorLine,
+            ShippedLocales::new(vec!["en".into(), "ja".into(), "ja".into()])
+                .err()
+                .map(ValueError::from),
+            ValueError::from(LanguageError::DuplicateLocaleTag),
+        ),
+        (
+            Locale::new("fr", &shipped_locales(&["en"]))
+                .err()
+                .map(ValueError::from),
+            ValueError::from(LanguageError::UnshippedLocale),
+        ),
+        (
+            Shortcut::new(vec![], "K".into())
+                .err()
+                .map(ValueError::from),
+            ValueError::from(SettingsError::MissingModifier),
+        ),
+        (
+            Shortcut::new(vec![Modifier::Control], "".into())
+                .err()
+                .map(ValueError::from),
+            ValueError::from(SettingsError::MissingKey),
+        ),
+        (
+            CollapseState::new(vec![collapse_key(), collapse_key()])
+                .err()
+                .map(ValueError::from),
+            ValueError::from(SettingsError::DuplicateCollapseKey),
+        ),
+        (
+            ActorLine::approved(vec![], Timestamp::new(0), target("platform/pull/1"))
+                .err()
+                .map(ValueError::from),
+            ValueError::from(DisplayError::EmptyActorLine),
         ),
         (
             ActorLine::replied(
@@ -160,12 +233,40 @@ fn constructors_reject_invalid_values() {
                 Timestamp::new(0),
                 target("platform/pull/1"),
             )
-            .err(),
-            NoUnansweredComments,
+            .err()
+            .map(ValueError::from),
+            ValueError::from(DisplayError::NoUnansweredComments),
         ),
     ] {
         assert_eq!(actual.as_ref(), Some(&expected), "{expected:?}");
     }
+}
+
+#[test]
+fn value_error_shows_the_text_of_the_error_it_wraps() {
+    fn check<E: Clone + std::fmt::Display>(error: E)
+    where
+        ValueError: From<E>,
+    {
+        assert_eq!(
+            ValueError::from(error.clone()).to_string(),
+            error.to_string()
+        );
+    }
+
+    check(IdentityError::EmptyHost);
+    check(AttentionError::CountedReviewFollowUp);
+    check(MergeReadinessError::EmptyBlockers);
+    check(PullRequestError::EmptyFailedChecks);
+    check(GroupingError::EmptyGroupKey);
+    check(DisplayError::GroupTooSmall);
+    check(OpenTargetError::InvalidUrl);
+    check(ActivityError::EmptyAbsenceSummary);
+    check(TrackingError::ViewerMismatch);
+    check(LanguageError::EmptyShippedLocales);
+    check(SettingsError::MissingModifier);
+    check(MarkedTextError::InvalidTextRange);
+    check(UpdateError::InvalidAppVersion);
 }
 
 #[test]
@@ -194,7 +295,7 @@ fn group_rejects_duplicate_pull_requests() {
     let row = group_row();
     assert_eq!(
         Group::new(key, None, vec![row.clone(), row], Collapsed::No),
-        Err(ValueError::DuplicatePullRequest)
+        Err(DisplayError::DuplicatePullRequest)
     );
 }
 
@@ -204,14 +305,14 @@ fn group_requires_two_rows() {
     for rows in [vec![], vec![group_row()]] {
         assert_eq!(
             Group::new(key.clone(), None, rows, Collapsed::No),
-            Err(ValueError::GroupTooSmall)
+            Err(DisplayError::GroupTooSmall)
         );
     }
 }
 
 #[test]
 fn marked_text_rejects_bad_ranges() {
-    use ValueError::{EmptyTextRange, InvalidTextRange, UnorderedTextRanges};
+    use MarkedTextError::{EmptyTextRange, InvalidTextRange, UnorderedTextRanges};
 
     let one = |range| vec![range];
     for (text, ranges, error) in [
@@ -246,7 +347,7 @@ fn parses_only_nonempty_lowercase_words() {
 
 #[test]
 fn validates_and_normalizes_open_targets() {
-    use ValueError::*;
+    use OpenTargetError::*;
     for (input, expected) in [
         ("https://GitHub.com:443", Ok("https://github.com/")),
         (
@@ -332,7 +433,7 @@ fn characters(value: &MarkedText) -> Vec<(char, bool)> {
         .collect()
 }
 
-fn rebuild(value: &MarkedText) -> Result<MarkedText, ValueError> {
+fn rebuild(value: &MarkedText) -> Result<MarkedText, MarkedTextError> {
     MarkedText::new(value.text().into(), value.ranges().to_vec())
 }
 
@@ -341,13 +442,13 @@ fn recording_requires_a_modifier_and_a_non_modifier_key() {
     for code in ["KeyK", "ShiftLeft"] {
         assert_eq!(
             Shortcut::record(vec![], code),
-            Err(ValueError::MissingModifier)
+            Err(SettingsError::MissingModifier)
         );
     }
     for code in ["", " ", "ShiftLeft", "ControlRight", "Alt", "MetaLeft"] {
         assert_eq!(
             Shortcut::record(vec![Modifier::Control], code),
-            Err(ValueError::MissingKey),
+            Err(SettingsError::MissingKey),
             "{code:?}"
         );
     }

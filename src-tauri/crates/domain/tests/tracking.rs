@@ -2,12 +2,11 @@ use crate::fixtures::*;
 use crate::strategies;
 use grn_domain::{
     attention::MutedRepositories,
-    error::ValueError,
     identity::{KnownBots, PullRequestRef},
     merge_readiness::{MergeReadiness, WaitReason},
     pull_request::{CheckRollup, MergeState, ReviewRequestTarget, Snapshot},
     time::Timestamp,
-    tracking::TrackedPullRequests,
+    tracking::{TrackedPullRequests, TrackingError},
 };
 use proptest::{collection::vec, prelude::*};
 use std::collections::BTreeMap;
@@ -35,7 +34,7 @@ fn evaluate_fetched_rejects_a_snapshot_of_another_account() {
             &MutedRepositories::default(),
         )
         .unwrap_err();
-    assert_eq!(result, ValueError::ViewerMismatch);
+    assert_eq!(result, TrackingError::ViewerMismatch);
 }
 
 #[test]
@@ -185,7 +184,7 @@ fn sync_rejects_another_viewer_without_changing_tracked_pull_requests() {
         BTreeMap::from([(reference("platform", 1), READY)]),
         BTreeMap::from([(reference("platform", 1), Timestamp::new(15))]),
     );
-    assert_eq!(result, Err(ValueError::ViewerMismatch));
+    assert_eq!(result, Err(TrackingError::ViewerMismatch));
     assert_eq!(tracked, before);
 }
 
@@ -253,7 +252,7 @@ struct SyncInput {
 }
 
 impl SyncInput {
-    fn record(self, tracked: &mut TrackedPullRequests) -> Result<(), ValueError> {
+    fn record(self, tracked: &mut TrackedPullRequests) -> Result<(), TrackingError> {
         tracked.record_sync(self.snapshot, self.readiness, self.event_times)
     }
 }
@@ -340,7 +339,7 @@ proptest! {
             second.snapshot.fetched_at(), viewer("sora"),
             second.snapshot.pull_requests().values().cloned().collect(),
         ).unwrap();
-        prop_assert_eq!(second.record(&mut tracked), Err(ValueError::ViewerMismatch));
+        prop_assert_eq!(second.record(&mut tracked), Err(TrackingError::ViewerMismatch));
         prop_assert_eq!(tracked, before);
     }
 }
