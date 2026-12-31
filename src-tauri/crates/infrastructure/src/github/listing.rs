@@ -1,6 +1,6 @@
 use super::{
     GitHubSource, convert,
-    graph_errors::node_results,
+    graph_errors::{search_nodes, summary_nodes},
     response::{GraphError, List, Nodes},
     unavailable,
 };
@@ -12,7 +12,7 @@ use url::Url;
 
 pub(super) const LIST: &str = include_str!("queries/list.graphql");
 const SEARCH_LIMIT: usize = 100;
-pub(super) const SUMMARY_BATCH: usize = 20;
+const SUMMARY_BATCH: usize = 20;
 
 impl GitHubSource {
     pub(super) async fn list(
@@ -34,7 +34,7 @@ impl GitHubSource {
             if data.nodes.len() != batch.len() {
                 return Err(unavailable("Summaries", "unexpected node count"));
             }
-            summaries.extend(node_results(data.nodes, errors, None)?);
+            summaries.extend(summary_nodes(data.nodes, errors)?);
         }
         Ok((login, summaries, limits))
     }
@@ -83,7 +83,7 @@ pub(super) fn search_ids(
     });
     let mut ids = Vec::new();
     let mut seen = BTreeSet::new();
-    for (node, _) in node_results(nodes, errors, Some(&searches))? {
+    for node in search_nodes(nodes, errors, &searches)? {
         let id = node["id"]
             .as_str()
             .filter(|id| !id.is_empty())

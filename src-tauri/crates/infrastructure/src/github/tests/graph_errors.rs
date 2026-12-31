@@ -1,4 +1,7 @@
-use super::super::{graph_errors::node_results, response::GraphError};
+use super::super::{
+    graph_errors::{search_nodes, summary_nodes},
+    response::GraphError,
+};
 use super::*;
 
 fn error_path_entry() -> impl Strategy<Value = Value> {
@@ -71,7 +74,7 @@ proptest! {
             errors.push(GraphError { kind: kind.map(String::from), message: None, path: Some(path) });
         }
         let result = if unexplained.is_some() { Err(SourceError::Unavailable) } else { Ok(expected) };
-        prop_assert_eq!(node_results(nodes, errors, None), result);
+        prop_assert_eq!(summary_nodes(nodes, errors), result);
     }
 }
 
@@ -100,10 +103,15 @@ proptest! {
             let end = n + (nodes.len() - n) / 2;
             [("authored", 0..n), ("requested", n..end), ("reviewed", end..nodes.len())]
         });
-        if let Ok(results) = node_results(nodes.clone(), errors, searches.as_ref().map(|s| s.as_slice())) {
+        let result = match searches {
+            Some(searches) => search_nodes(nodes.clone(), errors, &searches),
+            None => summary_nodes(nodes.clone(), errors)
+                .map(|rows| rows.into_iter().map(|(node, _)| node).collect()),
+        };
+        if let Ok(results) = result {
             prop_assert!(results.len() <= nodes.len());
             let mut remaining = nodes.iter();
-            for (node, _) in results {
+            for node in results {
                 prop_assert!(!node.is_null());
                 prop_assert!(remaining.any(|input| input == &node));
             }
@@ -120,12 +128,20 @@ fn summary_errors_that_explain_no_null_node_fail_the_batch() {
         json!([{"type":"FORBIDDEN"},{"path":["nodes",0]}]),
     ] {
         assert_eq!(
-            node_results(
-                vec![Value::Null],
-                serde_json::from_value(errors).unwrap(),
-                None
-            ),
+            summary_nodes(vec![Value::Null], serde_json::from_value(errors).unwrap()),
             Err(SourceError::Unavailable)
         );
+    }
+}
+
+#[test]
+fn pathless_forbidden_allows_missing_nodes_or_an_intact_search() {
+    for node in [Value::Null, json!({"id":"PR1"})] {
+        let errors = serde_json::from_value(json!([{"type":"FORBIDDEN"}])).unwrap();
+        let searches = [("authored", 0..1), ("requested", 1..2), ("reviewed", 2..2)];
+        let nodes =
+            search_nodes(vec![node.clone(), json!({"id":"PR2"})], errors, &searches).unwrap();
+        assert_eq!(nodes.len(), if node.is_null() { 1 } else { 2 });
+        assert_eq!(nodes.last().unwrap()["id"], "PR2");
     }
 }

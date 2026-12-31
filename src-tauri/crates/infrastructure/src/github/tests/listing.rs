@@ -144,19 +144,6 @@ async fn fetches_twenty_one_ids_in_two_batches() {
     }
 }
 
-#[test]
-fn pathless_forbidden_allows_missing_nodes_or_an_intact_search() {
-    for node in [Value::Null, json!({"id":"PR1"})] {
-        let mut list = fixture("list");
-        list["data"]["authored"]["nodes"][0] = node.clone();
-        let errors = serde_json::from_value(json!([{"type":"FORBIDDEN"}])).unwrap();
-        let (ids, _) =
-            search_ids(serde_json::from_value(list["data"].take()).unwrap(), errors).unwrap();
-        assert_eq!(ids.len(), if node.is_null() { 1 } else { 2 });
-        assert_eq!(ids.last().unwrap(), "PR2");
-    }
-}
-
 #[tokio::test]
 async fn rejects_incomplete_or_failed_batches() {
     for response in [

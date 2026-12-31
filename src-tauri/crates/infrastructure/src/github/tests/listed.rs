@@ -1,4 +1,4 @@
-use super::super::{detail::check_run_conclusion, listed as mappings};
+use super::super::{convert, detail::check_run_conclusion, listed as mappings};
 use super::*;
 use grn_domain::pull_request::{CheckRunConclusion, StatusState};
 use proptest::string::string_regex;
@@ -54,7 +54,7 @@ const MAPPINGS: &[Mapping] = &[
         "COMMENTED" => None,
         "PENDING" => None,
     ),
-    mapping!(mappings::status, "unknown status state",
+    mapping!(convert::status, "unknown status state",
         "ERROR" => StatusState::Error,
         "EXPECTED" => StatusState::Expected,
         "FAILURE" => StatusState::Failure,

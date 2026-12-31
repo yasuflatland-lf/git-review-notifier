@@ -1,6 +1,7 @@
-use super::response;
+use super::response::Author;
 use grn_domain::{
     identity::{Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName},
+    pull_request::StatusState,
     time::Timestamp,
 };
 use serde_json::Value;
@@ -32,7 +33,7 @@ pub(super) fn timestamp(value: &str) -> Result<Timestamp> {
     ))
 }
 
-pub(super) fn actor(author: response::Author) -> Result<Actor> {
+pub(super) fn actor(author: Author) -> Result<Actor> {
     build_actor(&author.kind, &author.login, author.avatar_url)
 }
 
@@ -43,4 +44,15 @@ pub(super) fn build_actor(kind: &str, login: &str, avatar: String) -> Result<Act
         ActorKind::Human
     };
     Ok(Actor::new(Login::new(login)?, kind, avatar))
+}
+
+pub(super) fn status(value: &str) -> Result<StatusState> {
+    Ok(match value {
+        "ERROR" => StatusState::Error,
+        "EXPECTED" => StatusState::Expected,
+        "FAILURE" => StatusState::Failure,
+        "PENDING" => StatusState::Pending,
+        "SUCCESS" => StatusState::Success,
+        _ => return Err("unknown status state".into()),
+    })
 }

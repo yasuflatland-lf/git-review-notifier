@@ -593,6 +593,9 @@ async fn missing_files_are_silent_and_invalid_files_warn() {
         .with_writer(fs::File::create(&log).unwrap())
         .finish();
     let _guard = tracing::subscriber::set_default(subscriber);
+    // With one dispatcher, tracing can cache a warning as disabled if another
+    // test first hits its callsite on a thread without a subscriber.
+    let _second = tracing::Dispatch::new(tracing::subscriber::NoSubscriber::default());
     assert_eq!(settings.load(&a).await.unwrap(), None);
     assert_eq!(settings.load_current_account().await.unwrap(), None);
     assert_eq!(snapshots.load(&a).await.unwrap(), None);

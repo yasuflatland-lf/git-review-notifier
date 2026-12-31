@@ -5,6 +5,7 @@ mod endpoints;
 mod graph_errors;
 mod listed;
 mod listing;
+mod rate_limit;
 mod response;
 mod transport;
 
@@ -12,6 +13,7 @@ mod transport;
 mod tests;
 
 use async_trait::async_trait;
+use detail::Detailed;
 use grn_application::{
     credentials::SecretToken,
     errors::SourceError,
@@ -20,16 +22,16 @@ use grn_application::{
 };
 use grn_domain::{
     departure,
-    identity::{Account, Viewer},
-    pull_request::Snapshot,
+    identity::{Account, PullRequestRef, Viewer},
+    pull_request::{PullRequestSnapshot, Snapshot},
     refresh::{self, DetailRequest, Refresh, RefreshError},
     time::Timestamp,
 };
 use listed::Listed;
 use listing::cutoffs;
 use reqwest::Client;
+use serde_json::Value;
 use std::sync::Arc;
-#[cfg(test)]
 use url::Url;
 
 pub(super) fn unavailable(operation: &str, reason: &str) -> SourceError {
@@ -57,23 +59,15 @@ impl GitHubSource {
     fn now(&self) -> Timestamp {
         self.clock.now().max(Timestamp::new(0))
     }
-}
 
-#[async_trait]
-impl PullRequestSource for GitHubSource {
-    async fn fetch(
+    async fn refresh_all(
         &self,
-        account: &Account,
+        endpoint: &Url,
         token: &SecretToken,
+        account: &Account,
         previous: Option<&Snapshot>,
-    ) -> Result<Fetched, SourceError> {
-        let previous = previous.filter(|s| s.viewer().account() == account);
-        let endpoint = endpoints::graphql(account.host());
-        #[cfg(test)]
-        let endpoint = self.endpoint.clone().unwrap_or(endpoint);
-        let (login, summaries, limits) = self.list(&endpoint, token).await?;
-        let truncated = limits.iter().any(Option::is_some);
-        let cutoffs = cutoffs(limits, &summaries);
+        summaries: Vec<(Value, bool)>,
+    ) -> Result<Vec<Refresh>, SourceError> {
         let mut refreshes = Vec::new();
         for (node, failed) in summaries {
             if matches!(node["state"].as_str(), Some("CLOSED" | "MERGED")) {
@@ -92,34 +86,75 @@ impl PullRequestSource for GitHubSource {
             } else {
                 Listed::new(node, account)
             };
-            let (detail, result) = match listed {
-                Ok(item) if item.needs_detail(old) => {
-                    match self.detail(&endpoint, token, &item).await {
-                        Ok(detail) => (
-                            DetailRequest::Succeeded,
-                            item.snapshot(reference.clone(), old, Some(detail)),
-                        ),
-                        Err(SourceError::Unavailable) => {
-                            (DetailRequest::Failed, Err("detail unavailable".into()))
-                        }
-                        Err(error) => return Err(error),
-                    }
-                }
-                Ok(item) => (
-                    DetailRequest::NotNeeded,
-                    item.snapshot(reference.clone(), old, None),
-                ),
-                Err(reason) => (DetailRequest::NotNeeded, Err(reason)),
-            };
-            refreshes.push(match result {
-                Ok(snapshot) => Refresh::current(snapshot, detail),
-                Err(reason) => {
-                    let operation = if detail == DetailRequest::NotNeeded { "Summaries" } else { "Detail" };
-                    tracing::warn!(operation, ?reference, %reason, "Could not refresh pull request");
-                    Refresh::unreadable(reference, detail)
-                }
-            });
+            refreshes.push(
+                self.refresh_one(endpoint, token, reference, old, listed)
+                    .await?,
+            );
         }
+        Ok(refreshes)
+    }
+
+    async fn refresh_one(
+        &self,
+        endpoint: &Url,
+        token: &SecretToken,
+        reference: PullRequestRef,
+        old: Option<&PullRequestSnapshot>,
+        listed: convert::Result<Listed>,
+    ) -> Result<Refresh, SourceError> {
+        let (detail, result) = match listed {
+            Ok(item) if item.needs_detail(old) => {
+                match self.detail(endpoint, token, &item.id, item.rollup()).await {
+                    Ok(detail) => (
+                        DetailRequest::Succeeded,
+                        Detailed::new(detail, item.viewer(), reference.host(), item.rollup())
+                            .and_then(|detail| item.snapshot(reference.clone(), old, Some(detail))),
+                    ),
+                    Err(SourceError::Unavailable) => {
+                        (DetailRequest::Failed, Err("detail unavailable".into()))
+                    }
+                    Err(error) => return Err(error),
+                }
+            }
+            Ok(item) => (
+                DetailRequest::NotNeeded,
+                item.snapshot(reference.clone(), old, None),
+            ),
+            Err(reason) => (DetailRequest::NotNeeded, Err(reason)),
+        };
+        Ok(match result {
+            Ok(snapshot) => Refresh::current(snapshot, detail),
+            Err(reason) => {
+                let operation = if detail == DetailRequest::NotNeeded {
+                    "Summaries"
+                } else {
+                    "Detail"
+                };
+                tracing::warn!(operation, ?reference, %reason, "Could not refresh pull request");
+                Refresh::unreadable(reference, detail)
+            }
+        })
+    }
+}
+
+#[async_trait]
+impl PullRequestSource for GitHubSource {
+    async fn fetch(
+        &self,
+        account: &Account,
+        token: &SecretToken,
+        previous: Option<&Snapshot>,
+    ) -> Result<Fetched, SourceError> {
+        let previous = previous.filter(|s| s.viewer().account() == account);
+        let endpoint = endpoints::graphql(account.host());
+        #[cfg(test)]
+        let endpoint = self.endpoint.clone().unwrap_or(endpoint);
+        let (login, summaries, limits) = self.list(&endpoint, token).await?;
+        let truncated = limits.iter().any(Option::is_some);
+        let cutoffs = cutoffs(limits, &summaries);
+        let refreshes = self
+            .refresh_all(&endpoint, token, account, previous, summaries)
+            .await?;
         let failures = refreshes
             .iter()
             .filter(|r| r.detail() == DetailRequest::Failed)

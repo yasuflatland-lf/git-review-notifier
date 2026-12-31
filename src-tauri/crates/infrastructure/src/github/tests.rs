@@ -3,6 +3,7 @@ mod detail;
 mod graph_errors;
 mod listed;
 mod listing;
+mod rate_limit;
 
 use super::*;
 use super::{detail::DETAIL, listing::LIST};
@@ -376,48 +377,6 @@ async fn authorization_and_limits_stop_list_and_detail() {
 }
 
 #[tokio::test]
-async fn secondary_limits_use_retry_after_or_one_minute() {
-    for (response, delay) in [
-        (ResponseTemplate::new(429), 60000),
-        (
-            ResponseTemplate::new(429).insert_header("x-ratelimit-reset", "10"),
-            60000,
-        ),
-        (
-            ResponseTemplate::new(429)
-                .insert_header("retry-after", "7")
-                .insert_header("x-ratelimit-reset", "10"),
-            7000,
-        ),
-        (
-            ResponseTemplate::new(403)
-                .set_body_string("Secondary rate limit")
-                .insert_header("x-ratelimit-reset", "10"),
-            60000,
-        ),
-        (
-            ok(json!({"errors":[{"message":"You have exceeded a secondary rate limit"}]}))
-                .insert_header("x-ratelimit-reset", "10"),
-            60000,
-        ),
-        (
-            ok(fixture("error")).insert_header("x-ratelimit-remaining", "0"),
-            60000,
-        ),
-        (
-            ok(json!({"errors":[{"message":"API rate limit exceeded"}]})),
-            60000,
-        ),
-    ] {
-        let server = server([response]).await;
-        let Err(SourceError::RateLimited { reset }) = fetch(&server, None).await else {
-            panic!()
-        };
-        assert_eq!(reset, Timestamp::new(now().millis() + delay));
-    }
-}
-
-#[tokio::test]
 async fn invalid_authorization_header_is_unavailable() {
     let result = source("http://localhost")
         .fetch(
@@ -647,10 +606,9 @@ pub(super) fn converted(node: Value, detail: Value) -> PullRequestSnapshot {
     let account = account("me");
     let reference = convert::reference(&node, account.host()).unwrap();
     let detail = serde_json::from_value(detail["data"]["node"].clone()).unwrap();
-    Listed::new(node, &account)
-        .unwrap()
-        .snapshot(reference, None, Some(detail))
-        .unwrap()
+    let listed = Listed::new(node, &account).unwrap();
+    let detail = Detailed::new(detail, listed.viewer(), account.host(), listed.rollup()).unwrap();
+    listed.snapshot(reference, None, Some(detail)).unwrap()
 }
 
 pub(super) fn empty_search() -> Value {
@@ -665,13 +623,7 @@ pub(super) fn previous_requests(count: u32) -> Snapshot {
             let mut node = summary()["data"]["nodes"][0].take();
             node["number"] = json!(number);
             node["url"] = json!(format!("https://github.com/org/repo/pull/{number}"));
-            let reference = convert::reference(&node, account("me").host()).unwrap();
-            let detail =
-                serde_json::from_value(fixture("comments")["data"]["node"].take()).unwrap();
-            Listed::new(node, &account("me"))
-                .unwrap()
-                .snapshot(reference, None, Some(detail))
-                .unwrap()
+            converted(node, fixture("comments"))
         })
         .collect();
     Snapshot::new(now(), Viewer::new(account("me")), requests).unwrap()

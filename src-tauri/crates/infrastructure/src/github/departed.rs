@@ -1,7 +1,7 @@
 use super::{
     GitHubSource,
     convert::{Result, build_actor, timestamp},
-    listing::SUMMARY_BATCH,
+    response::GraphError,
 };
 use grn_application::credentials::SecretToken;
 use grn_domain::{
@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use std::{collections::BTreeSet, fmt::Write};
 use url::Url;
 
+const DEPARTURE_BATCH: usize = 20;
 const DEPARTED: &str = include_str!("queries/departed.graphql");
 
 impl GitHubSource {
@@ -23,7 +24,7 @@ impl GitHubSource {
         missing: &[&PullRequestRef],
     ) -> Vec<Departure> {
         let mut departures = Vec::new();
-        'batches: for batch in missing.chunks(SUMMARY_BATCH) {
+        for batch in missing.chunks(DEPARTURE_BATCH) {
             let (query, variables) = departure_query(batch);
             let (data, errors) = match self
                 .request::<Value>(endpoint, token, &query, "Departed", variables)
@@ -35,18 +36,9 @@ impl GitHubSource {
                     continue;
                 }
             };
-            // Transport logs GraphQL errors. Only errors scoped to an alias or
-            // access restrictions on null results allow a partial batch.
-            let mut failed = BTreeSet::new();
-            for error in &errors {
-                match error.path.as_deref() {
-                    Some([Value::String(alias), ..]) if alias.starts_with("pr") => {
-                        failed.insert(alias.as_str());
-                    }
-                    None if matches!(error.kind.as_deref(), Some("FORBIDDEN" | "NOT_FOUND")) => {}
-                    _ => continue 'batches,
-                }
-            }
+            let Some(failed) = failed_aliases(&errors) else {
+                continue;
+            };
             for (i, reference) in batch.iter().enumerate() {
                 let alias = format!("pr{i}");
                 if failed.contains(alias.as_str()) {
@@ -70,6 +62,22 @@ impl GitHubSource {
             .map(|(_, departure)| departure)
             .collect()
     }
+}
+
+fn failed_aliases(errors: &[GraphError]) -> Option<BTreeSet<&str>> {
+    // Transport logs GraphQL errors. Only errors scoped to an alias or
+    // access restrictions on null results allow a partial batch.
+    let mut failed = BTreeSet::new();
+    for error in errors {
+        match error.path.as_deref() {
+            Some([Value::String(alias), ..]) if alias.starts_with("pr") => {
+                failed.insert(alias.as_str());
+            }
+            None if matches!(error.kind.as_deref(), Some("FORBIDDEN" | "NOT_FOUND")) => {}
+            _ => return None,
+        }
+    }
+    Some(failed)
 }
 
 pub(super) fn departure_query(batch: &[&PullRequestRef]) -> (String, Value) {
