@@ -159,7 +159,7 @@ proptest! {
         static RUNTIME: LazyLock<Runtime> = LazyLock::new(runtime);
         let doubles = Doubles::default();
         let before = session.clone();
-        let invalid = rules.iter().position(|rule| rule.enabled() && rule.parse().is_err());
+        let invalid = rules.iter().position(|rule| rule.enabled() && rule.template().is_err());
         let result = RUNTIME.block_on(save_patterns(&doubles.ports(), &mut session, rules.clone()));
         prop_assert_eq!(result.is_ok(), invalid.is_none());
         match result {

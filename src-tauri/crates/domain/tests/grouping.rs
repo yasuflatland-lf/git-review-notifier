@@ -1,8 +1,9 @@
 use crate::fixtures::*;
 use crate::strategies;
 
-use grn_domain::grouping::*;
+use grn_domain::{grouping::*, pull_request::Snapshot, time::Timestamp};
 use proptest::prelude::*;
+use std::collections::BTreeMap;
 use std::ops::Range;
 
 fn key(name: &str) -> GroupKey {
@@ -11,6 +12,27 @@ fn key(name: &str) -> GroupKey {
 
 fn sequence(position: u32, length: Option<u32>) -> Option<Sequence> {
     Some(Sequence::new(position, length).unwrap())
+}
+
+#[test]
+fn group_keys_hold_only_matching_titles() {
+    let rules = [
+        PatternRule::new(PatternKind::FillInTemplate, "OPS-{id}".into(), false),
+        PatternRule::new(PatternKind::FillInTemplate, "PLA-{id}".into(), true),
+    ];
+    let snapshot = Snapshot::new(
+        Timestamp::new(10),
+        viewer("sora"),
+        vec![
+            pull_request("platform", 1, "kai", "PLA-482 Fix typo", 1),
+            pull_request("platform", 2, "kai", "OPS-17 Rotate keys", 1),
+        ],
+    )
+    .unwrap();
+    assert_eq!(
+        group_keys(&rules, &snapshot),
+        BTreeMap::from([(reference("platform", 1), key("PLA-482"))])
+    );
 }
 
 #[test]
@@ -495,5 +517,16 @@ proptest! {
     ) {
         let valid = position >= 1 && length.is_none_or(|limit| position <= limit);
         prop_assert_eq!(Sequence::new(position, length).is_ok(), valid);
+    }
+}
+
+#[test]
+fn a_rule_keeps_the_result_of_parsing_its_template() {
+    for text in ["PLA-{id}", "{id}"] {
+        let expected = PatternTemplate::parse(text);
+        for enabled in [true, false] {
+            let rule = PatternRule::new(PatternKind::FillInTemplate, text.into(), enabled);
+            assert_eq!(rule.template(), expected.as_ref());
+        }
     }
 }

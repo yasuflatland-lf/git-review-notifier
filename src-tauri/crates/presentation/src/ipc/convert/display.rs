@@ -131,7 +131,7 @@ impl From<&ActorLine> for ActorLineDto {
                 } => ActorActivityDto::Replied {
                     by: by.into(),
                     unanswered_comments: *unanswered_comments,
-                    excerpt: excerpt.clone(),
+                    excerpt: excerpt.as_ref().map(|text| text.as_str().to_owned()),
                 },
                 ActorActivity::ChangesRequested { by } => {
                     ActorActivityDto::ChangesRequested { by: by.into() }
