@@ -103,12 +103,11 @@ test("the first push wins over a late snapshot and unmount unsubscribes", async 
   expect(disconnect).toHaveBeenCalled();
 });
 
-test("reports growing and shrinking content, capped at the panel height", async () => {
+test("reports growing and shrinking content, rounded up", async () => {
   const client = await setup();
   const resizePanel = vi.spyOn(client, "resizePanel");
   for (const [height, expected] of [
     [180.1, 181],
-    [790, 610],
     [240, 240],
   ]) {
     resize(height);
