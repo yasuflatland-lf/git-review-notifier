@@ -3,8 +3,11 @@ type: UI Spec
 title: Settings
 description: The settings window for grouping, muted repositories, bots, language, panel sections, startup, and the shortcut.
 tags: [ui, settings, grouping]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T14:50:20Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T15:09:43Z" }
 sources:
+  - id: issue-402
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/402
+    title: "[31/50] Move shortcut normalization and display out of the settings screen"
   - id: issue-400
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/400
     title: "[29/50] Show command failures in the settings window through one helper"
@@ -129,7 +132,7 @@ The app records the next key the viewer presses while holding Control, Alt, Shif
 
 A new recording replaces the shortcut. The app has no way to clear it.[^issue-388]
 
-The app records the key by its position, so holding Option does not change which key it records (designer's call). The button names the key as a US keyboard labels it and shows punctuation keys as their characters (designer's call). macOS shows modifier symbols, while Windows and Linux show the key names joined with "+" (designer's call).
+The app records the key by its position, so holding Option does not change which key it records (designer's call). The button names the key as a US keyboard labels it and shows punctuation keys as their characters (designer's call). macOS shows modifier symbols, while Windows and Linux show the key names joined with "+" (designer's call). The modifier symbols and key names are key cap labels, not translated copy, so they are written in one table in the screen code and not in the message catalogs (user decision, 2026-12-31).[^issue-402]
 
 On Windows and Linux with a non-US keyboard layout, the registered key may differ from the one pressed. The registration library's code suggests this, but it remains unconfirmed in use. See [Open questions](../product/open-questions.md).
 
@@ -150,3 +153,4 @@ The first version handles one account. There is no action to add another.[^desig
 [^issue-175]: Settings: say when log out fails, issue #175
 [^issue-388]: User decision on replacing the shortcut, 2026-12-31, issue #388
 [^issue-400]: User decision to show failed changes to launch at login and refused pattern saves, 2026-12-31, issue #400
+[^issue-402]: Shortcut recording and key labels, issue #402

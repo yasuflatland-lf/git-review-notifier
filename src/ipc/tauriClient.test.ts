@@ -31,7 +31,7 @@ it("sends each command with its wire arguments", async () => {
   await tauriClient.setBotTrusted("codecov[bot]", true);
   await tauriClient.setLanguage({ kind: "explicit", locale: "ja" });
   await tauriClient.setLaunchAtLogin(false);
-  await tauriClient.setShortcut({ modifiers: ["control"], key: "K" });
+  await tauriClient.setShortcut({ modifiers: ["control"], code: "KeyK" });
   await tauriClient.savePatterns([{ kind: "fillInTemplate", source: "PLA-{id}", enabled: true }]);
   await tauriClient.previewPattern("PLA-{id}");
 
@@ -62,7 +62,7 @@ it("sends each command with its wire arguments", async () => {
     ["set_bot_trusted", { login: "codecov[bot]", trusted: true }],
     ["set_language", { preference: { kind: "explicit", locale: "ja" } }],
     ["set_launch_at_login", { enabled: false }],
-    ["set_shortcut", { keys: { modifiers: ["control"], key: "K" } }],
+    ["set_shortcut", { keys: { modifiers: ["control"], code: "KeyK" } }],
     [
       "save_patterns",
       { patterns: [{ kind: "fillInTemplate", source: "PLA-{id}", enabled: true }] },
@@ -74,7 +74,9 @@ it("sends each command with its wire arguments", async () => {
 it("preserves rejection payloads", async () => {
   const error = { kind: "clash" };
   vi.mocked(invoke).mockRejectedValueOnce(error);
-  await expect(tauriClient.setShortcut({ modifiers: ["control"], key: "K" })).rejects.toBe(error);
+  await expect(tauriClient.setShortcut({ modifiers: ["control"], code: "KeyK" })).rejects.toBe(
+    error,
+  );
 });
 
 it.each([
