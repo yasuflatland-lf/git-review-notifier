@@ -281,6 +281,7 @@ pub struct SettingsStateDto {
     pub patterns: Vec<PatternRuleDto>,
     pub known_bots: Vec<KnownBotDto>,
     pub language: LanguagePreferenceDto,
+    pub view: ViewDto,
     pub launch_at_login: bool,
     pub shortcut: Option<ShortcutDto>,
 }

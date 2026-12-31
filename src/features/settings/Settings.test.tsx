@@ -116,6 +116,34 @@ test("changing language translates the whole window and keeps the native names i
   screen.getByRole("combobox", { description });
 });
 
+test("panel sections sends the selected view and follows settings updates", async ({
+  onTestFinished,
+}) => {
+  HTMLElement.prototype.scrollIntoView = vi.fn();
+  onTestFinished(() => {
+    Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+  });
+  const { user, client } = mount("general");
+  const setView = vi.spyOn(client, "setView");
+  const name = t("settings.general.panel_sections");
+  const description = t("settings.general.sections_for_you");
+  const trigger = await screen.findByRole("combobox", { name, description });
+  expect(trigger.textContent).toBe(t("panel.view.for_you"));
+  trigger.focus();
+  await user.keyboard("{Enter}");
+  const option = await screen.findByRole("option", { name: t("panel.view.by_repository") });
+  await user.keyboard("{ArrowDown}");
+  await vi.waitFor(() => expect(document.activeElement).toBe(option));
+  await user.keyboard("{Enter}");
+  expect(setView).toHaveBeenCalledWith("byRepository");
+  screen.getByRole("combobox", { name, description: t("settings.general.sections_by_repository") });
+  expect(trigger.textContent).toBe(t("panel.view.by_repository"));
+
+  await act(() => client.setView("forYou"));
+  screen.getByRole("combobox", { name, description });
+  expect(trigger.textContent).toBe(t("panel.view.for_you"));
+});
+
 test("launch at login changes immediately", async () => {
   const { user, client } = mount("general");
   await user.click(await screen.findByRole("switch", { checked: true }));
