@@ -3,7 +3,7 @@ type: Open Questions
 title: Open questions
 description: Facts to confirm at the start of implementation and decisions not yet made.
 tags: [product, risk]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T07:32:19Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T07:41:30Z" }
 sources:
   - id: gh-oauth-authorizing
     resource: https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps
@@ -47,6 +47,7 @@ This document lists what the specification states without confirmation and what 
 | Which commit fields GitHub returns when someone other than the pull request author chooses "Update branch" with rebase | Inferred from the [single-account checks](../architecture/github-integration.md#observed-github-behavior). Each rewritten commit is expected to keep the pull request author as author, list the other person as committer, have one parent and have `committedViaWeb: false`. |
 | Which account GitHub records as author when someone other than the suggestion's writer presses "Commit suggestion" | Not tried. The same account wrote and committed the suggestion. |
 | Whether a summary-only review from someone other than the pull request author changes `updatedAt` and leaves `totalCommentsCount` unchanged | Not tried. The pull request author submitted both reviews. |
+| Whether and when `totalCommentsCount` counts a review summary | Inferred from the [single-account checks](../architecture/github-integration.md#observed-github-behavior). The count stayed unchanged through reads about 130 and 300 seconds after the two summary-only reviews. After a line comment followed each one, the count read one higher than the number of issue and review comments, so GitHub appears to count the summary later (inferred). |
 | Whether the Sonar way coverage condition fails a pull request with 20 or more new lines | Unconfirmed. The gate results for the two pull requests analyzed so far listed no coverage or duplication condition.[^sonar-project-analysis] Automatic Analysis does not support coverage.[^sonar-automatic-analysis] If the coverage condition fails, removing it requires a custom quality gate. The organization uses the Free plan.[^sonar-project-analysis] Only the Team and Enterprise plans list custom quality gates.[^sonar-subscription-plans] Check the quality gate result for the first pull request with 20 or more new lines. See [Code quality](../engineering/ci.md#code-quality). |
 
 # Not yet decided

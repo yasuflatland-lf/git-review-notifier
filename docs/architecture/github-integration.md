@@ -3,7 +3,7 @@ type: Integration
 title: GitHub integration
 description: The fields fetched, authentication, token storage, and what to swap when another host is added.
 tags: [architecture, github, graphql, auth, oauth]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T07:32:19Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T07:41:30Z" }
 sources:
   - id: github-checks
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/359
@@ -126,16 +126,16 @@ These checks compared the review, comment and commit fields GitHub returned on s
 | 4 | The same account wrote a suggestion and pressed "Commit suggestion" on GitHub. | GitHub listed that account as author. The committer was named `GitHub` with no linked account. The commit had one parent and `committedViaWeb: true`. | 2026-12-31 | observed |
 | 5 | The author replied in the thread from check 2 with `addPullRequestReviewThreadReply`. | `reviews(last: 10)` gained a `COMMENTED` review with empty `bodyText`. | 2026-12-31 | observed |
 
-The following commits from checks 3 and 4 all linked `author.user` to the pull request author. Each rewrite preserved `authoredDate` and changed `committedDate`. Times are in UTC on the check date.[^github-checks]
+The following commits from checks 3 and 4 all linked `author.user` to the pull request author. Each rewrite preserved `authoredDate` and changed `committedDate`. Commits that a step did not rewrite kept all the fields listed here. Times are in UTC on the check date.[^github-checks]
 
-| Commit | `committer.user` | `committedViaWeb` | Parents | `authoredDate` | `committedDate` |
-|---|---|---|---|---|---|
-| Update branch with rebase, both commits in the first run | Account that ran the mutation | false | 1 | 07:09:37 | 07:16:16 |
-| Update branch with rebase, both commits in the second run | Account that ran the mutation | false | 1 | 07:29:40 | 07:30:27 |
-| Update branch with merge, new merge commit | None (name `GitHub`) | true | 2 | 07:16:18 | 07:16:18 |
-| Local amend and force-push, amended commit | Account that amended the commit | false | 1 | 07:09:49 | 07:15:18 |
-| Local rebase and force-push, both commits | Account that rebased the branch | false | 1 | 07:09:56 | 07:15:20 |
-| Commit suggestion, new commit | None (name `GitHub`) | true | 1 | 07:29:24 | 07:29:24 |
+| Commit | `committer.user` | Committer name and email | `committedViaWeb` | Parents | `authoredDate` | `committedDate` |
+|---|---|---|---|---|---|---|
+| Update branch with rebase, both commits in the first run | Account that ran the mutation | The account's name and email address | false | 1 | 07:09:37 | 07:16:16 |
+| Update branch with rebase, both commits in the second run | Account that ran the mutation | The account's name and email address | false | 1 | 07:29:40 | 07:30:27 |
+| Update branch with merge, new merge commit | None | `GitHub`, `noreply@github.com` | true | 2 | 07:16:18 | 07:16:18 |
+| Local amend and force-push, amended commit | Account that amended the commit | The account's name and email address | false | 1 | 07:09:49 | 07:15:18 |
+| Local rebase and force-push, both commits | Account that rebased the branch | The account's name and email address | false | 1 | 07:09:56 | 07:15:20 |
+| Commit suggestion, new commit | None | `GitHub`, `noreply@github.com` | true | 1 | 07:29:24 | 07:29:24 |
 
 # Authentication
 
