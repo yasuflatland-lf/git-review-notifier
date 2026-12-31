@@ -150,6 +150,29 @@ for (const lang of ["ja", "en"] as const) {
     });
   }
 
+  for (const width of [393, 1360]) {
+    test(`${lang} download icons and labels align at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(path);
+      const buttons = page.locator("a[data-bundle]");
+      await expect(buttons).toHaveCount(4);
+      for (const selector of ["svg:visible", "span:visible:not(:has(span))"]) {
+        const offsets = await buttons.locator(selector).evaluateAll((elements) =>
+          elements.map((element) => {
+            const button = element.closest("a");
+            if (!button) throw new Error("Missing download button");
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            const content = element instanceof SVGElement ? element : range;
+            return content.getBoundingClientRect().left - button.getBoundingClientRect().left;
+          }),
+        );
+        expect(offsets).toHaveLength(4);
+        expect(Math.max(...offsets) - Math.min(...offsets)).toBeLessThan(1);
+      }
+    });
+  }
+
   test.describe(`${lang} without JavaScript`, () => {
     test.use({ javaScriptEnabled: false });
     test("static installer links and initial notification", async ({ page }) => {
