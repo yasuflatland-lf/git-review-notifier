@@ -23,6 +23,7 @@ export function PasswordField({ ref, label, value, readOnly, onChange }: Props) 
         spellCheck={false}
         value={value}
         onChange={(event) => onChange(event.currentTarget.value)}
+        className="min-h-34"
       />
     </label>
   );
