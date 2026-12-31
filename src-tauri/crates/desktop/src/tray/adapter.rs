@@ -39,6 +39,7 @@ impl Tray for TauriTray {
 
 trait TrayIcon {
     fn set_icon(&mut self, image: Image<'static>) -> tauri::Result<()>;
+    fn set_icon_templated(&mut self, image: Image<'static>) -> tauri::Result<()>;
     fn set_title(&mut self, title: Option<String>) -> tauri::Result<()>;
     fn set_tooltip(&mut self, tooltip: Option<String>) -> tauri::Result<()>;
 }
@@ -46,6 +47,10 @@ trait TrayIcon {
 impl TrayIcon for tauri::tray::TrayIcon {
     fn set_icon(&mut self, image: Image<'static>) -> tauri::Result<()> {
         tauri::tray::TrayIcon::set_icon(self, Some(image))
+    }
+
+    fn set_icon_templated(&mut self, image: Image<'static>) -> tauri::Result<()> {
+        tauri::tray::TrayIcon::set_icon_templated(self, Some(image))
     }
 
     fn set_title(&mut self, title: Option<String>) -> tauri::Result<()> {
@@ -62,7 +67,10 @@ fn show(icon: &mut impl TrayIcon, state: &TrayState, os: Os, messages: &Messages
     let tooltip = appearance.tooltip.map(|(key, count)| {
         messages.text(locale, key, &[("count", MessageArg::Number(count.into()))])
     });
-    let update = image(&appearance.image, os).and_then(|image| icon.set_icon(image));
+    let update = image(&appearance.image, os).and_then(|image| match os {
+        Os::MacOs => icon.set_icon_templated(image),
+        Os::Windows | Os::Linux => icon.set_icon(image),
+    });
     for (part, result) in [
         ("image", update),
         ("title", icon.set_title(appearance.title)),
@@ -82,10 +90,17 @@ mod tests {
     #[derive(Default)]
     struct FakeIcon {
         titles: Vec<Option<String>>,
+        templated: Vec<bool>,
     }
 
     impl TrayIcon for FakeIcon {
         fn set_icon(&mut self, _: Image<'static>) -> tauri::Result<()> {
+            self.templated.push(false);
+            Ok(())
+        }
+
+        fn set_icon_templated(&mut self, _: Image<'static>) -> tauri::Result<()> {
+            self.templated.push(true);
             Ok(())
         }
 
@@ -117,6 +132,30 @@ mod tests {
                 show(&mut icon, &state, os, &messages, &locale);
             }
             assert_eq!(icon.titles, [Some("5".into()), None], "{os:?}");
+        }
+    }
+
+    #[test]
+    fn every_macos_update_and_no_other_uses_a_template_image() {
+        let messages = Messages::load();
+        let locale = Locale::new("en", &messages.shipped()).unwrap();
+        for (os, templated) in [(Os::MacOs, true), (Os::Windows, false), (Os::Linux, false)] {
+            let mut icon = FakeIcon::default();
+            // Plain, badge, plain again after the panel closes, cannot fetch.
+            for (count, new_activity, cannot_fetch) in [
+                (0, false, false),
+                (5, true, false),
+                (5, false, false),
+                (5, false, true),
+            ] {
+                let state = TrayState {
+                    badge: BadgeCount::new(count),
+                    new_activity,
+                    cannot_fetch,
+                };
+                show(&mut icon, &state, os, &messages, &locale);
+            }
+            assert_eq!(icon.templated, [templated; 4], "{os:?}");
         }
     }
 }

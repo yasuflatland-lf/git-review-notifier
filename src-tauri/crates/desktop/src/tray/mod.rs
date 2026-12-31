@@ -54,14 +54,27 @@ fn check_corners(icon: &Image<'_>) {
 }
 
 #[test]
-fn macos_bell_has_fixed_colors() {
+fn macos_bell_is_a_shape_with_the_mark_cut_out() {
     let bell = initial_image(Os::MacOs).unwrap();
     assert_eq!((bell.width(), bell.height()), (44, 44));
     check_corners(&bell);
     let pixels = bell.rgba().as_chunks::<4>().0;
-    assert_eq!(pixels[44 * 3 + 22], [239, 239, 239, 255]);
-    assert_eq!(pixels[44 * 12 + 22], [0, 0, 0, 255]);
-    assert_eq!(pixels[44 * 5 + 38], [239, 239, 239, 255]);
+    assert_eq!(pixels[44 * 3 + 22][3], 0, "no square above the bell");
+    assert_eq!(pixels[44 * 12 + 22], [0, 0, 0, 255], "bell");
+    assert_eq!(pixels[44 * 19 + 14][3], 0, "mark");
+}
+
+#[test]
+fn macos_images_are_black_and_transparent_only() {
+    for (index, bytes) in MACOS.iter().enumerate() {
+        let icon = Image::from_bytes(bytes).unwrap();
+        for pixel in icon.rgba().as_chunks::<4>().0 {
+            assert!(
+                pixel[3] == 0 || pixel[..3] == [0, 0, 0],
+                "image {index}: {pixel:?}"
+            );
+        }
+    }
 }
 
 #[cfg(test)]
@@ -77,7 +90,7 @@ fn mac_badge(count: u32) -> TrayImage {
 #[cfg(test)]
 fn badge_character(pixels: &[[u8; 4]], width: usize, left: usize) -> char {
     let probe = |x: usize, y: usize| match pixels[(13 + y) * width + left + x] {
-        [255, 255, 255, 255] => 1,
+        [_, _, _, 0] => 1,
         [0, 0, 0, 255] => 0,
         pixel => panic!("unexpected badge pixel at ({x}, {y}): {pixel:?}"),
     };
@@ -127,10 +140,9 @@ fn macos_badges_preserve_the_bell_and_show_distinct_counts() {
         };
         assert_eq!(width, 44 + 4 + badge_width, "count {count}");
         let pixels = icon.rgba().as_chunks::<4>().0;
-        assert_eq!(
-            pixels[5 * width + 48 + badge_width / 2],
-            [239, 239, 239, 255]
-        );
+        let middle = 48 + badge_width / 2;
+        assert_eq!(pixels[5 * width + middle][3], 0, "no outline");
+        assert_eq!(pixels[8 * width + middle], [0, 0, 0, 255], "badge");
         check_corners(&icon);
         let expected = if count == 100 {
             "99+".into()

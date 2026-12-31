@@ -254,17 +254,15 @@ function renderBadge(bell, text) {
   const badgeWidth = Math.max(34, textWidth + 18);
   const width = 48 + badgeWidth;
   const black = [0, 0, 0];
-  const outline = [239, 239, 239];
   const rows = rasterize(
     width,
     44,
     (x, y) => {
       const radius = Math.hypot(Math.max(65 - x, 0, x - (width - 17)), y - 22);
-      if (radius > 17) return null;
-      if (radius > 15) return outline;
+      if (radius > 15) return null;
       const u = x - 48 - (badgeWidth - textWidth) / 2;
       const character = text[Math.floor(u / 12)];
-      if (character && badgeFont[character].some((ink) => ink(u % 12, y - 13))) return white;
+      if (character && badgeFont[character].some((ink) => ink(u % 12, y - 13))) return null;
       return black;
     },
     48,
