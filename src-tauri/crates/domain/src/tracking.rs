@@ -2,13 +2,18 @@ use crate::{
     activity::Evaluated,
     attention::{self, Attention, MutedRepositories},
     display::DisplayItem,
-    error::ValueError,
     identity::{Account, KnownBots, PullRequestRef},
     merge_readiness::{self, MergeReadiness},
     pull_request::{PullRequestSnapshot, Snapshot},
     time::Timestamp,
 };
 use std::collections::BTreeMap;
+
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum TrackingError {
+    #[error("snapshot viewer does not match account")]
+    ViewerMismatch,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TrackedPullRequests {
@@ -31,15 +36,15 @@ impl TrackedPullRequests {
     }
 
     /// Evaluates and classifies each fetched pull request using its stored readiness as history.
-    /// Returns `ValueError::ViewerMismatch` if the snapshot belongs to another account.
+    /// Returns `TrackingError::ViewerMismatch` if the snapshot belongs to another account.
     pub fn evaluate_fetched<'a>(
         &self,
         snapshot: &'a Snapshot,
         bots: &KnownBots,
         muted: &MutedRepositories,
-    ) -> Result<Vec<Evaluated<'a>>, ValueError> {
+    ) -> Result<Vec<Evaluated<'a>>, TrackingError> {
         if snapshot.viewer().account() != &self.account {
-            return Err(ValueError::ViewerMismatch);
+            return Err(TrackingError::ViewerMismatch);
         }
         Ok(snapshot
             .pull_requests()
@@ -124,9 +129,9 @@ impl TrackedPullRequests {
         snapshot: Snapshot,
         readiness: BTreeMap<PullRequestRef, MergeReadiness>,
         event_times: BTreeMap<PullRequestRef, Timestamp>,
-    ) -> Result<(), ValueError> {
+    ) -> Result<(), TrackingError> {
         if snapshot.viewer().account() != &self.account {
-            return Err(ValueError::ViewerMismatch);
+            return Err(TrackingError::ViewerMismatch);
         }
         self.readiness.extend(readiness);
         for (reference, time) in event_times {

@@ -1,6 +1,6 @@
 use crate::fixtures::*;
 use crate::strategies;
-use grn_domain::{error::ValueError, merge_readiness::*, pull_request::*, time::Timestamp};
+use grn_domain::{merge_readiness::*, pull_request::*, time::Timestamp};
 use proptest::{prelude::*, sample::select};
 
 fn check_results() -> [(CheckResult, bool); 15] {
@@ -61,7 +61,7 @@ proptest! {
         let expected: Vec<_> = expected.into_iter().flatten().collect();
         let actual = FailedChecks::from_fetched(checks, &target("web/pull/2"));
         if expected.is_empty() {
-            prop_assert_eq!(actual, Err(ValueError::EmptyFailedChecks));
+            prop_assert_eq!(actual, Err(PullRequestError::EmptyFailedChecks));
         } else {
             let failed = actual.unwrap();
             prop_assert_eq!(failed.items(), expected.as_slice());
@@ -76,7 +76,7 @@ fn an_empty_name_is_rejected_only_on_a_failed_check() {
     let empty = FetchedCheck::new(String::new(), failure, None);
     assert_eq!(
         FailedChecks::from_fetched(vec![empty], &pr),
-        Err(ValueError::EmptyCheckName)
+        Err(PullRequestError::EmptyCheckName)
     );
 
     let passing = FetchedCheck::new(

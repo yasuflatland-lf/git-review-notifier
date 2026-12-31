@@ -1,6 +1,5 @@
 use crate::{
     attention::MutedRepositories,
-    error::ValueError,
     grouping::{GroupKey, PatternList, PatternRule},
     identity::{Account, ActorKind, Host, KnownBots, Login, RepositoryName},
     language::LanguagePreference,
@@ -8,6 +7,16 @@ use crate::{
     section::SectionKey,
 };
 use std::collections::BTreeSet;
+
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum SettingsError {
+    #[error("shortcut requires a modifier")]
+    MissingModifier,
+    #[error("shortcut requires a key")]
+    MissingKey,
+    #[error("duplicate collapse key")]
+    DuplicateCollapseKey,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum View {
@@ -36,12 +45,12 @@ pub struct Shortcut {
 }
 
 impl Shortcut {
-    pub fn new(modifiers: Vec<Modifier>, key: String) -> Result<Self, ValueError> {
+    pub fn new(modifiers: Vec<Modifier>, key: String) -> Result<Self, SettingsError> {
         if modifiers.is_empty() {
-            return Err(ValueError::MissingModifier);
+            return Err(SettingsError::MissingModifier);
         }
         if key.trim().is_empty() {
-            return Err(ValueError::MissingKey);
+            return Err(SettingsError::MissingKey);
         }
         Ok(Self {
             modifiers: modifiers.into_iter().collect(),
@@ -70,11 +79,11 @@ pub struct CollapseState {
 }
 
 impl CollapseState {
-    pub fn new(entries: Vec<CollapseKey>) -> Result<Self, ValueError> {
+    pub fn new(entries: Vec<CollapseKey>) -> Result<Self, SettingsError> {
         let mut keys = BTreeSet::new();
         for entry in entries {
             if !keys.insert(entry) {
-                return Err(ValueError::DuplicateCollapseKey);
+                return Err(SettingsError::DuplicateCollapseKey);
             }
         }
         Ok(Self { keys })

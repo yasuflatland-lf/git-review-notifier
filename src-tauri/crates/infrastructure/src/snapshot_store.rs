@@ -8,8 +8,9 @@ use grn_domain::{
     open_target::OpenTarget,
     pull_request::{
         CheckRollup, Comment, CommentId, ConflictState, DiscussionCounts, Excerpt, FailedCheck,
-        FailedChecks, MergeInputs, MergeState, PullRequestSnapshot, ReviewDecision, ReviewId,
-        ReviewOpinion, ReviewRequestTarget, ReviewThread, ReviewVerdict, Snapshot,
+        FailedChecks, MergeInputs, MergeState, PullRequestError, PullRequestSnapshot,
+        ReviewDecision, ReviewId, ReviewOpinion, ReviewRequestTarget, ReviewThread, ReviewVerdict,
+        Snapshot,
     },
     time::Timestamp,
     tracking::TrackedPullRequests,
@@ -144,7 +145,7 @@ fn restore_map<T, V>(
         }
         let value = convert(value, key.host())?;
         if map.insert(key, value).is_some() {
-            return Err(ValueError::DuplicatePullRequest.into());
+            return Err(PullRequestError::DuplicatePullRequest.into());
         }
     }
     Ok(map)
@@ -176,6 +177,7 @@ impl Reference {
             RepositoryName::new(self.owner, self.repository)?,
             self.number,
         )
+        .map_err(ValueError::from)
     }
 }
 
@@ -483,12 +485,15 @@ impl From<&FailedChecks> for Checks {
 
 impl Checks {
     fn restore(self, host: &Host) -> Result<FailedChecks, ValueError> {
-        FailedChecks::new(
-            self.0
-                .into_iter()
-                .map(|(name, url)| FailedCheck::new(name, OpenTarget::new(&url, host)?))
-                .collect::<Result<_, _>>()?,
-        )
+        let checks = self
+            .0
+            .into_iter()
+            .map(|(name, url)| {
+                let target = OpenTarget::new(&url, host)?;
+                FailedCheck::new(name, target).map_err(ValueError::from)
+            })
+            .collect::<Result<_, ValueError>>()?;
+        FailedChecks::new(checks).map_err(ValueError::from)
     }
 }
 

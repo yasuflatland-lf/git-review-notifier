@@ -109,7 +109,7 @@ impl From<&RepositoryName> for Repository {
 
 impl Repository {
     fn restore(self) -> Result<RepositoryName, ValueError> {
-        RepositoryName::new(self.owner, self.name)
+        RepositoryName::new(self.owner, self.name).map_err(ValueError::from)
     }
 }
 

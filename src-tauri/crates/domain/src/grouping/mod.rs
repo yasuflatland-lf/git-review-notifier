@@ -9,7 +9,17 @@ use std::{
     collections::{BTreeMap, HashSet},
 };
 
-use crate::{error::ValueError, identity::PullRequestRef, pull_request::Snapshot};
+use crate::{identity::PullRequestRef, pull_request::Snapshot};
+
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum GroupingError {
+    #[error("empty group key")]
+    EmptyGroupKey,
+    #[error("sequence position must be positive")]
+    ZeroPosition,
+    #[error("sequence position exceeds length")]
+    PositionPastLength,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PatternKind {
@@ -88,9 +98,9 @@ pub struct GroupKey {
 }
 
 impl GroupKey {
-    pub fn new(name: String) -> Result<Self, ValueError> {
+    pub fn new(name: String) -> Result<Self, GroupingError> {
         if name.is_empty() {
-            return Err(ValueError::EmptyGroupKey);
+            return Err(GroupingError::EmptyGroupKey);
         }
         Ok(Self { name })
     }
@@ -131,12 +141,12 @@ pub struct Sequence {
 }
 
 impl Sequence {
-    pub fn new(position: u32, length: Option<u32>) -> Result<Self, ValueError> {
+    pub fn new(position: u32, length: Option<u32>) -> Result<Self, GroupingError> {
         if position == 0 {
-            return Err(ValueError::ZeroPosition);
+            return Err(GroupingError::ZeroPosition);
         }
         if length.is_some_and(|n| position > n) {
-            return Err(ValueError::PositionPastLength);
+            return Err(GroupingError::PositionPastLength);
         }
         Ok(Self { position, length })
     }
