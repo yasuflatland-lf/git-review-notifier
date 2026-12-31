@@ -30,7 +30,7 @@ On hover, unselected topics turn white while the selected topic stays lavender (
 
 ## Spacing
 
-Keep the 60px corner radius on all primary actions. Separate the three grouping topics with two 1px rules. Leave equal space above and below each rule. Successive Fibonacci intervals approximate the golden ratio.
+Keep the 60px corner radius on all primary actions. In all four download buttons, the widest label sets a common distance from the button's left edge to the icon, and each label is left aligned after its icon (user's decision, 2026-12-31). Separate the three grouping topics with two 1px rules. Leave equal space above and below each rule. Successive Fibonacci intervals approximate the golden ratio.
 
 | Space | Desktop | Mobile |
 | --- | ---: | ---: |

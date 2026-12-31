@@ -40,7 +40,15 @@ const bundles = [
           aria-label={`${os} ${variant} ${downloads.title}`}
         >
           <BrandIcon icon={icon} />
-          <span class="text-left">{os}<span class="variant block text-xs font-normal">{variant}</span></span>
+          {/* Hidden labels reserve the width of the widest label in every button. */}
+          <span class="grid text-left">
+            {bundles.map(([labelKey]) => (
+              <span class:list={["col-start-1 row-start-1", { invisible: labelKey !== key }]}>
+                {downloads[labelKey].os}
+                <span class="variant block text-xs font-normal">{downloads[labelKey].variant}</span>
+              </span>
+            ))}
+          </span>
         </a>
       );
     })}
