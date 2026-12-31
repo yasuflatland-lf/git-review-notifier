@@ -6,6 +6,6 @@ export function listFixtures() {
   const rows = trees.forYou.sections.flatMap((section) =>
     section.entries.flatMap((entry) => (entry.kind === "row" ? [entry.row] : entry.group.rows)),
   );
-  const [fix, wire, , , rotate, , waiting, blocked, ready, team] = rows;
-  return { trees, retry, fix, wire, rotate, waiting, blocked, ready, team };
+  const [fix, failing, wire, , , rotate, , waiting, blocked, ready, team] = rows;
+  return { trees, retry, fix, failing, wire, rotate, waiting, blocked, ready, team };
 }

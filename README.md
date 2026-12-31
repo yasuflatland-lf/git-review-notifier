@@ -53,12 +53,12 @@ The token must be a classic personal access token with the `repo` scope, or `pub
 
 Click the tray icon to open the panel. On Linux, right-click it and choose "Open".
 
-| Section       | What it lists                                                          | Counted                                          |
-| ------------- | ---------------------------------------------------------------------- | ------------------------------------------------ |
-| Reply or fix  | Your pull requests with a reply or change request you haven't answered | Yes                                              |
-| Review        | Pull requests that ask for your review by name                         | Yes                                              |
-| Approved      | Your approved pull requests, and whether they can merge                | Yes, unless they wait on something you can't fix |
-| Team requests | Pull requests that ask your team for a review                          | No                                               |
+| Section       | What it lists                                                                                              | Counted                                          |
+| ------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Reply or fix  | Your pull requests with unanswered activity, or non-drafts with conflicts or failed checks before approval | Yes                                              |
+| Review        | Pull requests that ask for your review by name                                                             | Yes                                              |
+| Approved      | Your approved pull requests, and whether they can merge                                                    | Yes, unless they wait on something you can't fix |
+| Team requests | Pull requests that ask your team for a review                                                              | No                                               |
 
 - Click a title to open the pull request in your browser, a person to go to their comment or review, or a failed check to see its result.
 - Start typing to search. Press Tab to switch between "For you" and "By repository".

@@ -138,10 +138,10 @@ test("reversing every row's actor lines preserves the set of ids", () => {
 });
 
 test.each([
-  ["forYou", ["Reply or fix 1", "Review 5", "Approved 3", "Team requests 1"]],
+  ["forYou", ["Reply or fix 2", "Review 5", "Approved 3", "Team requests 1"]],
   [
     "byRepository",
-    ["acme/platform 4", "acme/api 2", "acme/web Muted (no notifications, not counted) 0"],
+    ["acme/platform 4", "acme/api 3", "acme/web Muted (no notifications, not counted) 0"],
   ],
 ] as const)("names the section headings in display order in %s", (view, names) => {
   const tree = listFixtures().trees[view];
@@ -180,4 +180,26 @@ test("highlights the selected section, group, row, actor or status in the tree",
   expect(button(/sora Review requested Wire/).hasAttribute("data-selected")).toBe(true);
   rerender(<SectionList {...props} selectedId={status} />);
   expect(button(/Ready to merge/).hasAttribute("data-selected")).toBe(true);
+});
+
+test("a Reply or fix row without actors selects and opens its failed check", () => {
+  const { trees, failing } = listFixtures();
+  const tree = trees.forYou;
+  const ids = selectableIds(tree);
+  const id = rowId(failing);
+  expect(failing.actorLines).toEqual([]);
+  expect(ids[ids.indexOf(id) + 1]).toBe(statusId(id));
+  const onOpen = vi.fn();
+  render(
+    <SectionList
+      tree={tree}
+      selectedId={statusId(id)}
+      onSelect={vi.fn()}
+      onToggle={vi.fn()}
+      onOpen={onOpen}
+      now={now}
+    />,
+  );
+  fireEvent.click(screen.getByText("integration"));
+  expect(onOpen).toHaveBeenCalledWith(failing.statusLine?.url);
 });

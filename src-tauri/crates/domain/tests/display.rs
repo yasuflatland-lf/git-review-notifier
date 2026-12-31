@@ -779,3 +779,35 @@ proptest! {
         prop_assert!(shown.iter().all(|reference| input.contains(reference)));
     }
 }
+
+#[test]
+fn early_blockers_show_without_actors_and_open_the_check() {
+    use grn_domain::pull_request::{CheckRollup, MergeState};
+    let pr = with_checks(
+        "sora",
+        false,
+        MergeState::Dirty,
+        CheckRollup::Failing(check_failure()),
+    );
+    let readiness = blocked(vec![Blocker::Conflict]);
+    let row = DisplayItem {
+        readiness: &readiness,
+        ..item(&pr, Respond, true)
+    };
+    let result = tree(&[row], ForYou, "fix");
+    let shown = first(&result);
+    assert!(shown.actor_lines().is_empty());
+    assert_eq!(shown.activity_time(), None);
+    let status = shown.status_line().unwrap();
+    assert_eq!(
+        status.readiness(),
+        &blocked(vec![
+            Blocker::Conflict,
+            Blocker::FailedChecks(check_failure())
+        ])
+    );
+    assert_eq!(status.target(), &target("lint"));
+    let pr = pr.with_comments(vec![], vec![comment("c", "ann", 5, "reply")]);
+    let result = tree(&[item(&pr, Respond, true)], ForYou, "ann");
+    assert!(first(&result).status_line().is_none());
+}

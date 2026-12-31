@@ -33,7 +33,7 @@ test("opening search in the title row preserves the title and repository rows", 
   screen.getByRole("switch", {
     name: switchName("acme/api"),
     checked: false,
-    description: t("settings.muted.open", { count: 4 }),
+    description: t("settings.muted.open", { count: 5 }),
   });
   screen.getByRole("switch", {
     name: switchName("acme/legacy-billing"),

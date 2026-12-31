@@ -177,6 +177,8 @@
   "notification.approved": "{actor} approved",
   "notification.status": "{title} · {status}",
   "notification.became_mergeable": "Ready to merge",
+  "notification.checks_failed": "Checks failed",
+  "notification.conflicts": "Conflicts",
   "notification.became_blocked": "No longer mergeable",
   "notification.absence_summary": {
     "one": "{count} update while you were away",

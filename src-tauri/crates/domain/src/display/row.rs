@@ -6,6 +6,7 @@ use crate::{
     attention::{self, AttentionCategory, Muted, MutedRepositories},
     grouping::{PreviewGroup, TitleMatch},
     marked_text::MarkedText,
+    merge_readiness::{MergeReadiness, early_blockers},
     search::{SearchableFields, match_fields},
     settings::View,
     tracking::TrackedPullRequests,
@@ -81,6 +82,7 @@ pub(super) fn build_row(
     let number = format!("#{}", reference.number());
     let category = item.attention.category();
     let lines = actor_lines(input, pr, category);
+    let status = status_line(item, lines.is_empty());
     let names: Vec<_> = lines
         .iter()
         .flat_map(ActorLine::actors)
@@ -132,11 +134,18 @@ pub(super) fn build_row(
         )))
         .with_sequence(found.and_then(|m| m.sequence))
         .with_actor_lines(lines)
-        .with_status_line((category == AttentionCategory::Approved).then(|| status_line(item))),
+        .with_status_line(status),
     )
 }
 
-fn status_line(item: &DisplayItem<'_>) -> StatusLine {
-    let target = item.readiness.open_target(item.pull_request);
-    StatusLine::new(item.readiness.clone(), target.clone())
+fn status_line(item: &DisplayItem<'_>, no_actors: bool) -> Option<StatusLine> {
+    let readiness = match item.attention.category() {
+        AttentionCategory::Approved => item.readiness.clone(),
+        AttentionCategory::Respond if no_actors => {
+            MergeReadiness::Blocked(early_blockers(item.pull_request, item.readiness)?)
+        }
+        _ => return None,
+    };
+    let target = readiness.open_target(item.pull_request).clone();
+    Some(StatusLine::new(readiness, target))
 }

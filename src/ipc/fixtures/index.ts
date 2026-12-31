@@ -87,7 +87,7 @@ export function createFixtures(now = Date.now()) {
   );
 
   const repositories: RepositoryEntryDto[] = [
-    { repository: api, name: marked("acme/api"), openPullRequests: 4, muted: false },
+    { repository: api, name: marked("acme/api"), openPullRequests: 5, muted: false },
     { repository: legacy, name: marked("acme/legacy-billing"), openPullRequests: 0, muted: true },
     { repository: platform, name: marked("acme/platform"), openPullRequests: 4, muted: false },
     { repository: web, name: marked("acme/web"), openPullRequests: 2, muted: true },

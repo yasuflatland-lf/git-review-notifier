@@ -478,3 +478,30 @@ proptest! {
         prop_assert_eq!(result(&pr), result(&shuffled));
     }
 }
+
+#[test]
+fn early_blockers_count_only_on_non_drafts_without_approval() {
+    use MergeState::*;
+    let failed = CheckRollup::Failing(check_failure());
+    let normal = MutedRepositories::default();
+    let muted = MutedRepositories::new(vec![(host(), repository("repo"))]).unwrap();
+    let attention = |pr: &PullRequestSnapshot, repos| {
+        let readiness = grn_domain::merge_readiness::evaluate(pr.merge_inputs(), pr.draft(), None);
+        classify(pr, &viewer("me"), &KnownBots::default(), repos, &readiness)
+            .map(|a| (a.category(), a.counted()))
+    };
+    for state in [Unstable, Blocked, Clean, Behind, Unknown] {
+        let pr = with_checks("me", false, state, failed.clone());
+        assert_eq!(attention(&pr, &normal), Some((Respond, true)));
+        assert_eq!(attention(&pr, &muted), Some((Respond, false)));
+    }
+    let draft = with_checks("me", true, Dirty, failed.clone());
+    assert_eq!(attention(&draft, &normal), None);
+    let behind = with_checks("me", false, Behind, CheckRollup::Passing);
+    assert_eq!(attention(&behind, &normal), None);
+    let conflict = with_checks("me", false, Dirty, CheckRollup::Passing);
+    assert_eq!(attention(&conflict, &normal), Some((Respond, true)));
+    let approved = with_checks("me", false, Unstable, failed)
+        .with_reviews(vec![], vec![opinion("a1", "a", 1, Approve)]);
+    assert_eq!(attention(&approved, &normal), Some((Approved, true)));
+}

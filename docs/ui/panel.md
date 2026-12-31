@@ -5,6 +5,9 @@ description: The list that opens from the tray icon, with its two views, row lay
 tags: [ui, panel, interaction]
 generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T00:00:00Z" }
 sources:
+  - id: issue-321
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/321
+    title: Show failed checks and conflicts on the viewer's pull requests before approval
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -103,13 +106,15 @@ A row is one pull request.[^design-session] It has these elements.
 | Reference | Repository name and pull request number. The viewer's own pull requests add "yours". | Always. The repository name appears in the "For you" view only. |
 | Sequence | `2/3` | The row is in a group, or it stands alone and has a sequence |
 | Actor line | The actor's avatar, name, action badge, excerpt, and time | One line per actor, newest first. "Actor lines" below says who gets a line. |
-| Status line | The [Merge readiness](../domain/merge-readiness.md) text | The row is in "Approved" |
+| Status line | [Merge readiness](../domain/merge-readiness.md) or blockers before approval | Whenever the row carries a status line |
 | New-activity dot | A mark that an event arrived since the panel was last closed | The row has such an event |
 | Muted mark | A small bell with a stroke through it, after the reference | The repository is muted. In the "By repository" view the mark is on the section heading. |
 
 Inside a group, the row title has no leading or trailing whitespace after the matched text is left out. If the match starts the title or follows whitespace, any whitespace just after the match is also left out. If nothing remains, the row shows the full title (designer's call).
 
 # Actor lines
+
+A "Reply or fix" row with no unanswered activity shows its blockers on the status line and has no actor lines.[^issue-321] When there is unanswered activity, the row shows the actors and omits the status line.
 
 Actor lines are built from the current snapshot. They do not depend on which events the app happened to observe, so the panel looks the same after a restart.
 
@@ -190,3 +195,4 @@ The keys work even if a button has focus. On the login screen, only Esc applies 
 A row gets the dot when an event arrived after the panel was last closed. The dots stay visible while the panel is open and clear when it closes. Clearing them on open would remove them before the viewer has seen which rows are new.
 
 [^design-session]: User decisions from the design session
+[^issue-321]: Blockers before approval, issue #321

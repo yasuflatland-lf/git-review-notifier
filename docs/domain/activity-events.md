@@ -5,6 +5,9 @@ description: Rules that derive the events behind notifications from the differen
 tags: [domain, events, diff]
 generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:30:11Z" }
 sources:
+  - id: issue-321
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/321
+    title: Show failed checks and conflicts on the viewer's pull requests before approval
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -23,7 +26,7 @@ GitHub does not tell the app what happened. The app fetches state twice and comp
 | Changes requested | The viewer's pull request has a change-request review that was absent before | The reviewer | That review |
 | Approved | The viewer's pull request has an approving review that was absent before | The reviewer | The pull request |
 | Became mergeable | The pull request was and is in "Approved", and its [Merge readiness](merge-readiness.md) went from blocked or waiting to ready | None | The pull request |
-| Became blocked | The pull request was and is in "Approved", and it has a blocker that was absent before | None | The open target of that blocker |
+| Became blocked | The viewer's pull request gains a kind of blocker while it stays in "Approved" or while it has no standing approval.[^issue-321] | None | The open target of that blocker |
 
 Several new comments from one person on one pull request make a single "Replied" event that carries the number of comments new in this sync. The event uses the time of the oldest of those comments (designer's call).
 
@@ -31,7 +34,9 @@ When a reviewer requests changes and leaves comments in the same sync, the app e
 
 "Changes requested" and "Approved" use the review time. "Review requested", "Became mergeable" and "Became blocked" use the current sync time (designer's call).
 
-Each pull request gets at most one "Became blocked" event per sync. It carries the first new kind of blocker in [table order](merge-readiness.md#blockers). A different list of failed checks counts as the same kind (designer's call).
+Without a standing approval, compare the [blockers before approval](merge-readiness.md#blockers-before-approval) in both snapshots, even when the viewer has unanswered activity. Drafts have no blockers under this rule. Marking a blocked draft ready for review triggers the event (designer's call). A pull request absent from an existing previous snapshot also counts as having had no blockers, so the app announces a conflict or failed check when it first sees that pull request (designer's call).
+
+Each pull request gets at most one "Became blocked" event per sync. It carries the first new kind of blocker in [table order](merge-readiness.md#blockers). A different list of failed checks counts as the same kind (designer's call). Once a sync sees the checks running or passing, a later failure triggers another event.
 
 An "Approved" event carries the merge readiness at that moment, so the approval notification can add "Ready to merge" or "Checks failed".[^design-session]
 
@@ -66,3 +71,4 @@ The absence summary carries the number of events derived outside muted repositor
 Snapshots are saved to disk so that the comparison still works after a restart. [Layers](../architecture/layers.md) lists the port that stores them.
 
 [^design-session]: User decisions from the design session
+[^issue-321]: Blockers before approval, issue #321

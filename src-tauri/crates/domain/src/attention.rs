@@ -1,7 +1,7 @@
 use crate::{
     error::ValueError,
     identity::{Actor, Host, KnownBots, Login, PullRequestRef, RepositoryName, Viewer},
-    merge_readiness::MergeReadiness,
+    merge_readiness::{MergeReadiness, early_blockers},
     pull_request::{
         Comment, PullRequestSnapshot, ReviewOpinion, ReviewRequestTarget, ReviewVerdict,
     },
@@ -154,13 +154,15 @@ pub fn classify(
     let (category, counted) = if !unanswered_activity(pull_request, viewer, bots).is_empty() {
         (AttentionCategory::Respond, true)
     } else if viewer_is_author(pull_request, viewer) {
-        if standing_approvals(pull_request, bots).is_empty() {
-            return None;
+        if !standing_approvals(pull_request, bots).is_empty() {
+            (
+                AttentionCategory::Approved,
+                !matches!(readiness, MergeReadiness::Waiting(_)),
+            )
+        } else {
+            early_blockers(pull_request, readiness)?;
+            (AttentionCategory::Respond, true)
         }
-        (
-            AttentionCategory::Approved,
-            !matches!(readiness, MergeReadiness::Waiting(_)),
-        )
     } else if pull_request
         .review_requests()
         .contains(&ReviewRequestTarget::Me)

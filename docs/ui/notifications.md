@@ -5,6 +5,9 @@ description: OS notification text, batching, and what a click does.
 tags: [ui, notification, interaction]
 generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T18:32:00Z" }
 sources:
+  - id: issue-321
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/321
+    title: Show failed checks and conflicts on the viewer's pull requests before approval
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -14,7 +17,7 @@ Notifications report [Activity events](../domain/activity-events.md) through the
 
 # Text
 
-Every notification has two lines. The first says who did what. The second names the pull request and says what state it is in now.
+Every notification has two lines. The first names the action or state change. The second names the pull request and says what state it is in now.
 
 | Event | First line | Second line |
 |---|---|---|
@@ -25,7 +28,9 @@ Every notification has two lines. The first says who did what. The second names 
 | Approved, blocked | sora approved | Add audit log export · Checks failed: unit-test, lint |
 | Approved, waiting | mika approved | Tighten rate limit · Needs more approvals |
 | Became mergeable | Ready to merge | Add audit log export |
-| Became blocked | No longer mergeable | Rename billing module · Conflicts |
+| Became blocked before approval[^issue-321] | Checks failed | Add audit log export · Checks failed: unit-test, lint |
+| Became blocked before approval | Conflicts | Rename billing module · Conflicts |
+| Became blocked in "Approved" | No longer mergeable | Rename billing module · Conflicts |
 | Absence summary | 6 updates while you were away | Click to open the list |
 
 An approval notification is sent for each approval.[^design-session] Its second line carries the [Merge readiness](../domain/merge-readiness.md) text, so the notification alone tells the viewer whether they can merge.
@@ -86,3 +91,4 @@ Do Not Disturb and Focus modes follow the OS. The app has no quiet hours of its 
 How long a notification stays on screen and whether it remains in the notification center are left to the OS. The app does not withdraw notifications.
 
 [^design-session]: User decisions from the design session
+[^issue-321]: Blockers before approval, issue #321
