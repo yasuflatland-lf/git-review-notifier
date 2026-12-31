@@ -67,29 +67,6 @@ Click the tray icon to open the panel. On Linux, right-click it and choose "Open
 
 The specification has the details: [panel](docs/ui/panel.md), [notifications](docs/ui/notifications.md), [settings](docs/ui/settings.md).
 
-## Status
-
-The first version is [released](https://github.com/yasuflatland-lf/git-review-notifier/releases). CI runs the tests on Linux and builds the app for all three systems. Nobody has yet run the [manual checks](docs/engineering/manual-checks.md) on a real desktop, so the tray icon, window placement, and notifications are unconfirmed on all three systems ([#21](https://github.com/yasuflatland-lf/git-review-notifier/issues/21), [#37](https://github.com/yasuflatland-lf/git-review-notifier/issues/37)).
-
-The app supports one account on github.com. The builds are not signed. The code is under the [MIT License](LICENSE). [Open questions](docs/product/open-questions.md) lists what is still undecided.
-
-## Architecture
-
-The app is built with Tauri v2. Rust does the syncing, the rules, and the notifications, so they keep running while the panel is closed. The screens are React and TypeScript, and they only draw what Rust sends them.
-
-```mermaid
-flowchart LR
-  screens["Presentation<br/>src, src-tauri/src, crates/presentation"] --> app["Application<br/>crates/application"]
-  infra["Infrastructure<br/>crates/infrastructure, crates/desktop"] --> app
-  app --> domain["Domain<br/>crates/domain"]
-  infra --> domain
-  infra -.-> outside["GitHub, credential store,<br/>OS notifications, files"]
-```
-
-Solid arrows are dependencies, and they point inward. The domain layer holds the rules, such as what counts as your turn and what blocks a merge, and does no input or output. The application layer runs one procedure per trigger and declares a port for everything outside the app. The infrastructure layer implements the ports for GitHub, the credential store, notifications, and files. Startup code in `src-tauri/src` connects the layers. Separate Rust crates let the compiler enforce the layer boundaries.
-
-About once a minute, the app fetches your open pull requests from GitHub's GraphQL API and compares them with the previous fetch. The differences become notifications, and the current state becomes the count and the panel. [Layers](docs/architecture/layers.md) and [Sync strategy](docs/architecture/sync-strategy.md) explain the design and the alternatives.
-
 ## Development
 
 To build the app, install Node.js 26, pnpm, [rustup](https://rustup.rs/), and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS. `pnpm tauri build` writes the bundles to `src-tauri/target/release/bundle/`.
