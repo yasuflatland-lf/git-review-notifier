@@ -36,6 +36,16 @@ impl<T> Default for Script<T> {
     }
 }
 
+impl<T> Drop for Script<T> {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            return;
+        }
+        let n = self.0.get_mut().unwrap().len();
+        assert!(n == 0, "{n} scripted results were never used");
+    }
+}
+
 impl<T> Script<T> {
     pub fn push(&self, result: T) {
         self.0.lock().unwrap().push_back(result);
@@ -72,6 +82,7 @@ pub struct Doubles {
     pub login_item: Arc<FakeLoginItem>,
     pub panel_shortcut: Arc<FakePanelShortcut>,
     pub clock: Arc<FixedClock>,
+    pub network_probe: Arc<FakeNetworkProbe>,
 }
 
 impl Doubles {
@@ -92,6 +103,7 @@ impl Doubles {
             login_item: self.login_item.clone(),
             panel_shortcut: self.panel_shortcut.clone(),
             clock: self.clock.clone(),
+            network_probe: self.network_probe.clone(),
         }
     }
 }

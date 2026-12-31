@@ -177,8 +177,8 @@ fn comments_and_reviews_on_the_viewers_pull_request() {
         assert_eq!(event.time(), Timestamp::new(time));
     }
     assert_eq!(
-        result.event_times(),
-        &BTreeMap::from([(pull.reference().clone(), Timestamp::new(NOW))])
+        result.into_event_times(),
+        BTreeMap::from([(pull.reference().clone(), Timestamp::new(NOW))])
     );
 }
 
@@ -372,8 +372,8 @@ fn absence_and_event_times() {
             Some(count)
         );
         assert_eq!(
-            result.event_times(),
-            &if previous.is_some() {
+            result.into_event_times(),
+            if previous.is_some() {
                 times.clone()
             } else {
                 BTreeMap::new()
@@ -384,7 +384,10 @@ fn absence_and_event_times() {
         let result = sync(previous, &current[..1]);
         assert!(result.events().is_empty());
         assert_eq!(result.summary(), None);
-        assert_eq!(result.event_times().len(), usize::from(previous.is_some()));
+        assert_eq!(
+            result.into_event_times().len(),
+            usize::from(previous.is_some())
+        );
     }
     for fetched in [100_001, NOW + 1] {
         let result = sync(
@@ -398,7 +401,6 @@ fn absence_and_event_times() {
             &current,
         );
         assert_eq!(result.summary(), None);
-        assert_eq!(result.event_times(), &times);
         assert_eq!(
             result.events(),
             [
@@ -414,6 +416,7 @@ fn absence_and_event_times() {
                 review_request_event(&app),
             ]
         );
+        assert_eq!(result.into_event_times(), times);
     }
 }
 
@@ -447,7 +450,7 @@ proptest! {
             snapshot.viewer(), &bots, &muted, now);
         prop_assert!(result.events().is_empty());
         prop_assert_eq!(result.summary(), None);
-        prop_assert!(result.event_times().is_empty());
+        prop_assert!(result.into_event_times().is_empty());
     }
 
     #[test]
@@ -467,8 +470,8 @@ proptest! {
         let absent = after(10);
         let count = recent.events().iter().filter(|e| !muted.contains(e.reference())).count();
         prop_assert!(absent.events().is_empty());
-        prop_assert_eq!(absent.event_times(), recent.event_times());
         prop_assert_eq!(absent.summary().map(|s| s.event_count()), (count > 0).then_some(count as u32));
+        prop_assert_eq!(absent.into_event_times(), recent.into_event_times());
     }
 }
 
@@ -574,10 +577,6 @@ fn follow_up_counts_only_new_replies_on_previously_seen_pull_requests() {
             2
         )]
     );
-    assert_eq!(
-        result.event_times()[current.reference()],
-        Timestamp::new(NOW)
-    );
     let muted = MutedRepositories::new(vec![(host(), repository("quiet"))]).unwrap();
     assert!(batch(result.events(), None, &muted, &BTreeMap::new()).is_empty());
     assert_eq!(
@@ -589,6 +588,10 @@ fn follow_up_counts_only_new_replies_on_previously_seen_pull_requests() {
         )
         .len(),
         1
+    );
+    assert_eq!(
+        result.into_event_times()[current.reference()],
+        Timestamp::new(NOW)
     );
 }
 
@@ -667,7 +670,7 @@ fn departures_use_previous_ownership_and_category() {
                 .filter(|_| by != Some(actor("me")))
                 .map(|kind| event(&pr, kind, by, pr.target().clone(), NOW));
             assert_eq!(result.events(), wanted.as_slice());
-            assert!(result.event_times().is_empty());
+            assert!(result.into_event_times().is_empty());
         }
     }
 }
@@ -708,7 +711,6 @@ fn departures_keep_input_order_and_skip_muted_before_the_limit() {
     ] {
         let result = with_departures(Some((&old, then)), &current, &departures);
         assert_eq!(result.events().len(), 8);
-        assert_eq!(result.event_times().len(), current.len());
         assert_eq!(
             result.summary().map(AbsenceSummary::event_count),
             (!current.is_empty()).then_some(1)
@@ -742,6 +744,7 @@ fn departures_keep_input_order_and_skip_muted_before_the_limit() {
         assert_eq!(more.target(), &NotificationTarget::Panel);
         assert_eq!(more.icon(), NotificationIcon::PullRequest);
         assert_eq!(sent.next(), None);
+        assert_eq!(result.into_event_times().len(), current.len());
     }
 }
 
@@ -761,7 +764,6 @@ fn merge_replaces_approval_even_without_an_actor() {
             None,
         )],
     );
-    assert!(result.event_times().is_empty());
     assert_eq!(result.events().len(), 2);
     let sent = batch(
         result.events(),
@@ -769,6 +771,7 @@ fn merge_replaces_approval_even_without_an_actor() {
         &MutedRepositories::default(),
         &BTreeMap::new(),
     );
+    assert!(result.into_event_times().is_empty());
     assert_eq!(sent.len(), 1);
     assert_eq!(
         sent[0].content(),

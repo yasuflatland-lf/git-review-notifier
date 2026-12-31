@@ -124,7 +124,14 @@ pub async fn finish_poll(
                 Ok(owner) => owner,
                 Err(error) => return fail_login(ports, session, error.into()).await,
             };
-            match complete_login(ports, session, request.host.clone(), credentials, owner).await {
+            match complete_login(ports, session, request.host.clone(), owner, |scope| {
+                Credentials {
+                    scope,
+                    ..credentials
+                }
+            })
+            .await
+            {
                 Ok(()) => LoginStep::Finished,
                 Err(error) => fail_login(ports, session, error).await,
             }
@@ -147,28 +154,20 @@ pub async fn cancel_login(ports: &Ports, session: &mut Session) {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TokenCheck {
     host: Host,
-    credentials: Credentials,
+    token: SecretToken,
 }
 
 pub fn begin_token_login(session: &Session, token: SecretToken) -> TokenCheck {
     TokenCheck {
         host: session.host(),
-        credentials: Credentials {
-            access_token: token,
-            refresh_token: None,
-            expires_at: None,
-            scope: session
-                .signed_in()
-                .map_or(AccessScope::PrivateIncluded, SignedIn::scope),
-            method: LoginMethod::PastedToken,
-        },
+        token,
     }
 }
 
 pub async fn check_token(ports: &Ports, check: &TokenCheck) -> Result<TokenOwner, CheckTokenError> {
     ports
         .authentication
-        .check_token(&check.host, &check.credentials.access_token)
+        .check_token(&check.host, &check.token)
         .await
 }
 
@@ -178,20 +177,28 @@ pub async fn finish_token_login(
     check: TokenCheck,
     owner: Result<TokenOwner, CheckTokenError>,
 ) -> Result<(), LoginFailure> {
-    complete_login(ports, session, check.host, check.credentials, owner?).await
+    complete_login(ports, session, check.host, owner?, |scope| Credentials {
+        access_token: check.token,
+        refresh_token: None,
+        expires_at: None,
+        scope,
+        method: LoginMethod::PastedToken,
+    })
+    .await
 }
 
 async fn complete_login(
     ports: &Ports,
     session: &mut Session,
     host: Host,
-    mut credentials: Credentials,
     owner: TokenOwner,
+    build_credentials: impl FnOnce(AccessScope) -> Credentials,
 ) -> Result<(), LoginFailure> {
-    credentials.scope = match owner.scope {
+    let scope = match owner.scope {
         TokenScope::Granted(scope) => scope,
         TokenScope::Missing(scope) => return Err(LoginFailure::MissingScope(scope)),
     };
+    let credentials = build_credentials(scope);
     let account = Account::new(host, owner.login);
     let store = &ports.settings_store;
     let saved_settings = store

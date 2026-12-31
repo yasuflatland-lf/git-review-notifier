@@ -1,4 +1,5 @@
 use super::*;
+use grn_application::testing::FixedClock;
 use grn_domain::{
     departure::DepartureOutcome,
     identity::{ActorKind, Host, Login},
@@ -12,7 +13,7 @@ use grn_domain::{
 };
 use proptest::{collection::vec, option, prelude::*, sample::select};
 use std::{cell::RefCell, net::TcpListener};
-use time::{Date, Time, UtcOffset};
+use time::{Date, OffsetDateTime, Time, UtcOffset};
 use wiremock::{Mock, MockServer, ResponseTemplate, matchers::method};
 
 const TOKEN: &str = "secret-test-token";
@@ -26,8 +27,18 @@ fn account(login: &str) -> Account {
     Account::new(Host::new("github.com").unwrap(), Login::new(login).unwrap())
 }
 
+fn now() -> Timestamp {
+    Timestamp::new(1_800_000_000_000)
+}
+
 fn source(uri: &str) -> GitHubSource {
-    let mut source = GitHubSource::new(Client::builder().no_proxy().build().unwrap());
+    source_at(uri, now())
+}
+
+fn source_at(uri: &str, time: Timestamp) -> GitHubSource {
+    let clock = Arc::new(FixedClock::default());
+    clock.set(time);
+    let mut source = GitHubSource::new(Client::builder().no_proxy().build().unwrap(), clock);
     source.endpoint = Some(uri.parse().unwrap());
     source
 }
@@ -74,6 +85,23 @@ fn first(snapshot: &Snapshot) -> &PullRequestSnapshot {
 async fn initial() -> Snapshot {
     let server = server([ok(one()), ok(summary()), ok(fixture("comments"))]).await;
     fetch(&server, None).await.unwrap().snapshot
+}
+
+#[tokio::test]
+async fn snapshot_fetch_time_comes_from_the_clock() {
+    let server = server([ok(empty_search())]).await;
+    let fetched = fetch(&server, None).await.unwrap();
+    assert_eq!(fetched.snapshot.fetched_at(), now());
+}
+
+#[tokio::test]
+async fn a_clock_before_1970_gives_a_fetch_time_of_zero() {
+    let server = server([ok(empty_search())]).await;
+    let fetched = source_at(&server.uri(), Timestamp::new(-1))
+        .fetch(&account("me"), &SecretToken::new(TOKEN.into()), None)
+        .await
+        .unwrap();
+    assert_eq!(fetched.snapshot.fetched_at(), Timestamp::new(0));
 }
 
 #[tokio::test]
@@ -415,6 +443,12 @@ async fn authorization_and_limits_stop_list_and_detail() {
             (ResponseTemplate::new(401), SourceError::Unauthorized),
             (
                 ResponseTemplate::new(403)
+                    .set_body_string("API rate limit exceeded")
+                    .insert_header("x-ratelimit-reset", "123"),
+                SourceError::RateLimited { reset: Timestamp::new(123000) },
+            ),
+            (
+                ResponseTemplate::new(403)
                     .insert_header("x-ratelimit-remaining", "0")
                     .insert_header("x-ratelimit-reset", "123"),
                 SourceError::RateLimited {
@@ -466,7 +500,14 @@ async fn secondary_limits_use_retry_after_or_one_minute() {
             7000,
         ),
         (
-            ResponseTemplate::new(403).set_body_string("Secondary rate limit"),
+            ResponseTemplate::new(403)
+                .set_body_string("Secondary rate limit")
+                .insert_header("x-ratelimit-reset", "10"),
+            60000,
+        ),
+        (
+            ok(json!({"errors":[{"message":"You have exceeded a secondary rate limit"}]}))
+                .insert_header("x-ratelimit-reset", "10"),
             60000,
         ),
         (
@@ -479,11 +520,10 @@ async fn secondary_limits_use_retry_after_or_one_minute() {
         ),
     ] {
         let server = server([response]).await;
-        let start = transport::now().millis();
         let Err(SourceError::RateLimited { reset }) = fetch(&server, None).await else {
             panic!()
         };
-        assert!((start + delay..=transport::now().millis() + delay).contains(&reset.millis()));
+        assert_eq!(reset, Timestamp::new(now().millis() + delay));
     }
 }
 
@@ -511,18 +551,35 @@ async fn connection_refused_is_offline() {
     assert_eq!(result, Err(SourceError::Offline));
 }
 
+fn capture_logs() {
+    static CAPTURE: std::sync::Once = std::sync::Once::new();
+    CAPTURE.call_once(|| {
+        let subscriber = tracing_subscriber::fmt()
+            .without_time()
+            .with_ansi(false)
+            .with_max_level(tracing::Level::DEBUG)
+            .with_writer(|| Log)
+            .finish();
+        tracing::subscriber::set_global_default(subscriber).unwrap();
+    });
+    OUTPUT.take();
+}
+
+#[tokio::test]
+async fn log_capture_can_start_twice() {
+    capture_logs();
+    capture_logs();
+    let server = server([ResponseTemplate::new(503)]).await;
+    assert_eq!(fetch(&server, None).await, Err(SourceError::Unavailable));
+    assert!(String::from_utf8(OUTPUT.take()).unwrap().contains("WARN"));
+}
+
 #[tokio::test]
 async fn logs_cost_and_warning_without_secrets_or_response_text() {
     let mut list = fixture("summaries");
     list["data"]["nodes"][1]["mergeable"] = json!(TOKEN);
     let success = server([ok(fixture("list")), ok(list), ok(fixture("comments"))]).await;
-    let subscriber = tracing_subscriber::fmt()
-        .without_time()
-        .with_ansi(false)
-        .with_max_level(tracing::Level::DEBUG)
-        .with_writer(|| Log)
-        .finish();
-    tracing::subscriber::set_global_default(subscriber).unwrap();
+    capture_logs();
     assert_eq!(
         fetch(&success, None)
             .await
@@ -614,17 +671,27 @@ async fn failing_checks_are_reused_until_recovery() {
 }
 
 #[tokio::test]
-async fn rejects_unknown_conclusions_and_empty_failures() {
+async fn a_failing_rollup_without_a_readable_failed_check_drops_a_new_pull_request() {
+    let mut list = summary();
+    list["data"]["nodes"][0]["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["state"] =
+        json!("FAILURE");
+    let mut detail = fixture("checks");
+    let contexts = "/data/node/commits/nodes/0/commit/statusCheckRollup/contexts";
+    detail.pointer_mut(contexts).unwrap()["pageInfo"]["hasNextPage"] = json!(false);
+
+    let baseline = server([ok(one()), ok(list.clone()), ok(detail.clone())]).await;
+    let snapshot = fetch(&baseline, None).await.unwrap().snapshot;
+    assert_eq!(snapshot.pull_requests().len(), 1);
+    let pr = snapshot.pull_requests().values().next().unwrap();
+    let CheckRollup::Failing(checks) = pr.merge_inputs().check_rollup() else {
+        panic!("expected a failing rollup")
+    };
+    assert_eq!(checks.items().len(), 1);
+    assert_eq!(checks.items()[0].name(), "build");
+
     for conclusion in ["NEW", "SUCCESS", "SKIPPED", "NEUTRAL"] {
-        let mut list = summary();
-        list["data"]["nodes"][0]["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["state"] =
-            json!("FAILURE");
-        let mut detail = fixture("checks");
-        let contexts = &mut detail["data"]["node"]["commits"]["nodes"][0]["commit"]["statusCheckRollup"]
-            ["contexts"];
-        contexts["pageInfo"]["hasNextPage"] = json!(false);
-        contexts["nodes"][0]["conclusion"] = json!(conclusion);
-        let server = server([ok(one()), ok(list), ok(detail)]).await;
+        detail.pointer_mut(contexts).unwrap()["nodes"][0]["conclusion"] = json!(conclusion);
+        let server = server([ok(one()), ok(list.clone()), ok(detail.clone())]).await;
         assert!(
             fetch(&server, None)
                 .await
@@ -707,65 +774,95 @@ fn error_path_entry() -> impl Strategy<Value = Value> {
     ]
 }
 
+fn timestamps() -> impl Strategy<Value = (String, OffsetDateTime)> {
+    (
+        (1900..=2099, 1u8..=12, 1u8..=28),
+        (0u8..=23, 0u8..=59, 0u8..=59),
+        "[0-9]{0,9}",
+        option::of((select(vec![-1i8, 1]), 0i8..=14, 0i8..=59)),
+    )
+        .prop_map(|(date, time, digits, zone)| timestamp_text(date, time, digits, zone))
+}
+
+fn timestamp_text(
+    (year, month, day): (i32, u8, u8),
+    (hour, minute, second): (u8, u8, u8),
+    digits: String,
+    zone: Option<(i8, i8, i8)>,
+) -> (String, OffsetDateTime) {
+    let mut text = format!("{year}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}");
+    if !digits.is_empty() {
+        text.push('.');
+        text.push_str(&digits);
+    }
+    let offset = if let Some((sign, h, m)) = zone {
+        text.push(if sign < 0 { '-' } else { '+' });
+        text.push_str(&format!("{h:02}:{m:02}"));
+        UtcOffset::from_hms(sign * h, sign * m, 0).unwrap()
+    } else {
+        text.push('Z');
+        UtcOffset::UTC
+    };
+
+    let nanos = format!("{digits:0<9}").parse().unwrap();
+    let date = Date::from_calendar_date(year, month.try_into().unwrap(), day).unwrap();
+    let time = Time::from_hms_nano(hour, minute, second, nanos).unwrap();
+    let instant = date.with_time(time).assume_offset(offset);
+    (text, instant)
+}
+
 proptest! {
     #![proptest_config(crate::proptest_config::config(256))]
 
     #[test]
     fn timestamps_are_utc_milliseconds_rounded_down(
-        year in 1970..=2099,
-        month in 1u8..=12,
-        day in 1u8..=28,
-        hour in 0u8..=23,
-        minute in 0u8..=59,
-        second in 0u8..=59,
-        digits in "[0-9]{0,9}",
-        zone in option::of((select(vec![-1i8, 1]), 0i8..=14, 0i8..=59)),
+        (text, instant) in timestamps(),
     ) {
-        let mut text = format!("{year}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}");
-        if !digits.is_empty() {
-            text.push('.');
-            text.push_str(&digits);
-        }
-        let offset = if let Some((sign, h, m)) = zone {
-            text.push(if sign < 0 { '-' } else { '+' });
-            text.push_str(&format!("{h:02}:{m:02}"));
-            UtcOffset::from_hms(sign * h, sign * m, 0).unwrap()
-        } else {
-            text.push('Z');
-            UtcOffset::UTC
-        };
-
-        let nanos = format!("{digits:0<9}").parse().unwrap();
-        let date = Date::from_calendar_date(year, month.try_into().unwrap(), day).unwrap();
-        let time = Time::from_hms_nano(hour, minute, second, nanos).unwrap();
-        let instant = date.with_time(time).assume_offset(offset);
-        let expected = instant.unix_timestamp_nanos().div_euclid(1_000_000) as i64;
+        let expected = instant.unix_timestamp() * 1000 + i64::from(instant.millisecond());
         prop_assert_eq!(convert::timestamp(&text).unwrap().millis(), expected);
     }
 
     #[test]
-    fn malformed_timestamps_do_not_panic(text in "[0-9TZ:+.-]{0,30}") {
-        let _ = convert::timestamp(&text);
+    fn timestamps_with_a_missing_zone_or_an_invalid_field_are_rejected(
+        (mut text, _) in timestamps(),
+        field in select(vec!["zone", "month", "day", "hour", "minute"]),
+        month in prop_oneof![Just(0u8), 13u8..=99],
+        day in prop_oneof![Just(0u8), 32u8..=99],
+        hour in 24u8..=99,
+        minute in 60u8..=99,
+    ) {
+        match field {
+            "zone" => text.truncate(text.len() - if text.ends_with('Z') { 1 } else { 6 }),
+            "month" => text.replace_range(5..7, &format!("{month:02}")),
+            "day" => text.replace_range(8..10, &format!("{day:02}")),
+            "hour" => text.replace_range(11..13, &hour.to_string()),
+            "minute" => text.replace_range(14..16, &minute.to_string()),
+            _ => unreachable!(),
+        }
+        prop_assert!(convert::timestamp(&text).is_err(), "accepted {}", text);
     }
 
     #[test]
-    fn unknown_enum_values_fail_only_that_pull_request(
-        (field, known) in select(vec![
-            ("/mergeable", &["MERGEABLE", "CONFLICTING", "UNKNOWN"][..]),
+    fn unknown_enum_values_are_rejected_with_their_reason(
+        (field, known, reason) in select(vec![
+            ("/mergeable", &["MERGEABLE", "CONFLICTING", "UNKNOWN"][..], "unknown mergeable value"),
             ("/mergeStateStatus", &[
                 "CLEAN", "HAS_HOOKS", "UNSTABLE", "BLOCKED", "BEHIND", "DIRTY", "DRAFT", "UNKNOWN",
-            ]),
-            ("/reviewDecision", &["APPROVED", "CHANGES_REQUESTED", "REVIEW_REQUIRED"]),
+            ], "unknown merge state"),
+            ("/reviewDecision", &["APPROVED", "CHANGES_REQUESTED", "REVIEW_REQUIRED"], "unknown review decision"),
             ("/latestOpinionatedReviews/nodes/0/state", &[
                 "APPROVED", "CHANGES_REQUESTED", "DISMISSED", "COMMENTED", "PENDING",
-            ]),
+            ], "unknown review state"),
         ]),
         value in "[A-Z_]{0,20}",
     ) {
         prop_assume!(!known.contains(&value.as_str()));
         let mut node = fixture("summaries")["data"]["nodes"][0].take();
         *node.pointer_mut(field).unwrap() = Value::String(value);
-        prop_assert!(Listed::new(node, &account("me")).is_err());
+        prop_assert_eq!(
+            Listed::new(node, &account("me")).err().map(|e| e.to_string()),
+            Some(reason.to_owned())
+        );
     }
 
     #[test]
@@ -1317,7 +1414,7 @@ fn previous_requests(count: u32) -> Snapshot {
                 .unwrap()
         })
         .collect();
-    Snapshot::new(transport::now(), Viewer::new(account("me")), requests).unwrap()
+    Snapshot::new(now(), Viewer::new(account("me")), requests).unwrap()
 }
 
 fn ended(state: &str, day: u32) -> Value {

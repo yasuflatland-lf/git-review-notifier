@@ -390,8 +390,26 @@ fn readiness_opens_the_failed_check_when_one_blocks() {
 }
 
 #[test]
-fn blocker_rank_follows_the_specification_table() {
-    assert_eq!(Blocker::Conflict.rank(), 0);
-    assert_eq!(Blocker::FailedChecks(failed_checks()).rank(), 1);
-    assert_eq!(Blocker::BehindBase.rank(), 2);
+fn blockers_are_stored_in_table_order() {
+    use Blocker::{BehindBase, Conflict};
+
+    let checks = failed_checks();
+    let failed = Blocker::FailedChecks(checks.clone());
+    for order in [
+        vec![Conflict, failed.clone(), BehindBase],
+        vec![Conflict, BehindBase, failed.clone()],
+        vec![failed.clone(), Conflict, BehindBase],
+        vec![failed.clone(), BehindBase, Conflict],
+        vec![BehindBase, Conflict, failed.clone()],
+        vec![BehindBase, failed.clone(), Conflict],
+    ] {
+        assert_eq!(
+            Blockers::new(order).unwrap().items(),
+            &[Conflict, failed.clone(), BehindBase]
+        );
+    }
+
+    let other = Blocker::FailedChecks(FailedChecks::new(checks.items()[..1].to_vec()).unwrap());
+    let blockers = Blockers::new(vec![failed.clone(), Conflict, other.clone()]).unwrap();
+    assert_eq!(blockers.items(), &[Conflict, failed, other]);
 }

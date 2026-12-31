@@ -1,11 +1,11 @@
-use crate::fixtures::{account, setup};
+use crate::fixtures::{account, setup_unscripted};
 use grn_domain::{notification::NotificationTarget, open_target::OpenTarget};
 use std::time::Duration;
 use tokio::{sync::mpsc, task::yield_now};
 
 #[tokio::test(start_paused = true)]
 async fn panel_click_does_not_wait_for_an_open_click() {
-    let (d, state, _) = setup();
+    let (d, state, _) = setup_unscripted();
     let guard = state.session.lock().await;
     let (tx, rx) = mpsc::channel(2);
     let target = OpenTarget::new("https://github.com/", account().host()).unwrap();
