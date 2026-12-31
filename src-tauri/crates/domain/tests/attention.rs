@@ -558,12 +558,7 @@ fn generated_request() -> impl Strategy<Value = PullRequestSnapshot> {
 }
 
 fn often_mine() -> impl Strategy<Value = PullRequestSnapshot> {
-    prop_oneof![
-        generated_request(),
-        generated_request().prop_filter("viewer is the author", |pr| {
-            pr.author().login() == strategies::viewer().account().login()
-        }),
-    ]
+    prop_oneof![generated_request(), strategies::my_pull_request(),]
 }
 
 fn shuffled_request() -> impl Strategy<Value = (PullRequestSnapshot, PullRequestSnapshot)> {

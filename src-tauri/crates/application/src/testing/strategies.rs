@@ -1,7 +1,7 @@
 use super::{READY, request, with_requests};
 use crate::session::Session;
 use grn_domain::{
-    grouping::{PatternKind, PatternRule},
+    grouping::{PatternKind, PatternList, PatternRule},
     identity::RepositoryName,
     pull_request::ReviewRequestTarget,
     settings::View,
@@ -63,11 +63,14 @@ pub(crate) fn session() -> impl Strategy<Value = Session> {
             }
             settings.set_view(view);
             if let Some(enabled) = pattern {
-                settings.add_pattern(PatternRule::new(
-                    PatternKind::FillInTemplate,
-                    "OPS-{id}".into(),
-                    enabled,
-                ));
+                settings.set_patterns(
+                    PatternList::new(vec![PatternRule::new(
+                        PatternKind::FillInTemplate,
+                        "OPS-{id}".into(),
+                        enabled,
+                    )])
+                    .unwrap(),
+                );
             }
             session
         })

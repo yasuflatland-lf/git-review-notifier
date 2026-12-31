@@ -25,7 +25,6 @@ impl From<&PanelState> for PanelStateDto {
             access: (&value.access).into(),
             account: value.account.as_ref().map(Into::into),
             avatar_url: value.avatar_url.clone(),
-            view: (&value.view).into(),
             query: value.query.words().join(" "),
             badge: value.badge.count(),
             tree: (&value.tree).into(),
