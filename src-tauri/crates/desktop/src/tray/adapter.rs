@@ -24,7 +24,7 @@ impl TauriTray {
 impl Tray for TauriTray {
     async fn show(&self, state: &TrayState, locale: &Locale) {
         let Some(mut icon) = self.app.tray_by_id(TRAY_ID) else {
-            eprintln!("Missing main tray icon");
+            tracing::warn!("Missing main tray icon");
             return;
         };
         show(&mut icon, state, self.os, &self.messages, locale);
@@ -63,7 +63,7 @@ fn show(icon: &mut impl TrayIcon, state: &TrayState, os: Os, messages: &Messages
         ("tooltip", icon.set_tooltip(tooltip)),
     ] {
         if let Err(error) = result {
-            eprintln!("Could not update tray {part}: {error}");
+            tracing::warn!(%error, part, "Could not update tray");
         }
     }
 }
