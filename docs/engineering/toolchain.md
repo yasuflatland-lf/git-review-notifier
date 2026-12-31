@@ -80,7 +80,7 @@ Each layer is tested in its own way, as listed under "Tests per layer" in [Layer
 
 Domain example tests mirror the tables in the rule documents. A change to a rule updates the document table and the test table in the same change.
 
-In every layer, put property tests beside the example tests for the same code. When a property finds a failing case, add it as a row in the example table. Run every property with file persistence off and never commit a regression file (designer's call).
+In every layer, put property tests beside the example tests for the same code. When a property finds a failing case, add it as a row in the example table. Run every property with file persistence off and never commit a regression file (designer's call). A property test returns or awaits `fc.assert`, because it reports a counterexample through the promise it returns.
 
 # Coverage
 
