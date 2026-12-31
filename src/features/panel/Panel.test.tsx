@@ -400,10 +400,19 @@ test("relative times tick without IPC, including the empty state detail", async 
 test("the update notice shows the version and Download opens the release page", async () => {
   const client = await setup(fixtures.withUpdate);
   const open = vi.spyOn(client, "openTarget");
+  const close = vi.spyOn(client, "panelClosed");
   const notice = within(screen.getByRole("status"));
   notice.getByText("Version 0.3.0 is available.");
   await userEvent.click(notice.getByRole("button", { name: "Download" }));
   expect(open).toHaveBeenCalledExactlyOnceWith(fixtures.withUpdate.update.url);
+  expect(close).toHaveBeenCalledOnce();
+});
+
+test("the login screen hides the update notice", async () => {
+  await setup({ ...fixtures.loggedOut, update: fixtures.withUpdate.update });
+  button("Log in with a token");
+  expect(screen.queryByText("Version 0.3.0 is available.")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
 });
 
 test("an offline failure hides the update notice until the failure clears", async () => {
