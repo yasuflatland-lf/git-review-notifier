@@ -20,6 +20,16 @@ use grn_domain::{
 use proptest::{prelude::*, sample::select};
 
 #[test]
+fn access_scope_choices_start_with_the_default_and_switch_both_ways() {
+    use AccessScope::{PrivateIncluded, PublicOnly};
+    assert_eq!(AccessScope::CHOICES, [PrivateIncluded, PublicOnly]);
+    for scope in AccessScope::CHOICES {
+        assert_ne!(scope.other(), scope);
+        assert_eq!(scope.other().other(), scope);
+    }
+}
+
+#[test]
 fn constructors_reject_invalid_values() {
     use ValueError::*;
     for (actual, expected) in [

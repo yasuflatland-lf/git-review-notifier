@@ -1,5 +1,5 @@
 use super::*;
-use grn_application::credentials::{DeviceLogin, SecretToken};
+use grn_application::credentials::{DeviceLogin, PermissionChoice, ScopeDetails, SecretToken};
 use grn_application::session::{LoginCode, Session};
 use grn_domain::search::SearchQuery;
 use grn_domain::settings::Settings;
@@ -30,6 +30,25 @@ fn repository() -> RepositoryName {
 }
 fn marked(text: &str) -> MarkedText {
     MarkedText::new(text.into(), vec![]).unwrap()
+}
+
+#[test]
+fn permission_choice_includes_the_scope_name_and_token_url() {
+    let choice = PermissionChoice {
+        scope: AccessScope::PublicOnly,
+        details: ScopeDetails {
+            name: "scope-public".into(),
+            token_page: OpenTarget::new("https://github.com/tokens/scope-public", &host()).unwrap(),
+        },
+    };
+    assert_eq!(
+        json!(PermissionChoiceDto::from(&choice)),
+        json!({
+            "scope":"publicOnly",
+            "scopeName":"scope-public",
+            "tokenUrl":"https://github.com/tokens/scope-public"
+        })
+    );
 }
 
 #[test]
@@ -306,6 +325,7 @@ fn settings_state_preserves_preferences_and_account() {
             "locale":"ja",
             "account":{"host":"github.com","login":"mika"},
             "scope":"privateIncluded",
+            "otherScope":"publicOnly",
             "patterns":[
                 {"kind":"fillInTemplate","source":"PLA-{id}","enabled":true},
                 {"kind":"fillInTemplate","source":"OPS-{id}","enabled":false}
