@@ -5,6 +5,9 @@ description: How the DDD layered architecture divides the code, which way depend
 tags: [architecture, ddd, layers, cohesion]
 generated: { by: "codex/gpt-6", at: "2026-12-31T20:44:56Z" }
 sources:
+  - id: issue-419
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/419
+    title: Split the GitHub adapter by responsibility
   - id: issue-418
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/418
     title: "[47/50] Route every command through one `AppState` path"
@@ -133,7 +136,7 @@ A module has one job. These rules keep it that way.
 - The domain layer has one module per rule: [Attention rules](../domain/attention.md), [Merge readiness](../domain/merge-readiness.md), [Activity events](../domain/activity-events.md), [Grouping](../domain/grouping.md), notification batching, and the [update notice](update-check.md). Two modules implement the rules in [Sync strategy](sync-strategy.md). `departure` picks the missing pull requests to look up. `refresh` decides whether detail failures stop the sync and which entries the snapshot keeps.[^issue-396]
 - A rule is implemented in one place. The panel display and the settings preview call the same grouping function. TypeScript holds no copy of a rule.
 - The application layer has one procedure per row of the table below. A procedure never serves two triggers.
-- The infrastructure layer has one module per port, with three exceptions. The screen events adapter lives in the presentation layer. The Rust catalog reader, `grn_infrastructure::messages`, implements no port. Two modules share the notifier port. `grn_infrastructure::notifier::text` builds the two lines of a notification, and `grn_desktop::notifier` sends them.[^issue-171]
+- The infrastructure layer has one module per port, with three exceptions. The screen events adapter lives in the presentation layer. The Rust catalog reader, `grn_infrastructure::messages`, implements no port. Two modules share the notifier port. `grn_infrastructure::notifier::text` builds the two lines of a notification, and `grn_desktop::notifier` sends them.[^issue-171] The GitHub adapter module has one submodule per [fetch step](sync-strategy.md#fetch-steps).[^issue-419]
 - No module is named "common" or "utils". A module is named for its job.
 
 # Application procedures
@@ -259,3 +262,4 @@ In any layer, a test can state a property that a rule or pure function must sati
 [^issue-401]: User decision on access scopes, 2026-12-31, issue #401
 [^issue-416]: Move the Rust presentation code that needs Tauri to its own crate, issue #416
 [^issue-418]: Route every command through one `AppState` path, issue #418
+[^issue-419]: Split the GitHub adapter by responsibility, issue #419
