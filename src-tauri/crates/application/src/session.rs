@@ -8,11 +8,14 @@ use grn_domain::{
     settings::{AccessScope, Settings},
     time::Timestamp,
     tracking::TrackedPullRequests,
+    update::{self, AppVersion, UpdateState},
 };
 use std::time::Duration;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Session {
+    running_version: Option<AppVersion>,
+    update: UpdateState,
     shipped_locales: ShippedLocales,
     login: LoginFlow,
     // A panel close can still be waiting when the viewer logs out and back in.
@@ -54,6 +57,8 @@ impl Session {
             shipped_locales,
             login: LoginFlow::Idle,
             completed_logins: 0,
+            running_version: None,
+            update: UpdateState::default(),
             signed_in: None,
         }
     }
@@ -64,6 +69,26 @@ impl Session {
             signed_in: Some(signed_in),
             ..Self::new(shipped_locales)
         }
+    }
+
+    pub fn running_version(&self) -> Option<&AppVersion> {
+        self.running_version.as_ref()
+    }
+
+    pub fn set_running_version(&mut self, version: Option<AppVersion>) {
+        self.running_version = version;
+    }
+
+    pub fn update(&self) -> &UpdateState {
+        &self.update
+    }
+
+    pub fn set_update(&mut self, state: UpdateState) {
+        self.update = state;
+    }
+
+    pub fn available_update(&self) -> Option<&AppVersion> {
+        update::available(self.running_version()?, self.update())
     }
 
     pub fn shipped_locales(&self) -> &ShippedLocales {
@@ -156,7 +181,7 @@ impl Session {
         self.login = LoginFlow::Done;
     }
 
-    /// Logged out, no login in progress. The shipped locales stay.
+    /// Logged out, no login in progress. The shipped locales, running version and update state stay.
     pub fn log_out(&mut self) {
         self.signed_in = None;
         self.reset_login();

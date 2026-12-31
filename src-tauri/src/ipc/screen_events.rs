@@ -73,6 +73,7 @@ mod tests {
             tree: DisplayTree::new(vec![], vec![], Some(0)),
             sync: SyncStatus::default(),
             truncated: true,
+            update: None,
         };
         let settings = SettingsState {
             locale,

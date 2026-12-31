@@ -19,3 +19,4 @@ pub mod section;
 pub mod settings;
 pub mod time;
 pub mod tracking;
+pub mod update;
