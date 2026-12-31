@@ -59,25 +59,6 @@ fn commits_that_count_as_the_viewers_latest_push() {
             Some(1),
         ),
         (
-            "latest of three qualifying commits out of order",
-            "me",
-            vec![
-                commit(me, me, false, false, 4),
-                commit(me, me, false, false, 5),
-                commit(me, me, false, false, 3),
-            ],
-            Some(5),
-        ),
-        (
-            "a future commit does not displace a commit at the update time",
-            "me",
-            vec![
-                commit(me, me, false, false, 5),
-                commit(me, me, false, false, 6),
-            ],
-            Some(5),
-        ),
-        (
             "web commit, unlinked committer",
             "me",
             vec![commit(me, None, true, false, 2)],
@@ -131,27 +112,6 @@ fn commits_that_count_as_the_viewers_latest_push() {
             latest_viewer_push(&actor(author), &commits, &viewer("me"), Timestamp::new(5)),
             expected.map(Timestamp::new),
             "{case}"
-        );
-    }
-}
-
-#[test]
-fn keeps_the_latest_valid_viewer_push() {
-    for (previous, current, expected) in [
-        (None, None, None),
-        (None, Some(2), Some(2)),
-        (Some(2), None, Some(2)),
-        (Some(2), Some(3), Some(3)),
-        (Some(3), Some(2), Some(3)),
-        (Some(4), Some(2), Some(2)),
-        (Some(4), None, None),
-    ] {
-        let old = pull_request("repo", 1, "me", "Fix", 3)
-            .with_latest_viewer_push(previous.map(Timestamp::new));
-        assert_eq!(
-            retained_viewer_push(Some(&old), current.map(Timestamp::new)),
-            expected.map(Timestamp::new),
-            "{previous:?} then {current:?}"
         );
     }
 }
@@ -535,45 +495,6 @@ fn other_authors_have_no_unanswered_activity_for_the_viewer() {
 }
 
 #[test]
-fn only_the_latest_opinion_per_reviewer_applies_regardless_of_input_order() {
-    let pr = pull_request("repo", 1, "me", "Fix", 10).with_reviews(
-        vec![],
-        vec![
-            opinion("a3", "a", 3, Approve),
-            opinion("a1", "a", 1, ChangesRequested),
-            opinion("b1", "b", 1, Approve),
-            opinion("b2", "b", 2, ChangesRequested),
-            opinion("new[bot]2", "new[bot]", 2, Approve),
-            opinion("on[bot]3", "on[bot]", 3, Approve),
-        ],
-    );
-    let bots = KnownBots::new(vec![(login("on[bot]"), true)]).unwrap();
-    assert_eq!(
-        standing_approvals(&pr, &bots),
-        [&pr.opinions()[0], &pr.opinions()[5]]
-    );
-    let entries = unanswered_activity(&pr, &viewer("me"), &bots);
-    assert_eq!(entries.len(), 1);
-    assert_eq!(entries[0].change_request, Some(&pr.opinions()[3]));
-}
-
-#[test]
-fn same_time_opinions_do_not_depend_on_input_order() {
-    let approval = opinion("a5", "a", 5, Approve);
-    let change = opinion("a5", "a", 5, ChangesRequested);
-    let bots = KnownBots::default();
-    let check = |opinions| {
-        let pr = pull_request("repo", 1, "me", "Fix", 10).with_reviews(vec![], opinions);
-        let entries = unanswered_activity(&pr, &viewer("me"), &bots);
-        assert!(standing_approvals(&pr, &bots).is_empty());
-        assert_eq!(entries.len(), 1);
-        assert_eq!(entries[0].change_request, Some(&change));
-    };
-    check(vec![change.clone(), approval.clone()]);
-    check(vec![approval, change.clone()]);
-}
-
-#[test]
 fn badge_counts_each_counted_request_once() {
     assert_eq!(count([]).count(), 0);
     let rows = [
@@ -636,6 +557,23 @@ fn shuffled_request() -> impl Strategy<Value = (PullRequestSnapshot, PullRequest
     })
 }
 
+/// 0 to 4 commits. Author and committer are each absent, "mika" or "ken".
+/// The web and merge flags are any `bool`. The time is `strategies::event_time()`.
+fn branch_commits() -> impl Strategy<Value = Vec<BranchCommit>> {
+    let account = || prop::sample::select(vec![None, Some(login("mika")), Some(login("ken"))]);
+    let commit = (
+        account(),
+        account(),
+        any::<bool>(),
+        any::<bool>(),
+        strategies::event_time(),
+    )
+        .prop_map(|(author, committer, web, merge, at)| {
+            BranchCommit::new(author, committer, web.into(), merge.into(), at)
+        });
+    prop::collection::vec(commit, 0..=4)
+}
+
 fn branch_commit() -> impl Strategy<Value = BranchCommit> {
     (
         proptest::option::of(strategies::login()),
@@ -657,6 +595,77 @@ fn branch_commit() -> impl Strategy<Value = BranchCommit> {
 
 proptest! {
     #![proptest_config(strategies::config())]
+
+    #[test]
+    fn a_retained_push_is_the_later_of_the_valid_saved_push_and_the_current_push(
+        saved in prop::option::of(strategies::event_time()),
+        current in prop::option::of(strategies::event_time()),
+        old_updated in strategies::event_time(),
+    ) {
+        let old = pull_request("repo", 1, "mika", "Fix", old_updated.millis())
+            .with_latest_viewer_push(saved);
+        let valid = saved.filter(|push| *push <= old_updated);
+        prop_assert_eq!(retained_viewer_push(Some(&old), current), valid.max(current));
+        prop_assert_eq!(retained_viewer_push(None, current), current);
+    }
+
+    #[test]
+    fn the_latest_opinion_per_reviewer_decides_approvals_and_change_requests(
+        pr in strategies::my_pull_request(), bots in strategies::known_bots(),
+    ) {
+        let viewer = strategies::viewer();
+        let push = pr.latest_viewer_push();
+        let reply = pr.top_level_comments().iter()
+            .filter(|comment| comment.author().login() == viewer.account().login())
+            .map(|comment| comment.time()).max();
+        let approvals = standing_approvals(&pr, &bots);
+        let activity = unanswered_activity(&pr, &viewer, &bots);
+        let reviewers: std::collections::BTreeMap<_, _> = pr.opinions().iter()
+            .map(|o| (o.reviewer().login(), o.reviewer())).collect();
+
+        for (login, reviewer) in reviewers {
+            let latest = |verdict| pr.opinions().iter()
+                .filter(|o| o.reviewer().login() == login && o.verdict() == verdict)
+                .map(ReviewOpinion::time).max();
+            let a = latest(Approve);
+            let c = latest(ChangesRequested);
+            let human = bots.treats_as_human(reviewer);
+            let standing: Vec<_> = approvals.iter()
+                .filter(|o| o.reviewer().login() == login)
+                .map(|o| (o.verdict(), o.time())).collect();
+            let expected = a.filter(|_| human && a > c).map(|time| (Approve, time));
+            prop_assert_eq!(standing.as_slice(), expected.as_slice());
+
+            let requests: Vec<_> = activity.iter()
+                .filter(|entry| entry.by.login() == login)
+                .filter_map(|entry| entry.change_request)
+                .map(|o| (o.reviewer().login(), o.verdict(), o.time())).collect();
+            let expected = c.filter(|_| human && c >= a && c > push && c > reply)
+                .map(|time| (login, ChangesRequested, time));
+            prop_assert_eq!(requests.as_slice(), expected.as_slice());
+        }
+    }
+
+    #[test]
+    fn a_qualifying_commit_moves_the_push_forward_up_to_the_update_time(
+        mut commits in branch_commits(), updated in strategies::event_time(),
+        at in strategies::event_time(), web in any::<bool>(),
+    ) {
+        let author = actor("mika");
+        let viewer = strategies::viewer();
+        let push = latest_viewer_push(&author, &commits, &viewer, updated);
+        prop_assert!(push.is_none_or(|time| time <= updated));
+        prop_assert_eq!(latest_viewer_push(&actor("ken"), &commits, &viewer, updated), None);
+        let reversed: Vec<_> = commits.iter().rev().cloned().collect();
+        prop_assert_eq!(latest_viewer_push(&author, &reversed, &viewer, updated), push);
+
+        commits.push(BranchCommit::new(
+            Some(login("mika")), (!web).then(|| login("mika")),
+            CommittedViaWeb::from(web), MergeCommit::No, at,
+        ));
+        let expected = if at <= updated { push.max(Some(at)) } else { push };
+        prop_assert_eq!(latest_viewer_push(&author, &commits, &viewer, updated), expected);
+    }
 
     #[test]
     fn current_viewer_push_is_the_retained_latest_push(
