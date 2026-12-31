@@ -7,9 +7,13 @@ use grn_application::{
 use grn_domain::{identity::Account, settings::AccessScope, time::Timestamp};
 use keyring::{Entry, Error};
 use serde::{Deserialize, Serialize};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 const SERVICE: &str = "git-review-notifier";
 const VERSION: u64 = 1;
+
+/// Held for every write, so that `replace` compares and saves in one step.
+static WRITES: Mutex<()> = Mutex::new(());
 
 pub struct KeyringCredentialStore;
 
@@ -113,6 +117,10 @@ fn initialization_error(status: &keyring::Result<()>) -> StoreError {
     error
 }
 
+fn lock_writes() -> MutexGuard<'static, ()> {
+    WRITES.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 async fn access<T: Send + 'static>(
     account: &Account,
     operation: impl FnOnce(Entry, &str) -> keyring::Result<T> + Send + 'static,
@@ -133,7 +141,11 @@ async fn access<T: Send + 'static>(
 impl CredentialStore for KeyringCredentialStore {
     async fn save(&self, account: &Account, credentials: &Credentials) -> Result<(), StoreError> {
         let raw = encode(credentials)?;
-        access(account, move |entry, _| entry.set_password(&raw)).await
+        access(account, move |entry, _| {
+            let _writing = lock_writes();
+            entry.set_password(&raw)
+        })
+        .await
     }
     async fn load(&self, account: &Account) -> Result<Option<Credentials>, StoreError> {
         access(account, |entry, key| {
@@ -142,9 +154,29 @@ impl CredentialStore for KeyringCredentialStore {
         .await
     }
     async fn delete(&self, account: &Account) -> Result<(), StoreError> {
-        access(account, |entry, _| match entry.delete_credential() {
-            Err(Error::NoEntry) => Ok(()),
-            result => result,
+        access(account, |entry, _| {
+            let _writing = lock_writes();
+            match entry.delete_credential() {
+                Err(Error::NoEntry) => Ok(()),
+                result => result,
+            }
+        })
+        .await
+    }
+    async fn replace(
+        &self,
+        account: &Account,
+        expected: &Credentials,
+        credentials: &Credentials,
+    ) -> Result<bool, StoreError> {
+        let raw = encode(credentials)?;
+        let expected = expected.clone();
+        access(account, move |entry, key| {
+            let _writing = lock_writes();
+            if read_credentials(key, entry.get_password())?.as_ref() != Some(&expected) {
+                return Ok(false);
+            }
+            entry.set_password(&raw).map(|()| true)
         })
         .await
     }
@@ -295,7 +327,19 @@ mod tests {
         let expected = credentials();
         store.save(&account, &expected).await.unwrap();
         let loaded = store.load(&account).await;
+        let newer = Credentials {
+            access_token: SecretToken::new("test-newer".into()),
+            ..expected.clone()
+        };
+        let replaced = store.replace(&account, &expected, &newer).await;
+        let stale = store.replace(&account, &expected, &expected).await;
+        let kept = store.load(&account).await;
         store.delete(&account).await.unwrap();
+        let after_delete = store.replace(&account, &newer, &expected).await;
+        assert_eq!(replaced, Ok(true));
+        assert_eq!(stale, Ok(false));
+        assert_eq!(kept, Ok(Some(newer)));
+        assert_eq!(after_delete, Ok(false));
         assert_eq!(loaded.unwrap(), Some(expected));
         assert_eq!(store.load(&account).await.unwrap(), None);
         store.delete(&account).await.unwrap();

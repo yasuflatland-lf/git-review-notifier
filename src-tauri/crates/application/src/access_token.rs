@@ -107,9 +107,14 @@ async fn access_token(
         .authentication
         .renew(account.host(), &credentials)
         .await?;
+    // A logout or a new login may have changed the store during the renewal.
     for attempt in 1..=STORE_ATTEMPTS {
-        match ports.credential_store.save(account, &renewed).await {
-            Ok(()) => break,
+        match ports
+            .credential_store
+            .replace(account, &credentials, &renewed)
+            .await
+        {
+            Ok(_) => break,
             Err(error) if attempt == STORE_ATTEMPTS => {
                 eprintln!("save renewed credentials: {error}")
             }
