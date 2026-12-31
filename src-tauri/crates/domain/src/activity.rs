@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, mem::discriminant};
+use std::collections::BTreeMap;
 
 use crate::{
     attention::{self, Attention, AttentionCategory, MutedRepositories},
@@ -8,7 +8,7 @@ use crate::{
     merge_readiness::{Blocker, Blockers, MergeReadiness, early_blockers},
     open_target::OpenTarget,
     pull_request::{Comment, PullRequestSnapshot, ReviewVerdict},
-    time::Timestamp,
+    time::{Millis, Timestamp},
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -160,16 +160,12 @@ impl Derivation {
         self.summary.as_ref()
     }
 
-    pub fn event_times(&self) -> &BTreeMap<PullRequestRef, Timestamp> {
-        &self.event_times
-    }
-
     pub fn into_event_times(self) -> BTreeMap<PullRequestRef, Timestamp> {
         self.event_times
     }
 }
 
-const ABSENCE_THRESHOLD_MILLIS: i64 = 5 * 60 * 1_000;
+const ABSENCE_THRESHOLD: Millis = Millis::new(5 * 60 * 1_000);
 
 /// Compare evaluated snapshots, retaining activity times even during an absence.
 pub fn derive(
@@ -252,7 +248,7 @@ pub fn derive(
         event_times.insert(event.reference.clone(), now);
     }
     let mut summary = None;
-    if now.millis().saturating_sub(previous.fetched_at.millis()) >= ABSENCE_THRESHOLD_MILLIS {
+    if now.since(previous.fetched_at) >= ABSENCE_THRESHOLD {
         let count = events
             .iter()
             .filter(|event| !muted.contains(event.reference()))
@@ -406,10 +402,10 @@ fn blocker_event(
     now: Timestamp,
 ) -> Option<ActivityEvent> {
     let old = previous.map_or(&[][..], Blockers::items);
-    let blocker = current.items().iter().find(|&candidate| {
-        !old.iter()
-            .any(|b| discriminant(b) == discriminant(candidate))
-    })?;
+    let blocker = current
+        .items()
+        .iter()
+        .find(|&candidate| !old.iter().any(|b| b.kind() == candidate.kind()))?;
     let target = blocker.open_target(item.pull_request);
     Some(item.event(
         EventKind::BecameBlocked(blocker.clone(), approval),

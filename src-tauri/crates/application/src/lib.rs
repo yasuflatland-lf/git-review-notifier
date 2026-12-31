@@ -22,6 +22,7 @@ pub mod settings;
 pub mod switch_view;
 pub mod sync;
 pub mod sync_schedule;
+pub mod tick;
 pub mod update_check;
 pub mod update_patterns;
 pub mod update_schedule;

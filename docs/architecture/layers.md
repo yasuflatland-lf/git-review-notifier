@@ -3,8 +3,11 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T12:51:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T12:51:27Z" }
 sources:
+  - id: issue-379
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/379
+    title: Move the network check behind a port
   - id: issue-324
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/324
     title: Derive merge and close events and their notifications
@@ -155,6 +158,7 @@ The application layer declares these ports for everything outside the app. Infra
 | Login item | `LoginItem` | Switches launch at login on or off | OS login items |
 | Panel shortcut | `PanelShortcut` | Registers the account's saved shortcut, removes the registration when the account has none, and reports clashes or unsupported shortcuts | Global shortcut plugin |
 | Clock | `Clock` | Returns the current time | The system clock |
+| Network probe | `NetworkProbe` | Reports whether the computer has a usable IPv4 or IPv6 route | A UDP socket connected to a documentation address[^issue-379] |
 
 The clock is a port so that tests can fix the time when they exercise rules that depend on it (absence, new activity).
 
@@ -218,3 +222,4 @@ In any layer, a test can state a property that a rule or pure function must sati
 [^issue-323]: Fetch the open pull requests the viewer reviewed, issue #323
 [^issue-338]: Switch the update check on, issue #338
 [^issue-324]: Merge and close notifications, issue #324
+[^issue-379]: Move the network check behind a port, issue #379
