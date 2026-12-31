@@ -352,7 +352,7 @@ mod tests {
         }
     }
 
-    fn round() -> impl Strategy<Value = (i64, SyncOutcome)> {
+    fn histories() -> impl Strategy<Value = Vec<(i64, SyncOutcome)>> {
         let step = prop_oneof![Just(0), Just(-30_000), 1i64..=2_000_000, Just(i64::MAX)];
         let outcome = prop_oneof![
             Just(Succeeded),
@@ -363,14 +363,19 @@ mod tests {
             select(vec![-1, 0, 10_000, 2_000_000])
                 .prop_map(|offset| Failed(RateLimited(at(offset)))),
         ];
-        (step, outcome)
+        let transient = prop_oneof![Just(Failed(Offline)), Just(Failed(GitHubFailing))];
+        prop_oneof![
+            prop::collection::vec((step.clone(), outcome), 1..=80),
+            // Long failure streaks expose overflow when doubling the backoff past the cap.
+            prop::collection::vec((step, transient), 1..=80),
+        ]
     }
 
     proptest! {
         #![proptest_config(crate::testing::strategies::config())]
 
         #[test]
-        fn any_history_follows_the_schedule_rules(rounds in prop::collection::vec(round(), 1..=80)) {
+        fn any_history_follows_the_schedule_rules(rounds in histories()) {
             let mut schedule = SyncSchedule::starting_at(at(0));
             let mut expected = Expected::default();
             let mut history = Vec::new();
