@@ -55,12 +55,12 @@ Click the tray icon to open the panel. On Linux, right-click it and choose "Open
 
 The "To do" tab shows pull requests that count toward the tray number, and "Watching" shows the rest, including those from muted repositories.
 
-| Section       | What it lists                                                          | Counted                                          |
-| ------------- | ---------------------------------------------------------------------- | ------------------------------------------------ |
-| Reply or fix  | Your pull requests with a reply or change request you haven't answered | Yes                                              |
-| Review        | Pull requests that ask for your review by name                         | Yes                                              |
-| Approved      | Your approved pull requests, and whether they can merge                | Yes, unless they wait on something you can't fix |
-| Team requests | Pull requests that ask your team for a review                          | No                                               |
+| Section       | What it lists                                                                                              | Counted                                          |
+| ------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Reply or fix  | Your pull requests with unanswered activity, or non-drafts with conflicts or failed checks before approval | Yes                                              |
+| Review        | Pull requests that ask for your review by name                                                             | Yes                                              |
+| Approved      | Your approved pull requests, and whether they can merge                                                    | Yes, unless they wait on something you can't fix |
+| Team requests | Pull requests that ask your team for a review                                                              | No                                               |
 
 - Click a title to open the pull request in your browser, a person to go to their comment or review, or a failed check to see its result.
 - Start typing to search both tabs. When search is closed, press Tab or Shift+Tab to switch between "To do" and "Watching". Choose "For you" or "By repository" under "Panel sections" in General settings.

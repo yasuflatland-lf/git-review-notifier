@@ -219,7 +219,7 @@ test("Enter acts on the selection even with focus on tabs, headings or footer bu
   const client = await setup();
   const open = vi.spyOn(client, "openTarget");
   const openSettings = vi.spyOn(client, "openSettings");
-  const tab = screen.getByRole("tab", { name: "To do 6" });
+  const tab = screen.getByRole("tab", { name: "To do 7" });
   tab.focus();
   expect(key("ArrowDown")).toBe(false);
   expect(selected()).toBe(button(/mika.*Changes requested/));
@@ -273,7 +273,7 @@ test("opening and closing search, no matches and tab shortcuts", async () => {
   key("x");
   key("Escape");
   expect(close).not.toHaveBeenCalled();
-  screen.getByRole("tab", { name: "To do 6" });
+  screen.getByRole("tab", { name: "To do 7" });
   key("Escape");
   expect(close).toHaveBeenCalledOnce();
 });
@@ -289,7 +289,7 @@ test("late echoes do not replace input and blur clears search", async () => {
   fireEvent.blur(window);
   expect(input().value).toBe("");
   expect(send.mock.calls.flat()).toEqual(["r", "re", "ret", "retr", "retry", ""]);
-  screen.getByRole("tab", { name: "To do 6" });
+  screen.getByRole("tab", { name: "To do 7" });
 });
 
 test("composition starts in the closed field after a click and commits once", async () => {
@@ -337,7 +337,7 @@ test("footer clicks, Ctrl and Command shortcuts, and printable Option characters
   fireEvent.click(button(/Settings/));
   for (const mod of [{ ctrlKey: true }, { metaKey: true }]) {
     key("k", mod);
-    screen.getByRole("tab", { name: "To do 6" });
+    screen.getByRole("tab", { name: "To do 7" });
     expect(key("f", mod)).toBe(false);
     expect(key("R", mod)).toBe(false);
     expect(key(",", mod)).toBe(false);
@@ -550,7 +550,7 @@ test("opening a search result closes the field and clears the query", async () =
   });
   expect(open.mock.calls.flat()).toEqual(["https://github.com/acme/platform/pull/903"]);
   expect((await client.panelState()).query).toBe("");
-  screen.getByRole("tab", { name: "To do 6" });
+  screen.getByRole("tab", { name: "To do 7" });
 });
 
 test.each([null, fixtures.failedSyncs[0].sync.failure])(
@@ -665,7 +665,7 @@ test.each(["Escape", "focus"])(
 test("click and keyboard switches select the first row and focus restores To do", async () => {
   const client = await setup();
   const view = vi.spyOn(client, "setView");
-  const todo = screen.getByRole("tab", { name: "To do 6", selected: true });
+  const todo = screen.getByRole("tab", { name: "To do 7", selected: true });
   const watching = screen.getByRole("tab", { name: "Watching New activity" });
   expect(screen.queryByText("Rotate signing keys")).toBeNull();
   key("Tab");

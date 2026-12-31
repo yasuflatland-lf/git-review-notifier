@@ -5,6 +5,9 @@ description: Rules that place a pull request in a category and decide whether it
 tags: [domain, attention, badge]
 generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T04:56:01Z" }
 sources:
+  - id: issue-321
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/321
+    title: Show failed checks and conflicts on the viewer's pull requests before approval
   - id: gh-search
     resource: https://docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests
     title: Searching issues and pull requests
@@ -15,7 +18,7 @@ sources:
 
 The attention rules take one pull request snapshot, the viewer, the known bots, the muted repositories, and the merge readiness, and return the category the pull request belongs to and whether it is counted. They are implemented as a function with no input or output. The [Glossary](../product/glossary.md) defines the terms.
 
-State comes from GitHub. The app has no "mark as read" action.[^design-session] When the viewer replies, pushes, or reviews on GitHub, the row disappears at the next sync.
+State comes from GitHub. The app has no "mark as read" action.[^design-session] At the next sync, the app checks whether the pull request still needs attention.
 
 # Category conditions
 
@@ -25,12 +28,13 @@ A pull request belongs to at most one category. Check the rows from the top and 
 |---|---|---|---|---|
 | 1 | Reply or fix | The viewer's pull requests | It has unanswered activity | Yes |
 | 2 | Approved | The viewer's pull requests | It has one or more standing approvals | Yes when [Merge readiness](merge-readiness.md) is ready or blocked. No when it is waiting. |
-| 3 | Review | Other people's pull requests | The viewer is named in the review requests | Yes |
-| 4 | Team request | Other people's pull requests | The pull request is in the results of the review-requested search, and the viewer is not named as a user in its review requests | No |
+| 3 | Reply or fix | The viewer's pull requests | It is not a draft and has a [blocker before approval](merge-readiness.md#blockers-before-approval).[^issue-321] | Yes |
+| 4 | Review | Other people's pull requests | The viewer is named in the review requests | Yes |
+| 5 | Team request | Other people's pull requests | The pull request is in the results of the review-requested search, and the viewer is not named as a user in its review requests | No |
 
-Only open pull requests are considered. Draft pull requests follow the same rules.
+Only open pull requests are considered. Drafts skip row 3 only.[^issue-321]
 
-GitHub includes requests to the viewer's teams in `review-requested:@me`.[^gh-search] For row 4 the app checks whether the viewer is named directly. It needs no team membership list.
+GitHub includes requests to the viewer's teams in `review-requested:@me`.[^gh-search] For row 5 the app checks whether the viewer is named directly. It needs no team membership list.
 
 # Unanswered activity
 
@@ -52,7 +56,7 @@ A review request is different, because the request is addressed to the viewer wh
 
 A standing approval is a reviewer's latest opinion when that opinion is an approval. If a reviewer approves and later requests changes, their approval no longer stands. When a reviewer's approval and change request carry the same time, the change request is the latest (designer's call).
 
-If any reviewer's change request is newer than the viewer's latest push, condition 1 applies and the pull request goes to "Reply or fix".
+If any reviewer's change request is newer than the viewer's latest push, the first category applies and the pull request goes to "Reply or fix".
 
 # Badge count
 
@@ -62,10 +66,12 @@ The badge counts all pull requests in the "To do" tab of the [panel](../ui/panel
 
 | Category | What the viewer does on GitHub | Result |
 |---|---|---|
-| Reply or fix | Replies, or pushes | The row disappears once no unanswered activity is left. If approvals stand, it moves to "Approved". |
+| Reply or fix | Replies, or pushes | Once no unanswered activity remains, the row moves to "Approved" if an approval stands. Otherwise it stays in "Reply or fix" while a blocker applies and disappears when none does. |
+| Reply or fix | Clears the conflict or fixes the failed checks | With no unanswered activity or standing approval, the row disappears when the last blocker clears or the viewer marks the pull request as a draft. |
 | Approved | Merges or closes the pull request | The row disappears. |
 | Review | Submits a review | GitHub removes the viewer from the review requests, so the row disappears. A new request brings it back. |
 | Team request | A team member submits a review | The row disappears once GitHub removes the request. |
 
 [^design-session]: User decisions from the design session
 [^gh-search]: Searching issues and pull requests
+[^issue-321]: Blockers before approval, issue #321

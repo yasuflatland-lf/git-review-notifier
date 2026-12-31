@@ -38,7 +38,7 @@ export function createFixtures(now = Date.now()) {
     avatarUrl: "https://github.com/mika.png",
     view: settings.view,
     query: "",
-    badge: 6,
+    badge: 7,
     tree: trees.forYou,
     sync: { phase: "idle", failure: null, lastSuccess: now - 60000 },
     truncated: false,
@@ -101,7 +101,7 @@ export function createFixtures(now = Date.now()) {
   );
 
   const repositories: RepositoryEntryDto[] = [
-    { repository: api, name: marked("acme/api"), openPullRequests: 4, muted: false },
+    { repository: api, name: marked("acme/api"), openPullRequests: 5, muted: false },
     { repository: legacy, name: marked("acme/legacy-billing"), openPullRequests: 0, muted: true },
     { repository: platform, name: marked("acme/platform"), openPullRequests: 4, muted: false },
     { repository: web, name: marked("acme/web"), openPullRequests: 2, muted: true },
@@ -121,7 +121,7 @@ export function createFixtures(now = Date.now()) {
           groups: [
             { key: "PLA-482", label: "PLA-482", count: 3, repository: platform, members: pla },
           ],
-          unmatched: 7,
+          unmatched: 8,
         },
       },
     ],
@@ -132,7 +132,7 @@ export function createFixtures(now = Date.now()) {
         outcome: {
           kind: "result",
           groups: [{ key: "OPS-17", label: "OPS-17", count: 2, repository: web, members: ops }],
-          unmatched: 8,
+          unmatched: 9,
         },
       },
     ],

@@ -214,12 +214,30 @@ fn readiness_changes_and_absence_summary() {
     );
     check(
         NotificationContent::BecameBlocked {
+            approved: true,
             reference: reference(),
             title: "Rename billing module".into(),
             blocker: Blocker::Conflict,
         },
         ("No longer mergeable", "Rename billing module · Conflicts"),
     );
+    for (blocker, lines) in [
+        (Blocker::Conflict, ("Conflicts", "Fix · Conflicts")),
+        (
+            failed(&["lint"]),
+            ("Checks failed", "Fix · Checks failed: lint"),
+        ),
+    ] {
+        check(
+            NotificationContent::BecameBlocked {
+                approved: false,
+                reference: reference(),
+                title: "Fix".into(),
+                blocker,
+            },
+            lines,
+        );
+    }
     check(
         NotificationContent::AbsenceSummary(AbsenceSummary::new(6).unwrap()),
         ("6 updates while you were away", "Click to open the list"),
@@ -398,6 +416,7 @@ fn content() -> impl Strategy<Value = NotificationContent> {
         }),
         (pull_request(), NAME, blocker()).prop_map(|(reference, title, blocker)| {
             NotificationContent::BecameBlocked {
+                approved: true,
                 reference,
                 title,
                 blocker,

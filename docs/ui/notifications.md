@@ -3,8 +3,11 @@ type: UI Spec
 title: Notifications
 description: OS notification text, batching, and what a click does.
 tags: [ui, notification, interaction]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:15:51Z" }
+generated: { by: "codex/gpt-6", at: "2026-12-31T03:59:38Z" }
 sources:
+  - id: issue-321
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/321
+    title: Show failed checks and conflicts on the viewer's pull requests before approval
   - id: issue-332
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/332
     title: Add the domain types, ports and panel state field for the update notice
@@ -17,7 +20,7 @@ Notifications report [Activity events](../domain/activity-events.md) through the
 
 # Text
 
-Every notification has two lines. For pull request activity, the first says who did what and the second names the pull request and says what state it is in now. The [update check](../architecture/update-check.md) sends a separate notification when a newer version is available.[^issue-332]
+Every notification has two lines. For pull request activity, the first names the action or state change and the second names the pull request and says what state it is in now. The [update check](../architecture/update-check.md) sends a separate notification when a newer version is available.[^issue-332]
 
 | Event | First line | Second line |
 |---|---|---|
@@ -28,7 +31,9 @@ Every notification has two lines. For pull request activity, the first says who 
 | Approved, blocked | sora approved | Add audit log export · Checks failed: unit-test, lint |
 | Approved, waiting | mika approved | Tighten rate limit · Needs more approvals |
 | Became mergeable | Ready to merge | Add audit log export |
-| Became blocked | No longer mergeable | Rename billing module · Conflicts |
+| Became blocked before approval[^issue-321] | Checks failed | Add audit log export · Checks failed: unit-test, lint |
+| Became blocked before approval | Conflicts | Rename billing module · Conflicts |
+| Became blocked in "Approved" | No longer mergeable | Rename billing module · Conflicts |
 | Absence summary | 6 updates while you were away | Click to open the list |
 | Update available | Version 0.3.0 is available | Click to open the download page |
 
@@ -93,3 +98,4 @@ How long a notification stays on screen and whether it remains in the notificati
 
 [^issue-332]: Update notice, issue #332
 [^design-session]: User decisions from the design session
+[^issue-321]: Blockers before approval, issue #321

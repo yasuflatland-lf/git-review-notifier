@@ -175,6 +175,8 @@
   "notification.approved": "{actor} が承認しました",
   "notification.status": "{title}・{status}",
   "notification.became_mergeable": "マージできるようになりました",
+  "notification.checks_failed": "チェックに失敗しました",
+  "notification.conflicts": "コンフリクトが発生しました",
   "notification.became_blocked": "マージできなくなりました",
   "notification.absence_summary": {
     "other": "不在の間に{count}件の動き"

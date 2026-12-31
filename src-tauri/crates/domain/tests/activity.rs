@@ -3,7 +3,7 @@ use crate::strategies;
 
 use grn_domain::{
     activity::{
-        AbsenceSummary, ActivityEvent, Derivation, Evaluated,
+        AbsenceSummary, ActivityEvent, ApprovalStatus, Derivation, Evaluated,
         EventKind::{self, *},
         Previous, derive,
     },
@@ -274,17 +274,26 @@ fn readiness_changes_while_approved() {
         (
             READY,
             blocked(vec![Conflict, BehindBase]),
-            Some((BecameBlocked(Conflict), link.clone())),
+            Some((
+                BecameBlocked(Conflict, ApprovalStatus::Approved),
+                link.clone(),
+            )),
         ),
         (
             waiting,
             blocked(vec![BehindBase]),
-            Some((BecameBlocked(BehindBase), link.clone())),
+            Some((
+                BecameBlocked(BehindBase, ApprovalStatus::Approved),
+                link.clone(),
+            )),
         ),
         (
             blocked(vec![Conflict]),
             blocked(vec![Conflict, checks("unit"), BehindBase]),
-            Some((BecameBlocked(checks("unit")), target("unit"))),
+            Some((
+                BecameBlocked(checks("unit"), ApprovalStatus::Approved),
+                target("unit"),
+            )),
         ),
         (
             blocked(vec![checks("unit")]),
@@ -447,4 +456,79 @@ proptest! {
         prop_assert_eq!(absent.event_times(), recent.event_times());
         prop_assert_eq!(absent.summary().map(|s| s.event_count()), (count > 0).then_some(count as u32));
     }
+}
+
+#[test]
+fn early_blockers_are_announced_once_until_cleared() {
+    use grn_domain::pull_request::{CheckRollup, MergeState};
+    let failed = CheckRollup::Failing(check_failure());
+    let draft = with_checks("me", true, MergeState::Dirty, failed.clone());
+    let dirty = with_checks("me", false, MergeState::Dirty, failed.clone());
+    let red = with_checks("me", false, MergeState::Unstable, failed);
+    let green = with_checks("me", false, MergeState::Clean, CheckRollup::Passing);
+    fn evaluate(pr: &PullRequestSnapshot) -> Evaluated<'_> {
+        Evaluated {
+            readiness: grn_domain::merge_readiness::evaluate(pr.merge_inputs(), pr.draft(), None),
+            ..item(pr, Some(Respond))
+        }
+    }
+    fn changes(old: Option<&PullRequestSnapshot>, current: &PullRequestSnapshot) -> Derivation {
+        sync(
+            Some((old.map(evaluate).as_slice(), NOW)),
+            &[evaluate(current)],
+        )
+    }
+    assert!(changes(None, &draft).events().is_empty());
+    assert!(sync(None, &[evaluate(&red)]).events().is_empty());
+    for old in [None, Some(&draft)] {
+        let events = changes(old, &dirty);
+        assert_eq!(
+            events.events(),
+            &[event(
+                &dirty,
+                BecameBlocked(Blocker::Conflict, ApprovalStatus::BeforeApproval),
+                None,
+                dirty.target().clone(),
+                NOW
+            )]
+        );
+    }
+    for old in [None, Some(&green)] {
+        let events = changes(old, &red);
+        assert_eq!(
+            events.events(),
+            &[event(
+                &red,
+                BecameBlocked(
+                    Blocker::FailedChecks(check_failure()),
+                    ApprovalStatus::BeforeApproval
+                ),
+                None,
+                target("lint"),
+                NOW
+            )]
+        );
+    }
+    assert!(changes(Some(&red), &red).events().is_empty());
+    assert!(changes(Some(&red), &green).events().is_empty());
+    let discussion = red.with_comments(vec![], vec![comment("c", "ann", 10, "reply")]);
+    assert!(matches!(
+        changes(None, &discussion)
+            .events()
+            .iter()
+            .map(ActivityEvent::kind)
+            .collect::<Vec<_>>()
+            .as_slice(),
+        [Replied(1), BecameBlocked(_, ApprovalStatus::BeforeApproval)]
+    ));
+    let approved = discussion.with_reviews(
+        vec![],
+        vec![opinion("r", "ken", 11, ReviewVerdict::Approved)],
+    );
+    assert!(
+        !changes(None, &approved)
+            .events()
+            .iter()
+            .any(|e| matches!(e.kind(), BecameBlocked(..)))
+    );
 }

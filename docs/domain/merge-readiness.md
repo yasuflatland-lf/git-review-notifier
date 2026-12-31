@@ -1,10 +1,13 @@
 ---
 type: Domain Rule
 title: Merge readiness
-description: Rules that decide whether an approved pull request can be merged and, if it cannot, why.
+description: Blockers before approval and how the app decides whether an approved pull request can merge.
 tags: [domain, merge, checks]
 generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T04:56:01Z" }
 sources:
+  - id: issue-321
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/321
+    title: Show failed checks and conflicts on the viewer's pull requests before approval
   - id: gh-commits
     resource: https://docs.github.com/en/graphql/reference/commits
     title: GitHub GraphQL API reference, Commits
@@ -25,6 +28,14 @@ Merge readiness describes whether a pull request in the "Approved" category of t
 | Waiting | Stopped by a reason the viewer cannot fix (a wait reason) | No |
 
 Blocked pull requests are counted because the viewer acts next. Waiting pull requests depend on someone else's approval or on checks finishing, so they are shown and left out of the count.
+
+# Blockers before approval
+
+On the viewer's pull requests without a standing approval, the app looks for conflicts and failed checks. Drafts are exempt.[^issue-321] A branch being out of date alone does not call for action before approval (designer's call).
+
+Use the conflict from the evaluated merge readiness, including a conflict carried over while GitHub computes the merge state. Count any failing rollup with at least one failed check, whatever the detailed merge state, including `UNSTABLE`, `BLOCKED` and `DIRTY`.[^issue-321] Use the current rollup even when the app reuses the previous merge readiness.
+
+Show conflicts first, then failed checks. The [blockers table](#blockers) gives the wording and click targets. Once an approval stands, only the normal merge readiness rules below apply.
 
 # Order of evaluation
 
@@ -67,3 +78,4 @@ When the detailed merge state is `UNSTABLE`, GitHub considers the pull request m
 [^design-session]: User decisions from the design session
 [^gh-graphql-pulls]: GitHub GraphQL API reference, Pulls
 [^gh-commits]: GitHub GraphQL API reference, Commits
+[^issue-321]: Blockers before approval, issue #321

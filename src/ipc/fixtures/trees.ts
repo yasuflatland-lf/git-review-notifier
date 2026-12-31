@@ -24,7 +24,7 @@ function row(repository: RepositoryNameDto, number: number, title: string): RowD
     reference: marked(`acme/${repository.name} #${number}`),
     newActivity: false,
     muted: false,
-    viewerAuthored: [1412, 1398, 882, 1410].includes(number),
+    viewerAuthored: [1412, 1415, 1398, 882, 1410].includes(number),
     url: `https://github.com/acme/${repository.name}/pull/${number}`,
     sequence: null,
     actorLines: [],
@@ -85,6 +85,15 @@ export function createTrees(now: number) {
     }),
   ];
 
+  const failing = row(api, 1415, "Handle expired sessions");
+  failing.statusLine = {
+    url: `${failing.url}/checks?check_run=integration`,
+    readiness: {
+      kind: "blocked",
+      blockers: [{ kind: "failedChecks", names: ["integration"], more: 0 }],
+    },
+  };
+
   function review(
     pr: RowDto,
     minutes: number,
@@ -141,7 +150,7 @@ export function createTrees(now: number) {
       matchCount: null,
       watchingHasNewActivity: true,
       toDo: [
-        category("respond", 1, single(fix)),
+        category("respond", 2, single(fix), single(failing)),
         category("review", 3, group("PLA-482", platform, 3, [wire, policy, extract])),
         category("approved", 2, single(blocked), single(ready)),
       ],
@@ -162,7 +171,7 @@ export function createTrees(now: number) {
           single(short(blocked)),
           group("PLA-482", platform, 3, [short(wire), short(policy), short(extract)]),
         ),
-        repo(api, 2, false, single(short(fix)), single(short(ready))),
+        repo(api, 3, false, single(short(fix)), single(short(failing)), single(short(ready))),
       ],
       watching: [
         repo(api, 2, false, single(short(waiting)), single(short(team))),

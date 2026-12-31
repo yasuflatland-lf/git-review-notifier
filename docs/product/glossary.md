@@ -3,8 +3,11 @@ type: Glossary
 title: Glossary
 description: Terms shared by the screens, this specification, and the code.
 tags: [product, ubiquitous-language]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:15:51Z" }
+generated: { by: "codex/gpt-6", at: "2026-12-31T03:59:38Z" }
 sources:
+  - id: issue-321
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/321
+    title: Show failed checks and conflicts on the viewer's pull requests before approval
   - id: issue-332
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/332
     title: Add the domain types, ports and panel state field for the update notice
@@ -36,7 +39,7 @@ Screen copy, specification text, and code names all use the terms in these table
 |---|---|---|
 | Your turn | The state of a pull request where the viewer acts next. The specification uses this term for what the design session also called "awaiting response". | `Attention` |
 | Category | The kind of turn. One of the four below. | `AttentionCategory` |
-| Reply or fix | The viewer's pull request has unanswered activity | `Respond` |
+| Reply or fix | The viewer's pull request has unanswered activity or a blocker before approval.[^issue-321] | `Respond` |
 | Review | Someone else's pull request, with a review requested from the viewer personally | `Review` |
 | Approved | The viewer's pull request has one or more approvals and no unanswered activity | `Approved` |
 | Team request | Someone else's pull request, with a review requested from a team the viewer belongs to and no request to the viewer by name | `TeamRequest` |
@@ -57,6 +60,7 @@ Screen copy, specification text, and code names all use the terms in these table
 | Personal request | A review request addressed to the viewer by name | `ReviewRequestTarget::Me` |
 | Merge readiness | Whether an approved pull request can be merged now: ready, blocked, or waiting | `MergeReadiness` |
 | Blocker | A reason the pull request is blocked that the viewer can fix: a conflict, failed checks, or a branch behind its base | `Blocker` |
+| Blocker before approval | A conflict or any failed check on a non-draft pull request without a standing approval.[^issue-321] | `early_blockers` |
 | Wait reason | A reason the pull request cannot be merged that the viewer cannot fix: missing approvals, running checks, and so on | `WaitReason` |
 
 # Fetching and notifying
@@ -104,9 +108,10 @@ Screen copy, specification text, and code names all use the terms in these table
 | Entry | A single row or a group in a section | `Entry` |
 | Row | One pull request in the panel | `Row` |
 | Actor line | An actor and their action on a pull request | `ActorLine` |
-| Status line | An approved pull request's merge readiness and the target of a click | `StatusLine` |
+| Status line | Merge readiness or blockers before approval, with the target of a click | `StatusLine` |
 | Marked text | Text with the ranges matched by the search query | `MarkedText` |
 
 [^issue-332]: Update notice, issue #332
 [^design-session]: User decisions from the design session
 [^issue-318]: Review thread and snapshot fields, issue #318
+[^issue-321]: Blockers before approval, issue #321

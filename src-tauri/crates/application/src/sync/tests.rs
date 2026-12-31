@@ -284,6 +284,7 @@ async fn stored_ready_to_dirty_notifies_once_that_the_request_became_blocked() {
     assert_eq!(
         calls[0].0.content(),
         &NotificationContent::BecameBlocked {
+            approved: true,
             reference: pr.reference().clone(),
             title: pr.title().into(),
             blocker: Blocker::Conflict

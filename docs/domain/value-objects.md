@@ -3,7 +3,7 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:37:45Z" }
+generated: { by: "codex/gpt-6", at: "2026-12-31T03:59:38Z" }
 sources:
   - id: issue-332
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/332
@@ -89,7 +89,8 @@ A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` c
 
 | Type | Contents | Invariant |
 |---|---|---|
-| `EventKind` | Review requested, replied (number of new comments), changes requested (number of new comments), approved (`MergeReadiness` at that moment), became mergeable, or became blocked (the `Blocker`) | A comment count is 0 or more |
+| `EventKind` | Review requested, replied (number of new comments), changes requested (number of new comments), approved (`MergeReadiness` at that moment), became mergeable, or became blocked (the `Blocker` and `ApprovalStatus`) | A comment count is 0 or more |
+| `ApprovalStatus` | Before approval or approved | Approved means at least one approval stands |
 | `ActivityEvent` | `EventKind`, `PullRequestRef`, pull request title, actor when there is one, `OpenTarget`, `Timestamp` | None |
 | `OpenTarget` | A URL for the browser | An https URL on the same host as the `Host` |
 | `Notification` | A `NotificationContent` and a `NotificationTarget`. The `NotificationIcon` is derived from the content. | Review requests and the absence summary open the panel. All other notifications open an `OpenTarget`. Pull request activity has at least one action. |
@@ -102,7 +103,7 @@ A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` c
 |---|---|
 | Pull request activity | `PullRequestRef`, title, one `Action` per `Actor` with the heaviest first, and a detail (repository, comment count, or `MergeReadiness`) |
 | Became mergeable | `PullRequestRef` and title |
-| Became blocked | `PullRequestRef`, title and `Blocker` |
+| Became blocked | `PullRequestRef`, title, `Blocker` and whether an approval stands (`approved`) |
 | Review requests | `Actor`, number of pull requests and scope (a group in a repository, one repository, or a number of repositories) |
 | Absence summary | Number of events |
 | Update available | `AppVersion` |
@@ -170,7 +171,7 @@ Group and order returns a `DisplayTree` for the [Panel](../ui/panel.md).
 | `SectionKey` | An `AttentionCategory` or a `RepositoryName` |
 | `Entry` | A `Row` or a `Group` |
 | `Group` | `GroupKey`, ordered rows, `Collapsed` and an optional shared `RepositoryName`. Only the "For you" view includes the repository name, and only when all members share it before filtering. |
-| `Row` | `PullRequestRef`, reference text as `MarkedText` (`#number` preceded by the repository name only in the "For you" view), title as `MarkedText`, `Sequence` when present, `NewActivity`, `Muted`, `ViewerAuthored`, `OpenTarget`, actor lines and a status line when approved |
+| `Row` | `PullRequestRef`, reference text as `MarkedText` (`#number` preceded by the repository name only in the "For you" view), title as `MarkedText`, `Sequence` when present, `NewActivity`, `Muted`, `ViewerAuthored`, `OpenTarget`, zero or more actor lines and an optional status line |
 | `Collapsed` | Whether the section or group is collapsed |
 | `NewActivity` | Whether an event arrived since the panel was last closed |
 | `ViewerAuthored` | Whether the viewer wrote the pull request |

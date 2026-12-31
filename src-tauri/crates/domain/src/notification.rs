@@ -1,5 +1,5 @@
 use crate::{
-    activity::{AbsenceSummary, ActivityEvent, EventKind},
+    activity::{AbsenceSummary, ActivityEvent, ApprovalStatus, EventKind},
     attention::{Action, MutedRepositories},
     grouping::GroupKey,
     identity::{Actor, PullRequestRef, RepositoryName},
@@ -48,6 +48,7 @@ impl Notification {
         reference: PullRequestRef,
         title: String,
         blocker: Blocker,
+        approval: ApprovalStatus,
         target: OpenTarget,
     ) -> Self {
         Self {
@@ -55,6 +56,7 @@ impl Notification {
                 reference,
                 title,
                 blocker,
+                approved: approval == ApprovalStatus::Approved,
             },
             target: NotificationTarget::Open(target),
         }
@@ -155,6 +157,7 @@ pub enum NotificationContent {
         reference: PullRequestRef,
         title: String,
         blocker: Blocker,
+        approved: bool,
     },
     ReviewRequests {
         actor: Actor,
@@ -182,7 +185,7 @@ pub fn batch(
                 && (event.actor().is_some()
                     || matches!(
                         event.kind(),
-                        EventKind::BecameMergeable | EventKind::BecameBlocked(_)
+                        EventKind::BecameMergeable | EventKind::BecameBlocked(..)
                     ))
         })
         .collect();
@@ -301,7 +304,7 @@ fn actor_line(event: &ActivityEvent) -> Option<Line<'_>> {
             Action::ReviewRequested,
             Repository(event.reference().repository().clone()),
         ),
-        EventKind::BecameBlocked(_) | EventKind::BecameMergeable => return None,
+        EventKind::BecameBlocked(..) | EventKind::BecameMergeable => return None,
     };
     Some(Line {
         actor,
@@ -351,12 +354,12 @@ fn state_notification(events: &[&ActivityEvent], target: OpenTarget) -> Notifica
     let blocker = events
         .iter()
         .filter_map(|event| match event.kind() {
-            EventKind::BecameBlocked(blocker) => Some(blocker),
+            EventKind::BecameBlocked(blocker, approval) => Some((blocker, *approval)),
             _ => None,
         })
-        .min_by_key(|blocker| blocker.rank());
-    if let Some(blocker) = blocker {
-        Notification::became_blocked(reference, title, blocker.clone(), target)
+        .min_by_key(|(blocker, _)| blocker.rank());
+    if let Some((blocker, approval)) = blocker {
+        Notification::became_blocked(reference, title, blocker.clone(), approval, target)
     } else {
         Notification::became_mergeable(reference, title, target)
     }
