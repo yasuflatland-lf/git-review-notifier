@@ -23,13 +23,13 @@ pub struct Nodes<T> {
 
 #[derive(Deserialize)]
 pub struct List {
-    pub viewer: ViewerLogin,
+    pub viewer: LoginOnly,
     pub authored: Nodes<Value>,
     pub requested: Nodes<Value>,
 }
 
 #[derive(Deserialize)]
-pub struct ViewerLogin {
+pub struct LoginOnly {
     pub login: String,
 }
 
@@ -123,7 +123,15 @@ pub struct Detail {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct ViewerReview {
+    pub state: String,
+    pub submitted_at: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PullRequest {
+    pub viewer_latest_review: Option<ViewerReview>,
     pub review_threads: Nodes<Thread>,
     pub comments: Nodes<Comment>,
     pub commits: Nodes<Head<Checks>>,
@@ -137,8 +145,15 @@ pub struct Thread {
 }
 
 #[derive(Deserialize)]
+pub struct ReplyTo {
+    pub state: String,
+    pub author: Option<LoginOnly>,
+}
+
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Comment {
+    pub reply_to: Option<ReplyTo>,
     pub state: Option<String>,
     pub id: String,
     pub created_at: String,

@@ -5,6 +5,8 @@ use grn_domain::update::{AppVersion, UpdateState};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
+const VERSION: u64 = 1;
+
 pub struct FileUpdateStore {
     path: PathBuf,
 }
@@ -33,7 +35,7 @@ struct StoredState {
 impl UpdateStore for FileUpdateStore {
     async fn save(&self, state: &UpdateState) -> Result<(), StoreError> {
         let file = UpdateFile {
-            version: versioned_file::VERSION,
+            version: VERSION,
             data: StoredState {
                 latest: state.latest().map(ToString::to_string),
                 announced: state.announced().map(ToString::to_string),
@@ -43,13 +45,18 @@ impl UpdateStore for FileUpdateStore {
     }
 
     async fn load(&self) -> Result<Option<UpdateState>, StoreError> {
-        versioned_file::load(self.path.clone(), Unreadable::Ignore, |file: UpdateFile| {
-            let StoredState { latest, announced } = file.data;
-            Ok(UpdateState::new(
-                latest.as_deref().map(AppVersion::parse).transpose()?,
-                announced.as_deref().map(AppVersion::parse).transpose()?,
-            ))
-        })
+        versioned_file::load(
+            VERSION,
+            self.path.clone(),
+            Unreadable::Ignore,
+            |file: UpdateFile| {
+                let StoredState { latest, announced } = file.data;
+                Ok(UpdateState::new(
+                    latest.as_deref().map(AppVersion::parse).transpose()?,
+                    announced.as_deref().map(AppVersion::parse).transpose()?,
+                ))
+            },
+        )
         .await
     }
 }

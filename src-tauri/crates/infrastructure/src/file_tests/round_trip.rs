@@ -221,7 +221,11 @@ fn pull_request(number: u32) -> impl Strategy<Value = PullRequestSnapshot> {
         request,
         targets,
         vec(opinion(), 0..=2),
-        vec(comment(), 0..=2),
+        vec(
+            (comment(), any::<bool>())
+                .prop_map(|(last, participated)| ReviewThread::new(last, participated.into())),
+            0..=2,
+        ),
         vec(comment(), 0..=2),
         of((any::<u32>(), any::<u32>())),
         of(timestamp()),

@@ -13,6 +13,8 @@ use grn_domain::{
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
+const VERSION: u64 = 1;
+
 pub struct FileSettingsStore {
     dir: PathBuf,
     shipped: ShippedLocales,
@@ -34,6 +36,7 @@ impl FileSettingsStore {
 impl SettingsStore for FileSettingsStore {
     async fn save(&self, settings: &Settings) -> Result<(), StoreError> {
         account_file::save(
+            VERSION,
             self.path(settings.account()),
             settings.account(),
             Preferences::from(settings),
@@ -42,6 +45,7 @@ impl SettingsStore for FileSettingsStore {
     }
     async fn load(&self, account: &Account) -> Result<Option<Settings>, StoreError> {
         account_file::load(
+            VERSION,
             self.path(account),
             Some(account),
             Unreadable::KeepAside,
@@ -52,12 +56,13 @@ impl SettingsStore for FileSettingsStore {
     async fn save_current_account(&self, account: Option<&Account>) -> Result<(), StoreError> {
         let path = self.current_account_path();
         match account {
-            Some(account) => account_file::save(path, account, ()).await,
+            Some(account) => account_file::save(VERSION, path, account, ()).await,
             None => account_file::delete(path).await,
         }
     }
     async fn load_current_account(&self) -> Result<Option<Account>, StoreError> {
         account_file::load(
+            VERSION,
             self.current_account_path(),
             None,
             Unreadable::Ignore,

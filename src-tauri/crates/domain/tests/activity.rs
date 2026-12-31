@@ -115,8 +115,8 @@ fn comments_and_reviews_on_the_viewers_pull_request() {
         .clone()
         .with_comments(
             vec![
-                comment("last", "ken", 30, ""),
-                comment("seen", "ken", 40, ""),
+                review_thread("last", "ken", 30, ""),
+                review_thread("seen", "ken", 40, ""),
             ],
             vec![
                 comment("other", "sora", 15, ""),

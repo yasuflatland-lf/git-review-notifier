@@ -43,6 +43,10 @@ pub fn target(path: &str) -> OpenTarget {
 }
 
 /// The comment opens `target(id)`.
+pub fn review_thread(id: &str, author: &str, time: i64, excerpt: &str) -> ReviewThread {
+    ReviewThread::new(comment(id, author, time, excerpt), ViewerTookPart::No)
+}
+
 pub fn comment(id: &str, author: &str, time: i64, excerpt: &str) -> Comment {
     Comment::new(
         CommentId::new(id.into()),

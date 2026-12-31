@@ -58,7 +58,7 @@ fn bots_are_recorded_from_every_actor_source() {
             )],
         )
         .with_comments(
-            vec![comment("thread", "thread[bot]", 10, "")],
+            vec![review_thread("thread", "thread[bot]", 10, "")],
             vec![comment("top", "top[bot]", 10, "")],
         );
     let snapshot = Snapshot::new(

@@ -8,6 +8,9 @@ sources:
   - id: issue-332
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/332
     title: Add the domain types, ports and panel state field for the update notice
+  - id: issue-318
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/318
+    title: Model review threads as a value object and store the viewer's latest review
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -50,6 +53,7 @@ Screen copy, specification text, and code names all use the terms in these table
 | Term | Meaning | Code name |
 |---|---|---|
 | Action | What an actor did toward the viewer: requested a review, replied, requested changes, or approved | `Action` |
+| Review thread | A discussion on a pull request that starts with a review comment and includes its replies.[^issue-318] | `ReviewThread` |
 | Personal request | A review request addressed to the viewer by name | `ReviewRequestTarget::Me` |
 | Merge readiness | Whether an approved pull request can be merged now: ready, blocked, or waiting | `MergeReadiness` |
 | Blocker | A reason the pull request is blocked that the viewer can fix: a conflict, failed checks, or a branch behind its base | `Blocker` |
@@ -103,3 +107,4 @@ Screen copy, specification text, and code names all use the terms in these table
 
 [^issue-332]: Update notice, issue #332
 [^design-session]: User decisions from the design session
+[^issue-318]: Review thread and snapshot fields, issue #318

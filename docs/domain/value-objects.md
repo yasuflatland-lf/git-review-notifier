@@ -8,6 +8,9 @@ sources:
   - id: issue-332
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/332
     title: Add the domain types, ports and panel state field for the update notice
+  - id: issue-318
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/318
+    title: Model review threads as a value object and store the viewer's latest review
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -121,7 +124,9 @@ The [update check](../architecture/update-check.md) compares versions and rememb
 |---|---|---|
 | `Timestamp` | A time in UTC | None |
 | `DiscussionCounts` | Total comments and unresolved review threads seen in the list step (designer's call) | None |
-| `PullRequestSnapshot` | The state of one pull request at one moment: title, author, draft or not, review request targets, each reviewer's latest opinion, the last submitted comment found for each unresolved thread, top-level comments, optional `DiscussionCounts`, time of the latest push, the inputs to merge readiness, and the identifiers of comments and reviews already seen | Identified by `PullRequestRef` |
+| `ViewerTookPart` | Whether the viewer wrote a submitted comment among those checked for participation | Yes or no |
+| `ReviewThread` | The last submitted comment found in the thread and `ViewerTookPart`.[^issue-318] | Requires a comment |
+| `PullRequestSnapshot` | The state of one pull request at one moment: title, author, draft or not, review request targets, each reviewer's latest opinion, unresolved review threads, the optional time of the viewer's latest submitted review, top-level comments, optional `DiscussionCounts`, time of the latest push, the inputs to merge readiness, and the identifiers of comments and reviews already seen | Identified by `PullRequestRef` |
 | `Snapshot` | Fetch time, `Viewer`, and a set of `PullRequestSnapshot` | No two share a `PullRequestRef` |
 
 # Language
@@ -195,3 +200,4 @@ These functions take value objects and return value objects. A function that nee
 
 [^issue-332]: Update notice, issue #332
 [^design-session]: User decisions from the design session
+[^issue-318]: Review thread and snapshot fields, issue #318
