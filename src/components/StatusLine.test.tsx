@@ -26,6 +26,7 @@ test.each([
       </I18nProvider>,
     );
     const button = screen.getByRole("button");
+    expect(button.hasAttribute("data-selected")).toBe(false);
     expect(button.textContent).toBe(expected);
     fireEvent.click(button);
     expect(onOpen.mock.calls).toEqual([[row.statusLine?.url]]);
@@ -40,7 +41,7 @@ const namePart = fc.oneof(
 const checkName = fc.array(namePart, { minLength: 1 }).map((parts) => parts.join(""));
 const failedChecks = fc.record({
   kind: fc.constant("failedChecks" as const),
-  names: fc.array(checkName, { minLength: 1, maxLength: 3 }),
+  names: fc.array(checkName, { maxLength: 3 }),
   more: fc.integer({ min: 0, max: 7 }),
 });
 const blocker = fc.oneof(
@@ -70,7 +71,9 @@ describe.each(["en", "ja"])("StatusLine in %s", (tag) => {
   }
 
   function failedChecksText(checkNames: string[], count: number) {
-    const names = checkNames.reduce((first, next) => t("status.check_names", { first, next }));
+    const names = checkNames.length
+      ? checkNames.reduce((first, next) => t("status.check_names", { first, next }))
+      : "";
     return t("status.blocker.failed_checks", {
       names: count > 0 ? t("status.more_checks", { names, count }) : names,
     });
@@ -84,7 +87,7 @@ describe.each(["en", "ja"])("StatusLine in %s", (tag) => {
   });
 
   test("joins blockers in the supplied order", () => {
-    const distinct = fc.uniqueArray(blocker, { minLength: 1, selector: (item) => item.kind });
+    const distinct = fc.uniqueArray(blocker, { selector: (item) => item.kind });
     return fc.assert(
       fc.property(distinct, (blockers) => {
         const texts = blockers.map((item) => {
@@ -93,7 +96,7 @@ describe.each(["en", "ja"])("StatusLine in %s", (tag) => {
             item.kind === "conflict" ? "status.blocker.conflict" : "status.blocker.behind_base",
           );
         });
-        check({ kind: "blocked", blockers }, texts.reduce(join));
+        check({ kind: "blocked", blockers }, texts.length ? texts.reduce(join) : "");
       }),
       { numRuns: 50 },
     );
@@ -108,10 +111,10 @@ describe.each(["en", "ja"])("StatusLine in %s", (tag) => {
       ["unknown", "status.wait.unknown"],
     ] as const;
     return fc.assert(
-      fc.property(fc.shuffledSubarray(waits, { minLength: 1 }), (items) => {
+      fc.property(fc.shuffledSubarray(waits), (items) => {
         const reasons = items.map(([kind]) => ({ kind }));
         const texts = items.map(([, key]) => t(key));
-        check({ kind: "waiting", reasons }, texts.reduce(join));
+        check({ kind: "waiting", reasons }, texts.length ? texts.reduce(join) : "");
       }),
       { numRuns: 50 },
     );

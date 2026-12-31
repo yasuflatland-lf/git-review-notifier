@@ -5,6 +5,7 @@ import { ProgressMark } from "@/components/ProgressMark";
 import { useT } from "@/i18n";
 import type { LoginStateDto } from "@/ipc/generated/LoginStateDto";
 import { useIpc } from "@/ipc/IpcProvider";
+import { send } from "@/ipc/send";
 
 type CodeState = Extract<LoginStateDto, { kind: "showingCode" }>;
 
@@ -33,7 +34,7 @@ export function ShowCode({ state }: { state: CodeState }) {
       <div className="flex flex-col items-center gap-8">
         <Caption>{t("login.code.title")}</Caption>
         <code className="font-mono text-18 font-semibold">{state.userCode}</code>
-        <Button variant="primary" onClick={copyAndOpen}>
+        <Button variant="primary" onClick={() => send(copyAndOpen())}>
           {t("login.code.copy")}
         </Button>
         <Caption className="tabular-nums">{t("login.code.time_left", { time })}</Caption>
@@ -43,7 +44,7 @@ export function ShowCode({ state }: { state: CodeState }) {
           <ProgressMark label={t("login.waiting")} />
           {t("login.waiting")}
         </p>
-        <Button variant="ghost" onClick={() => ipc.cancelLogin()}>
+        <Button variant="ghost" onClick={() => send(ipc.cancelLogin())}>
           {t("login.cancel")}
         </Button>
       </div>

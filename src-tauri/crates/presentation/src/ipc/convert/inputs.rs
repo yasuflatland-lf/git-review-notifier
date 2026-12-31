@@ -1,66 +1,15 @@
 use crate::ipc::dto::{
-    AccessScopeDto, AttentionCategoryDto, CollapseKeyDto, LanguagePreferenceDto, ModifierDto,
-    PatternKindDto, PatternRuleDto, RepositoryNameDto, SectionKeyDto, ShortcutDto,
-    ShortcutErrorDto, ViewDto,
+    CollapseKeyDto, KeyPressDto, LanguagePreferenceDto, PatternRuleDto, RepositoryNameDto,
+    SectionKeyDto, ShortcutErrorDto,
 };
 use grn_domain::{
-    attention::AttentionCategory,
     error::ValueError,
-    grouping::{GroupKey, PatternKind, PatternRule},
+    grouping::{GroupKey, PatternRule},
     identity::RepositoryName,
     language::{LanguagePreference, Locale, ShippedLocales},
     section::SectionKey,
-    settings::{AccessScope, CollapseKey, Modifier, Shortcut, View},
+    settings::{CollapseKey, Shortcut},
 };
-
-impl From<AccessScopeDto> for AccessScope {
-    fn from(value: AccessScopeDto) -> Self {
-        match value {
-            AccessScopeDto::PrivateIncluded => Self::PrivateIncluded,
-            AccessScopeDto::PublicOnly => Self::PublicOnly,
-        }
-    }
-}
-
-impl From<ViewDto> for View {
-    fn from(value: ViewDto) -> Self {
-        match value {
-            ViewDto::ForYou => Self::ForYou,
-            ViewDto::ByRepository => Self::ByRepository,
-        }
-    }
-}
-
-impl From<AttentionCategoryDto> for AttentionCategory {
-    fn from(value: AttentionCategoryDto) -> Self {
-        match value {
-            AttentionCategoryDto::Respond => Self::Respond,
-            AttentionCategoryDto::Review => Self::Review,
-            AttentionCategoryDto::Approved => Self::Approved,
-            AttentionCategoryDto::ReviewFollowUp => Self::ReviewFollowUp,
-            AttentionCategoryDto::TeamRequest => Self::TeamRequest,
-        }
-    }
-}
-
-impl From<ModifierDto> for Modifier {
-    fn from(value: ModifierDto) -> Self {
-        match value {
-            ModifierDto::Control => Self::Control,
-            ModifierDto::Alt => Self::Alt,
-            ModifierDto::Shift => Self::Shift,
-            ModifierDto::Meta => Self::Meta,
-        }
-    }
-}
-
-impl From<PatternKindDto> for PatternKind {
-    fn from(value: PatternKindDto) -> Self {
-        match value {
-            PatternKindDto::FillInTemplate => Self::FillInTemplate,
-        }
-    }
-}
 
 impl TryFrom<RepositoryNameDto> for RepositoryName {
     type Error = ValueError;
@@ -102,12 +51,12 @@ impl LanguagePreferenceDto {
     }
 }
 
-impl TryFrom<ShortcutDto> for Shortcut {
+impl TryFrom<KeyPressDto> for Shortcut {
     type Error = ShortcutErrorDto;
-    fn try_from(value: ShortcutDto) -> Result<Self, Self::Error> {
-        Self::new(
+    fn try_from(value: KeyPressDto) -> Result<Self, Self::Error> {
+        Self::record(
             value.modifiers.into_iter().map(Into::into).collect(),
-            value.key,
+            &value.code,
         )
         .map_err(|_| ShortcutErrorDto::Unsupported)
     }

@@ -5,6 +5,15 @@ description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
 generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T15:46:20Z" }
 sources:
+  - id: issue-404
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/404
+    title: Derive the DTO and store copies of domain enums from one macro
+  - id: issue-402
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/402
+    title: "[31/50] Move shortcut normalization and display out of the settings screen"
+  - id: issue-401
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/401
+    title: "[30/50] Map access scopes to GitHub scope names in one place"
   - id: issue-399
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/399
     title: Add the Excerpt value object
@@ -17,6 +26,9 @@ sources:
   - id: issue-396
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/396
     title: Move the departure cutoff and the sync failure policy into the domain
+  - id: issue-395
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/395
+    title: Parse each pattern template once, when the rule is built
   - id: issue-394
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/394
     title: Evaluate and classify a snapshot in one domain function
@@ -47,7 +59,7 @@ The domain layer wraps strings, numbers, and booleans in types that carry meanin
 - A value object never changes after it is created. To change it, create a new one.
 - Two value objects are equal when their contents are equal.
 - Invariants are checked at creation. A value that breaks them cannot exist, so code that receives one does not check again.
-- At an external boundary (to the screen, to a file, from GitHub) values are converted to and from transfer types made for that boundary. Value objects are never serialized or sent to the screen as they are. Adapters take and return them through the ports and convert at the external boundary.
+- At an external boundary (to the screen, to a file, from GitHub) values are converted to and from transfer types made for that boundary. Value objects are never serialized or sent to the screen as they are. Adapters take and return them through the ports and convert at the external boundary. When a transfer or stored enum copies a domain enum variant for variant and none of the variants carry data, declare it with `mirror_enum!`. The domain crate exports this macro, which generates the conversions.[^issue-404]
 
 # People and places
 
@@ -56,7 +68,7 @@ The domain layer wraps strings, numbers, and booleans in types that carry meanin
 | `Host` | A GitHub host | Not empty. The first version can only create github.com. |
 | `Login` | A login name | Not empty |
 | `Account` | A `Host` and a `Login` | None |
-| `AccessScope` | Private repositories included, or public only | None |
+| `AccessScope` | Private repositories included, or public only | Lists the choices in order, default first, and gives the other choice for either scope.[^issue-401] |
 | `Viewer` | The `Account` a sync runs for | None |
 | `RepositoryName` | Owner name and repository name | Neither is empty |
 | `PullRequestRef` | `Host`, `RepositoryName`, and pull request number | The number is 1 or more |
@@ -101,8 +113,8 @@ The domain layer wraps strings, numbers, and booleans in types that carry meanin
 |---|---|---|
 | `PatternTemplate` | A parsed fill-in template | Not one of the rejected forms in [Grouping](grouping.md) |
 | `PatternKind` | Fill-in template | Regular expressions join later |
-| `PatternRule` | `PatternKind`, the source text, enabled or not | The unit stored in settings |
-| `PatternList` | An ordered list of `PatternRule` | No enabled rule has a rejected template |
+| `PatternRule` | `PatternKind`, the source text, enabled or not, and the result of parsing the text | The unit stored in settings |
+| `PatternList` | An ordered list of `PatternRule`, built when the viewer saves patterns from the settings screen | No enabled rule has a rejected template when the list is built. Settings keep the saved rules as `PatternRule`. A saved rule the app can no longer parse is kept and skipped, as [Grouping](grouping.md) says.[^issue-395] |
 | `GroupKey` | A group name | Not empty |
 | `Sequence` | Position, and length when present | Position is 1 or more. With a length, position does not exceed it. |
 | `Group` | A `GroupKey` and its ordered pull requests | Holds two or more pull requests, each appearing once (designer's call). A group left by search holds one or more pull requests, each appearing once. |
@@ -131,6 +143,7 @@ A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` c
 | `OpenTarget` | A URL for the browser | An https URL on the same host as the `Host` |
 | `Notification` | A `NotificationContent` and a `NotificationTarget`. The `NotificationIcon` is derived from the content. | Batched review requests, more departures and the absence summary open the panel. The other cases open an `OpenTarget`. Pull request activity has at least one action. |
 | `NotificationContent` | One of the nine cases below | None |
+| `Headline` | One of fifteen cases derived from `NotificationContent` | None |
 | `NotificationIcon` | Approved, mergeable, reply, or pull request | None |
 | `NotificationTarget` | An `OpenTarget` or the panel | None |
 | `AbsenceSummary` | Number of events | 1 or more |
@@ -194,7 +207,7 @@ The domain and application layers pass values and a `Locale`. [Layers](../archit
 | Type | Contents | Invariant |
 |---|---|---|
 | `View` | For you, or by repository | None |
-| `Shortcut` | A key combination | At least one modifier and one key |
+| `Shortcut` | A key combination | At least one modifier and one non-modifier key. `Shortcut` stores the key by position without the `Key` or `Digit` prefix and gives the label printed on a US keyboard.[^issue-402] |
 | `CollapseKey` | A `SectionKey` alone or a `SectionKey` with a `GroupKey` for a group inside that section | None |
 | `CollapseState` | The sections and groups the viewer collapsed, each named by a `CollapseKey` | No key appears twice |
 
@@ -242,13 +255,14 @@ These functions take value objects and return value objects. A function that nee
 | Select the thread comment | `ThreadComment` values in order from oldest to newest and the `Viewer` | A `ThreadSelection`, or nothing if no comment was submitted | [GitHub integration](../architecture/github-integration.md#fields-read-from-a-pull-request) |
 | Accumulate seen identifiers | The current `PullRequestSnapshot`, the previous one if any and the selected `CommentId` values from all fetched threads, including resolved threads | The current snapshot with all previously seen identifiers plus those of the selected thread comments, top-level comments and opinions | [Activity events](activity-events.md#telling-new-from-old) |
 | Retain the viewer's latest push | The previous `PullRequestSnapshot`, if any, and the latest qualifying `Timestamp` from the current commits, if any | The latest valid `Timestamp`, or nothing | [Attention rules](attention.md#the-viewers-latest-push) |
-| Current viewer push | Pull request author, branch commits, `Viewer`, update time and the previous `PullRequestSnapshot` if any | The later of the latest qualifying commit time and the valid saved push time, or nothing if neither exists | [Attention rules](attention.md#the-viewers-latest-push) |
+| Current viewer push | The author (`Actor`), a list of `BranchCommit` values, `Viewer`, the pull request's update time (`Timestamp`) and the previous `PullRequestSnapshot`, if any | The later of the latest qualifying commit time and the valid saved push time, or nothing if neither exists | [Attention rules](attention.md#the-viewers-latest-push) |
 | Pick the failed checks | A list of `FetchedCheck` values and the pull request's `OpenTarget` | `FailedChecks` in fetch order, using the checks tab for missing targets, or a `ValueError` | [Merge readiness](merge-readiness.md#check-rollup) |
-| Evaluate merge readiness | `PullRequestSnapshot`, the previous `MergeReadiness` | `MergeReadiness` | [Merge readiness](merge-readiness.md) |
+| Evaluate merge readiness | `PullRequestSnapshot` and the previous `MergeReadiness`, if any | `MergeReadiness` | [Merge readiness](merge-readiness.md) |
 | Pick departure lookups | Previous and current `Snapshot`, `SearchCutoffs` and `Viewer` | Missing pull requests eligible for lookup, in `PullRequestRef` order | [Sync strategy](../architecture/sync-strategy.md#fetch-steps) |
 | Assemble a snapshot | Fetch time, `Viewer`, the previous `Snapshot` if any and a list of `Refresh` values | A `Snapshot` or a `RefreshError` | [Sync strategy](../architecture/sync-strategy.md#failure-handling) |
 | Derive events | For the previous and current sync, each `PullRequestSnapshot` with its `Attention` when classified and its `MergeReadiness`. Also a list of `Departure`, the previous fetch time, `Viewer`, `KnownBots`, `MutedRepositories` and current time | The `ActivityEvent` list, an `AbsenceSummary` when the sync is an absence and the count is positive, and the current sync time for each open pull request that had an event, muted repositories included. Departures do not count toward the `AbsenceSummary` and get no recorded sync time. During an absence the list holds only merged and closed events. | [Activity events](activity-events.md) |
 | Batch notifications | A list of `ActivityEvent`, the `AbsenceSummary` when present, `MutedRepositories`, and each pull request's `GroupKey` when it has one | A list of `Notification` | [Notifications](../ui/notifications.md) |
+| Choose a headline | `NotificationContent` | An optional `Headline` | [Notifications](../ui/notifications.md) |
 | Resolve language | `LanguagePreference`, OS language tags in order, `ShippedLocales` | A `Locale` | [Languages](../ui/languages.md) |
 | List repositories | The current `Snapshot` when available, `MutedRepositories` and a `SearchQuery` | Repositories that are muted or have an open pull request, filtered by the query and sorted alphabetically by owner and then name, ignoring case. Each entry includes the name as `MarkedText`, the number of open pull requests and whether the repository is muted. | [Settings](../ui/settings.md) |
 | Match | A classified pull request's searchable fields (title, repository name, number, actor names) and a `SearchQuery` | Each field as `MarkedText`, or nothing | [Panel](../ui/panel.md) |
@@ -264,7 +278,11 @@ These functions take value objects and return value objects. A function that nee
 [^review-follow-up]: User decisions on review follow-up
 [^issue-324]: Merge and close notifications, issue #324
 [^issue-361]: Count only the viewer's own commits as their latest push, issue #361
+[^issue-395]: User decision on keeping saved patterns, 2026-12-31, issue #395
 [^issue-396]: Move the departure cutoff and the sync failure policy into the domain, issue #396
 [^issue-397]: Move thread participation and seen identifiers into the domain, issue #397
 [^issue-398]: Move failed check classification and push retention into the domain, issue #398
 [^issue-399]: Add the `Excerpt` value object, issue #399
+[^issue-401]: User decision on access scopes, 2026-12-31, issue #401
+[^issue-402]: Shortcut recording and key labels, issue #402
+[^issue-404]: Derive the DTO and store copies of domain enums from one macro, issue #404

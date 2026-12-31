@@ -1,4 +1,5 @@
 use super::*;
+use crate::testing::strategies;
 use crate::{
     errors::StoreError,
     ports::CredentialStore,
@@ -7,6 +8,7 @@ use crate::{
         fixtures::{account, credentials},
     },
 };
+use proptest::{prelude::*, sample::select};
 
 fn expiring(at: i64) -> Credentials {
     Credentials {
@@ -24,44 +26,102 @@ fn renewed() -> Credentials {
 }
 
 #[test]
-fn decision_for_every_combination() {
-    let now = 1_000_000;
-    let expiries = [
-        None,
-        Some(now - 1),
-        Some(now),
-        Some(now + 1),
-        Some(now + 299_999),
-        Some(now + 300_000),
-        Some(now + 300_001),
-    ];
-    for method in [LoginMethod::DeviceFlow, LoginMethod::PastedToken] {
-        for has_refresh in [false, true] {
-            let renewable = method == LoginMethod::DeviceFlow && has_refresh;
+fn deleting_credentials_succeeds_within_three_attempts() {
+    strategies::runtime().block_on(async {
+        for failures in 0..=3 {
+            let d = Doubles::default();
+            let store = &d.credential_store;
+            store.save(&account(), &credentials()).await.unwrap();
+            for _ in 0..failures {
+                store.delete.push(Err(StoreError::Failed("locked".into())));
+            }
+            let result = delete_credentials(&d.ports(), &account()).await;
+            assert_eq!(result.is_ok(), failures < 3);
+            assert_eq!(
+                &store.calls.get()[1..],
+                vec![CredentialStoreCall::Delete(account()); (failures + 1).min(3)]
+            );
+            assert_eq!(
+                store.load(&account()).await.unwrap(),
+                result.is_err().then(credentials)
+            );
+        }
+    });
+}
+
+#[test]
+fn renewed_credentials_are_saved_within_three_attempts() {
+    strategies::runtime().block_on(async {
+        for failures in 0..=3 {
             for rejected in [false, true] {
-                for expires_at in expiries {
-                    let stored = Credentials {
-                        method: method.clone(),
-                        refresh_token: has_refresh.then(|| SecretToken::new("refresh".into())),
-                        expires_at: expires_at.map(Timestamp::new),
-                        ..credentials()
-                    };
-                    let expected = match (renewable, rejected, expires_at) {
-                        (false, true, _) => TokenDecision::LoginRevoked,
-                        (false, false, Some(at)) if at <= now => TokenDecision::LoginExpired,
-                        (false, false, _) => TokenDecision::Use,
-                        (true, true, _) => TokenDecision::Renew,
-                        (true, false, Some(at)) if at <= now + 300_000 => TokenDecision::Renew,
-                        (true, false, _) => TokenDecision::Use,
-                    };
-                    assert_eq!(
-                        decide(&stored, Timestamp::new(now), rejected),
-                        expected,
-                        "method={method:?}, has_refresh={has_refresh}, rejected={rejected}, expires_at={expires_at:?}"
-                    );
+                let d = Doubles::default();
+                let store = &d.credential_store;
+                let stored = expiring(if rejected { 900_000 } else { 1 });
+                store.save(&account(), &stored).await.unwrap();
+                d.authentication.renew.push(Ok(renewed()));
+                for _ in 0..failures {
+                    store.replace.push(Err(StoreError::Failed("locked".into())));
                 }
+                let token = if rejected {
+                    renew_after_rejection(&d.ports(), &account()).await.unwrap()
+                } else {
+                    let usable = usable_token(&d.ports(), &account()).await.unwrap();
+                    assert!(usable.renewed);
+                    (usable.token, usable.scope)
+                };
+                assert_eq!(token, (renewed().access_token, renewed().scope));
+                let calls = store.calls.get();
+                assert_eq!(calls[1], CredentialStoreCall::Load(account()));
+                assert_eq!(
+                    &calls[2..],
+                    vec![
+                        CredentialStoreCall::Replace(account(), stored.clone(), renewed());
+                        (failures + 1).min(3)
+                    ]
+                );
+                assert_eq!(
+                    store.load(&account()).await.unwrap(),
+                    Some(if failures < 3 { renewed() } else { stored })
+                );
             }
         }
+    });
+}
+
+fn time() -> impl Strategy<Value = i64> {
+    prop_oneof![any::<i64>(), Just(i64::MIN), Just(i64::MAX)]
+}
+
+proptest! {
+    #![proptest_config(strategies::config())]
+
+    #[test]
+    fn the_decision_follows_the_renewal_rules_at_any_time(
+        method in select(vec![LoginMethod::DeviceFlow, LoginMethod::PastedToken]),
+        has_refresh in any::<bool>(),
+        rejected in any::<bool>(),
+        (now, expiry) in time().prop_flat_map(|now| {
+            let near = select(vec![-1, 0, 1, 299_999, 300_000, 300_001])
+                .prop_map(move |offset| now.saturating_add(offset));
+            (Just(now), prop::option::of(prop_oneof![time(), near]))
+        }),
+    ) {
+        let renewable = method == LoginMethod::DeviceFlow && has_refresh;
+        let stored = Credentials {
+            method,
+            refresh_token: has_refresh.then(|| SecretToken::new("refresh".into())),
+            expires_at: expiry.map(Timestamp::new),
+            ..credentials()
+        };
+        let remaining = expiry.map(|at| i128::from(at) - i128::from(now));
+        let expected = match (renewable, rejected, remaining) {
+            (true, true, _) => TokenDecision::Renew,
+            (true, false, Some(ms)) if ms <= 300_000 => TokenDecision::Renew,
+            (false, true, _) => TokenDecision::LoginRevoked,
+            (false, false, Some(ms)) if ms <= 0 => TokenDecision::LoginExpired,
+            _ => TokenDecision::Use,
+        };
+        prop_assert_eq!(decide(&stored, Timestamp::new(now), rejected), expected);
     }
 }
 
@@ -142,74 +202,6 @@ async fn renewal_sends_the_stored_credentials_and_saves_the_new_ones() {
             CredentialStoreCall::Save(account(), expiring(500)),
             CredentialStoreCall::Load(account()),
             CredentialStoreCall::Replace(account(), expiring(500), renewed())
-        ]
-    );
-}
-
-#[tokio::test]
-async fn rejection_forces_renewal_and_retries_a_failed_save() {
-    let d = Doubles::default();
-    d.credential_store
-        .save(&account(), &expiring(900_000))
-        .await
-        .unwrap();
-    d.authentication.renew.push(Ok(renewed()));
-    d.credential_store
-        .replace
-        .push(Err(StoreError::Failed("locked".into())));
-    assert_eq!(
-        renew_after_rejection(&d.ports(), &account()).await,
-        Ok((renewed().access_token, renewed().scope))
-    );
-    assert_eq!(
-        d.credential_store.calls.get(),
-        [
-            CredentialStoreCall::Save(account(), expiring(900_000)),
-            CredentialStoreCall::Load(account()),
-            CredentialStoreCall::Replace(account(), expiring(900_000), renewed()),
-            CredentialStoreCall::Replace(account(), expiring(900_000), renewed())
-        ]
-    );
-    assert_eq!(
-        usable_token(&d.ports(), &account()).await,
-        Ok(UsableToken {
-            token: renewed().access_token,
-            scope: renewed().scope,
-            renewed: false,
-        })
-    );
-    assert_eq!(
-        d.ports().credential_store.load(&account()).await.unwrap(),
-        Some(renewed())
-    );
-    assert_eq!(d.authentication.calls.get().len(), 1);
-}
-
-#[tokio::test]
-async fn three_failed_saves_still_return_the_renewed_access_token() {
-    let d = Doubles::default();
-    d.credential_store.load.push(Ok(Some(expiring(1))));
-    d.authentication.renew.push(Ok(renewed()));
-    for _ in 0..3 {
-        d.credential_store
-            .replace
-            .push(Err(StoreError::Failed("locked".into())));
-    }
-    assert_eq!(
-        usable_token(&d.ports(), &account()).await,
-        Ok(UsableToken {
-            token: renewed().access_token,
-            scope: renewed().scope,
-            renewed: true,
-        })
-    );
-    assert_eq!(
-        d.credential_store.calls.get(),
-        [
-            CredentialStoreCall::Load(account()),
-            CredentialStoreCall::Replace(account(), expiring(1), renewed()),
-            CredentialStoreCall::Replace(account(), expiring(1), renewed()),
-            CredentialStoreCall::Replace(account(), expiring(1), renewed())
         ]
     );
 }

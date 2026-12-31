@@ -109,17 +109,23 @@ pub(super) fn departure(
     )))
 }
 
+pub(super) fn review_verdict(state: &str) -> Result<Option<ReviewVerdict>> {
+    match state {
+        "APPROVED" => Ok(Some(ReviewVerdict::Approved)),
+        "CHANGES_REQUESTED" => Ok(Some(ReviewVerdict::ChangesRequested)),
+        "DISMISSED" | "COMMENTED" | "PENDING" => Ok(None),
+        _ => Err("unknown review state".into()),
+    }
+}
+
 fn opinions(reviews: Vec<response::Review>, host: &Host) -> Result<Vec<ReviewOpinion>> {
     let mut items = Vec::new();
     for review in reviews {
         let Some(author) = review.author else {
             continue;
         };
-        let verdict = match review.state.as_str() {
-            "APPROVED" => ReviewVerdict::Approved,
-            "CHANGES_REQUESTED" => ReviewVerdict::ChangesRequested,
-            "DISMISSED" | "COMMENTED" | "PENDING" => continue,
-            _ => return Err("unknown review state".into()),
+        let Some(verdict) = review_verdict(&review.state)? else {
+            continue;
         };
         items.push(ReviewOpinion::new(
             ReviewId::new(review.id),
@@ -212,7 +218,7 @@ fn review_thread(
     Ok(Some((id, unresolved)))
 }
 
-fn status(value: &str) -> Result<StatusState> {
+pub(super) fn status(value: &str) -> Result<StatusState> {
     Ok(match value {
         "ERROR" => StatusState::Error,
         "EXPECTED" => StatusState::Expected,
@@ -223,7 +229,7 @@ fn status(value: &str) -> Result<StatusState> {
     })
 }
 
-fn check_run_conclusion(value: Option<&str>) -> Result<Option<CheckRunConclusion>> {
+pub(super) fn check_run_conclusion(value: Option<&str>) -> Result<Option<CheckRunConclusion>> {
     let Some(value) = value else {
         return Ok(None);
     };
@@ -241,7 +247,7 @@ fn check_run_conclusion(value: Option<&str>) -> Result<Option<CheckRunConclusion
     }))
 }
 
-fn conflict_state(value: &str) -> Result<ConflictState> {
+pub(super) fn conflict_state(value: &str) -> Result<ConflictState> {
     Ok(match value {
         "MERGEABLE" => ConflictState::Mergeable,
         "CONFLICTING" => ConflictState::Conflicting,
@@ -250,7 +256,7 @@ fn conflict_state(value: &str) -> Result<ConflictState> {
     })
 }
 
-fn merge_state(value: &str) -> Result<MergeState> {
+pub(super) fn merge_state(value: &str) -> Result<MergeState> {
     Ok(match value {
         "CLEAN" => MergeState::Clean,
         "HAS_HOOKS" => MergeState::HasHooks,
@@ -264,7 +270,7 @@ fn merge_state(value: &str) -> Result<MergeState> {
     })
 }
 
-fn review_decision(value: &str) -> Result<ReviewDecision> {
+pub(super) fn review_decision(value: &str) -> Result<ReviewDecision> {
     Ok(match value {
         "APPROVED" => ReviewDecision::Approved,
         "CHANGES_REQUESTED" => ReviewDecision::ChangesRequested,
