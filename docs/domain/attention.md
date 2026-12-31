@@ -3,7 +3,7 @@ type: Domain Rule
 title: Attention rules
 description: Rules that place a pull request in a category and decide whether it is counted.
 tags: [domain, attention, badge]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:36:09Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T07:10:44Z" }
 sources:
   - id: issue-321
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/321
@@ -20,6 +20,9 @@ sources:
   - id: review-follow-up
     resource: Design session with the user (2026-12-31)
     title: User decisions on review follow-up
+  - id: review-summaries
+    resource: Design session with the user (2026-12-31)
+    title: User decisions on review summaries and the viewer's latest push
 ---
 
 The attention rules take one pull request snapshot, the viewer, the known bots, the muted repositories, and the merge readiness, and return the category the pull request belongs to and whether it is counted. They are implemented as a function with no input or output. The [Glossary](../product/glossary.md) defines the terms.
@@ -49,9 +52,9 @@ The viewer's pull request has unanswered activity when any of these holds.
 
 1. An unresolved review thread ends with a comment from another human, and that comment is newer than the viewer's latest push.
 2. A top-level comment from another human is newer than both the viewer's latest top-level comment and the viewer's latest push.
-3. A review requesting changes is newer than the viewer's latest push.
+3. A review requesting changes is newer than both the viewer's latest top-level comment and the viewer's latest push.[^review-summaries]
 
-Condition 2 uses the viewer's latest top-level comment because a reply in a review thread answers only that thread (designer's call).
+A reply inside a review thread answers only that thread. It does not answer a top-level comment or a change request (designer's call).
 
 Under this definition, replying in a thread clears that thread's activity, and pushing a fix clears all of it. A push counts as an answer to every thread. If each fixed comment also needed a reply, the count would stay up longer than the work does.
 
@@ -69,7 +72,7 @@ If the viewer has submitted a review, only comments newer than that review quali
 
 A standing approval is a reviewer's latest opinion when that opinion is an approval. If a reviewer approves and later requests changes, their approval no longer stands. When a reviewer's approval and change request carry the same time, the change request is the latest (designer's call).
 
-If any reviewer's change request is newer than the viewer's latest push, the first category applies and the pull request goes to "Reply or fix".
+If any reviewer's latest opinion requests changes and is newer than both the viewer's latest top-level comment and the viewer's latest push, the pull request goes to "Reply or fix" even if another reviewer approved it.
 
 # Badge count
 
@@ -79,7 +82,7 @@ The badge counts all pull requests in the "To do" tab of the [panel](../ui/panel
 
 | Category | What happens on GitHub | Result |
 |---|---|---|
-| Reply or fix | Replies, or pushes | Once no unanswered activity remains, the row moves to "Approved" if an approval stands. Otherwise it stays in "Reply or fix" while a blocker applies and disappears when none does. |
+| Reply or fix | The viewer posts a top-level comment, replies in a review thread, or pushes | Once no unanswered activity remains, the row moves to "Approved" if an approval stands. Otherwise it stays in "Reply or fix" while a blocker applies and disappears when none does. |
 | Reply or fix | Clears the conflict or fixes the failed checks | With no unanswered activity or standing approval, the row disappears when the last blocker clears or the viewer marks the pull request as a draft. |
 | Approved | Merges or closes the pull request | The row disappears. |
 | Review | Submits a review | Once GitHub removes the personal request, the app checks rows 5 and 6. A new personal request brings the row back to "Review". |
@@ -92,3 +95,4 @@ The badge counts all pull requests in the "To do" tab of the [panel](../ui/panel
 [^issue-321]: Blockers before approval, issue #321
 [^issue-322]: Review follow-up, issue #322
 [^review-follow-up]: User decisions on review follow-up
+[^review-summaries]: User decisions on review summaries and the viewer's latest push
