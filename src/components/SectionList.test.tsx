@@ -144,14 +144,22 @@ test("reversing every row's actor lines preserves the set of ids", () => {
 test.each([
   [
     "forYou",
-    ["Reply or fix 2", "Review 3", "Approved 2", "Review 2", "Approved 1", "Team requests 1"],
+    [
+      "Reply or fix 2",
+      "Review 3",
+      "Approved 2",
+      "Review 2",
+      "Approved 1",
+      "Replies to your review 1",
+      "Team requests 1",
+    ],
   ],
   [
     "byRepository",
     [
       "acme/platform 4",
       "acme/api 3",
-      "acme/api 2",
+      "acme/api 3",
       "acme/web Muted (no notifications, not counted) 2",
     ],
   ],

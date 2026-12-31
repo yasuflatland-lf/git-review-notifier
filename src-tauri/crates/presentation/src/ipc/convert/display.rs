@@ -21,6 +21,7 @@ impl From<&AttentionCategory> for AttentionCategoryDto {
             AttentionCategory::Respond => Self::Respond,
             AttentionCategory::Review => Self::Review,
             AttentionCategory::Approved => Self::Approved,
+            AttentionCategory::ReviewFollowUp => Self::ReviewFollowUp,
             AttentionCategory::TeamRequest => Self::TeamRequest,
         }
     }

@@ -1,7 +1,7 @@
 ---
 okf_version: "0.3"
 title: git-review-notifier specification
-description: Specification of a desktop tray app that tells a GitHub user about review requests and activity on their own pull requests; use it to look up what the app does, how it behaves, and how it is built.
+description: Specification of a desktop tray app that tells a GitHub user about review requests, replies to their reviews, and activity on their own pull requests. Use it to look up what the app does, how it behaves, and how it is built.
 ---
 
 # Sections

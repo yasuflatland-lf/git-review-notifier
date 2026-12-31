@@ -837,3 +837,57 @@ fn counted_review_is_separate_from_team_waiting_and_muted_rows() {
         assert!(!tree(&items, view, "#1").watching_has_new_activity());
     }
 }
+
+#[test]
+fn watching_orders_follow_up_by_category_and_replies_by_latest_time() {
+    let pr = pull_request("api", 1, "ken", "Fix", 10).with_comments(
+        vec![
+            participated_thread("latest", "ken", 9),
+            participated_thread("middle", "ann", 5),
+            participated_thread("first", "ken", 2),
+        ],
+        vec![],
+    );
+    let others = [TeamRequest, Approved, Review, Respond].map(|category| {
+        (
+            pull_request("silent", category as u32 + 2, "lee", "Other", 1),
+            category,
+        )
+    });
+    let mut items: Vec<_> = others
+        .iter()
+        .map(|(pr, category)| item(pr, *category, false))
+        .collect();
+    items.push(DisplayItem {
+        has_new_activity: true,
+        ..item(&pr, ReviewFollowUp, false)
+    });
+    let result = tree(&items, ForYou, "");
+    assert_eq!(
+        result
+            .watching()
+            .iter()
+            .map(|s| s.key().clone())
+            .collect::<Vec<_>>(),
+        [Respond, Review, Approved, ReviewFollowUp, TeamRequest].map(Category)
+    );
+    let row = &rows(&result.watching()[3].entries()[0])[0];
+    assert!(result.watching_has_new_activity() && row.new_activity());
+    assert_eq!(row.actor_lines().len(), 2);
+    for (line, (name, count, id, time)) in row
+        .actor_lines()
+        .iter()
+        .zip([("ken", 2, "latest", 9), ("ann", 1, "middle", 5)])
+    {
+        assert_eq!(
+            line.activity(),
+            &ActorActivity::Replied {
+                by: (actor(name), MarkedText::plain(name.into())),
+                unanswered_comments: count,
+                excerpt: Some(id.into())
+            }
+        );
+        assert_eq!(line.target(), &target(id));
+        assert_eq!(line.time(), Timestamp::new(time));
+    }
+}

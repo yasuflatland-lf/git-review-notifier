@@ -47,6 +47,10 @@ fn constructors_reject_invalid_values() {
             DuplicateBot,
         ),
         (
+            Attention::new(AttentionCategory::ReviewFollowUp, Counted::Yes, Muted::No).err(),
+            CountedReviewFollowUp,
+        ),
+        (
             Attention::new(AttentionCategory::TeamRequest, Counted::Yes, Muted::No).err(),
             CountedTeamRequest,
         ),

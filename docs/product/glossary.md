@@ -3,7 +3,7 @@ type: Glossary
 title: Glossary
 description: Terms shared by the screens, this specification, and the code.
 tags: [product, ubiquitous-language]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T01:55:05Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:36:09Z" }
 sources:
   - id: issue-321
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/321
@@ -14,6 +14,9 @@ sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
+  - id: issue-322
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/322
+    title: "Review follow-up, issue #322"
 ---
 
 Screen copy, specification text, and code names all use the terms in these tables. The terms come from the design session.[^design-session] Add a term here before using it anywhere else. [Value objects](../domain/value-objects.md) defines the domain types, including the display tree. [Layers](../architecture/layers.md) describes the application procedure `SyncPullRequests`.
@@ -35,11 +38,12 @@ Screen copy, specification text, and code names all use the terms in these table
 | Term | Meaning | Code name |
 |---|---|---|
 | Your turn | The state of a pull request where the viewer acts next. The specification uses this term for what the design session also called "awaiting response". | `Attention` |
-| Category | The kind of turn. One of the four below. | `AttentionCategory` |
+| Category | The kind of turn. One of the five below. | `AttentionCategory` |
 | Reply or fix | The viewer's pull request has unanswered activity or a blocker before approval.[^issue-321] | `Respond` |
 | Review | Someone else's pull request, with a review requested from the viewer personally | `Review` |
 | Approved | The viewer's pull request has one or more approvals and no unanswered activity | `Approved` |
-| Team request | Someone else's pull request, with a review requested from a team the viewer belongs to and no request to the viewer by name | `TeamRequest` |
+| Review follow-up | A reply awaits the viewer in a review thread they took part in on someone else's pull request.[^issue-322] | `ReviewFollowUp` |
+| Team request | Someone else's pull request with at least one review request, no personal request for the viewer, and no review follow-up | `TeamRequest` |
 | Badge count | The number on the tray icon: how many pull requests are counted | `BadgeCount` |
 | Counted | Included in the badge count | The counted flag of `Attention` |
 | Muted repository | A repository the viewer has switched notifications off for. Its pull requests are still shown. They are not counted. | `MutedRepositories` |
@@ -109,3 +113,4 @@ Screen copy, specification text, and code names all use the terms in these table
 [^design-session]: User decisions from the design session
 [^issue-318]: Review thread and snapshot fields, issue #318
 [^issue-321]: Blockers before approval, issue #321
+[^issue-322]: Review follow-up, issue #322

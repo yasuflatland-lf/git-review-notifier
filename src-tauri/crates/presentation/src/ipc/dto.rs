@@ -23,6 +23,7 @@ pub enum AttentionCategoryDto {
     Respond,
     Review,
     Approved,
+    ReviewFollowUp,
     TeamRequest,
 }
 

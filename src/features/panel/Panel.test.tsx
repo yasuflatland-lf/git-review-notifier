@@ -605,6 +605,8 @@ test("click and keyboard switches select the first row and focus restores To do"
   const watching = screen.getByRole("tab", { name: "Watching New activity" });
   expect(screen.queryByText("Rotate signing keys")).toBeNull();
   key("Tab");
+  button("Replies to your review 1");
+  button("Validate session tokens");
   button("Team requests 1");
   expect(selected()?.textContent).toContain("Rotate signing keys");
   expect(screen.queryByText(title)).toBeNull();

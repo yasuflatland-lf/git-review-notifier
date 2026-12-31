@@ -18,6 +18,8 @@ pub enum ValueError {
     ZeroPullRequestNumber,
     #[error("duplicate bot login")]
     DuplicateBot,
+    #[error("review follow-up cannot be counted")]
+    CountedReviewFollowUp,
     #[error("team request cannot be counted")]
     CountedTeamRequest,
     #[error("muted repository cannot be counted")]

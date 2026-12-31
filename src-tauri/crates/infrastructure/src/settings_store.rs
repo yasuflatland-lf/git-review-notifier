@@ -80,6 +80,7 @@ stored_enum!(
     Respond,
     Review,
     Approved,
+    ReviewFollowUp,
     TeamRequest
 );
 stored_enum!(Kind, PatternKind, FillInTemplate);

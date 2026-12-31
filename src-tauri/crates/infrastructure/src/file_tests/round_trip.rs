@@ -37,6 +37,7 @@ fn collapse_key() -> impl Strategy<Value = CollapseKey> {
         AttentionCategory::Respond,
         AttentionCategory::Review,
         AttentionCategory::Approved,
+        AttentionCategory::ReviewFollowUp,
         AttentionCategory::TeamRequest,
     ]);
     let section = prop_oneof![

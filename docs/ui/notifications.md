@@ -3,7 +3,7 @@ type: UI Spec
 title: Notifications
 description: OS notification text, batching, and what a click does.
 tags: [ui, notification, interaction]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T18:32:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:36:09Z" }
 sources:
   - id: issue-321
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/321
@@ -11,9 +11,17 @@ sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
+  - id: issue-322
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/322
+    title: "Review follow-up, issue #322"
+  - id: review-follow-up
+    resource: Design session with the user (2026-12-31)
+    title: User decisions on review follow-up
 ---
 
 Notifications report [Activity events](../domain/activity-events.md) through the OS. They exist so that the viewer notices replies, change requests, approvals, and a mergeable state without opening the site.[^design-session]
+
+Activity in either "To do" or "Watching" can trigger a notification. A new reply in "Replies to your review" triggers a notification.[^review-follow-up] It uses the same "Replied" text as a comment on the viewer's own pull request. The number counts new replies in this sync.[^issue-322]
 
 # Text
 
@@ -92,3 +100,5 @@ How long a notification stays on screen and whether it remains in the notificati
 
 [^design-session]: User decisions from the design session
 [^issue-321]: Blockers before approval, issue #321
+[^issue-322]: Review follow-up, issue #322
+[^review-follow-up]: User decisions on review follow-up

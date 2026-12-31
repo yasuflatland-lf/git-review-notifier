@@ -7,6 +7,7 @@
   "panel.section.respond": "Reply or fix",
   "panel.section.review": "Review",
   "panel.section.approved": "Approved",
+  "panel.section.review_follow_up": "Replies to your review",
   "panel.section.team_request": "Team requests",
   "panel.search.button": "Search",
   "panel.search.placeholder": "Search pull requests",

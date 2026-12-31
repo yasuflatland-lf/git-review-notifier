@@ -355,6 +355,7 @@ mod strategies {
                 AttentionCategory::Respond,
                 AttentionCategory::Review,
                 AttentionCategory::Approved,
+                AttentionCategory::ReviewFollowUp,
                 AttentionCategory::TeamRequest
             ])
             .prop_map(SectionKey::Category),
@@ -447,7 +448,7 @@ proptest! {
         }
         for category in [
             AttentionCategory::Respond, AttentionCategory::Review,
-            AttentionCategory::Approved, AttentionCategory::TeamRequest,
+            AttentionCategory::Approved, AttentionCategory::ReviewFollowUp, AttentionCategory::TeamRequest,
         ] {
             let dto = json_round_trip(AttentionCategoryDto::from(&category));
             prop_assert_eq!(AttentionCategory::from(dto), category);
@@ -489,12 +490,14 @@ fn every_variant_keeps_its_tag() {
         AttentionCategory::Respond,
         AttentionCategory::Review,
         AttentionCategory::Approved,
+        AttentionCategory::ReviewFollowUp,
         AttentionCategory::TeamRequest,
     ] {
         match value {
             AttentionCategory::Respond
             | AttentionCategory::Review
             | AttentionCategory::Approved
+            | AttentionCategory::ReviewFollowUp
             | AttentionCategory::TeamRequest => {}
         }
         let expected = tag(&value);

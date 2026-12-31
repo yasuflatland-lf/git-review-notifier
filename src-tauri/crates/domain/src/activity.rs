@@ -213,6 +213,15 @@ pub fn derive(
         let viewer_is_author = attention::viewer_is_author(pr, viewer);
         if viewer_is_author {
             discussion_events(item, old.map(|o| o.pull_request), login, bots, &mut events);
+        } else if after == Some(AttentionCategory::ReviewFollowUp)
+            && let Some(old) = old
+        {
+            reply_events(
+                item,
+                Some(old.pull_request),
+                attention::follow_up_replies(pr, viewer, bots),
+                &mut events,
+            );
         } else if after == Some(AttentionCategory::Review) && before != after {
             events.push(item.event(
                 EventKind::ReviewRequested,
@@ -262,25 +271,15 @@ struct Replies<'a> {
     count: u32,
 }
 
-fn discussion_events(
+fn reply_events<'a>(
     item: &Evaluated<'_>,
     previous: Option<&PullRequestSnapshot>,
-    viewer: &Login,
-    bots: &KnownBots,
+    comments: impl IntoIterator<Item = &'a Comment>,
     events: &mut Vec<ActivityEvent>,
-) {
-    let pr = item.pull_request;
-    let included = |actor: &Actor| actor.login() != viewer && bots.treats_as_human(actor);
+) -> BTreeMap<&'a Login, Replies<'a>> {
     let mut replies = BTreeMap::new();
-    for comment in pr
-        .unresolved_threads()
-        .iter()
-        .map(|thread| thread.last_comment())
-        .chain(pr.top_level_comments())
-    {
-        if previous.is_some_and(|old| old.seen_comments().contains(comment.id()))
-            || !included(comment.author())
-        {
+    for comment in comments {
+        if previous.is_some_and(|old| old.seen_comments().contains(comment.id())) {
             continue;
         }
         let group = replies.entry(comment.author().login()).or_insert(Replies {
@@ -300,6 +299,25 @@ fn discussion_events(
             group.oldest.time(),
         ));
     }
+    replies
+}
+
+fn discussion_events(
+    item: &Evaluated<'_>,
+    previous: Option<&PullRequestSnapshot>,
+    viewer: &Login,
+    bots: &KnownBots,
+    events: &mut Vec<ActivityEvent>,
+) {
+    let pr = item.pull_request;
+    let included = |actor: &Actor| actor.login() != viewer && bots.treats_as_human(actor);
+    let comments = pr
+        .unresolved_threads()
+        .iter()
+        .map(|thread| thread.last_comment())
+        .chain(pr.top_level_comments())
+        .filter(|comment| included(comment.author()));
+    let replies = reply_events(item, previous, comments, events);
     for review in pr.opinions() {
         if previous.is_some_and(|old| old.seen_reviews().contains(review.id()))
             || !included(review.reviewer())

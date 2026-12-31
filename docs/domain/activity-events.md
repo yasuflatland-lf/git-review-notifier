@@ -3,7 +3,7 @@ type: Domain Rule
 title: Activity events
 description: Rules that derive the events behind notifications from the difference between two snapshots.
 tags: [domain, events, diff]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T15:30:11Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:36:09Z" }
 sources:
   - id: issue-321
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/321
@@ -11,6 +11,9 @@ sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
+  - id: issue-322
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/322
+    title: "Review follow-up, issue #322"
 ---
 
 Event derivation takes each pull request of the previous and the current sync, with its `Attention` and `MergeReadiness`, and returns the events that happened between them. It is implemented as a function with no input or output. [Notifications](../ui/notifications.md) defines how events become notification text.
@@ -23,6 +26,7 @@ GitHub does not tell the app what happened. The app fetches state twice and comp
 |---|---|---|---|
 | Review requested | The pull request is in "Review" now and was not before | The pull request author | The pull request |
 | Replied | The viewer's pull request has a comment from another human that was absent before | The commenter | That person's oldest new comment |
+| Replied | A pull request in "Review follow-up" has a [waiting reply](attention.md#review-follow-up) whose identifier was absent from the list of seen comments for that pull request in the previous snapshot.[^issue-322] | The commenter | That person's oldest new reply |
 | Changes requested | The viewer's pull request has a change-request review that was absent before | The reviewer | That review |
 | Approved | The viewer's pull request has an approving review that was absent before | The reviewer | The pull request |
 | Became mergeable | The pull request was and is in "Approved", and its [Merge readiness](merge-readiness.md) went from blocked or waiting to ready | None | The pull request |
@@ -46,6 +50,7 @@ An "Approved" event carries the merge readiness at that moment, so the approval 
 |---|---|
 | The actor is the viewer | The viewer does not need to hear about their own action. |
 | A comment or review comes from a bot the viewer has not switched on | Bot activity is left out by default.[^design-session] A review request on a bot's pull request is still announced, because it adds to the count. |
+| A pull request in "Review follow-up" was absent from the previous snapshot | The app cannot tell which replies are new.[^issue-322] |
 | The pull request entered "Team request" | Team requests stay silent.[^design-session] |
 | There is no previous snapshot | Nothing to compare with. See "Absence" below. |
 
@@ -72,3 +77,4 @@ Snapshots are saved to disk so that the comparison still works after a restart. 
 
 [^design-session]: User decisions from the design session
 [^issue-321]: Blockers before approval, issue #321
+[^issue-322]: Review follow-up, issue #322

@@ -9,7 +9,9 @@ use grn_domain::{
     },
     attention::{
         Attention,
-        AttentionCategory::{self, Approved as ApprovedCategory, Respond, Review, TeamRequest},
+        AttentionCategory::{
+            self, Approved as ApprovedCategory, Respond, Review, ReviewFollowUp, TeamRequest,
+        },
         Counted, Muted, MutedRepositories,
     },
     identity::{Actor, KnownBots, Viewer},
@@ -34,7 +36,7 @@ fn item(pr: &PullRequestSnapshot, category: Option<AttentionCategory>) -> Evalua
         attention: category.map(|c| {
             Attention::new(
                 c,
-                Counted::from(!muted && c != TeamRequest),
+                Counted::from(!muted && !matches!(c, TeamRequest | ReviewFollowUp)),
                 Muted::from(muted),
             )
             .unwrap()
@@ -531,4 +533,80 @@ fn early_blockers_are_announced_once_until_cleared() {
             .iter()
             .any(|e| matches!(e.kind(), BecameBlocked(..)))
     );
+}
+
+#[test]
+fn follow_up_counts_only_new_replies_on_previously_seen_pull_requests() {
+    use grn_domain::notification::batch;
+    let old = pull_request("quiet", 1, "ken", "Fix", 1)
+        .with_seen_ids([CommentId::new("seen".into())].into(), Default::default());
+    let current = old.clone().with_comments(
+        vec![
+            participated_thread("seen", "ken", 1),
+            participated_thread("latest", "ken", 4),
+            participated_thread("first", "ken", 2),
+            review_thread("unrelated", "ann", 3, ""),
+        ],
+        vec![],
+    );
+    let items = [item(&current, Some(ReviewFollowUp))];
+    assert!(sync(Some((&[], NOW - 1)), &items).events().is_empty());
+    let result = sync(Some((&[item(&old, None)], NOW - 1)), &items);
+    assert_eq!(
+        result.events(),
+        [event(
+            &current,
+            Replied(2),
+            Some(actor("ken")),
+            target("first"),
+            2
+        )]
+    );
+    assert_eq!(
+        result.event_times()[current.reference()],
+        Timestamp::new(NOW)
+    );
+    let muted = MutedRepositories::new(vec![(host(), repository("quiet"))]).unwrap();
+    assert!(batch(result.events(), None, &muted, &BTreeMap::new()).is_empty());
+    assert_eq!(
+        batch(
+            result.events(),
+            None,
+            &MutedRepositories::default(),
+            &BTreeMap::new()
+        )
+        .len(),
+        1
+    );
+}
+
+#[test]
+fn a_follow_up_reply_is_announced_once_even_if_the_category_stays_the_same() {
+    let before = pull_request("repo", 1, "ken", "Fix", 1)
+        .with_comments(vec![participated_thread("first", "ken", 1)], vec![])
+        .with_seen_ids([CommentId::new("first".into())].into(), Default::default());
+    let current = before
+        .clone()
+        .with_comments(vec![participated_thread("reply", "ken", 2)], vec![])
+        .with_seen_ids(
+            [
+                CommentId::new("first".into()),
+                CommentId::new("reply".into()),
+            ]
+            .into(),
+            Default::default(),
+        );
+    let items = [item(&current, Some(ReviewFollowUp))];
+    let previous = [item(&before, Some(ReviewFollowUp))];
+    assert_eq!(
+        sync(Some((&previous, NOW - 1)), &items).events(),
+        [event(
+            &current,
+            Replied(1),
+            Some(actor("ken")),
+            target("reply"),
+            2
+        )]
+    );
+    assert!(sync(Some((&items, NOW - 1)), &items).events().is_empty());
 }

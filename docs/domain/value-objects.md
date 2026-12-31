@@ -3,7 +3,7 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T01:55:05Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:36:09Z" }
 sources:
   - id: issue-318
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/318
@@ -11,6 +11,9 @@ sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
+  - id: review-follow-up
+    resource: Design session with the user (2026-12-31)
+    title: User decisions on review follow-up
 ---
 
 The domain layer wraps strings, numbers, and booleans in types that carry meaning, and passes those types around. The user asked for the value objects to be organized this way.[^design-session] Type names match the code names in the [Glossary](../product/glossary.md). [Layers](../architecture/layers.md) shows where the domain layer sits.
@@ -44,8 +47,8 @@ The domain layer wraps strings, numbers, and booleans in types that carry meanin
 |---|---|---|
 | `Action` | Review requested, replied, changes requested, approved | One to one with the action badges on screen |
 | `ReviewRequestTarget` | The viewer, or a team | A team carries no name in the first version. [GitHub integration](../architecture/github-integration.md) explains why. |
-| `AttentionCategory` | Reply or fix, review, approved, team request | Defined in [Attention rules](attention.md) |
-| `Attention` | `AttentionCategory` and `Counted` | A team request is never counted, and neither is a pull request in a muted repository |
+| `AttentionCategory` | Reply or fix, review, approved, review follow-up, team request | Defined in [Attention rules](attention.md) |
+| `Attention` | `AttentionCategory` and `Counted` | A review follow-up is never counted.[^review-follow-up] The same applies to team requests and pull requests in muted repositories. |
 | `Counted` | Counted toward the badge, or not | |
 | `Muted` | The repository is muted, or not | |
 | `BadgeCount` | An integer, 0 or more | Built from the number of counted pull requests |
@@ -187,3 +190,4 @@ These functions take value objects and return value objects. A function that nee
 
 [^design-session]: User decisions from the design session
 [^issue-318]: Review thread and snapshot fields, issue #318
+[^review-follow-up]: User decisions on review follow-up

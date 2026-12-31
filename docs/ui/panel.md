@@ -3,7 +3,7 @@ type: UI Spec
 title: Panel
 description: The list that opens from the tray icon, with its two tabs, row layout, interactions, and states.
 tags: [ui, panel, interaction]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T00:00:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:36:09Z" }
 sources:
   - id: issue-321
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/321
@@ -14,6 +14,12 @@ sources:
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
+  - id: issue-322
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/322
+    title: "Review follow-up, issue #322"
+  - id: review-follow-up
+    resource: Design session with the user (2026-12-31)
+    title: User decisions on review follow-up
 ---
 
 The panel is a small list that opens when the viewer clicks the [Tray icon](tray-icon.md). The viewer reads who did what to them and opens the matching place in the browser. The panel makes no decisions. It draws the display tree it receives from the application layer. [Shared components](components.md) defines the parts.
@@ -54,7 +60,7 @@ The header holds the two tabs and the search button. The footer shows the update
 The [attention rules](../domain/attention.md) decide which tab holds each pull request.[^panel-tabs]
 
 - "To do" holds every counted pull request. The tab shows the badge count when it is above zero (designer's call).
-- "Watching" holds every other pull request with a category. This includes team requests, approved pull requests that are waiting, and pull requests in muted repositories. The tab shows a new-activity dot if any of its rows has one, even inside a collapsed section or group (designer's call).
+- "Watching" holds every other pull request with a category. Each review follow-up has a row.[^review-follow-up] These rows appear under "Replies to your review". It also includes team requests, approved pull requests that are waiting, and pull requests in muted repositories. The tab shows a new-activity dot if any of its rows has one, even inside a collapsed section or group (designer's call).
 
 A row moves between tabs when its counted flag changes. For example, an approved pull request waiting for its final approval moves to "To do" when it becomes ready to merge, unless its repository is muted.
 
@@ -67,7 +73,7 @@ The viewer chooses "For you" or "By repository" under "Panel sections" in [Gener
 | | For you | By repository |
 |---|---|---|
 | Section | A category | A repository |
-| Section order | Reply or fix, Review, Approved, Team requests | Most rows first. Ties go to the most recent activity, then to the repository name in alphabetical order (designer's call). |
+| Section order | Reply or fix, Review, Approved, Replies to your review, Team requests (designer's call) | Most rows first. Ties go to the most recent activity, then to the repository name in alphabetical order (designer's call). |
 | Count in the heading | Pull requests in the category | Pull requests in the repository on this tab |
 | Repository name on the row | Shown | Hidden, because the heading has it |
 
@@ -132,9 +138,10 @@ Actor lines are built from the current snapshot. They do not depend on which eve
 | Reply or fix | Each person with unanswered activity. Standing approvals are not shown. | "Changes requested" when their change request is unanswered, otherwise "Replied" with the number of their unanswered comments | Their latest unanswered activity |
 | Review | The pull request author | "Review requested" | The pull request's last update |
 | Approved | All reviewers whose approvals stand, on one line | "Approved" | The latest approval |
+| Review follow-up | Each person whose reply awaits the viewer[^issue-322] | "Replied" with the number of threads ending in a waiting reply from that person | Their latest unanswered reply |
 | Team request | The pull request author | "Review requested from your team" | The pull request's last update |
 
-A person with both an unanswered change request and unanswered comments gets one line with "Changes requested". The excerpt is the start of that person's latest unanswered comment, cut to fit one line. Lines other than "Replied" have no excerpt.
+A person with both an unanswered change request and unanswered comments gets one line with "Changes requested". Only "Replied" lines have an excerpt. Each shows the start of that person's latest unanswered comment, cut to fit one line.
 
 In an "Approved" row, the avatars overlap. Names appear in order of approval, newest first. The line shows the time of the latest approval and opens that review (designer's call).
 
@@ -207,3 +214,5 @@ A row gets the dot when an event arrived after the panel was last closed. The do
 [^design-session]: User decisions from the design session
 [^issue-321]: Blockers before approval, issue #321
 [^panel-tabs]: User decisions on panel tabs and the count
+[^issue-322]: Review follow-up, issue #322
+[^review-follow-up]: User decisions on review follow-up

@@ -35,11 +35,16 @@ pub(super) fn actor_lines(
 ) -> Vec<ActorLine> {
     use AttentionCategory::*;
     match category {
-        Respond => {
-            let mut lines: Vec<_> = attention::unanswered_activity(pr, input.viewer, input.bots)
-                .into_iter()
-                .filter_map(unanswered_line)
-                .collect();
+        Respond | ReviewFollowUp => {
+            let activities = if category == Respond {
+                attention::unanswered_activity(pr, input.viewer, input.bots)
+            } else {
+                attention::group_unanswered(
+                    Default::default(),
+                    attention::follow_up_replies(pr, input.viewer, input.bots),
+                )
+            };
+            let mut lines: Vec<_> = activities.into_iter().filter_map(unanswered_line).collect();
             lines.sort_by_key(|line| Reverse(line.time()));
             lines
         }
