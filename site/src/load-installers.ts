@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 import type { InstallerLinks } from "./installers.ts";
 import { repo } from "./paths.ts";
 import { releaseFilePath } from "./release-file.ts";
-import { resolveInstallers } from "./releases.ts";
+import { type Release, resolveRelease } from "./releases.ts";
 
-export function loadInstallers(file: string): InstallerLinks {
+export function loadRelease(file: string): Release {
   const source = readFileSync(releaseFilePath(file), "utf8");
   let release: unknown;
   try {
@@ -12,7 +12,11 @@ export function loadInstallers(file: string): InstallerLinks {
   } catch (cause) {
     throw new Error(`Invalid JSON in ${file}`, { cause });
   }
-  return resolveInstallers(release);
+  return resolveRelease(release);
+}
+
+export function loadInstallers(file: string): InstallerLinks {
+  return loadRelease(file).installers;
 }
 
 export function buildInstallerLinks(env: NodeJS.ProcessEnv): InstallerLinks {
