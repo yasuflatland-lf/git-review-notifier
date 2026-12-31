@@ -3,8 +3,11 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T14:50:20Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T15:17:48Z" }
 sources:
+  - id: issue-397
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/397
+    title: Move thread participation and seen identifiers into the domain
   - id: issue-396
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/396
     title: Move the departure cutoff and the sync failure policy into the domain
@@ -155,6 +158,10 @@ The [update check](../architecture/update-check.md) compares versions and rememb
 | `MergeCommit` | Whether the commit has two or more parents.[^issue-361] | Yes or no |
 | `ViewerTookPart` | Whether the viewer wrote a submitted comment among those checked for participation | Yes or no |
 | `ReviewThread` | The last submitted comment found in the thread and `ViewerTookPart`.[^issue-318] | Requires a comment |
+| `CommentState` | Submitted or pending | Only submitted comments count toward participation and selection |
+| `ThreadStart` | The optional author login and `CommentState` of the comment a reply points to | The start can fall outside the fetched comments |
+| `ThreadComment` | `CommentId`, optional author login, `CommentState` and optional `ThreadStart` | One per fetched thread comment |
+| `ThreadSelection` | The position of the last submitted comment and `ViewerTookPart`.[^issue-397] | Positions start at zero, oldest first |
 | `PullRequestSnapshot` | The state of one pull request at one moment: title, author, draft or not, review request targets, each reviewer's latest opinion, unresolved review threads, the optional time of the viewer's latest submitted review, top-level comments, optional `DiscussionCounts`, time of the viewer's latest push, the inputs to merge readiness, and the identifiers of comments and reviews already seen | Identified by `PullRequestRef` |
 | `Snapshot` | Fetch time, `Viewer`, and a set of `PullRequestSnapshot` | No two share a `PullRequestRef` |
 
@@ -216,6 +223,8 @@ These functions take value objects and return value objects. A function that nee
 | Function | Takes | Returns | Defined in |
 |---|---|---|---|
 | Classify | `PullRequestSnapshot`, `Viewer`, `KnownBots`, `MutedRepositories`, the pull request's `MergeReadiness` | `Attention`, or nothing | [Attention rules](attention.md) |
+| Select the thread comment | `ThreadComment` values in order from oldest to newest and the `Viewer` | A `ThreadSelection`, or nothing if no comment was submitted | [GitHub integration](../architecture/github-integration.md#fields-read-from-a-pull-request) |
+| Accumulate seen identifiers | The current `PullRequestSnapshot`, the previous one if any and the selected `CommentId` values from all fetched threads, including resolved threads | The current snapshot with all previously seen identifiers plus those of the selected thread comments, top-level comments and opinions | [Activity events](activity-events.md#telling-new-from-old) |
 | Retain the viewer's latest push | The previous `PullRequestSnapshot`, if any, and the latest qualifying `Timestamp` from the current commits, if any | The latest valid `Timestamp`, or nothing | [Attention rules](attention.md#the-viewers-latest-push) |
 | Evaluate merge readiness | `PullRequestSnapshot`, the previous `MergeReadiness` | `MergeReadiness` | [Merge readiness](merge-readiness.md) |
 | Pick departure lookups | Previous and current `Snapshot`, `SearchCutoffs` and `Viewer` | Missing pull requests eligible for lookup, in `PullRequestRef` order | [Sync strategy](../architecture/sync-strategy.md#fetch-steps) |
@@ -236,3 +245,4 @@ These functions take value objects and return value objects. A function that nee
 [^issue-324]: Merge and close notifications, issue #324
 [^issue-361]: Count only the viewer's own commits as their latest push, issue #361
 [^issue-396]: Move the departure cutoff and the sync failure policy into the domain, issue #396
+[^issue-397]: Move thread participation and seen identifiers into the domain, issue #397

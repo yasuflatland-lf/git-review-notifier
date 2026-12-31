@@ -11,6 +11,7 @@ mod merge_readiness;
 mod notification;
 mod refresh;
 mod repository_list;
+mod review_threads;
 mod search;
 mod settings;
 mod time;

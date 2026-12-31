@@ -5,10 +5,10 @@ use grn_domain::{
     identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
     open_target::OpenTarget,
     pull_request::{
-        BranchCommit, CheckRollup, Comment, CommentId, CommittedViaWeb, ConflictState,
-        DiscussionCounts, FailedCheck, FailedChecks, MergeCommit, MergeInputs, MergeState,
-        PullRequestSnapshot, ReviewDecision, ReviewId, ReviewOpinion, ReviewRequestTarget,
-        ReviewThread, ReviewVerdict,
+        BranchCommit, CheckRollup, Comment, CommentId, CommentState, CommittedViaWeb,
+        ConflictState, DiscussionCounts, FailedCheck, FailedChecks, MergeCommit, MergeInputs,
+        MergeState, PullRequestSnapshot, ReviewDecision, ReviewId, ReviewOpinion,
+        ReviewRequestTarget, ReviewThread, ReviewVerdict, ThreadComment, ThreadStart,
     },
     time::Timestamp,
 };
@@ -177,34 +177,50 @@ fn review_summary(item: response::ReviewSummary, host: &Host) -> Result<Option<C
     )))
 }
 
+fn comment_state(state: Option<&str>) -> CommentState {
+    match state {
+        Some("PENDING") => CommentState::Pending,
+        _ => CommentState::Submitted,
+    }
+}
+
 fn review_thread(
     thread: response::Thread,
-    viewer: &Login,
+    viewer: &Viewer,
     host: &Host,
-    seen: &mut std::collections::BTreeSet<CommentId>,
-) -> Result<Option<ReviewThread>> {
-    let submitted = |c: &response::Comment| c.state.as_deref() != Some("PENDING");
-    let participated = thread.comments.nodes.iter().any(|c| {
-        (submitted(c)
-            && c.author
-                .as_ref()
-                .is_some_and(|a| a.login == viewer.as_str()))
-            || c.reply_to.as_ref().is_some_and(|first| {
-                first.state != "PENDING"
-                    && first
+) -> Result<Option<(CommentId, Option<ReviewThread>)>> {
+    let mut raw = thread.comments.nodes;
+    let comments: Vec<_> = raw
+        .iter()
+        .map(|c| {
+            let start = c.reply_to.as_ref().map(|first| {
+                ThreadStart::new(
+                    first
                         .author
                         .as_ref()
-                        .is_some_and(|a| a.login == viewer.as_str())
-            })
-    });
-    let Some(last) = thread.comments.nodes.into_iter().rfind(submitted) else {
+                        .and_then(|a| Login::new(&a.login).ok()),
+                    comment_state(Some(&first.state)),
+                )
+            });
+            ThreadComment::new(
+                CommentId::new(c.id.clone()),
+                c.author.as_ref().and_then(|a| Login::new(&a.login).ok()),
+                comment_state(c.state.as_deref()),
+                start,
+            )
+        })
+        .collect();
+    let Some(selection) = ReviewThread::select(&comments, viewer) else {
         return Ok(None);
     };
-    seen.insert(CommentId::new(last.id.clone()));
-    if thread.is_resolved {
-        return Ok(None);
-    }
-    Ok(comment(last, host)?.map(|last| ReviewThread::new(last, participated.into())))
+    let id = comments[selection.last()].id().clone();
+    let unresolved = if thread.is_resolved {
+        None
+    } else {
+        comment(raw.swap_remove(selection.last()), host)?
+            .map(|last| ReviewThread::new(last, selection.viewer_took_part()))
+    };
+    Ok(Some((id, unresolved)))
 }
 
 #[derive(PartialEq)]
@@ -296,7 +312,7 @@ fn failed_checks(contexts: Vec<Context>, host: &Host, url: &str) -> Result<Faile
 }
 
 pub struct Listed {
-    viewer: Login,
+    viewer: Viewer,
     pub id: String,
     title: String,
     target: OpenTarget,
@@ -378,7 +394,7 @@ impl Listed {
             .map(review_decision)
             .transpose()?;
         Ok(Self {
-            viewer: account.login().clone(),
+            viewer,
             id: pr.id,
             title: pr.title,
             target: OpenTarget::new(&pr.url, host)?,
@@ -416,18 +432,15 @@ impl Listed {
         detail: Option<response::PullRequest>,
     ) -> Result<PullRequestSnapshot> {
         let host = reference.host();
-        let (mut seen_comments, mut seen_reviews) = previous
-            .map(|old| (old.seen_comments().clone(), old.seen_reviews().clone()))
-            .unwrap_or_default();
+        let mut thread_ids = Vec::new();
         let (threads, top, latest_review, contexts) = if let Some(detail) = detail {
-            let threads = detail
-                .review_threads
-                .nodes
-                .into_iter()
-                .filter_map(|thread| {
-                    review_thread(thread, &self.viewer, host, &mut seen_comments).transpose()
-                })
-                .collect::<Result<Vec<_>>>()?;
+            let mut threads = Vec::new();
+            for thread in detail.review_threads.nodes {
+                if let Some((id, unresolved)) = review_thread(thread, &self.viewer, host)? {
+                    thread_ids.push(id);
+                    threads.extend(unresolved);
+                }
+            }
             let mut top = detail
                 .comments
                 .nodes
@@ -484,8 +497,6 @@ impl Listed {
                     .clone(),
             },
         };
-        seen_comments.extend(top.iter().map(|c| c.id().clone()));
-        seen_reviews.extend(self.reviews.iter().map(|r| r.id().clone()));
         Ok(PullRequestSnapshot::new(
             reference,
             self.title,
@@ -500,6 +511,6 @@ impl Listed {
         .with_comments(threads, top)
         .with_viewer_latest_review(latest_review)
         .with_latest_viewer_push(attention::retained_viewer_push(previous, self.push))
-        .with_seen_ids(seen_comments, seen_reviews))
+        .with_seen_since(previous, thread_ids))
     }
 }
