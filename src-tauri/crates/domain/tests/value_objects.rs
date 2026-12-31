@@ -440,8 +440,9 @@ fn marked_text_with_pattern() -> impl Strategy<Value = (MarkedText, (usize, usiz
         let boundary = select(boundaries);
         let offset = 0..=text.len() + 3;
         let range = prop_oneof![
-            8 => (boundary.clone(), boundary).prop_map(|(a, b)| (a.min(b), a.max(b))),
-            2 => (offset.clone(), offset),
+            8 => (boundary.clone(), boundary.clone()).prop_map(|(a, b)| (a.min(b), a.max(b))),
+            1 => (offset.clone(), offset),
+            1 => (boundary, text.len() + 1..=text.len() + 3),
         ];
         (Just(value), range)
     })
