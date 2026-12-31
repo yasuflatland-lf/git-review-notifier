@@ -4,6 +4,7 @@ import type { LanguagePreferenceDto } from "./generated/LanguagePreferenceDto";
 import type { PanelStateDto } from "./generated/PanelStateDto";
 import type { PatternPreviewDto } from "./generated/PatternPreviewDto";
 import type { PatternRuleDto } from "./generated/PatternRuleDto";
+import type { PermissionChoiceDto } from "./generated/PermissionChoiceDto";
 import type { RepositoryListDto } from "./generated/RepositoryListDto";
 import type { RepositoryNameDto } from "./generated/RepositoryNameDto";
 import type { SettingsStateDto } from "./generated/SettingsStateDto";
@@ -20,6 +21,7 @@ export interface IpcClient {
   panelClosed(): Promise<void>;
   resizePanel(height: number): Promise<void>;
   openSettings(): Promise<void>;
+  permissionChoices(): Promise<PermissionChoiceDto[]>;
   startLogin(scope: AccessScopeDto): Promise<void>;
   cancelLogin(): Promise<void>;
   loginWithToken(token: string): Promise<void>;

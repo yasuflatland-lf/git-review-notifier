@@ -5,6 +5,9 @@ description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
 generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T15:46:20Z" }
 sources:
+  - id: issue-401
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/401
+    title: "[30/50] Map access scopes to GitHub scope names in one place"
   - id: issue-399
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/399
     title: Add the Excerpt value object
@@ -59,7 +62,7 @@ The domain layer wraps strings, numbers, and booleans in types that carry meanin
 | `Host` | A GitHub host | Not empty. The first version can only create github.com. |
 | `Login` | A login name | Not empty |
 | `Account` | A `Host` and a `Login` | None |
-| `AccessScope` | Private repositories included, or public only | None |
+| `AccessScope` | Private repositories included, or public only | Lists the choices in order, default first, and gives the other choice for either scope.[^issue-401] |
 | `Viewer` | The `Account` a sync runs for | None |
 | `RepositoryName` | Owner name and repository name | Neither is empty |
 | `PullRequestRef` | `Host`, `RepositoryName`, and pull request number | The number is 1 or more |
@@ -272,3 +275,4 @@ These functions take value objects and return value objects. A function that nee
 [^issue-397]: Move thread participation and seen identifiers into the domain, issue #397
 [^issue-398]: Move failed check classification and push retention into the domain, issue #398
 [^issue-399]: Add the `Excerpt` value object, issue #399
+[^issue-401]: User decision on access scopes, 2026-12-31, issue #401

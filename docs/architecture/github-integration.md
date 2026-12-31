@@ -5,6 +5,9 @@ description: The fields fetched, authentication, token storage, and what to swap
 tags: [architecture, github, graphql, auth, oauth]
 generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T15:46:20Z" }
 sources:
+  - id: issue-401
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/401
+    title: "[30/50] Map access scopes to GitHub scope names in one place"
   - id: issue-399
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/399
     title: Add the Excerpt value object
@@ -183,6 +186,8 @@ The user registers the OAuth app on GitHub and passes its client ID to the build
 
 ## Permissions
 
+Only the authentication adapter maps access scopes to GitHub scope names and builds the token page URL. The login screen gets both through the `Authentication` port.[^issue-401]
+
 | Viewer's choice | Scope requested | What is visible |
 |---|---|---|
 | Include private repositories (default) | `repo` | Public and private repositories |
@@ -251,3 +256,4 @@ Supporting GitHub Enterprise means replacing the code that derives these from th
 [^issue-397]: Move thread participation and seen identifiers into the domain, issue #397
 [^issue-398]: Move failed check classification and push retention into the domain, issue #398
 [^issue-399]: Add the `Excerpt` value object, issue #399
+[^issue-401]: User decision on access scopes, 2026-12-31, issue #401

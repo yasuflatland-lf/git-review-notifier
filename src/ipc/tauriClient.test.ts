@@ -20,6 +20,7 @@ it("sends each command with its wire arguments", async () => {
   await tauriClient.panelClosed();
   await tauriClient.resizePanel(377.5);
   await tauriClient.openSettings();
+  await tauriClient.permissionChoices();
   await tauriClient.startLogin("publicOnly");
   await tauriClient.cancelLogin();
   await tauriClient.loginWithToken("test");
@@ -50,6 +51,7 @@ it("sends each command with its wire arguments", async () => {
     ["panel_closed"],
     ["resize_panel", { height: 377.5 }],
     ["open_settings"],
+    ["permission_choices"],
     ["start_login", { scope: "publicOnly" }],
     ["cancel_login"],
     ["login_with_token", { token: "test" }],

@@ -20,6 +20,16 @@ use grn_domain::{
 use proptest::{prelude::*, sample::select};
 
 #[test]
+fn access_scope_choices_start_with_the_default_and_switch_both_ways() {
+    use AccessScope::{PrivateIncluded, PublicOnly};
+    assert_eq!(AccessScope::CHOICES, [PrivateIncluded, PublicOnly]);
+    for scope in AccessScope::CHOICES {
+        assert_ne!(scope.other(), scope);
+        assert_eq!(scope.other().other(), scope);
+    }
+}
+
+#[test]
 fn a_long_multibyte_body_is_cut_at_200_characters() {
     assert_eq!(Excerpt::new(&"日".repeat(250)).as_str(), "日".repeat(200));
     let letters = "é".repeat(199);

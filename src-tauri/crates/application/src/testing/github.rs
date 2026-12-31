@@ -1,6 +1,6 @@
 use super::{Calls, Script};
 use crate::{
-    credentials::{Credentials, DeviceLogin, LoginPoll, SecretToken, TokenOwner},
+    credentials::{Credentials, DeviceLogin, LoginPoll, ScopeDetails, SecretToken, TokenOwner},
     errors::SourceError,
     fetched::Fetched,
     ports::{
@@ -11,6 +11,7 @@ use crate::{
 use async_trait::async_trait;
 use grn_domain::{
     identity::{Account, Host},
+    open_target::OpenTarget,
     pull_request::Snapshot,
     settings::AccessScope,
 };
@@ -56,6 +57,18 @@ pub struct FakeAuthentication {
 
 #[async_trait]
 impl Authentication for FakeAuthentication {
+    async fn scope_details(&self, host: &Host, scope: AccessScope) -> ScopeDetails {
+        let name = match scope {
+            AccessScope::PrivateIncluded => "scope-private",
+            AccessScope::PublicOnly => "scope-public",
+        };
+        ScopeDetails {
+            name: name.into(),
+            token_page: OpenTarget::new(&format!("https://{}/tokens/{name}", host.as_str()), host)
+                .unwrap(),
+        }
+    }
+
     async fn start_device_login(
         &self,
         host: &Host,
