@@ -2,6 +2,8 @@
 //! Presentation may use Tauri and the application layer. The composition root
 //! may also depend on the domain and infrastructure layers.
 
+#![deny(clippy::print_stdout, clippy::print_stderr)]
+
 mod compose;
 mod ipc;
 mod shell;

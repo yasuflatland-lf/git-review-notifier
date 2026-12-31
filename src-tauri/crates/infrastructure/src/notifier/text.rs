@@ -2,13 +2,16 @@ use crate::messages::{
     MessageArg::{self, Number, Text},
     Messages,
 };
+// The tests in text/tests.rs import some activity types through `use super::*`.
+// Production code here does not use them.
+#[cfg(test)]
+use grn_domain::activity::*;
 use grn_domain::{
-    activity::{ApprovalStatus, Ownership},
     attention::Action,
-    identity::{Actor, ActorKind, PullRequestRef},
+    identity::Actor,
     language::Locale,
     merge_readiness::{Blocker, MergeReadiness, WaitReason},
-    notification::{ActivityDetail, NotificationContent, ReviewRequestScope},
+    notification::{ActivityDetail, Headline, NotificationContent, ReviewRequestScope},
 };
 
 #[cfg(any(all(unix, not(target_os = "macos")), test))]
@@ -23,16 +26,82 @@ pub fn render(
     locale: &Locale,
     messages: &Messages,
 ) -> (String, String) {
+    (
+        headline_text(content.headline(), locale, messages),
+        detail_text(content, locale, messages),
+    )
+}
+
+fn headline_text(headline: Option<Headline<'_>>, locale: &Locale, messages: &Messages) -> String {
     let text = |key: &str, args: &[(&str, MessageArg)]| messages.text(locale, key, args);
-    let sentence = |actor: &Actor, action: &Action| {
-        let key = match action {
-            Action::ReviewRequested => "notification.review_requested",
-            Action::Replied => "notification.replied",
-            Action::ChangesRequested => "notification.changes_requested",
-            Action::Approved => "notification.approved",
-        };
-        text(key, &[("actor", Text(actor.login().as_str()))])
+    let sentence = |actor: &Actor, action: Action| {
+        text(
+            action_key(action),
+            &[("actor", Text(actor.login().as_str()))],
+        )
     };
+
+    match headline {
+        None => String::new(),
+        Some(Headline::Acted { actor, action }) => sentence(actor, action),
+        Some(Headline::TwoActed { first, second }) => text(
+            "notification.two_actors",
+            &[
+                ("first", Text(&sentence(first.0, first.1))),
+                ("second", Text(&sentence(second.0, second.1))),
+            ],
+        ),
+        Some(Headline::ActedWithOthers { actor, others }) => text(
+            "notification.others",
+            &[
+                ("actor", Text(actor.login().as_str())),
+                ("count", Number(others as u64)),
+            ],
+        ),
+        Some(Headline::BecameMergeable) => text("notification.became_mergeable", &[]),
+        Some(Headline::ChecksFailed) => text("notification.checks_failed", &[]),
+        Some(Headline::Conflicts) => text("notification.conflicts", &[]),
+        Some(Headline::NoLongerMergeable) => text("notification.became_blocked", &[]),
+        Some(Headline::MergedBy(actor)) => text(
+            "notification.merged.by",
+            &[("actor", Text(actor.login().as_str()))],
+        ),
+        Some(Headline::Merged) => text("notification.merged.unknown", &[]),
+        Some(Headline::OtherAuthorMerged(author)) => text(
+            "notification.merged.other",
+            &[("author", Text(author.login().as_str()))],
+        ),
+        Some(Headline::ClosedBy(actor)) => text(
+            "notification.closed.by",
+            &[("actor", Text(actor.login().as_str()))],
+        ),
+        Some(Headline::Closed) => text("notification.closed.unknown", &[]),
+        Some(Headline::MoreDepartures(count)) => text(
+            "notification.more_departures",
+            &[("count", Number(count.into()))],
+        ),
+        Some(Headline::AbsenceSummary(summary)) => text(
+            "notification.absence_summary",
+            &[("count", Number(summary.event_count().into()))],
+        ),
+        Some(Headline::UpdateAvailable(version)) => text(
+            "notification.update_available",
+            &[("version", Text(&version.to_string()))],
+        ),
+    }
+}
+
+fn action_key(action: Action) -> &'static str {
+    match action {
+        Action::ReviewRequested => "notification.review_requested",
+        Action::Replied => "notification.replied",
+        Action::ChangesRequested => "notification.changes_requested",
+        Action::Approved => "notification.approved",
+    }
+}
+
+fn detail_text(content: &NotificationContent, locale: &Locale, messages: &Messages) -> String {
+    let text = |key: &str, args: &[(&str, MessageArg)]| messages.text(locale, key, args);
     let status = |title: &str, value: String| {
         text(
             "notification.status",
@@ -40,126 +109,46 @@ pub fn render(
         )
     };
 
-    let departure_detail = |reference: &PullRequestRef, title: &str| {
-        text(
+    match content {
+        NotificationContent::Merged {
+            reference, title, ..
+        }
+        | NotificationContent::Closed {
+            reference, title, ..
+        } => text(
             "notification.departure.detail",
             &[
                 ("title", Text(title)),
                 ("repository", Text(&reference.repository().full_name())),
                 ("number", Number(reference.number().into())),
             ],
-        )
-    };
-    let own_departure = |by: &Option<Actor>, named: &str, unnamed: &str| match by {
-        Some(actor) if actor.kind() == ActorKind::Human => {
-            text(named, &[("actor", Text(actor.login().as_str()))])
+        ),
+        NotificationContent::MoreDepartures(_) | NotificationContent::AbsenceSummary(_) => {
+            text("notification.open_list", &[])
         }
-        _ => text(unnamed, &[]),
-    };
-
-    match content {
-        NotificationContent::Merged {
-            reference,
-            title,
-            by,
-            ownership,
-        } => (
-            match ownership {
-                Ownership::Viewer => {
-                    own_departure(by, "notification.merged.by", "notification.merged.unknown")
-                }
-                Ownership::Other(author) => text(
-                    "notification.merged.other",
-                    &[("author", Text(author.login().as_str()))],
-                ),
-            },
-            departure_detail(reference, title),
-        ),
-        NotificationContent::Closed {
-            reference,
-            title,
-            by,
-        } => (
-            own_departure(by, "notification.closed.by", "notification.closed.unknown"),
-            departure_detail(reference, title),
-        ),
-        NotificationContent::MoreDepartures(count) => (
-            text(
-                "notification.more_departures",
-                &[("count", Number((*count).into()))],
+        NotificationContent::PullRequestActivity { title, detail, .. } => match detail {
+            ActivityDetail::Repository(repo) => text(
+                "notification.review_request.single",
+                &[
+                    ("title", Text(title)),
+                    ("repository", Text(&repo.full_name())),
+                ],
             ),
-            text("notification.open_list", &[]),
-        ),
-        NotificationContent::PullRequestActivity {
-            title,
-            actions,
-            detail,
-            ..
-        } => {
-            let first = match actions.as_slice() {
-                [] => String::new(),
-                [(actor, action)] => sentence(actor, action),
-                [(a, first), (b, second)] => text(
-                    "notification.two_actors",
-                    &[
-                        ("first", Text(&sentence(a, first))),
-                        ("second", Text(&sentence(b, second))),
-                    ],
-                ),
-                [(actor, _), others @ ..] => text(
-                    "notification.others",
-                    &[
-                        ("actor", Text(actor.login().as_str())),
-                        ("count", Number(others.len() as u64)),
-                    ],
-                ),
-            };
-            let second = match detail {
-                ActivityDetail::Repository(repo) => text(
-                    "notification.review_request.single",
-                    &[
-                        ("title", Text(title)),
-                        ("repository", Text(&repo.full_name())),
-                    ],
-                ),
-                ActivityDetail::CommentCount(count) => text(
-                    "notification.comments",
-                    &[("title", Text(title)), ("count", Number((*count).into()))],
-                ),
-                ActivityDetail::MergeReadiness(value) => {
-                    status(title, readiness(value, locale, messages))
-                }
-            };
-            (first, second)
-        }
-        NotificationContent::BecameMergeable { title, .. } => {
-            (text("notification.became_mergeable", &[]), title.clone())
-        }
-        NotificationContent::BecameBlocked {
-            title,
-            blocker,
-            approval,
-            ..
-        } => (
-            text(
-                match (approval, blocker) {
-                    (ApprovalStatus::BeforeApproval, Blocker::FailedChecks(_)) => {
-                        "notification.checks_failed"
-                    }
-                    (ApprovalStatus::BeforeApproval, Blocker::Conflict) => "notification.conflicts",
-                    _ => "notification.became_blocked",
-                },
-                &[],
+            ActivityDetail::CommentCount(count) => text(
+                "notification.comments",
+                &[("title", Text(title)), ("count", Number((*count).into()))],
             ),
-            status(title, blocker_text(blocker, locale, messages)),
-        ),
-        NotificationContent::ReviewRequests {
-            actor,
-            count,
-            scope,
-        } => {
+            ActivityDetail::MergeReadiness(value) => {
+                status(title, readiness(value, locale, messages))
+            }
+        },
+        NotificationContent::BecameMergeable { title, .. } => title.clone(),
+        NotificationContent::BecameBlocked { title, blocker, .. } => {
+            status(title, blocker_text(blocker, locale, messages))
+        }
+        NotificationContent::ReviewRequests { count, scope, .. } => {
             let count = ("count", Number((*count).into()));
-            let second = match scope {
+            match scope {
                 ReviewRequestScope::Group(group, repo) => text(
                     "notification.review_request.group",
                     &[
@@ -176,23 +165,9 @@ pub fn render(
                     "notification.review_request.repositories",
                     &[count, ("repositories", Number((*n).into()))],
                 ),
-            };
-            (sentence(actor, &Action::ReviewRequested), second)
+            }
         }
-        NotificationContent::UpdateAvailable(version) => (
-            text(
-                "notification.update_available",
-                &[("version", Text(&version.to_string()))],
-            ),
-            text("notification.open_download", &[]),
-        ),
-        NotificationContent::AbsenceSummary(summary) => (
-            text(
-                "notification.absence_summary",
-                &[("count", Number(summary.event_count().into()))],
-            ),
-            text("notification.open_list", &[]),
-        ),
+        NotificationContent::UpdateAvailable(_) => text("notification.open_download", &[]),
     }
 }
 

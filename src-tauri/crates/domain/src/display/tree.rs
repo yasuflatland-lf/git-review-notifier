@@ -6,7 +6,7 @@ use crate::{
     marked_text::MarkedText,
     merge_readiness::MergeReadiness,
     open_target::OpenTarget,
-    pull_request::ReviewRequestTarget,
+    pull_request::{Excerpt, ReviewRequestTarget},
     section::SectionKey,
     time::Timestamp,
 };
@@ -349,7 +349,7 @@ pub enum ActorActivity {
     Replied {
         by: (Actor, MarkedText),
         unanswered_comments: u32,
-        excerpt: Option<String>,
+        excerpt: Option<Excerpt>,
     },
     ChangesRequested {
         by: (Actor, MarkedText),
@@ -384,7 +384,7 @@ impl ActorLine {
     pub fn replied(
         by: Actor,
         unanswered_comments: u32,
-        excerpt: Option<String>,
+        excerpt: Option<Excerpt>,
         time: Timestamp,
         target: OpenTarget,
     ) -> Result<Self, ValueError> {

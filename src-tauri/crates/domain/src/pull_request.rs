@@ -95,12 +95,41 @@ impl ReviewOpinion {
     }
 }
 
+/// One line from the start of a comment: whitespace runs collapsed to single spaces,
+/// no leading or trailing whitespace, at most 200 characters.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Excerpt(String);
+
+impl Excerpt {
+    pub const MAX_CHARS: usize = 200;
+
+    /// Builds the excerpt of `text`. Every input gives an excerpt, and an excerpt's own text
+    /// gives the same excerpt back.
+    pub fn new(text: &str) -> Self {
+        let mut line: String = text
+            .split_whitespace()
+            .flat_map(|word| word.chars().chain([' ']))
+            .take(Self::MAX_CHARS)
+            .collect();
+        line.truncate(line.trim_end().len());
+        Self(line)
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Comment {
     id: CommentId,
     author: Actor,
     time: Timestamp,
-    excerpt: String,
+    excerpt: Excerpt,
     target: OpenTarget,
 }
 
@@ -109,7 +138,7 @@ impl Comment {
         id: CommentId,
         author: Actor,
         time: Timestamp,
-        excerpt: String,
+        excerpt: Excerpt,
         target: OpenTarget,
     ) -> Self {
         Self {
@@ -133,7 +162,7 @@ impl Comment {
         self.time
     }
 
-    pub fn excerpt(&self) -> &str {
+    pub fn excerpt(&self) -> &Excerpt {
         &self.excerpt
     }
 
@@ -243,6 +272,71 @@ impl ViewerTookPart {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CommentState {
+    Submitted,
+    Pending,
+}
+
+/// The comment a thread reply points to through `replyTo`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ThreadStart {
+    author: Option<Login>,
+    state: CommentState,
+}
+
+impl ThreadStart {
+    pub fn new(author: Option<Login>, state: CommentState) -> Self {
+        Self { author, state }
+    }
+}
+
+/// What the thread rules read from one fetched thread comment.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ThreadComment {
+    id: CommentId,
+    author: Option<Login>,
+    state: CommentState,
+    start: Option<ThreadStart>,
+}
+
+impl ThreadComment {
+    pub fn new(
+        id: CommentId,
+        author: Option<Login>,
+        state: CommentState,
+        start: Option<ThreadStart>,
+    ) -> Self {
+        Self {
+            id,
+            author,
+            state,
+            start,
+        }
+    }
+
+    pub fn id(&self) -> &CommentId {
+        &self.id
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ThreadSelection {
+    last: usize,
+    viewer_took_part: ViewerTookPart,
+}
+
+impl ThreadSelection {
+    /// Position of the last submitted comment in the slice given to `ReviewThread::select`.
+    pub fn last(&self) -> usize {
+        self.last
+    }
+
+    pub fn viewer_took_part(&self) -> ViewerTookPart {
+        self.viewer_took_part
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReviewThread {
     last_comment: Comment,
@@ -250,6 +344,26 @@ pub struct ReviewThread {
 }
 
 impl ReviewThread {
+    /// `None` when no comment is submitted. `comments` are oldest first.
+    pub fn select(comments: &[ThreadComment], viewer: &Viewer) -> Option<ThreadSelection> {
+        let last = comments
+            .iter()
+            .rposition(|c| c.state == CommentState::Submitted)?;
+        let by_viewer = |author: &Option<Login>, state| {
+            state == CommentState::Submitted && author.as_ref() == Some(viewer.account().login())
+        };
+        let participated = comments.iter().any(|c| {
+            by_viewer(&c.author, c.state)
+                || c.start
+                    .as_ref()
+                    .is_some_and(|start| by_viewer(&start.author, start.state))
+        });
+        Some(ThreadSelection {
+            last,
+            viewer_took_part: participated.into(),
+        })
+    }
+
     pub fn new(last_comment: Comment, viewer_took_part: ViewerTookPart) -> Self {
         Self {
             last_comment,
@@ -292,6 +406,80 @@ pub enum ReviewDecision {
     ReviewRequired,
 }
 
+/// GitHub's `StatusState`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StatusState {
+    Error,
+    Expected,
+    Failure,
+    Pending,
+    Success,
+}
+
+impl StatusState {
+    pub fn is_failing(self) -> bool {
+        matches!(self, Self::Error | Self::Failure)
+    }
+
+    pub fn is_pending(self) -> bool {
+        matches!(self, Self::Expected | Self::Pending)
+    }
+}
+
+/// GitHub's `CheckConclusionState` values the app knows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CheckRunConclusion {
+    ActionRequired,
+    Cancelled,
+    Failure,
+    Neutral,
+    Skipped,
+    Stale,
+    StartupFailure,
+    Success,
+    TimedOut,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CheckResult {
+    /// A check run. `None` while it has no conclusion.
+    Run(Option<CheckRunConclusion>),
+    Status(StatusState),
+}
+
+impl CheckResult {
+    /// `ActionRequired`, `Cancelled`, `Failure`, `Stale`, `StartupFailure` and `TimedOut` runs,
+    /// and statuses for which `is_failing` holds.
+    pub fn is_failure(self) -> bool {
+        use CheckRunConclusion::*;
+        match self {
+            Self::Run(Some(
+                ActionRequired | Cancelled | Failure | Stale | StartupFailure | TimedOut,
+            )) => true,
+            Self::Run(None | Some(Neutral | Skipped | Success)) => false,
+            Self::Status(state) => state.is_failing(),
+        }
+    }
+}
+
+/// One check as fetched, before the failed ones are picked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FetchedCheck {
+    name: String,
+    result: CheckResult,
+    target: Option<OpenTarget>,
+}
+
+impl FetchedCheck {
+    pub fn new(name: String, result: CheckResult, target: Option<OpenTarget>) -> Self {
+        Self {
+            name,
+            result,
+            target,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FailedCheck {
     name: String,
@@ -323,6 +511,26 @@ pub struct FailedChecks {
 const LISTED_CHECK_LIMIT: usize = 3;
 
 impl FailedChecks {
+    /// Keeps failures in order. A check without its own target opens the checks tab.
+    /// Returns `EmptyFailedChecks` if none failed, `EmptyCheckName` for a nameless failure,
+    /// or the error from `checks_tab`.
+    pub fn from_fetched(
+        checks: Vec<FetchedCheck>,
+        pull_request: &OpenTarget,
+    ) -> Result<Self, ValueError> {
+        let mut failed = Vec::new();
+        for check in checks {
+            if check.result.is_failure() {
+                let target = match check.target {
+                    Some(target) => target,
+                    None => pull_request.checks_tab()?,
+                };
+                failed.push(FailedCheck::new(check.name, target)?);
+            }
+        }
+        Self::new(failed)
+    }
+
     pub fn new(items: Vec<FailedCheck>) -> Result<Self, ValueError> {
         if items.is_empty() {
             return Err(ValueError::EmptyFailedChecks);
@@ -516,6 +724,22 @@ impl PullRequestSnapshot {
             latest_viewer_push,
             ..self
         }
+    }
+
+    /// Carries forward previously seen identifiers and adds the selected thread
+    /// comments, this entry's top-level comments and its opinions.
+    pub fn with_seen_since(
+        self,
+        previous: Option<&PullRequestSnapshot>,
+        thread_comments: impl IntoIterator<Item = CommentId>,
+    ) -> Self {
+        let (mut comments, mut reviews) = previous
+            .map(|old| (old.seen_comments.clone(), old.seen_reviews.clone()))
+            .unwrap_or_default();
+        comments.extend(thread_comments);
+        comments.extend(self.top_level_comments.iter().map(|c| c.id().clone()));
+        reviews.extend(self.opinions.iter().map(|r| r.id().clone()));
+        self.with_seen_ids(comments, reviews)
     }
 
     pub fn with_seen_ids(
