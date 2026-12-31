@@ -13,6 +13,8 @@ use tauri::{
 use tauri_plugin_positioner::{Position, WindowExt};
 
 const PANEL_WIDTH: f64 = 377.;
+const PANEL_MIN_HEIGHT: f64 = 55.;
+const PANEL_MAX_HEIGHT: f64 = 610.;
 
 // The panel starts hidden. Keep transitions independent of native visibility events.
 #[derive(Default)]
@@ -225,7 +227,7 @@ fn panel_height(height: f64) -> tauri::Result<f64> {
         )
         .into());
     }
-    Ok(height.clamp(55.0, 610.0))
+    Ok(height.clamp(PANEL_MIN_HEIGHT, PANEL_MAX_HEIGHT))
 }
 
 pub fn resize_panel<R: Runtime>(app: &AppHandle<R>, height: f64) -> tauri::Result<()> {
@@ -269,6 +271,24 @@ pub async fn open_settings<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> 
 mod tests {
     use super::*;
     use proptest::{collection::vec, prelude::*, sample::select};
+
+    #[test]
+    fn panel_size_matches_the_window_configuration_and_the_theme() {
+        let config: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let panel = config["app"]["windows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|window| window["label"] == "panel")
+            .expect("missing panel window");
+        assert_eq!(panel["width"].as_f64(), Some(PANEL_WIDTH));
+        assert_eq!(panel["height"].as_f64(), Some(PANEL_MAX_HEIGHT));
+
+        let theme = include_str!("../../src/tokens/theme.css");
+        assert!(theme.contains(&format!("--width-panel: {PANEL_WIDTH}px;")));
+        assert!(theme.contains(&format!("--max-height-panel: {PANEL_MAX_HEIGHT}px;")));
+    }
 
     #[test]
     fn places_panel_in_points_on_the_status_item_screen() {
