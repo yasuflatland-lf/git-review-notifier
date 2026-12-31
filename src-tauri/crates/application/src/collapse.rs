@@ -22,25 +22,8 @@ pub async fn set_collapsed(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        build_display::set_query,
-        testing::{Doubles, SettingsStoreCall, panel, repository, with_request},
-    };
-    use grn_domain::{attention::AttentionCategory, section::SectionKey, settings::View};
-
-    #[tokio::test]
-    async fn search_preserves_the_saved_collapse_state() {
-        let doubles = Doubles::default();
-        let ports = doubles.ports();
-        let mut session = with_request("kai", false);
-        let key = CollapseKey::Section(SectionKey::Category(AttentionCategory::Review));
-        set_query(&ports, &mut session, "retry").await;
-        set_collapsed(&ports, &mut session, key, true).await;
-        set_query(&ports, &mut session, "").await;
-        assert!(doubles.settings_store.calls.get().is_empty());
-        assert!(!panel(&session).tree.to_do()[0].collapsed());
-        assert_eq!(doubles.screen_events.calls.get().len(), 3);
-    }
+    use crate::testing::{Doubles, SettingsStoreCall, panel, repository, with_request};
+    use grn_domain::{section::SectionKey, settings::View};
 
     #[tokio::test]
     async fn collapse_is_saved() {

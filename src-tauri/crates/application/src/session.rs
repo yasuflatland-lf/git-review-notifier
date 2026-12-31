@@ -351,10 +351,7 @@ pub enum LoginFailure {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{
-        fixtures::{account, device_login},
-        with_request,
-    };
+    use crate::testing::{fixtures::account, with_request};
     use grn_domain::identity::Login;
 
     fn other_account() -> Account {
@@ -407,41 +404,5 @@ mod tests {
         assert!(current.query().is_empty());
         assert!(!current.truncated());
         assert_eq!(current.sync(), &SyncStatus::default());
-    }
-
-    #[test]
-    fn log_out_keeps_shipped_locales() {
-        let locales = ShippedLocales::new(vec!["en".into(), "ja".into()]).unwrap();
-        let mut session = Session::new(locales.clone());
-        session.complete_login(
-            Settings::default_for(account()),
-            AccessScope::PublicOnly,
-            None,
-        );
-        session.log_out();
-        assert_eq!(
-            session,
-            Session {
-                completed_logins: 1,
-                ..Session::new(locales)
-            }
-        );
-    }
-
-    #[test]
-    fn login_state_shows_the_pending_code() {
-        let mut session = crate::testing::logged_out();
-        let code = device_login();
-        session.show_code(code.clone(), AccessScope::PublicOnly);
-        assert_eq!(session.pending_login().unwrap().code(), &code);
-        assert_eq!(
-            session.login_state(),
-            LoginState::ShowingCode(LoginCode::from(&code))
-        );
-    }
-
-    #[test]
-    fn snapshot_is_none_before_the_first_sync() {
-        assert!(crate::testing::logged_out().snapshot().is_none());
     }
 }

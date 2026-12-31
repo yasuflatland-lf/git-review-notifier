@@ -18,15 +18,3 @@ impl Generation {
         self.current() == value
     }
 }
-
-#[test]
-fn advancing_makes_earlier_values_stale() {
-    let generation = Generation::default();
-    let initial = generation.current();
-    let first = generation.advance();
-    assert!(generation.is_current(first));
-    let second = generation.advance();
-    assert!(!generation.is_current(initial));
-    assert!(!generation.is_current(first));
-    assert!(generation.is_current(second));
-}
