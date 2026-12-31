@@ -95,12 +95,41 @@ impl ReviewOpinion {
     }
 }
 
+/// One line from the start of a comment: whitespace runs collapsed to single spaces,
+/// no leading or trailing whitespace, at most 200 characters.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Excerpt(String);
+
+impl Excerpt {
+    pub const MAX_CHARS: usize = 200;
+
+    /// Builds the excerpt of `text`. Every input gives an excerpt, and an excerpt's own text
+    /// gives the same excerpt back.
+    pub fn new(text: &str) -> Self {
+        let mut line: String = text
+            .split_whitespace()
+            .flat_map(|word| word.chars().chain([' ']))
+            .take(Self::MAX_CHARS)
+            .collect();
+        line.truncate(line.trim_end().len());
+        Self(line)
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Comment {
     id: CommentId,
     author: Actor,
     time: Timestamp,
-    excerpt: String,
+    excerpt: Excerpt,
     target: OpenTarget,
 }
 
@@ -109,7 +138,7 @@ impl Comment {
         id: CommentId,
         author: Actor,
         time: Timestamp,
-        excerpt: String,
+        excerpt: Excerpt,
         target: OpenTarget,
     ) -> Self {
         Self {
@@ -133,7 +162,7 @@ impl Comment {
         self.time
     }
 
-    pub fn excerpt(&self) -> &str {
+    pub fn excerpt(&self) -> &Excerpt {
         &self.excerpt
     }
 

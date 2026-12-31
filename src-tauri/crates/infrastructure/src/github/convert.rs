@@ -6,9 +6,9 @@ use grn_domain::{
     open_target::OpenTarget,
     pull_request::{
         BranchCommit, CheckResult, CheckRollup, CheckRunConclusion, Comment, CommentId,
-        CommentState, CommittedViaWeb, ConflictState, DiscussionCounts, FailedChecks, FetchedCheck,
-        MergeCommit, MergeInputs, MergeState, PullRequestSnapshot, ReviewDecision, ReviewId,
-        ReviewOpinion, ReviewRequestTarget, ReviewThread, ReviewVerdict, StatusState,
+        CommentState, CommittedViaWeb, ConflictState, DiscussionCounts, Excerpt, FailedChecks,
+        FetchedCheck, MergeCommit, MergeInputs, MergeState, PullRequestSnapshot, ReviewDecision,
+        ReviewId, ReviewOpinion, ReviewRequestTarget, ReviewThread, ReviewVerdict, StatusState,
         ThreadComment, ThreadStart,
     },
     time::Timestamp,
@@ -137,18 +137,6 @@ fn opinions(reviews: Vec<response::Review>, host: &Host) -> Result<Vec<ReviewOpi
     Ok(items)
 }
 
-/// The panel shows a single line. Keep up to 200 Unicode characters after collapsing whitespace.
-const EXCERPT_CHARS: usize = 200;
-
-fn excerpt(text: &str) -> String {
-    text.split_whitespace()
-        .flat_map(|word| word.chars().chain([' ']))
-        .take(EXCERPT_CHARS)
-        .collect::<String>()
-        .trim_end()
-        .into()
-}
-
 fn comment(item: response::Comment, host: &Host) -> Result<Option<Comment>> {
     let Some(author) = item.author else {
         return Ok(None);
@@ -157,7 +145,7 @@ fn comment(item: response::Comment, host: &Host) -> Result<Option<Comment>> {
         CommentId::new(item.id),
         actor(author)?,
         timestamp(item.published_at.as_deref().unwrap_or(&item.created_at))?,
-        excerpt(&item.body_text),
+        Excerpt::new(&item.body_text),
         OpenTarget::new(&item.url, host)?,
     )))
 }
@@ -173,7 +161,7 @@ fn review_summary(item: response::ReviewSummary, host: &Host) -> Result<Option<C
         CommentId::new(item.id),
         actor(author)?,
         timestamp(&submitted_at)?,
-        excerpt(&item.body_text),
+        Excerpt::new(&item.body_text),
         OpenTarget::new(&item.url, host)?,
     )))
 }
