@@ -8,7 +8,7 @@ type Controls = {
   closeSearch: () => void;
   selection: ReturnType<typeof useSelection>;
   onFocus: () => void;
-  switchView: () => void;
+  switchTab: () => void;
   refresh: () => void;
   settings: () => void;
 };
@@ -51,7 +51,7 @@ export function usePanelKeys(close: () => void, controls?: Controls) {
           if (!event.repeat) selection.activate();
           break;
         case "Tab":
-          controls.switchView();
+          if (!searchOpen) controls.switchTab();
           break;
         case "ArrowLeft":
         case "ArrowRight":

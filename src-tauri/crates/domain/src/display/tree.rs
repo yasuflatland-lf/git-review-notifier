@@ -68,20 +68,34 @@ impl ViewerAuthored {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DisplayTree {
-    sections: Vec<Section>,
+    to_do: Vec<Section>,
+    watching: Vec<Section>,
     match_count: Option<u32>,
 }
 
 impl DisplayTree {
-    pub fn new(sections: Vec<Section>, match_count: Option<u32>) -> Self {
+    pub fn new(to_do: Vec<Section>, watching: Vec<Section>, match_count: Option<u32>) -> Self {
         Self {
-            sections,
+            to_do,
+            watching,
             match_count,
         }
     }
 
-    pub fn sections(&self) -> &[Section] {
-        &self.sections
+    pub fn to_do(&self) -> &[Section] {
+        &self.to_do
+    }
+    pub fn watching(&self) -> &[Section] {
+        &self.watching
+    }
+    pub fn watching_has_new_activity(&self) -> bool {
+        self.watching
+            .iter()
+            .flat_map(Section::entries)
+            .any(|entry| match entry {
+                Entry::Row(row) => row.new_activity(),
+                Entry::Group(group) => group.rows().iter().any(Row::new_activity),
+            })
     }
 
     pub fn match_count(&self) -> Option<u32> {
@@ -211,19 +225,11 @@ pub enum Entry {
     Group(Group),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Emphasis {
-    Normal,
-    Quiet,
-    Dimmed,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Row {
     pull_request: PullRequestRef,
     title: MarkedText,
     reference: MarkedText,
-    emphasis: Emphasis,
     new_activity: NewActivity,
     muted: Muted,
     target: OpenTarget,
@@ -238,7 +244,6 @@ impl Row {
         pull_request: PullRequestRef,
         title: MarkedText,
         reference: MarkedText,
-        emphasis: Emphasis,
         new_activity: NewActivity,
         muted: Muted,
         target: OpenTarget,
@@ -247,7 +252,6 @@ impl Row {
             pull_request,
             title,
             reference,
-            emphasis,
             new_activity,
             muted,
             target,
@@ -301,10 +305,6 @@ impl Row {
 
     pub fn reference(&self) -> &MarkedText {
         &self.reference
-    }
-
-    pub fn emphasis(&self) -> Emphasis {
-        self.emphasis
     }
 
     pub fn new_activity(&self) -> bool {
@@ -509,7 +509,6 @@ mod tests {
             PullRequestRef::new(host, repository, 1).unwrap(),
             MarkedText::new("Title".into(), vec![]).unwrap(),
             MarkedText::new("#1".into(), vec![]).unwrap(),
-            Emphasis::Normal,
             NewActivity::No,
             Muted::No,
             target,

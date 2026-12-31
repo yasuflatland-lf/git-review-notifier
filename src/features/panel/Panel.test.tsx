@@ -162,7 +162,7 @@ test("heading clicks and arrows toggle only the requested section or group", asy
   const client = await setup();
   const open = vi.spyOn(client, "openTarget");
   const collapse = vi.spyOn(client, "setCollapsed");
-  for (const heading of [button(/PLA-482/), button(/Review 5/)]) {
+  for (const heading of [button(/PLA-482/), button(/Review 3/)]) {
     fireEvent.pointerMove(heading);
     expect(selected()).toBe(heading);
     key("Enter");
@@ -195,7 +195,13 @@ test("selection follows the pointer and keys, survives a new tree and resets on 
   fireEvent.pointerMove(button("Add retry policy type"));
   act(() => client.pushPanelState(fixtures.panel));
   expect(selected()?.textContent).toContain("Add retry policy type");
-  await userEvent.click(screen.getByRole("tab", { name: "By repository" }));
+  act(() =>
+    client.pushPanelState({
+      ...fixtures.panel,
+      view: "byRepository",
+      tree: fixtures.trees.byRepository,
+    }),
+  );
   expect(document.activeElement).toBe(input());
   expect(selected()?.textContent).toContain("Add retry policy type");
   fireEvent.focus(window);
@@ -213,14 +219,14 @@ test("Enter acts on the selection even with focus on tabs, headings or footer bu
   const client = await setup();
   const open = vi.spyOn(client, "openTarget");
   const openSettings = vi.spyOn(client, "openSettings");
-  const tab = screen.getByRole("tab", { name: "For you" });
+  const tab = screen.getByRole("tab", { name: "To do 7" });
   tab.focus();
   expect(key("ArrowDown")).toBe(false);
   expect(selected()).toBe(button(/mika.*Changes requested/));
   await act(async () => {
     key("Enter");
   });
-  button(/Review 5/).focus();
+  button(/Review 3/).focus();
   key("ArrowUp");
   await act(async () => {
     key("Enter");
@@ -238,21 +244,21 @@ test("Enter acts on the selection even with focus on tabs, headings or footer bu
   expect(openSettings).toHaveBeenCalledTimes(0);
 });
 
-test("opening and closing search, no matches and view shortcuts", async () => {
+test("opening and closing search, no matches and tab shortcuts", async () => {
   const client = await setup();
   const close = vi.spyOn(client, "panelClosed");
   const user = userEvent.setup();
   await user.click(button("Search"));
   expect(screen.queryByRole("tab")).toBeNull();
   type("retry");
-  screen.getByText("3 matches");
+  screen.getByText("4 matches");
   input().setSelectionRange(2, 2);
   await user.keyboard("{ArrowLeft}{ArrowDown}");
   expect(input().selectionStart).toBe(1);
   await user.keyboard("{ArrowRight}{ArrowUp}");
   expect(input().selectionStart).toBe(2);
   expect(key("Tab")).toBe(false);
-  expect((await client.panelState()).view).toBe("byRepository");
+  expect((await client.panelState()).view).toBe("forYou");
   expect(key("Tab", { shiftKey: true })).toBe(false);
   expect((await client.panelState()).view).toBe("forYou");
   expect(input().value).toBe("retry");
@@ -267,7 +273,7 @@ test("opening and closing search, no matches and view shortcuts", async () => {
   key("x");
   key("Escape");
   expect(close).not.toHaveBeenCalled();
-  screen.getByRole("tab", { name: "For you" });
+  screen.getByRole("tab", { name: "To do 7" });
   key("Escape");
   expect(close).toHaveBeenCalledOnce();
 });
@@ -283,7 +289,7 @@ test("late echoes do not replace input and blur clears search", async () => {
   fireEvent.blur(window);
   expect(input().value).toBe("");
   expect(send.mock.calls.flat()).toEqual(["r", "re", "ret", "retr", "retry", ""]);
-  screen.getByRole("tab", { name: "For you" });
+  screen.getByRole("tab", { name: "To do 7" });
 });
 
 test("composition starts in the closed field after a click and commits once", async () => {
@@ -331,7 +337,7 @@ test("footer clicks, Ctrl and Command shortcuts, and printable Option characters
   fireEvent.click(button(/Settings/));
   for (const mod of [{ ctrlKey: true }, { metaKey: true }]) {
     key("k", mod);
-    screen.getByRole("tab", { name: "For you" });
+    screen.getByRole("tab", { name: "To do 7" });
     expect(key("f", mod)).toBe(false);
     expect(key("R", mod)).toBe(false);
     expect(key(",", mod)).toBe(false);
@@ -395,6 +401,70 @@ test("relative times tick without IPC, including the empty state detail", async 
   expect(screen.getAllByText("Updated 2m ago")).toHaveLength(2);
   act(() => vi.advanceTimersByTime(60000));
   expect(screen.getAllByText("Updated 3m ago")).toHaveLength(2);
+});
+
+test("the update notice shows the version and Download opens the release page", async () => {
+  const client = await setup(fixtures.withUpdate);
+  const open = vi.spyOn(client, "openTarget");
+  const close = vi.spyOn(client, "panelClosed");
+  const notice = within(screen.getByRole("status"));
+  notice.getByText("Version 0.3.0 is available.");
+  await userEvent.click(notice.getByRole("button", { name: "Download" }));
+  expect(open).toHaveBeenCalledExactlyOnceWith(fixtures.withUpdate.update.url);
+  expect(close).toHaveBeenCalledOnce();
+});
+
+test("the login screen hides the update notice", async () => {
+  await setup({ ...fixtures.loggedOut, update: fixtures.withUpdate.update });
+  button("Log in with a token");
+  expect(screen.queryByText("Version 0.3.0 is available.")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
+});
+
+test("an offline failure hides the update notice until the failure clears", async () => {
+  const client = await setup({ ...fixtures.withUpdate, sync: fixtures.failedSyncs[0].sync });
+  expect(screen.getByRole("alert").textContent).toContain("offline");
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
+  act(() => client.pushPanelState(fixtures.withUpdate));
+  expect(screen.queryByRole("alert")).toBeNull();
+  button("Download");
+});
+
+test("Down selects Download on an empty list and Enter opens the release page", async () => {
+  const client = await setup({ ...fixtures.empty, update: fixtures.withUpdate.update });
+  const open = vi.spyOn(client, "openTarget");
+  expect(selected()).toBeNull();
+  key("ArrowDown");
+  expect(selected()).toBe(button("Download"));
+  await act(async () => {
+    key("Enter");
+  });
+  expect(open).toHaveBeenCalledExactlyOnceWith(fixtures.withUpdate.update.url);
+});
+
+test("Download stays visible and selected when switching to an empty Watching tab", async () => {
+  const client = await setup({
+    ...fixtures.withUpdate,
+    tree: { ...fixtures.empty.tree, toDo: fixtures.panel.tree.toDo },
+  });
+  const open = vi.spyOn(client, "openTarget");
+  key("ArrowUp");
+  key("ArrowUp");
+  expect(selected()).toBe(button("Download"));
+  key("Tab");
+  screen.getByText("Nothing to watch right now");
+  expect(selected()).toBe(button("Download"));
+  await act(async () => {
+    key("Enter");
+  });
+  expect(open).toHaveBeenCalledExactlyOnceWith(fixtures.withUpdate.update.url);
+});
+
+test("the panel shows no banner without an update or failure", async () => {
+  await setup();
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
 });
 
 test("failures retain rows, show local clock times and put the banner action first", async () => {
@@ -467,7 +537,7 @@ test("locale and platform determine the labels and shortcut key caps", async () 
   screen.getByText("⌘R");
   screen.getByText("⌘,");
   await act(() => client.setLanguage({ kind: "explicit", locale: "ja" }));
-  expect(screen.queryByText("For you")).toBeNull();
+  expect(screen.queryByText("To do")).toBeNull();
 });
 
 test("opening a search result closes the field and clears the query", async () => {
@@ -480,7 +550,7 @@ test("opening a search result closes the field and clears the query", async () =
   });
   expect(open.mock.calls.flat()).toEqual(["https://github.com/acme/platform/pull/903"]);
   expect((await client.panelState()).query).toBe("");
-  screen.getByRole("tab", { name: "For you" });
+  screen.getByRole("tab", { name: "To do 7" });
 });
 
 test.each([null, fixtures.failedSyncs[0].sync.failure])(
@@ -508,7 +578,7 @@ test.each(["Escape", "erase", "spaces"])(
 
 test("the focused input identifies the selected button across navigation and tree changes", async () => {
   const state = structuredClone(fixtures.failedSyncs[4]);
-  for (const section of state.tree.sections)
+  for (const section of state.tree.toDo)
     for (const entry of section.entries)
       if (entry.kind === "group") entry.group.key += " with spaces";
   const client = await setup(state);
@@ -535,7 +605,13 @@ test("the focused input identifies the selected button across navigation and tre
     fireEvent.pointerMove(button(name));
     active(button(name));
   }
-  key("Tab");
+  act(() =>
+    client.pushPanelState({
+      ...fixtures.panel,
+      view: "byRepository",
+      tree: fixtures.trees.byRepository,
+    }),
+  );
   active(button("Add retry policy type"));
   act(() => client.pushPanelState(fixtures.empty));
   expect(field.hasAttribute("aria-activedescendant")).toBe(false);
@@ -586,12 +662,116 @@ test.each(["Escape", "focus"])(
   },
 );
 
-test("Tab switches from the last requested view before any echo", async () => {
+test("click and keyboard switches select the first row and focus restores To do", async () => {
   const client = await setup();
-  const view = vi.spyOn(client, "setView").mockReturnValue(new Promise(() => {}));
+  const view = vi.spyOn(client, "setView");
+  const todo = screen.getByRole("tab", { name: "To do 7", selected: true });
+  const watching = screen.getByRole("tab", { name: "Watching New activity" });
+  expect(screen.queryByText("Rotate signing keys")).toBeNull();
   key("Tab");
+  button("Team requests 1");
+  expect(selected()?.textContent).toContain("Rotate signing keys");
+  expect(screen.queryByText(title)).toBeNull();
+  key("Tab", { shiftKey: true });
+  expect(selected()?.textContent).toContain(title);
+  await userEvent.click(watching);
+  expect(selected()?.textContent).toContain("Rotate signing keys");
+  await userEvent.click(todo);
+  expect(selected()?.textContent).toContain(title);
   key("Tab");
-  expect(view.mock.calls.flat()).toEqual(["byRepository", "forYou"]);
+  fireEvent.focus(window);
+  expect(todo.getAttribute("aria-selected")).toBe("true");
+  expect(selected()?.textContent).toContain(title);
+  expect(view).not.toHaveBeenCalled();
+});
+
+test("switching tabs keeps the banner button selected", async () => {
+  await setup(fixtures.failedSyncs[1]);
+  const login = button("Log in again");
+  key("ArrowUp");
+  key("ArrowUp");
+  expect(selected()).toBe(login);
+  key("Tab");
+  button("Rotate signing keys");
+  expect(selected()).toBe(login);
+  key("Tab");
+  button(title);
+  expect(selected()).toBe(login);
+});
+
+test("search includes both tabs in order and keeps the current tab", async () => {
+  await setup();
+  key("Tab");
+  fireEvent.click(button("Search"));
+  type("retry");
+  const hits = screen.getAllByRole("button", { name: /^(Wire retry|Update retry)/ });
+  expect(hits.map((hit) => hit.textContent)).toEqual([
+    "Wire retry into webhook sender",
+    "Update retry pipeline",
+  ]);
+  key("Tab");
+  key("Escape");
+  screen.getByRole("tab", { selected: true, name: /Watching/ });
+});
+
+test("a query with one hit in each tab shows both rows and their total", async () => {
+  const client = await setup();
+  const tree = structuredClone(fixtures.retry.forYou);
+  tree.toDo = [tree.toDo[1]];
+  tree.matchCount = 2;
+  vi.spyOn(client, "setSearchQuery").mockImplementation(async (query) => {
+    client.pushPanelState({ ...fixtures.panel, query, tree });
+  });
+  fireEvent.click(button("Search"));
+  type("retry");
+  screen.getByText("2 matches");
+  button("Bump retry default to 3");
+  button("Update retry pipeline");
+});
+
+test("empty tabs omit the indicators and wait for a successful sync", async () => {
+  const client = await setup(fixtures.empty);
+  screen.getByRole("tab", { name: "To do" });
+  screen.getByRole("tab", { name: "Watching" });
+  key("Tab");
+  screen.getByText("Nothing to watch right now");
+  act(() => client.pushPanelState(fixtures.firstSync));
+  expect(screen.queryByText("Nothing to watch right now")).toBeNull();
+});
+
+test("search distinguishes repeated headings and shares collapse keys across tabs", async () => {
+  const state = structuredClone(fixtures.panel);
+  const group = state.tree.watching[0].entries[0];
+  if (group.kind !== "group") throw Error("Expected a group");
+  group.group.key = group.group.label = "PLA-482";
+  const client = await setup(state);
+  vi.spyOn(client, "setSearchQuery").mockResolvedValue();
+  fireEvent.click(button("Search"));
+  const headings = screen.getAllByRole("button", { name: /^(Review [23]|PLA-482)/ });
+  expect(headings).toHaveLength(4);
+  const ids = new Set<string>();
+  for (const heading of headings) {
+    fireEvent.pointerMove(heading);
+    expect(document.querySelectorAll("[data-selected]")).toHaveLength(1);
+    expect(selected()).toBe(heading);
+    ids.add(heading.id);
+  }
+  expect(ids.size).toBe(4);
+  key("ArrowUp");
+  expect(selected()).toBe(headings[2]);
+  fireEvent.click(headings[3]);
+  for (const index of [1, 3]) expect(headings[index].getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(headings[2]);
+  for (const index of [0, 2]) expect(headings[index].getAttribute("aria-expanded")).toBe("false");
+  key("Escape");
+  key("Tab");
+  fireEvent.pointerMove(button("Review 2"));
+  key("ArrowRight");
+  fireEvent.pointerMove(button(/PLA-482/));
+  key("ArrowRight");
+  button("Rotate signing keys");
+  key("Tab");
+  button("Add retry policy type");
 });
 
 test("pending collapses are independent and arrows act on the last request", async () => {
@@ -601,9 +781,9 @@ test("pending collapses are independent and arrows act on the last request", asy
   fireEvent.pointerMove(group);
   key("ArrowLeft");
   key("ArrowLeft");
-  fireEvent.click(button(/Review 5/));
+  fireEvent.click(button(/Review 3/));
   key("ArrowRight");
-  fireEvent.click(button(/Review 5/));
+  fireEvent.click(button(/Review 3/));
   expect(collapse.mock.calls.map(([key, value]) => [key.kind, value])).toEqual([
     ["group", true],
     ["section", true],
@@ -693,45 +873,33 @@ test("window focus scrolls the list to the top", async () => {
   expect(viewport.scrollTop).toBe(0);
 });
 
-test("only the latest request settling restores the received view and heading state", async () => {
+test("only the latest request settling restores the received heading state", async () => {
   const client = await setup();
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const error = new Error("collapse");
   const pending = new Promise<void>(() => {});
-  const view = vi
-    .spyOn(client, "setView")
-    .mockResolvedValue()
-    .mockResolvedValueOnce()
-    .mockReturnValueOnce(pending);
   const collapse = vi
     .spyOn(client, "setCollapsed")
     .mockResolvedValue()
     .mockResolvedValueOnce()
     .mockReturnValueOnce(pending)
     .mockRejectedValueOnce(error);
-  function toggleBoth() {
-    key("Tab");
-    fireEvent.click(button(/Review 5/));
+  function toggleHeading() {
+    fireEvent.click(button(/Review 3/));
   }
   const external = structuredClone(fixtures.panel);
-  external.view = "byRepository";
-  for (const section of external.tree.sections) section.collapsed = true;
+  for (const section of external.tree.toDo) section.collapsed = true;
   await act(async () => {
-    toggleBoth();
-    toggleBoth();
+    toggleHeading();
+    toggleHeading();
     client.pushPanelState(external);
   });
   await act(async () => {
-    toggleBoth();
+    toggleHeading();
     client.pushPanelState(fixtures.panel);
   });
   expect(log).toHaveBeenCalledWith(error);
-  toggleBoth();
-  expect(view.mock.calls.flat()).toEqual([
-    "byRepository",
-    "forYou",
-    "byRepository",
-    "byRepository",
-  ]);
+  toggleHeading();
+
   expect(collapse.mock.calls.map(([, value]) => value)).toEqual([true, false, true, true]);
 });

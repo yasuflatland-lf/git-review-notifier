@@ -1,11 +1,12 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react";
 import { Banner } from "@/components/Banner";
 import { Caption } from "@/components/Caption";
 import { EmptyState } from "@/components/EmptyState";
+import { NewDot } from "@/components/NewDot";
 import { PanelFooter } from "@/components/PanelFooter";
 import { RowSkeleton } from "@/components/RowSkeleton";
 import { SearchField, type SearchFieldHandle } from "@/components/SearchField";
-import { SectionList } from "@/components/SectionList";
+import { type PanelTab, SectionList } from "@/components/SectionList";
 import { SegmentedControl } from "@/components/SegmentedControl";
 import { Login } from "@/features/onboarding/Login";
 import { formatClockTime, formatUpdate, I18nProvider, useT } from "@/i18n";
@@ -108,6 +109,8 @@ function LoginSlot({ children }: { children: ReactNode }) {
   return children;
 }
 
+type PanelBanner = ComponentProps<typeof Banner> & { id: string };
+
 const failureMessages = {
   offline: "banner.offline",
   gitHubFailing: "banner.github_failing",
@@ -119,7 +122,7 @@ const failureMessages = {
 function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
   const ipc = useIpc();
   const t = useT();
-  const { tree, sync, view, locale } = state;
+  const { tree, sync, locale, update } = state;
   const { failure, lastSuccess } = sync;
   const failureLocale = failure ? locale : undefined;
   const search = useRef<SearchFieldHandle>(null);
@@ -128,7 +131,11 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
   // IPC echoes may lag behind the next keystroke.
   const [query, setQuery] = useState(state.query);
 
-  const pendingView = usePending<PanelStateDto["view"]>();
+  const [tab, setTab] = useState<PanelTab>("toDo");
+  const visible = {
+    toDo: searchOpen || tab === "toDo" ? tree.toDo : [],
+    watching: searchOpen || tab === "watching" ? tree.watching : [],
+  };
   const pendingCollapse = usePending<boolean>();
   const opening = useRef(false);
   const session = useRef(0);
@@ -167,15 +174,12 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
   function settings() {
     send(ipc.openSettings());
   }
-  function setView(next: PanelStateDto["view"]) {
-    pendingView.request("view", next, ipc.setView(next));
-  }
   function login() {
     send(ipc.settingsState().then(({ scope }) => ipc.startLogin(scope)));
   }
   function toggle(key: CollapseKeyDto, desired?: boolean) {
     const id = JSON.stringify(key);
-    const section = tree.sections.find((s) => s.key === key.section);
+    const section = [...visible.toDo, ...visible.watching].find((s) => s.key === key.section);
     const collapsed =
       key.kind === "section"
         ? section?.collapsed
@@ -188,13 +192,38 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
     if (next !== current) pendingCollapse.request(id, next, ipc.setCollapsed(key, next));
   }
 
-  let action: { id: string; label: string; onClick: () => void } | undefined;
-  if (failure?.kind === "gitHubFailing") {
-    action = { id: failure.kind, label: t("banner.refresh"), onClick: refresh };
-  } else if (failure?.kind === "loginExpired" || failure?.kind === "loginRevoked") {
-    action = { id: failure.kind, label: t("banner.log_in_again"), onClick: login };
+  let banner: PanelBanner | undefined;
+  if (failure) {
+    let button: PanelBanner["button"];
+    if (failure.kind === "gitHubFailing") {
+      button = { label: t("banner.refresh"), onClick: refresh };
+    } else if (failure.kind === "loginExpired" || failure.kind === "loginRevoked") {
+      button = { label: t("banner.log_in_again"), onClick: login };
+    }
+    banner = {
+      kind: "failure",
+      id: failure.kind,
+      text: t(
+        failureMessages[failure.kind],
+        failure.kind === "rateLimited"
+          ? { time: formatClockTime(failure.reset, locale) }
+          : undefined,
+      ),
+      button,
+    };
+  } else if (update) {
+    banner = {
+      kind: "notice",
+      id: "update",
+      text: t("banner.update_available", { version: update.version }),
+      button: { label: t("banner.download"), onClick: () => open(update.url) },
+    };
   }
-  const selection = useSelection(tree, input, toggle, action?.id);
+  const selection = useSelection(visible, input, toggle, banner?.button ? banner.id : undefined);
+  function changeTab(next: PanelTab) {
+    selection.scrollToTop();
+    setTab(next);
+  }
   usePanelKeys(close, {
     input,
     searchOpen,
@@ -204,9 +233,9 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
     settings,
     onFocus: () => {
       session.current++;
+      setTab("toDo");
     },
-    switchView: () =>
-      setView((pendingView.value("view") ?? view) === "forYou" ? "byRepository" : "forYou"),
+    switchTab: () => changeTab(tab === "toDo" ? "watching" : "toDo"),
     openSearch(text) {
       if (text) return search.current?.openWith(query + text);
       setSearchOpen(true);
@@ -215,22 +244,16 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
   });
 
   const modifier = currentPlatform() === "macos" ? "⌘" : "Ctrl+";
-  const banner = failure && (
+  const bannerRow = banner && (
     <div className="mx-5 mb-5">
       <Banner
-        kind="failure"
-        text={t(
-          failureMessages[failure.kind],
-          failure.kind === "rateLimited"
-            ? { time: formatClockTime(failure.reset, locale) }
-            : undefined,
-        )}
+        kind={banner.kind}
+        text={banner.text}
         button={
-          action && {
-            label: action.label,
-            onClick: action.onClick,
-            selected: selection.selectedId === action.id,
-            onSelect: () => selection.select(action.id),
+          banner.button && {
+            ...banner.button,
+            selected: selection.selectedId === banner.id,
+            onSelect: () => selection.select(banner.id),
           }
         }
       />
@@ -245,7 +268,7 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
         <RowSkeleton />
       </>
     );
-  } else if (!tree.sections.length) {
+  } else if (!visible.toDo.length && !visible.watching.length) {
     if (tree.matchCount === 0 && searchOpen && query.trim() !== "") {
       placeholder = (
         <EmptyState
@@ -258,7 +281,7 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
       placeholder = (
         <EmptyState
           icon="check"
-          text={t("panel.empty")}
+          text={t(tab === "watching" ? "panel.empty.watching" : "panel.empty.to_do")}
           detail={formatUpdate(lastSuccess, now, t, failureLocale)}
         />
       );
@@ -274,11 +297,19 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
       <header className="flex h-55 shrink-0 items-center justify-between gap-8 px-13 pt-13 pb-8">
         {!searchOpen && (
           <SegmentedControl
-            value={view}
-            onChange={setView}
+            value={tab}
+            onChange={changeTab}
             options={[
-              { value: "forYou", label: t("panel.view.for_you") },
-              { value: "byRepository", label: t("panel.view.by_repository") },
+              {
+                value: "toDo",
+                label: t("panel.tab.to_do"),
+                trailing: state.badge > 0 ? state.badge : null,
+              },
+              {
+                value: "watching",
+                label: t("panel.tab.watching"),
+                trailing: tree.watchingHasNewActivity ? <NewDot /> : null,
+              },
             ]}
           />
         )}
@@ -294,13 +325,13 @@ function PanelList({ state, now }: { state: PanelStateDto; now: number }) {
         />
       </header>
       <SectionList
-        tree={tree}
+        tree={visible}
         now={now}
         selectedId={selection.selectedId}
         onSelect={selection.select}
         before={
           <>
-            {banner}
+            {bannerRow}
             {placeholder}
           </>
         }

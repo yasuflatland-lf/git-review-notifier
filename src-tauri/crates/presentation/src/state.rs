@@ -9,16 +9,23 @@ use grn_application::{
     session::{Session, SyncOutcome},
     settings, sync,
     sync_schedule::{Tick, Trigger},
+    update_check,
+    update_schedule::UpdateSchedule,
     view_state::{PanelState, SettingsState},
 };
 use grn_domain::language::Locale;
-use std::sync::Arc;
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicBool, Ordering},
+};
 use tokio::sync::{Mutex as AsyncMutex, mpsc};
 
 pub struct AppState {
     pub ports: Ports,
     pub session: AsyncMutex<Session>,
     sync: SyncRunner,
+    update_schedule: Option<Mutex<UpdateSchedule>>,
+    announce_requested: AtomicBool,
     seen: Arc<SeenPanel>,
     pub(crate) login_attempt: Generation,
 }
@@ -34,12 +41,17 @@ impl AppState {
             build_display::panel_state(&session, locale).access,
         ));
         ports.screen_events = seen.clone();
+        let update_schedule = session
+            .running_version()
+            .map(|_| Mutex::new(UpdateSchedule::starting_at(ports.clock.now())));
         let (sync, rx) = SyncRunner::new(ports.clock.clone());
         (
             Arc::new(Self {
                 ports,
                 session: AsyncMutex::new(session),
                 sync,
+                update_schedule,
+                announce_requested: AtomicBool::new(false),
                 seen,
                 login_attempt: Generation::default(),
             }),
@@ -69,6 +81,37 @@ impl AppState {
 
     pub fn tick(&self, previous: Option<Tick>, current: Tick) {
         self.sync.tick(previous, current);
+    }
+
+    pub fn update_due(&self, tick: Tick) -> bool {
+        self.update_schedule
+            .as_ref()
+            .is_some_and(|schedule| schedule.lock().unwrap().on_tick(tick))
+    }
+
+    pub async fn run_update_check(&self) {
+        let Some(schedule) = &self.update_schedule else {
+            return;
+        };
+        let result = update_check::check(&self.ports).await;
+        let succeeded = result.is_ok();
+        if let Ok(latest) = result {
+            let mut session = self.session.lock().await;
+            update_check::record(&self.ports, &mut session, latest).await;
+        }
+        schedule
+            .lock()
+            .unwrap()
+            .on_finished(succeeded, self.ports.clock.now());
+    }
+
+    pub fn take_announce_request(&self) -> bool {
+        self.announce_requested.swap(false, Ordering::Relaxed)
+    }
+
+    pub async fn announce_update(&self) {
+        let mut session = self.session.lock().await;
+        update_check::announce(&self.ports, &mut session).await;
     }
 
     pub async fn run_sync(&self, generation: u64) {
@@ -117,6 +160,7 @@ impl AppState {
     }
 
     pub fn logged_in(&self) {
+        self.announce_requested.store(true, Ordering::Relaxed);
         self.sync.reset();
         self.trigger(Trigger::Refresh);
     }

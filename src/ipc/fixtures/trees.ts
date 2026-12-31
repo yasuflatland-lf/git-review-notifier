@@ -22,7 +22,6 @@ function row(repository: RepositoryNameDto, number: number, title: string): RowD
     pullRequest: { host: "github.com", repository, number },
     title: marked(title),
     reference: marked(`acme/${repository.name} #${number}`),
-    emphasis: "normal",
     newActivity: false,
     muted: false,
     viewerAuthored: [1412, 1415, 1398, 882, 1410].includes(number),
@@ -115,7 +114,6 @@ export function createTrees(now: number) {
   const registry = review(row(web, 76, "Add key registry"), 302, "rin", 1, null);
   for (const pr of [rotate, registry]) {
     pr.muted = true;
-    pr.emphasis = "quiet";
   }
 
   const ready = row(api, 1398, "Bump retry default to 3");
@@ -136,14 +134,13 @@ export function createTrees(now: number) {
     },
   };
   const waiting = row(api, 1410, "Tighten rate limit");
-  waiting.emphasis = "quiet";
   waiting.actorLines = [line(waiting.url, 10, { kind: "approved", by: [actor("mika")] })];
   waiting.statusLine = {
     url: waiting.url,
     readiness: { kind: "waiting", reasons: [{ kind: "moreApprovalsNeeded" }] },
   };
-  const team = row(api, 1420, "Update deploy pipeline");
-  team.emphasis = "dimmed";
+  const team = row(api, 1420, "Update retry pipeline");
+  team.newActivity = true;
   team.actorLines = [
     line(team.url, 200, { kind: "reviewRequested", by: actor("yuto"), from: "team" }),
   ];
@@ -151,21 +148,22 @@ export function createTrees(now: number) {
   const trees: Record<ViewDto, DisplayTreeDto> = {
     forYou: {
       matchCount: null,
-      sections: [
+      watchingHasNewActivity: true,
+      toDo: [
         category("respond", 2, single(fix), single(failing)),
-        category(
-          "review",
-          5,
-          group("PLA-482", platform, 3, [wire, policy, extract]),
-          group("OPS-17", web, 2, [rotate, registry]),
-        ),
-        category("approved", 3, single(waiting), single(blocked), single(ready)),
+        category("review", 3, group("PLA-482", platform, 3, [wire, policy, extract])),
+        category("approved", 2, single(blocked), single(ready)),
+      ],
+      watching: [
+        category("review", 2, group("OPS-17", web, 2, [rotate, registry])),
+        category("approved", 1, single(waiting)),
         category("teamRequest", 1, single(team)),
       ],
     },
     byRepository: {
       matchCount: null,
-      sections: [
+      watchingHasNewActivity: true,
+      toDo: [
         repo(
           platform,
           4,
@@ -173,37 +171,36 @@ export function createTrees(now: number) {
           single(short(blocked)),
           group("PLA-482", platform, 3, [short(wire), short(policy), short(extract)]),
         ),
-        repo(
-          api,
-          3,
-          false,
-          single(short(fix)),
-          single(short(failing)),
-          single(short(waiting)),
-          single(short(ready)),
-          single(short(team)),
-        ),
-        repo(web, 0, true, group("OPS-17", web, 2, [short(rotate), short(registry)])),
+        repo(api, 3, false, single(short(fix)), single(short(failing)), single(short(ready))),
+      ],
+      watching: [
+        repo(api, 2, false, single(short(waiting)), single(short(team))),
+        repo(web, 2, true, group("OPS-17", web, 2, [short(rotate), short(registry)])),
       ],
     },
   };
   const wireHit = { ...wire, title: marked(wire.title.text, 5, 10) };
   const policyHit = { ...policy, title: marked(policy.title.text, 4, 9) };
   const readyHit = { ...ready, title: marked(ready.title.text, 5, 10) };
+  const teamHit = { ...team, title: marked(team.title.text, 7, 12) };
   const retry: Record<ViewDto, DisplayTreeDto> = {
     forYou: {
-      matchCount: 3,
-      sections: [
+      matchCount: 4,
+      watchingHasNewActivity: true,
+      toDo: [
         category("review", 2, group("PLA-482", platform, 2, [wireHit, policyHit])),
         category("approved", 1, single(readyHit)),
       ],
+      watching: [category("teamRequest", 1, single(teamHit))],
     },
     byRepository: {
-      matchCount: 3,
-      sections: [
+      matchCount: 4,
+      watchingHasNewActivity: true,
+      toDo: [
         repo(platform, 2, false, group("PLA-482", platform, 2, [short(wireHit), short(policyHit)])),
         repo(api, 1, false, single(short(readyHit))),
       ],
+      watching: [repo(api, 1, false, single(short(teamHit)))],
     },
   };
   return {

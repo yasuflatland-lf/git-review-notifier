@@ -4,6 +4,7 @@ mod authentication;
 mod browser;
 mod clock;
 mod credential_store;
+mod latest_version_source;
 mod login_item;
 mod notifier;
 mod panel_shortcut;
@@ -13,6 +14,7 @@ mod settings_store;
 mod snapshot_store;
 mod system_languages;
 mod tray;
+mod update_store;
 
 pub use authentication::{
     Authentication, CheckTokenError, PollLoginError, RenewError, StartLoginError,
@@ -20,6 +22,7 @@ pub use authentication::{
 pub use browser::Browser;
 pub use clock::Clock;
 pub use credential_store::CredentialStore;
+pub use latest_version_source::LatestVersionSource;
 pub use login_item::LoginItem;
 pub use notifier::Notifier;
 pub use panel_shortcut::PanelShortcut;
@@ -29,9 +32,12 @@ pub use settings_store::SettingsStore;
 pub use snapshot_store::SnapshotStore;
 pub use system_languages::SystemLanguages;
 pub use tray::Tray;
+pub use update_store::UpdateStore;
 
 #[derive(Clone)]
 pub struct Ports {
+    pub latest_version_source: Arc<dyn LatestVersionSource>,
+    pub update_store: Arc<dyn UpdateStore>,
     pub pull_request_source: Arc<dyn PullRequestSource>,
     pub authentication: Arc<dyn Authentication>,
     pub credential_store: Arc<dyn CredentialStore>,

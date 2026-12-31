@@ -51,12 +51,14 @@ proptest! {
     #![proptest_config(strategies::config())]
 
     #[test]
-    fn search_does_not_change_the_tray(
+    fn search_preserves_the_tray_and_panel_badge(
         mut session in strategies::session(),
         query in strategies::query(),
     ) {
         let before = tray_state(&session);
         session.signed_in_mut().unwrap().set_query(SearchQuery::parse(&query));
+        let locale = Locale::new("en", session.shipped_locales()).unwrap();
+        prop_assert_eq!(panel_state(&session, &locale).badge.count(), before.badge.count());
         prop_assert_eq!(tray_state(&session), before);
     }
 
@@ -66,7 +68,7 @@ proptest! {
         session.signed_in_mut().unwrap().set_query(SearchQuery::parse(""));
         let locale = Locale::new("en", session.shipped_locales()).unwrap();
         let panel = panel_state(&session, &locale);
-        let total: u32 = panel.tree.sections().iter().map(Section::count).sum();
+        let total: u32 = panel.tree.to_do().iter().map(Section::count).sum();
         prop_assert_eq!(total, tray_state(&session).badge.count());
     }
 

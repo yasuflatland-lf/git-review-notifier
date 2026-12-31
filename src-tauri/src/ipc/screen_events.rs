@@ -69,9 +69,11 @@ mod tests {
             access: PanelAccess::LoggedIn,
             view: View::ForYou,
             query: SearchQuery::parse("Retry  test"),
-            tree: DisplayTree::new(vec![], Some(0)),
+            badge: grn_domain::attention::BadgeCount::new(0),
+            tree: DisplayTree::new(vec![], vec![], Some(0)),
             sync: SyncStatus::default(),
             truncated: true,
+            update: None,
         };
         let settings = SettingsState {
             locale,

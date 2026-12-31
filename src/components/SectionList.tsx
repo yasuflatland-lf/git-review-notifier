@@ -10,8 +10,16 @@ import { actorId, repositoryName, rowId, statusId } from "./rowIds";
 import { SectionHeader } from "./SectionHeader";
 import { ScrollArea } from "./ui/scroll-area";
 
+export type PanelTab = "toDo" | "watching";
+export type SectionLists = Pick<DisplayTreeDto, PanelTab>;
+function sections(tree: SectionLists) {
+  return (["toDo", "watching"] as const).flatMap((tab) =>
+    tree[tab].map((section) => ({ tab, section })),
+  );
+}
+
 type Props = {
-  tree: DisplayTreeDto;
+  tree: SectionLists;
   selectedId: string | null;
   onSelect: (id: string) => void;
   onOpen: (url: string) => void;
@@ -27,15 +35,15 @@ const categories = {
   teamRequest: "panel.section.team_request",
 } as const;
 
-function sectionId(key: SectionKeyDto) {
+function sectionId(tab: PanelTab, key: SectionKeyDto) {
   return key.kind === "category"
-    ? `category:${key.category}`
-    : `repository:${repositoryName(key.repository)}`;
+    ? `category:${tab}:${key.category}`
+    : `repository:${tab}:${repositoryName(key.repository)}`;
 }
-function groupId(key: SectionKeyDto, group: string) {
-  return `group:${sectionId(key)}:${group}`;
+function groupId(tab: PanelTab, key: SectionKeyDto, group: string) {
+  return `group:${sectionId(tab, key)}:${group}`;
 }
-export function selectableIds(tree: DisplayTreeDto) {
+export function selectableIds(tree: SectionLists) {
   const ids: string[] = [];
   function addRow(row: RowDto) {
     const id = rowId(row);
@@ -43,13 +51,16 @@ export function selectableIds(tree: DisplayTreeDto) {
     for (const line of row.actorLines) ids.push(actorId(id, line));
     if (row.statusLine) ids.push(statusId(id));
   }
-  for (const { key, entries, collapsed } of tree.sections) {
-    ids.push(sectionId(key));
+  for (const {
+    tab,
+    section: { key, entries, collapsed },
+  } of sections(tree)) {
+    ids.push(sectionId(tab, key));
     if (collapsed) continue;
     for (const entry of entries) {
       if (entry.kind === "row") addRow(entry.row);
       else {
-        ids.push(groupId(key, entry.group.key));
+        ids.push(groupId(tab, key, entry.group.key));
         if (!entry.group.collapsed) entry.group.rows.forEach(addRow);
       }
     }
@@ -84,8 +95,8 @@ export function SectionList({
     <ScrollArea className="flex min-h-0 flex-col overflow-hidden">
       {before}
       <div className="px-5 pb-5 *:not-first:mt-8 *:not-first:border-t *:not-first:border-panel-separator *:not-first:pt-8">
-        {tree.sections.map(({ key, count, muted, collapsed, entries }) => {
-          const id = sectionId(key);
+        {sections(tree).map(({ tab, section: { key, count, muted, collapsed, entries } }) => {
+          const id = sectionId(tab, key);
           return (
             <SectionHeader
               key={id}
@@ -104,7 +115,7 @@ export function SectionList({
               {entries.map((entry) => {
                 if (entry.kind === "row") return renderRow(entry.row, false);
                 const { group } = entry;
-                const gid = groupId(key, group.key);
+                const gid = groupId(tab, key, group.key);
                 return (
                   <GroupHeader
                     key={gid}

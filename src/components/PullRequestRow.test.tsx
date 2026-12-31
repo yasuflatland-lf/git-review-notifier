@@ -12,7 +12,6 @@ test("keeps the title and line buttons separate and selects both badges through 
   );
   const title = screen.getByRole("button", { name: fix.title.text });
   const root = container.firstElementChild;
-  expect(root?.getAttribute("data-emphasis")).toBe("normal");
 
   expect(container.querySelector("button button")).toBeNull();
   expect(screen.getByText("Changes requested").closest("[data-selected]")).toBe(root);
@@ -46,15 +45,13 @@ test("empty space shares the title button's hover and click target", () => {
   expect(onOpen.mock.calls).toEqual([[fix.url]]);
 });
 
-test("draws quiet grouped rows, dimmed team rows and standalone sequences as supplied", () => {
+test("draws grouped rows, team rows and standalone sequences as supplied", () => {
   const { rotate, team, wire } = listFixtures();
   const props = { onOpen: vi.fn(), now, selectedPart: null };
   const { container, rerender } = render(<PullRequestRow {...props} row={rotate} indent />);
-  expect(container.firstElementChild?.getAttribute("data-emphasis")).toBe("quiet");
   expect(container.querySelector('[data-slot="indent"]')).toBeTruthy();
   expect(screen.getByText("2").dataset.slot).toBe("badge");
   rerender(<PullRequestRow {...props} row={team} indent={false} />);
-  expect(container.firstElementChild?.getAttribute("data-emphasis")).toBe("dimmed");
   expect(screen.getByText("Review requested from your team")).toBeTruthy();
   rerender(
     <PullRequestRow
@@ -91,15 +88,13 @@ test("selects the line with a soft row fill and opens only the failed check", ()
   expect(container.querySelector('[data-slot="indent"]')).toBeTruthy();
 });
 
-test("keeps a dimmed row at full opacity when it or its actor line is selected", () => {
+test("selects a team request or its actor line", () => {
   const { team } = listFixtures();
   const id = rowId(team);
   const props = { row: team, indent: false, now, onOpen: vi.fn() };
   const { container, rerender } = render(<PullRequestRow {...props} selectedPart={id} />);
-  expect(container.firstElementChild?.getAttribute("data-emphasis")).toBe("dimmed");
   expect(container.firstElementChild?.hasAttribute("data-selected")).toBe(true);
   rerender(<PullRequestRow {...props} selectedPart={actorId(id, team.actorLines[0])} />);
-  expect(container.firstElementChild?.getAttribute("data-emphasis")).toBe("dimmed");
   expect(container.firstElementChild?.hasAttribute("data-line-selected")).toBe(true);
 });
 
@@ -126,7 +121,7 @@ test("draws authorship, new activity and muted marks only where supplied", () =>
 });
 
 test("highlights the supplied matches in the title and reference", () => {
-  const entry = listFixtures().retry.forYou.sections[1].entries[0];
+  const entry = listFixtures().retry.forYou.toDo[1].entries[0];
   if (entry.kind !== "row") throw Error("Expected a row");
   const { row } = entry;
   row.reference.ranges = [{ start: 5, end: 8 }];

@@ -65,13 +65,13 @@ Patterns are tried from the top of the list, and the first match wins. The app s
 
 # Scope and order
 
-Groups form inside one section of the panel. A section is a category in the "For you" view and a repository in the "By repository" view. Pull requests with the same group key in different sections form separate groups.
+Groups form inside one section of one panel tab. A section is a category in the "For you" view and a repository in the "By repository" view. Pull requests with the same group key in different sections or tabs form separate groups.
 
 Two or more pull requests with the same group key in one section form a group. A single one is shown as a normal row, with its sequence attached if it has one.
 
 Inside a group, rows are ordered by sequence number, largest first.[^design-session] Pull requests with no sequence go to the end of the group, most recent activity first.
 
-A group's position in its section comes from the most recent activity among its members. During search, only matching rows determine the group's position. Groups and ungrouped rows are sorted together, most recent first. [Panel](../ui/panel.md) defines where team requests go in the "By repository" view.
+A group's position in its section comes from the most recent activity among its members. During search, only matching rows determine the group's position. Groups and ungrouped rows are sorted together, most recent first. The [panel](../ui/panel.md) follows this order in both tabs and both views.
 
 # Later extension
 
