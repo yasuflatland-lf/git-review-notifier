@@ -3,8 +3,11 @@ type: Integration
 title: GitHub integration
 description: The fields fetched, authentication, token storage, and what to swap when another host is added.
 tags: [architecture, github, graphql, auth, oauth]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T15:31:39Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T15:46:20Z" }
 sources:
+  - id: issue-399
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/399
+    title: Add the Excerpt value object
   - id: issue-398
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/398
     title: Move failed check classification and push retention into the domain
@@ -120,7 +123,7 @@ The app drops comments and reviews by deleted accounts and attributes their pull
 
 The domain computes [the viewer's latest push](../domain/attention.md#the-viewers-latest-push) from the branch commits. The snapshot keeps only the resulting time.[^issue-361]
 
-Comment excerpts keep the first 200 characters of `bodyText` after collapsing whitespace to single spaces (designer's call).
+The domain builds an [`Excerpt`](../domain/value-objects.md) from the first 200 characters of `bodyText` after collapsing whitespace to single spaces (designer's call).[^issue-399]
 
 The infrastructure layer converts values from GitHub into [Value objects](../domain/value-objects.md). The domain selects the last submitted comment, determines whether the viewer took part in the thread and records which comment and review identifiers the pull request has seen.[^issue-397] It also decides [which checks failed](../domain/merge-readiness.md#check-rollup) and determines the viewer's latest push from the current commits and the previous snapshot.[^issue-398] When a summary or detail value cannot be converted (an unknown enum value, for example), that pull request keeps its previous state for the sync and the problem is logged. A requested reviewer or a check whose type the app does not know is skipped and logged, and the rest of the pull request is read (designer's call).
 
@@ -247,3 +250,4 @@ Supporting GitHub Enterprise means replacing the code that derives these from th
 [^review-summaries]: User decisions on review summaries, change requests and the viewer's latest push, 2026-12-31
 [^issue-397]: Move thread participation and seen identifiers into the domain, issue #397
 [^issue-398]: Move failed check classification and push retention into the domain, issue #398
+[^issue-399]: Add the `Excerpt` value object, issue #399

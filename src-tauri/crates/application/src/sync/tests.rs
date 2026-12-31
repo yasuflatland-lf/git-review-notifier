@@ -18,8 +18,9 @@ use grn_domain::{
     notification::{NotificationContent, NotificationTarget, ReviewRequestScope},
     open_target::OpenTarget,
     pull_request::{
-        CheckRollup, Comment, CommentId, ConflictState, MergeInputs, MergeState, ReviewDecision,
-        ReviewId, ReviewOpinion, ReviewRequestTarget, ReviewThread, ReviewVerdict, ViewerTookPart,
+        CheckRollup, Comment, CommentId, ConflictState, Excerpt, MergeInputs, MergeState,
+        ReviewDecision, ReviewId, ReviewOpinion, ReviewRequestTarget, ReviewThread, ReviewVerdict,
+        ViewerTookPart,
     },
     time::Timestamp,
 };
@@ -238,7 +239,7 @@ async fn review_follow_up_only_notifies_for_a_pull_request_in_the_previous_snaps
             CommentId::new(id.into()),
             author,
             Timestamp::new(time),
-            String::new(),
+            Excerpt::new(""),
             pr.target().clone(),
         )
     };
@@ -468,7 +469,7 @@ async fn records_each_bot_source_once_and_preserves_trust() {
             CommentId::new(name.into()),
             bot(name),
             at,
-            String::new(),
+            Excerpt::new(""),
             target.clone(),
         )
     };

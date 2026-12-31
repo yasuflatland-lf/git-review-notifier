@@ -3,8 +3,11 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T15:31:39Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T15:46:20Z" }
 sources:
+  - id: issue-399
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/399
+    title: Add the Excerpt value object
   - id: issue-398
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/398
     title: Move failed check classification and push retention into the domain
@@ -160,6 +163,7 @@ The [update check](../architecture/update-check.md) compares versions and rememb
 | `Millis` | A signed length of time in milliseconds | None |
 | `DiscussionCounts` | Total comments and unresolved review threads seen in the list step (designer's call) | None |
 | `CommentId` | The GitHub node ID of a comment or, for a review summary, the review's node ID (designer's call) | None |
+| `Excerpt` | The start of a comment as one line.[^issue-399] | Whitespace collapsed to single spaces, no leading or trailing whitespace, at most 200 characters |
 | `BranchCommit` | Optional author and committer logins, `CommittedViaWeb`, `MergeCommit`, and the commit time.[^issue-361] | Each login is absent when GitHub links no account to that role |
 | `CommittedViaWeb` | Whether the commit was made on GitHub's site.[^issue-361] | Yes or no |
 | `MergeCommit` | Whether the commit has two or more parents.[^issue-361] | Yes or no |
@@ -217,7 +221,7 @@ Group and order returns a `DisplayTree` for the [Panel](../ui/panel.md).
 | `Collapsed` | Whether the section or group is collapsed |
 | `NewActivity` | Whether an event arrived since the panel was last closed |
 | `ViewerAuthored` | Whether the viewer wrote the pull request |
-| `ActorLine` | One of four activities with a `Timestamp` and an `OpenTarget`. Review requested: the `Actor` and the `ReviewRequestTarget`. Replied: the `Actor`, the number of unanswered comments (1 or more) and an excerpt when there is one. Changes requested: the `Actor`. Approved: one or more approvers. Each actor's name is a `MarkedText`. |
+| `ActorLine` | One of four activities with a `Timestamp` and an `OpenTarget`. Review requested: the `Actor` and the `ReviewRequestTarget`. Replied: the `Actor`, the number of unanswered comments (1 or more) and an `Excerpt` when it is not empty. Changes requested: the `Actor`. Approved: one or more approvers. Each actor's name is a `MarkedText`. |
 | `StatusLine` | `MergeReadiness` and the `OpenTarget` for the status |
 | `MarkedText` | Text and the ranges the query matched in it, used for titles, references and actor names. Each range lies on character boundaries and is not empty. The ranges are in ascending order and neither overlap nor touch (designer's call). |
 
@@ -256,3 +260,4 @@ These functions take value objects and return value objects. A function that nee
 [^issue-396]: Move the departure cutoff and the sync failure policy into the domain, issue #396
 [^issue-397]: Move thread participation and seen identifiers into the domain, issue #397
 [^issue-398]: Move failed check classification and push retention into the domain, issue #398
+[^issue-399]: Add the `Excerpt` value object, issue #399

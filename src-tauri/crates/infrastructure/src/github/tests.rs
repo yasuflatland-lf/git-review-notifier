@@ -221,7 +221,7 @@ async fn merges_searches_and_follows_failed_checks() {
     assert_eq!(mine.top_level_comments().len(), 1);
     let comment = &mine.top_level_comments()[0];
     assert_eq!(comment.author().kind(), ActorKind::Bot);
-    assert_eq!(comment.excerpt(), "Please look here.");
+    assert_eq!(comment.excerpt().as_str(), "Please look here.");
     assert_eq!(mine.seen_comments().len(), 3);
     assert_eq!(mine.seen_reviews().len(), 1);
     assert_eq!(mine.merge_inputs().check_rollup(), &CheckRollup::Passing);
@@ -1181,7 +1181,7 @@ fn review_summaries_join_top_level_comments_in_time_order() {
     );
     let review = &comments[0];
     assert_eq!(review.author().login().as_str(), "kim");
-    assert_eq!(review.excerpt(), "Please explain.");
+    assert_eq!(review.excerpt().as_str(), "Please explain.");
     assert_eq!(
         review.time(),
         convert::timestamp("2026-12-29T11:59:00Z").unwrap()

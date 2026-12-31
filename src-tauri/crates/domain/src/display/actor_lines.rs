@@ -20,7 +20,7 @@ fn unanswered_line(activity: attention::Unanswered<'_>) -> Option<ActorLine> {
         ActorLine::replied(
             activity.by.clone(),
             activity.comments.len() as u32,
-            Some(comment.excerpt().to_owned()),
+            Some(comment.excerpt().clone()),
             comment.time(),
             comment.target().clone(),
         )

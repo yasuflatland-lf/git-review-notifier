@@ -139,7 +139,7 @@ mod tests {
         language::{LanguagePreference, ShippedLocales},
         merge_readiness::{Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
         pull_request::{
-            Comment, CommentId, ReviewId, ReviewOpinion, ReviewThread, ReviewVerdict,
+            Comment, CommentId, Excerpt, ReviewId, ReviewOpinion, ReviewThread, ReviewVerdict,
             ViewerTookPart,
         },
         time::Timestamp,
@@ -153,7 +153,7 @@ mod tests {
             CommentId::new("reply".into()),
             pr.author().clone(),
             Timestamp::new(9),
-            "Fixed".into(),
+            Excerpt::new("Fixed"),
             pr.target().clone(),
         );
         let pr = pr
@@ -191,7 +191,7 @@ mod tests {
                     CommentId::new(format!("comment-{number}")),
                     bot.clone(),
                     Timestamp::new(9),
-                    "Retry failed".into(),
+                    Excerpt::new("Retry failed"),
                     pr.target().clone(),
                 );
                 pr.with_comments(vec![], vec![comment])
