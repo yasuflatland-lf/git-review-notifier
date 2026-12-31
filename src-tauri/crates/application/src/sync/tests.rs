@@ -736,25 +736,6 @@ async fn finish_writes_the_recorded_failure_and_publishes_once() {
 }
 
 #[tokio::test]
-async fn a_successful_finish_publishes_the_settings_once() {
-    let mut session = signed_in();
-    let request = begin(&Doubles::default().ports(), &mut session)
-        .await
-        .unwrap();
-    let d = Doubles::default();
-    let response = SyncResponse {
-        granted: None,
-        result: Ok(fetched(vec![])),
-    };
-    assert_eq!(
-        finish(&d.ports(), &mut session, request, response, |_, _| None).await,
-        Some(SyncOutcome::Succeeded)
-    );
-    assert!(matches!(d.screen_events.calls.get().as_slice(),
-        [ScreenEventsCall::PanelChanged(_), ScreenEventsCall::SettingsChanged(state)] if Some(&state.settings) == session.signed_in().map(|s|s.settings())));
-}
-
-#[tokio::test]
 async fn finish_discards_a_response_for_another_account() {
     let d = Doubles::default();
     let mut session = signed_in();

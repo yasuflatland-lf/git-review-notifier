@@ -459,26 +459,46 @@ proptest! {
         prop_assert_eq!(PatternRule::from(dto), rule);
         let dto = serde_json::from_value::<CollapseKeyDto>(json).unwrap();
         prop_assert_eq!(CollapseKey::try_from(dto).unwrap(), key);
-
-        for view in [View::ForYou, View::ByRepository] {
-            prop_assert_eq!(View::from(json_round_trip(ViewDto::from(&view))), view);
-        }
-        for scope in [AccessScope::PrivateIncluded, AccessScope::PublicOnly] {
-            prop_assert_eq!(AccessScope::from(json_round_trip(AccessScopeDto::from(&scope))), scope);
-        }
-        for category in [
-            AttentionCategory::Respond, AttentionCategory::Review,
-            AttentionCategory::Approved, AttentionCategory::ReviewFollowUp, AttentionCategory::TeamRequest,
-        ] {
-            let dto = json_round_trip(AttentionCategoryDto::from(&category));
-            prop_assert_eq!(AttentionCategory::from(dto), category);
-        }
-        for modifier in [Modifier::Control, Modifier::Alt, Modifier::Shift, Modifier::Meta] {
-            prop_assert_eq!(Modifier::from(json_round_trip(ModifierDto::from(&modifier))), modifier);
-        }
-        let kind = PatternKind::FillInTemplate;
-        prop_assert_eq!(PatternKind::from(json_round_trip(PatternKindDto::from(&kind))), kind);
     }
+}
+
+#[test]
+fn fixed_enums_survive_the_round_trip() {
+    for view in [View::ForYou, View::ByRepository] {
+        assert_eq!(View::from(json_round_trip(ViewDto::from(&view))), view);
+    }
+    for scope in [AccessScope::PrivateIncluded, AccessScope::PublicOnly] {
+        assert_eq!(
+            AccessScope::from(json_round_trip(AccessScopeDto::from(&scope))),
+            scope
+        );
+    }
+    for category in [
+        AttentionCategory::Respond,
+        AttentionCategory::Review,
+        AttentionCategory::Approved,
+        AttentionCategory::ReviewFollowUp,
+        AttentionCategory::TeamRequest,
+    ] {
+        let dto = json_round_trip(AttentionCategoryDto::from(&category));
+        assert_eq!(AttentionCategory::from(dto), category);
+    }
+    for modifier in [
+        Modifier::Control,
+        Modifier::Alt,
+        Modifier::Shift,
+        Modifier::Meta,
+    ] {
+        assert_eq!(
+            Modifier::from(json_round_trip(ModifierDto::from(&modifier))),
+            modifier
+        );
+    }
+    let kind = PatternKind::FillInTemplate;
+    assert_eq!(
+        PatternKind::from(json_round_trip(PatternKindDto::from(&kind))),
+        kind
+    );
 }
 
 #[test]
