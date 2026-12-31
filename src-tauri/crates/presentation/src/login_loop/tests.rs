@@ -1,7 +1,8 @@
-use crate::fixtures::{device, granted, setup, token, token_owner};
+use crate::fixtures::{device, granted, setup, setup_unscripted, token, token_owner};
 use grn_application::{
     credentials::{Credentials, DeviceLogin, LoginPoll, SecretToken, TokenOwner},
     session::LoginState,
+    testing::AuthenticationCall,
     view_state::PanelAccess,
 };
 use grn_domain::{identity::Host, settings::AccessScope};
@@ -65,9 +66,8 @@ async fn close_on_done_preserves_a_token_login_after_logout() {
 #[tokio::test(start_paused = true)]
 async fn cancel_and_replacement_stop_a_poll_queued_on_the_session() {
     for replace in [false, true] {
-        let (d, state, mut runs) = setup();
+        let (d, state, mut runs) = setup_unscripted();
         d.authentication.start_device_login.push(Ok(device(1)));
-        d.authentication.poll_device_login.push(Ok(granted()));
         state.start_login(AccessScope::PublicOnly).await;
         let guard = state.session.lock().await;
         yield_now().await;
@@ -89,6 +89,13 @@ async fn cancel_and_replacement_stop_a_poll_queued_on_the_session() {
             assert_eq!(session.login_state(), LoginState::Idle);
         }
         assert!(runs.try_recv().is_err());
+        assert!(
+            !d.authentication
+                .calls
+                .get()
+                .iter()
+                .any(|call| matches!(call, AuthenticationCall::PollDeviceLogin(_)))
+        );
     }
 }
 
@@ -138,7 +145,7 @@ impl grn_application::ports::Authentication for GatedAuthentication {
 async fn the_session_is_free_while_a_token_is_checked() {
     use tokio::time::timeout;
 
-    let (_, mut state, _) = setup();
+    let (_, mut state, _) = setup_unscripted();
     let auth = Arc::new(GatedAuthentication::default());
     Arc::get_mut(&mut state).unwrap().ports.authentication = auth.clone();
     let worker = state.clone();

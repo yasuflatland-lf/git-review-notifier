@@ -36,6 +36,16 @@ impl<T> Default for Script<T> {
     }
 }
 
+impl<T> Drop for Script<T> {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            return;
+        }
+        let n = self.0.get_mut().unwrap().len();
+        assert!(n == 0, "{n} scripted results were never used");
+    }
+}
+
 impl<T> Script<T> {
     pub fn push(&self, result: T) {
         self.0.lock().unwrap().push_back(result);

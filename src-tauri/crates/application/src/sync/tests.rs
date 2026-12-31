@@ -540,11 +540,9 @@ async fn a_token_renewed_in_this_sync_is_not_renewed_again() {
         ..credentials()
     };
     d.authentication.renew.push(Ok(renewed.clone()));
-    d.authentication.renew.push(Ok(renewed.clone()));
     d.pull_request_source
         .fetch
         .push(Err(SourceError::Unauthorized));
-    d.pull_request_source.fetch.push(Ok(fetched(vec![])));
 
     assert_eq!(
         sync(&d.ports(), &mut session).await,
@@ -771,7 +769,8 @@ async fn a_successful_finish_publishes_the_settings_once() {
 
 #[tokio::test]
 async fn finish_discards_a_response_for_another_account() {
-    let (d, mut session) = setup();
+    let d = Doubles::default();
+    let mut session = signed_in();
     let request = begin(&d.ports(), &mut session).await.unwrap();
     session.complete_login(
         Settings::default_for(other_account()),
