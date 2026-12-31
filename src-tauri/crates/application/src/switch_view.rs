@@ -1,8 +1,8 @@
-use crate::{ports::Ports, session::Session, settings::change_panel_settings};
+use crate::{ports::Ports, session::Session, settings::change_settings};
 use grn_domain::settings::View;
 
 pub async fn set_view(ports: &Ports, session: &mut Session, view: View) {
-    change_panel_settings(ports, session, |settings| settings.set_view(view)).await;
+    change_settings(ports, session, |settings| settings.set_view(view)).await;
 }
 
 #[cfg(test)]
@@ -36,7 +36,7 @@ mod tests {
             doubles.settings_store.calls.get(),
             [SettingsStoreCall::Save(Box::new(by_repo))]
         );
-        assert_eq!(doubles.screen_events.calls.get().len(), 1);
+        assert_view_published(&doubles);
     }
 
     #[tokio::test]
@@ -54,9 +54,14 @@ mod tests {
             session.signed_in().unwrap().settings().view(),
             View::ByRepository
         );
+        assert_view_published(&doubles);
+    }
+
+    fn assert_view_published(doubles: &Doubles) {
         assert!(matches!(
-            doubles.screen_events.calls.get().last(),
-            Some(ScreenEventsCall::PanelChanged(state)) if state.view == View::ByRepository
+            doubles.screen_events.calls.get().as_slice(),
+            [ScreenEventsCall::PanelChanged(panel), ScreenEventsCall::SettingsChanged(settings)]
+                if panel.view == View::ByRepository && settings.settings.view() == View::ByRepository
         ));
     }
 }

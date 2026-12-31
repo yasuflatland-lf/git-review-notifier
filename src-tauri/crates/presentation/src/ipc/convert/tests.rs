@@ -298,6 +298,7 @@ fn settings_state_preserves_preferences_and_account() {
             ],
             "knownBots":[{"login":"builder","trusted":true},{"login":"checker","trusted":false}],
             "language":{"kind":"explicit","locale":"ja"},
+            "view":"byRepository",
             "launchAtLogin":false,
             "shortcut":{"modifiers":["control","alt","shift","meta"],"key":"K"}
         })

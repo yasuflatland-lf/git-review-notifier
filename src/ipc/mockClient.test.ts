@@ -1,5 +1,4 @@
-// @vitest-environment node
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { createFixtures, plaSource } from "./fixtures";
 import { api } from "./fixtures/trees";
 import type { PanelStateDto } from "./generated/PanelStateDto";
@@ -44,6 +43,29 @@ it("answers the scripted inputs", async () => {
   });
 });
 
+it("regroups the panel when another mock window changes the view", async ({ onTestFinished }) => {
+  const key = "grn.mock.view";
+  vi.stubEnv("VITE_IPC", "mock");
+  onTestFinished(() => {
+    vi.unstubAllEnvs();
+    localStorage.removeItem(key);
+  });
+  const panel = new MockClient(now);
+  const settings = new MockClient(now);
+  await panel.setSearchQuery("retry");
+  const changed = vi.fn();
+  const stop = panel.onPanelState(changed);
+  await settings.setView("byRepository");
+  expect(localStorage.getItem(key)).toBe("byRepository");
+  window.dispatchEvent(new StorageEvent("storage", { key, newValue: "byRepository" }));
+  expect(changed).toHaveBeenCalledWith(
+    expect.objectContaining({ view: "byRepository", tree: createFixtures(now).retry.byRepository }),
+  );
+  expect((await panel.settingsState()).view).toBe("byRepository");
+  stop();
+  expect((await new MockClient(now).panelState()).view).toBe("byRepository");
+});
+
 it("stores what a command sends and publishes it", async () => {
   const client = new MockClient(now);
   const { panel, settings, trees, empty } = createFixtures(now);
@@ -53,6 +75,8 @@ it("stores what a command sends and publishes it", async () => {
   const stopSettings = client.onSettingsState((state) => updates.push(state));
 
   await client.setView("byRepository");
+  settings.view = "byRepository";
+  expect(updates.shift()).toEqual(settings);
   panel.view = "byRepository";
   panel.tree = structuredClone(trees.byRepository);
   expect(panels.shift()).toEqual(panel);

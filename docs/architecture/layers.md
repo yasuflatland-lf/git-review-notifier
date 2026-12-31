@@ -3,7 +3,7 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T11:17:33Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T01:57:10Z" }
 sources:
   - id: issue-171
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/171
@@ -100,7 +100,7 @@ A module has one job. These rules keep it that way.
 |---|---|---|
 | Sync | The interval, a wake, "Refresh" | Fetches, derives events, sends notifications, updates the count and the display, saves the snapshot |
 | Build the display | The panel opens, a sync finishes, settings change, the search query changes | Classifies pull requests and checks which ones had activity detected by a sync since the panel last closed. Passes the results and query to Group and order, which forms groups before filtering and sorts the matching rows, groups and sections. Sends the display tree to the screen. |
-| Switch the view | The view switch or Tab | Saves the view and redraws |
+| Switch the view | General settings, the view switch, or Tab | Saves the view and updates the panel and settings window |
 | Collapse or expand | A section or group heading, or Left and Right while the search field is closed | Saves the collapse state and redraws |
 | Record that the panel was seen | The panel closes | Updates the reference time for new activity and leaves a Done or failed login screen that the viewer saw |
 | Open a target | A click on a row, or on a notification whose target is an `OpenTarget` | Opens only HTTPS URLs on the account's host (github.com while logged out) in the browser (designer's call) |

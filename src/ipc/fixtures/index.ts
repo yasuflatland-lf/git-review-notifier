@@ -27,6 +27,7 @@ export function createFixtures(now = Date.now()) {
       { login: "renovate[bot]", trusted: false },
     ],
     language: { kind: "matchSystem" },
+    view: "forYou",
     launchAtLogin: true,
     shortcut: null,
   };
@@ -35,7 +36,7 @@ export function createFixtures(now = Date.now()) {
     access: { kind: "loggedIn" },
     account,
     avatarUrl: "https://github.com/mika.png",
-    view: "forYou",
+    view: settings.view,
     query: "",
     tree: trees.forYou,
     sync: { phase: "idle", failure: null, lastSuccess: now - 60000 },

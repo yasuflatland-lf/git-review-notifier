@@ -83,6 +83,7 @@ impl From<&SettingsState> for SettingsStateDto {
                 })
                 .collect(),
             language: settings.language().into(),
+            view: (&settings.view()).into(),
             launch_at_login: settings.launch_at_login(),
             shortcut: settings.shortcut().map(Into::into),
         }

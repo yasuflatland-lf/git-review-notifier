@@ -3,7 +3,7 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T07:17:51Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T01:57:10Z" }
 sources:
   - id: issue-175
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/175
@@ -59,7 +59,7 @@ The screens are assembled from a small set of shared components. The same look a
 | `Caption` | Explanatory text at 11 in secondary text | Text, element, weight | Settings, the login screen, and the panel |
 | `ToggleRow` | A name, an optional second line, and a switch | Name, second line, value, optional switch label | Settings |
 | `Avatar` | An account image or the uppercase first letter of the login if the image is missing or fails to load | Image URL, login | The account page |
-| `SelectRow` | A name, an optional second line, and a list to choose from | Name, second line, options, value | The language setting |
+| `SelectRow` | A name, an optional second line, and a list to choose from | Name, second line, options, value | Language and Panel sections in General |
 | `SettingsPage` | The frame of a settings page: a title row, an optional description, and a body that scrolls | Title, description | Every settings page |
 | `MutedMark` | The mark for a muted repository | Nothing | Inside `PullRequestRow` and `SectionHeader` |
 
