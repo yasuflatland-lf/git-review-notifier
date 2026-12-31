@@ -8,11 +8,12 @@ use grn_application::{
     open_target::{self, OpenError},
     panel_seen,
     preview_pattern::{self, PatternPreviewState},
-    settings, switch_view, update_patterns,
+    settings, switch_view,
+    update_patterns::{self, SavePatternsError},
     view_state::{PanelState, SettingsState},
 };
 use grn_domain::{
-    grouping::{PatternError, PatternRule},
+    grouping::PatternRule,
     identity::{Login, RepositoryName},
     language::LanguagePreference,
     settings::{CollapseKey, Shortcut, View},
@@ -91,7 +92,7 @@ impl AppState {
         settings::set_shortcut(&self.ports, &mut session, shortcut).await
     }
 
-    pub async fn save_patterns(&self, rules: Vec<PatternRule>) -> Result<(), PatternError> {
+    pub async fn save_patterns(&self, rules: Vec<PatternRule>) -> Result<(), SavePatternsError> {
         let mut session = self.session.lock().await;
         update_patterns::save_patterns(&self.ports, &mut session, rules).await
     }

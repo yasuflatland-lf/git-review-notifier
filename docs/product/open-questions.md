@@ -3,7 +3,7 @@ type: Open Questions
 title: Open questions
 description: Facts to confirm at the start of implementation and decisions not yet made.
 tags: [product, risk]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T12:51:00Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-31T23:53:45Z" }
 sources:
   - id: gh-oauth-authorizing
     resource: https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps
@@ -64,7 +64,7 @@ This document lists what the specification states without confirmation and what 
 | Code signing and notarization | Not done in the first version. The Tauri documentation says Windows notifications show the correct name only for an installed app. |
 | The OAuth app registered on GitHub | The user registers it and passes its client ID as build-time configuration. The device flow must be enabled in the app's settings. |
 | How a security fix reaches a package that appears only in a lock file | Renovate proposes none. See [Dependency updates](../engineering/dependency-updates.md). |
-| How a disabled control looks | The parts show only a not-allowed cursor. A disabled button takes no hover or pressed style. |
+| How a disabled control other than a button looks | The parts show only a not-allowed cursor. [Shared components](../ui/components.md#behavior-of-the-controls) covers buttons. |
 | Text contrast | The app keeps the approved mock colors. Some pairs fall below the [4.5 to 1 minimum](../ui/components.md#accessibility). These include white text on selected badges, status lines, sequence tags and count pills, secondary text on selected status lines, and text on search highlights, including those on the soft row fill. Approved badges and Ready status lines also fall short on the soft fill in light appearance. Slot chips fall short in selected pattern rows in both appearances, and slot chips and preview matches fall short in light settings cards. `src/tokens/theme.test.ts` checks the ratios for each pair. The user needs to decide whether to change the colors. |
 
 [^gh-oauth-authorizing]: GitHub Docs, Authorizing OAuth apps

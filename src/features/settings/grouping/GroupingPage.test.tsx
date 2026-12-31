@@ -377,44 +377,40 @@ test("Cancel on a new pattern returns to the previous one, or to the empty list"
   expect(document.activeElement).toBe(button(t("settings.grouping.add")));
 });
 
-test.each([{ kind: "rejected", index: 0, error: { kind: "missingId" } }, { kind: "systemFailed" }])(
-  "a failed confirmation %o keeps the text and says so until the next save",
-  async (reason) => {
-    const { save } = await mount();
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    try {
-      save.mockRejectedValueOnce(reason);
-      await change("NEW-{id}");
-      await press("save");
-      expect(screen.getByRole("alert").textContent).toBe(t("settings.grouping.save_failed"));
-      expect(input().value).toBe("NEW-{id}");
-      button(plaSource);
-      expect(screen.queryByText(t("settings.grouping.saved"))).toBeNull();
-      await press("save");
-      expect(screen.queryByRole("alert")).toBeNull();
-      screen.getByText(t("settings.grouping.saved"));
-      expect(error).toHaveBeenCalledTimes(reason.kind === "systemFailed" ? 1 : 0);
-    } finally {
-      error.mockRestore();
-    }
-  },
-);
+test.each([
+  { kind: "rejected", index: 0, error: { kind: "missingId" } },
+  { kind: "notSaved" },
+  { kind: "systemFailed" },
+])("a failed confirmation %o keeps the text and says so until the next save", async (reason) => {
+  const { save } = await mount();
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    save.mockRejectedValueOnce(reason);
+    await change("NEW-{id}");
+    await press("save");
+    expect(screen.getByRole("alert").textContent).toBe(t("settings.grouping.save_failed"));
+    expect(input().value).toBe("NEW-{id}");
+    button(plaSource);
+    expect(screen.queryByText(t("settings.grouping.saved"))).toBeNull();
+    await press("save");
+    expect(screen.queryByRole("alert")).toBeNull();
+    screen.getByText(t("settings.grouping.saved"));
+    expect(error).toHaveBeenCalledTimes(reason.kind === "systemFailed" ? 1 : 0);
+  } finally {
+    error.mockRestore();
+  }
+});
 
 test("Enter twice adds one pattern, and a switch changed meanwhile is kept", async () => {
   const { client, save } = await mount();
   await press("add");
   await change("NEW-{id}");
-  let finish!: () => void;
-  save.mockReturnValueOnce(
-    new Promise<void>((done) => {
-      finish = done;
-    }),
-  );
+  const finish = pendingSave(save);
   fireEvent.keyDown(input(), { key: "Enter" });
   fireEvent.keyDown(input(), { key: "Enter" });
   expect(save).toHaveBeenCalledOnce();
   fireEvent.click(screen.getByRole("switch", { name: opsSource }));
-  await act(async () => finish());
+  await finish();
   expect((await client.settingsState()).patterns).toMatchObject([
     { source: plaSource, enabled: true },
     { source: opsSource, enabled: false },
@@ -447,5 +443,54 @@ test("selecting another pattern or leaving the page discards the draft", async (
   await change("NEW-{id}");
   await reopen();
   expect(input().value).toBe(plaSource);
+  expect(save).not.toHaveBeenCalled();
+});
+
+test("a switch whose save fails says so", async () => {
+  const { save } = await mount();
+  save.mockRejectedValueOnce({ kind: "notSaved" });
+  await userEvent.click(screen.getByRole("switch", { name: opsSource }));
+  expect(screen.getByRole("alert").textContent).toBe(t("settings.grouping.save_failed"));
+});
+
+function pendingSave(save: Awaited<ReturnType<typeof mount>>["save"]) {
+  let finish!: () => void;
+  save.mockReturnValueOnce(
+    new Promise<void>((done) => {
+      finish = done;
+    }),
+  );
+  return () => act(async () => finish());
+}
+
+test.each(["another pattern", "another page"])(
+  "the field shows the saved text after a visit to %s during the save",
+  async (place) => {
+    const { save } = await mount();
+    const finish = pendingSave(save);
+    await change("NEW-{id}");
+    await press("save");
+    if (place === "another page") await reopen();
+    else {
+      await userEvent.click(button(opsSource));
+      await userEvent.click(button(plaSource));
+    }
+    await finish();
+    button("NEW-{id}");
+    expect(input().value).toBe("NEW-{id}");
+    expect(disabled("save")).toBe(true);
+  },
+);
+
+test("an account change during a save never saves the old patterns again", async () => {
+  const { client, save, push } = await mount();
+  const state = await client.settingsState();
+  const finish = pendingSave(save);
+  await change("NEW-{id}");
+  await press("save");
+  await userEvent.click(screen.getByRole("switch", { name: opsSource }));
+  await act(async () => push({ ...state, account: { ...state.account, login: "other" } }));
+  save.mockClear();
+  await finish();
   expect(save).not.toHaveBeenCalled();
 });

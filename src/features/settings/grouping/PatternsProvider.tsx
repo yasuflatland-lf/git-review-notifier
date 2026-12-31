@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext, useRef, useState } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { hasKind, useCommandFailure } from "@/ipc/commandFailure";
 import type { PatternErrorDto } from "@/ipc/generated/PatternErrorDto";
 import type { PatternRuleDto } from "@/ipc/generated/PatternRuleDto";
@@ -20,16 +20,26 @@ export type PatternStore = {
   newId: () => number;
 };
 
+const isSaveFailure = (reason: unknown) => hasKind<PatternErrorDto>(reason, "rejected", "notSaved");
+
 function usePatternRows(initial: PatternRuleDto[]): PatternStore {
   const client = useIpc();
   const { failure, clear, run } = useCommandFailure((reason) =>
-    hasKind<PatternErrorDto>(reason, "rejected") ? reason : undefined,
+    isSaveFailure(reason) ? reason : undefined,
   );
   const [confirmFailed, setConfirmFailed] = useState(false);
   const [rows, setRows] = useState<readonly Pattern[]>(() => fromRules(initial));
   const nextId = useRef(rows.length);
   // A confirmation in progress needs the changes made since it started.
   const latest = useRef(rows);
+  // Leaving the account unmounts the provider. A repeated save would then reach the next account.
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
 
   function apply(next: readonly Pattern[]) {
     latest.current = next;
@@ -53,9 +63,9 @@ function usePatternRows(initial: PatternRuleDto[]): PatternStore {
         base = latest.current;
         await client.savePatterns(toRules(edit(base)));
         // A change made during the save wrote the file without this edit, so save both.
-      } while (base !== latest.current);
+      } while (base !== latest.current && active.current);
     } catch (error) {
-      if (!hasKind<PatternErrorDto>(error, "rejected")) console.error(error);
+      if (!isSaveFailure(error)) console.error(error);
       setConfirmFailed(true);
       return false;
     }

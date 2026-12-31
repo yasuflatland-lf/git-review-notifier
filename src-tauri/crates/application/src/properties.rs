@@ -11,7 +11,7 @@ use crate::{
         Doubles, ScreenEventsCall, SettingsStoreCall,
         strategies::{self, SettingsChange},
     },
-    update_patterns::save_patterns,
+    update_patterns::{SavePatternsError, save_patterns},
 };
 use grn_domain::{
     display::Section,
@@ -155,16 +155,21 @@ proptest! {
     }
 
     #[test]
-    fn patterns_are_saved_exactly_when_every_enabled_rule_parses(
+    fn patterns_change_exactly_when_every_enabled_rule_parses_and_the_save_succeeds(
         mut session in strategies::session(),
         rules in strategies::pattern_rules(),
+        save_fails in any::<bool>(),
     ) {
         static RUNTIME: LazyLock<Runtime> = LazyLock::new(strategies::runtime);
         let doubles = Doubles::default();
         let before = session.clone();
+        let failure = StoreError::Failed("full".into());
         let invalid = rules.iter().position(|rule| rule.enabled() && rule.template().is_err());
+        if save_fails && invalid.is_none() {
+            doubles.settings_store.save.push(Err(failure.clone()));
+        }
         let result = RUNTIME.block_on(save_patterns(&doubles.ports(), &mut session, rules.clone()));
-        prop_assert_eq!(result.is_ok(), invalid.is_none());
+        prop_assert_eq!(result.is_ok(), invalid.is_none() && !save_fails);
         match result {
             Ok(()) => {
                 let settings = session.signed_in().unwrap().settings().clone();
@@ -175,9 +180,17 @@ proptest! {
                 );
             }
             Err(error) => {
-                prop_assert_eq!(Some(error.index), invalid);
+                match error {
+                    SavePatternsError::Rejected(error) => {
+                        prop_assert_eq!(Some(error.index), invalid);
+                        prop_assert!(doubles.settings_store.calls.get().is_empty());
+                    }
+                    SavePatternsError::NotSaved(error) => {
+                        prop_assert_eq!(invalid, None);
+                        prop_assert_eq!(error, failure);
+                    }
+                }
                 prop_assert_eq!(session, before);
-                prop_assert!(doubles.settings_store.calls.get().is_empty());
                 prop_assert!(doubles.screen_events.calls.get().is_empty());
                 prop_assert!(doubles.tray.calls.get().is_empty());
             }
@@ -195,7 +208,8 @@ proptest! {
         let mut expected = session.signed_in().unwrap().settings().clone();
         let d = Doubles::default();
         let ports = d.ports();
-        if save_fails {
+        // A failed save refuses new patterns, which has its own property.
+        if save_fails && !matches!(change, SettingsChange::Patterns(..)) {
             d.settings_store.save.push(Err(StoreError::Failed("full".into())));
         }
         let panel_only = matches!(change, SettingsChange::Collapsed(..));

@@ -3,7 +3,7 @@ type: UI Spec
 title: Settings
 description: The settings window for grouping, muted repositories, bots, language, panel sections, startup, and the shortcut.
 tags: [ui, settings, grouping]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-31T23:46:43Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-31T23:53:45Z" }
 sources:
   - id: pattern-confirm
     resource: Design session with the user (2027-01-01)
@@ -91,7 +91,7 @@ After a save, "Added" or "Saved" appears beside the buttons with a check mark.[^
 
 Selecting another pattern, leaving the page, or closing the window discards unconfirmed text without asking (designer's call). Dragging another row and "Undo" select a row, so they discard it too. Switching or deleting another row keeps it, and so does choosing "Add pattern" again while a new pattern is open (designer's call). Reordering, switching, and deleting save the confirmed text of every row.
 
-If the app refuses a save, a line under the pattern list says so. The saved patterns stay as they were.[^issue-400] When the viewer confirms a pattern, the line appears for any failure and the typed text stays in the field (designer's call). The line stays until the next save (designer's call).
+If the app refuses a save, a line under the pattern list says so. The saved patterns stay as they were.[^issue-400] The same happens when the app cannot write the settings file (designer's call). When the viewer confirms a pattern, the line appears for any failure and the typed text stays in the field (designer's call). The line stays until the next save (designer's call).
 
 Deleting the selected row selects the next row, or the previous one if the deleted row was last. Focus moves to the selected pattern or to "Add pattern" if the list is empty. Undo restores the most recently deleted row at its previous position and selects it (designer's call).
 

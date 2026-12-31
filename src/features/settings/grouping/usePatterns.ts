@@ -19,7 +19,8 @@ export function usePatterns(state: SettingsStateDto) {
   const { rows, change, confirm: save, newId, saveFailure } = usePatternList();
   // An id that no row has belongs to a new pattern, which keeps the id once it is added.
   const [selectedId, setSelectedId] = useState<number | undefined>(rows[0]?.id);
-  const [draft, setDraft] = useState(rows[0]?.source ?? "");
+  // Undefined until the viewer types, so that the field follows the saved text.
+  const [typed, setTyped] = useState<string>();
   const [previousId, setPreviousId] = useState<number>();
   const [confirming, setConfirming] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>();
@@ -27,6 +28,7 @@ export function usePatterns(state: SettingsStateDto) {
   const open = selectedId !== undefined;
   const selected = rows.find((row) => row.id === selectedId);
   const isNew = open && !selected;
+  const draft = typed ?? selected?.source ?? "";
   const blank = draft.trim() === "";
   const { preview, result, clearResult } = usePatternPreview(
     open ? { id: selectedId, source: draft } : undefined,
@@ -44,13 +46,13 @@ export function usePatterns(state: SettingsStateDto) {
   function show(row: Pattern | undefined) {
     if (row && row.id === selectedId) return;
     setSelectedId(row?.id);
-    setDraft(row?.source ?? "");
+    setTyped(undefined);
     setOutcome(undefined);
     if (!row) clearResult();
   }
 
   function edit(source: string) {
-    setDraft(source);
+    setTyped(source);
     setOutcome(undefined);
   }
 
@@ -58,12 +60,13 @@ export function usePatterns(state: SettingsStateDto) {
     if (isNew) return;
     setPreviousId(selectedId);
     setSelectedId(newId());
-    edit("");
+    setTyped(undefined);
+    setOutcome(undefined);
     clearResult();
   }
 
   function cancel() {
-    if (selected) edit(selected.source);
+    if (selected) setTyped(undefined);
     else show(rows.find((row) => row.id === previousId) ?? rows[0]);
   }
 
