@@ -677,9 +677,19 @@ impl crate::ports::SystemLanguages for UnexpectedLanguages {
     }
 }
 
+struct UnexpectedNetworkProbe;
+
+#[async_trait::async_trait]
+impl crate::ports::NetworkProbe for UnexpectedNetworkProbe {
+    async fn has_route(&self) -> bool {
+        panic!("unexpected network probe")
+    }
+}
+
 fn unused_ports(d: &Doubles) -> Ports {
     Ports {
         system_languages: std::sync::Arc::new(UnexpectedLanguages),
+        network_probe: std::sync::Arc::new(UnexpectedNetworkProbe),
         ..d.ports()
     }
 }

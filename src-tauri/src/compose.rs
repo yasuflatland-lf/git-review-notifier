@@ -15,6 +15,7 @@ use grn_infrastructure::{
     credential_store::KeyringCredentialStore,
     github::GitHubSource,
     messages::Messages,
+    network_probe::RouteProbe,
     os::Os,
     settings_store::FileSettingsStore,
     snapshot_store::FileSnapshotStore,
@@ -84,6 +85,7 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         login_item: Arc::new(OsLoginItem::new(app.clone())),
         panel_shortcut: Arc::new(GlobalPanelShortcut::new(app.clone(), presses, os)),
         clock: Arc::new(SystemClock),
+        network_probe: Arc::new(RouteProbe),
     };
     let (mut session, saved) = async_runtime::block_on(restore(&ports, shipped));
     session.set_running_version(AppVersion::parse(env!("CARGO_PKG_VERSION")).ok());
@@ -110,7 +112,7 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     shell_actions::listen(app.clone(), state.clone(), clicked, pressed);
     async_runtime::spawn(async move {
         state.startup(saved).await;
-        sync_loop::run(state, runs, sync_loop::has_route).await;
+        sync_loop::run(state, runs).await;
     });
     Ok(())
 }

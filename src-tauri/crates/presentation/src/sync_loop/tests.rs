@@ -1,4 +1,3 @@
-use super::is_routable;
 use crate::{
     fixtures::{GatedSource, fetched, setup, token, token_owner},
     restore::restore,
@@ -36,7 +35,7 @@ async fn timer_uses_the_restored_account_and_the_clock_port() {
     d.pull_request_source
         .fetch
         .push(Ok(fetched(60_000, vec![])));
-    let timer = tokio::spawn(crate::sync_loop::run(state.clone(), runs, || true));
+    let timer = tokio::spawn(crate::sync_loop::run(state.clone(), runs));
     // Observe between ticks so assertions never race the timer at a second boundary.
     tokio::time::sleep(Duration::from_millis(100)).await;
     assert_eq!(d.pull_request_source.calls.get().len(), 1);
@@ -71,6 +70,77 @@ async fn tick(d: &Doubles, second: i64) {
     sleep(Duration::from_secs(1)).await;
 }
 
+async fn start_synced_loop() -> (Doubles, tokio::task::JoinHandle<()>) {
+    let (d, state, runs) = setup();
+    state.login_with_token(token()).await.unwrap();
+    d.pull_request_source.fetch.push(Ok(fetched(0, vec![])));
+    let timer = tokio::spawn(super::run(state, runs));
+    sleep(Duration::from_millis(100)).await;
+    assert_eq!(d.pull_request_source.calls.get().len(), 1);
+    (d, timer)
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_network_returning_starts_a_sync_at_once() {
+    let (d, timer) = start_synced_loop().await;
+    d.network_probe.set(false);
+    tick(&d, 1).await;
+    assert_eq!(d.pull_request_source.calls.get().len(), 1);
+
+    d.pull_request_source.fetch.push(Ok(fetched(2_000, vec![])));
+    d.network_probe.set(true);
+    tick(&d, 2).await;
+    assert_eq!(d.pull_request_source.calls.get().len(), 2);
+    timer.abort();
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_offline_tick_starts_no_sync_before_the_interval_ends() {
+    let (d, timer) = start_synced_loop().await;
+    d.network_probe.set(false);
+    for second in 1..60 {
+        tick(&d, second).await;
+        assert_eq!(
+            d.pull_request_source.calls.get().len(),
+            1,
+            "second {second}"
+        );
+    }
+    timer.abort();
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_clock_jump_of_more_than_ten_seconds_starts_a_sync() {
+    let (d, timer) = start_synced_loop().await;
+    tick(&d, 1).await;
+    assert_eq!(d.pull_request_source.calls.get().len(), 1);
+
+    d.pull_request_source
+        .fetch
+        .push(Ok(fetched(12_000, vec![])));
+    tick(&d, 12).await;
+    assert_eq!(d.pull_request_source.calls.get().len(), 2);
+    timer.abort();
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_offline_tick_starts_no_update_check() {
+    let (d, state, runs) = update_setup();
+    d.latest_version_source.latest.push(Ok(version("0.3.0")));
+    let timer = tokio::spawn(super::run(state, runs));
+    sleep(Duration::from_millis(100)).await;
+
+    d.network_probe.set(false);
+    for second in [10, 11] {
+        tick(&d, second).await;
+        assert!(d.latest_version_source.calls.get().is_empty());
+    }
+    d.network_probe.set(true);
+    tick(&d, 12).await;
+    assert_eq!(d.latest_version_source.calls.get(), [()]);
+    timer.abort();
+}
+
 #[tokio::test(start_paused = true)]
 async fn the_timer_checks_after_ten_seconds_and_then_once_a_day() {
     let (d, state, runs) = update_setup();
@@ -86,7 +156,7 @@ async fn the_timer_checks_after_ten_seconds_and_then_once_a_day() {
     for _ in 0..2 {
         d.latest_version_source.latest.push(Ok(version("0.3.0")));
     }
-    let timer = tokio::spawn(super::run(state.clone(), runs, || true));
+    let timer = tokio::spawn(super::run(state.clone(), runs));
     sleep(Duration::from_millis(100)).await;
     tick(&d, 9).await;
     assert!(d.latest_version_source.calls.get().is_empty());
@@ -115,7 +185,7 @@ async fn the_timer_checks_after_ten_seconds_and_then_once_a_day() {
 async fn the_first_tick_after_login_announces_an_update_found_while_logged_out() {
     let (d, state, runs) = update_setup();
     d.latest_version_source.latest.push(Ok(version("0.3.0")));
-    let timer = tokio::spawn(super::run(state.clone(), runs, || true));
+    let timer = tokio::spawn(super::run(state.clone(), runs));
     sleep(Duration::from_millis(100)).await;
     tick(&d, 10).await;
     assert_eq!(state.panel().await.update, Some(version("0.3.0")));
@@ -144,7 +214,7 @@ async fn a_failed_check_leaves_the_display_alone_and_retries_in_an_hour() {
         .latest
         .push(Err(UpdateCheckError::Offline));
     d.latest_version_source.latest.push(Ok(version("0.3.0")));
-    let timer = tokio::spawn(super::run(state.clone(), runs, || true));
+    let timer = tokio::spawn(super::run(state.clone(), runs));
     sleep(Duration::from_millis(100)).await;
     let panel = state.panel().await;
     let events = d.screen_events.calls.get();
@@ -171,7 +241,7 @@ async fn without_a_running_version_two_days_pass_without_a_check_or_banner() {
         .lock()
         .await
         .set_update(UpdateState::new(Some(version("0.3.0")), None));
-    let timer = tokio::spawn(super::run(state.clone(), runs, || true));
+    let timer = tokio::spawn(super::run(state.clone(), runs));
     sleep(Duration::from_millis(100)).await;
     for second in [10, 3_600, 86_400, 172_800] {
         tick(&d, second).await;
@@ -199,7 +269,7 @@ async fn the_session_is_free_during_the_version_request() {
         .unwrap()
         .ports
         .latest_version_source = source.clone();
-    let timer = tokio::spawn(super::run(state.clone(), runs, || true));
+    let timer = tokio::spawn(super::run(state.clone(), runs));
     sleep(Duration::from_millis(100)).await;
     tick(&d, 10).await;
     tokio::time::timeout(Duration::from_secs(1), source.started.notified())
@@ -210,20 +280,4 @@ async fn the_session_is_free_during_the_version_request() {
     tick(&d, 11).await;
     assert_eq!(state.panel().await.update, Some(version("0.3.0")));
     timer.abort();
-}
-
-#[test]
-fn routable_addresses() {
-    for (address, expected) in [
-        ("127.0.0.1", false),
-        ("::1", false),
-        ("0.0.0.0", false),
-        ("::", false),
-        ("169.254.1.1", false),
-        ("fe80::1", false),
-        ("192.168.1.2", true),
-        ("2001:db8::1", true),
-    ] {
-        assert_eq!(is_routable(address.parse().unwrap()), expected, "{address}");
-    }
 }
