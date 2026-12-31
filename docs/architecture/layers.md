@@ -156,7 +156,7 @@ The application layer declares these ports for everything outside the app. Infra
 | Browser | `Browser` | Opens an `OpenTarget` | The default browser |
 | System languages | `SystemLanguages` | Returns the OS's preferred language tags in order | OS language preferences |
 | Login item | `LoginItem` | Switches launch at login on or off | OS login items |
-| Panel shortcut | `PanelShortcut` | Registers or clears the global panel shortcut and reports clashes or unsupported shortcuts | Global shortcut plugin |
+| Panel shortcut | `PanelShortcut` | Registers the account's saved shortcut, removes the registration when the account has none, and reports clashes or unsupported shortcuts | Global shortcut plugin |
 | Clock | `Clock` | Returns the current time | The system clock |
 | Network probe | `NetworkProbe` | Reports whether the computer has a usable IPv4 or IPv6 route | A UDP socket connected to a documentation address[^issue-379] |
 
