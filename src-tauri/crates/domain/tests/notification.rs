@@ -594,34 +594,27 @@ fn batches_one_sync() {
 
 fn sync_events() -> impl Strategy<Value = (Vec<ActivityEvent>, MutedRepositories)> {
     (
-        strategies::snapshot(),
-        strategies::snapshot(),
-        proptest::collection::vec(strategies::readiness(), 4),
-        proptest::collection::vec(strategies::readiness(), 4),
+        strategies::sync_pair(),
         strategies::known_bots(),
         strategies::muted(),
     )
-        .prop_map(
-            |(previous, current, old_readiness, new_readiness, bots, muted)| {
-                let old = strategies::evaluated(&previous, &bots, &muted, &old_readiness);
-                let new = strategies::evaluated(&current, &bots, &muted, &new_readiness);
-                let now = current.fetched_at();
-                let fetched_at = Timestamp::new(now.millis() - 60_000);
-                let result = derive(
-                    Some(Previous {
-                        items: &old,
-                        fetched_at,
-                    }),
-                    &new,
-                    &[],
-                    current.viewer(),
-                    &bots,
-                    &muted,
-                    now,
-                );
-                (result.events().to_vec(), muted)
-            },
-        )
+        .prop_map(|(pair, bots, muted)| {
+            let old = strategies::evaluated_from_inputs(&pair.previous, &[], &bots, &muted);
+            let new = strategies::evaluated_from_inputs(&pair.current, &old, &bots, &muted);
+            let result = derive(
+                Some(Previous {
+                    items: &old,
+                    fetched_at: pair.previous.fetched_at(),
+                }),
+                &new,
+                &pair.departures,
+                pair.current.viewer(),
+                &bots,
+                &muted,
+                pair.current.fetched_at(),
+            );
+            (result.events().to_vec(), muted)
+        })
 }
 
 proptest! {
@@ -633,8 +626,15 @@ proptest! {
     ) {
         let summary = AbsenceSummary::new(count).unwrap();
         let notifications = batch(&events, Some(&summary), &muted, &BTreeMap::new());
-        prop_assert_eq!(notifications.len(), 1);
         prop_assert_eq!(notifications[0].content(), &Content::AbsenceSummary(summary));
+        let departures: Vec<_> = batch(&events, None, &muted, &BTreeMap::new())
+            .into_iter()
+            .filter(|notification| matches!(
+                notification.content(),
+                Content::Merged { .. } | Content::Closed { .. } | Content::MoreDepartures(_)
+            ))
+            .collect();
+        prop_assert_eq!(&notifications[1..], departures.as_slice());
     }
 
     #[test]
