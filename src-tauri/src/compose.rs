@@ -2,6 +2,7 @@ use crate::{ipc::screen_events::TauriScreenEvents, shell::ShellActions, shell_ac
 use grn_application::{
     locale,
     ports::{Clock, Ports, Tray},
+    restore::restore,
     view_state::TrayState,
 };
 use grn_desktop::{
@@ -22,7 +23,7 @@ use grn_infrastructure::{
     system_languages::OsLanguages,
     update::{FileUpdateStore, SiteLatestVersion},
 };
-use grn_presentation::{restore::restore, state::AppState, sync_loop};
+use grn_presentation::{state::AppState, sync_loop};
 use std::{sync::Arc, time::Duration};
 use tauri::{AppHandle, Manager, async_runtime};
 use tokio::sync::{Mutex, mpsc};

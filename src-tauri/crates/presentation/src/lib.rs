@@ -7,7 +7,6 @@ mod generation;
 pub mod ipc;
 mod login_loop;
 pub mod notification_clicks;
-pub mod restore;
 mod seen_panel;
 pub mod state;
 pub mod sync_loop;

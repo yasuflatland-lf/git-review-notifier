@@ -1,7 +1,9 @@
-use grn_application::{
+use crate::{
+    build_display,
     errors::StoreError,
     ports::Ports,
     session::{Session, SignedIn},
+    settings,
 };
 use grn_domain::{
     language::ShippedLocales,
@@ -15,6 +17,7 @@ fn loaded<T>(item: &str, result: Result<Option<T>, StoreError>) -> Option<T> {
     })
 }
 
+/// Builds the session from the stores. The flag says whether saved settings were found.
 pub async fn restore(ports: &Ports, shipped_locales: ShippedLocales) -> (Session, bool) {
     let (mut session, saved) = restore_account(ports, shipped_locales).await;
     if let Some(update) = loaded("update", ports.update_store.load().await) {
@@ -41,6 +44,14 @@ async fn restore_account(ports: &Ports, shipped_locales: ShippedLocales) -> (Ses
         .snapshot()
         .map(|snapshot| snapshot.fetched_at());
     (Session::restored(shipped_locales, signed_in), saved)
+}
+
+/// Applies saved settings to the OS when `saved` is true, then publishes the first display.
+pub async fn show_restored(ports: &Ports, session: &Session, saved: bool) {
+    if saved && let Some(signed_in) = session.signed_in() {
+        settings::apply_to_system(ports, signed_in.settings()).await;
+    }
+    build_display::publish(ports, session).await;
 }
 
 #[cfg(test)]

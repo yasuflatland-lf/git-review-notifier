@@ -1,12 +1,12 @@
 use crate::{
     fixtures::{GatedSource, fetched, setup, token, token_owner},
-    restore::restore,
     state::AppState,
 };
 use grn_application::{
     errors::{SourceError, UpdateCheckError},
     locale,
     ports::LatestVersionSource,
+    restore::restore,
     session::Session,
     sync_schedule::NextRun,
     testing::Doubles,
