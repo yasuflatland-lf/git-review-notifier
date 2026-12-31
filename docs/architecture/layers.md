@@ -95,6 +95,7 @@ src/                 presentation layer (TypeScript side)
   i18n/              message catalog reader
   ipc/               typed wrappers for calls to and events from the Rust side
     generated/       TypeScript transfer types
+  testing/           sample rows and generators used only by tests
   tokens/            design tokens (the Tailwind theme)
 locales/             shared message catalogs and language index
 docs/                specification

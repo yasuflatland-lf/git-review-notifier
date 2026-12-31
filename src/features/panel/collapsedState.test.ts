@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, test } from "vitest";
-import { listFixtures } from "@/components/listFixtures";
+import { listFixtures } from "@/testing/listFixtures";
 import { collapsedState } from "./collapsedState";
 
 test("finds a collapsed category section", () => {

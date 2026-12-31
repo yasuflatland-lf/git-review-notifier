@@ -3,9 +3,9 @@ import * as fc from "fast-check";
 import { describe, expect, test, vi } from "vitest";
 import { createTranslator, I18nProvider } from "@/i18n";
 import type { MergeReadinessDto } from "@/ipc/generated/MergeReadinessDto";
+import { listFixtures } from "@/testing/listFixtures";
 import en from "../../locales/en.json";
 import ja from "../../locales/ja.json";
-import { listFixtures } from "./listFixtures";
 import { StatusLine } from "./StatusLine";
 
 test.each([

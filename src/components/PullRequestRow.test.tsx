@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { listFixtures, now } from "./listFixtures";
+import { listFixtures, now } from "@/testing/listFixtures";
 import { PullRequestRow } from "./PullRequestRow";
 import { actorId, rowId, statusId } from "./rowIds";
 
