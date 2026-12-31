@@ -3,11 +3,14 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6", at: "2026-12-31T14:48:41Z" }
+generated: { by: "codex/gpt-6", at: "2026-12-31T14:50:52Z" }
 sources:
   - id: issue-395
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/395
     title: Parse each pattern template once, when the rule is built
+  - id: issue-394
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/394
+    title: Evaluate and classify a snapshot in one domain function
   - id: issue-361
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/361
     title: Count only the viewer's own commits as their latest push
@@ -185,6 +188,8 @@ Two things have an identity and change over time.
 
 The tracked pull requests aggregate records a sync only when the snapshot's `Viewer` matches the aggregate's `Account`. Otherwise, the aggregate stays unchanged (designer's call).
 
+The aggregate evaluates and classifies a fetched snapshot only when its `Viewer` matches the aggregate's `Account`. For Group and order, it lists each classified pull request in the stored snapshot with its `Attention`, `MergeReadiness` and new-activity flag.[^issue-394]
+
 # Display tree
 
 Group and order returns a `DisplayTree` for the [Panel](../ui/panel.md).
@@ -220,10 +225,12 @@ These functions take value objects and return value objects. A function that nee
 | Resolve language | `LanguagePreference`, OS language tags in order, `ShippedLocales` | A `Locale` | [Languages](../ui/languages.md) |
 | List repositories | The current `Snapshot` when available, `MutedRepositories` and a `SearchQuery` | Repositories that are muted or have an open pull request, filtered by the query and sorted alphabetically by owner and then name, ignoring case. Each entry includes the name as `MarkedText`, the number of open pull requests and whether the repository is muted. | [Settings](../ui/settings.md) |
 | Match | A classified pull request's searchable fields (title, repository name, number, actor names) and a `SearchQuery` | Each field as `MarkedText`, or nothing | [Panel](../ui/panel.md) |
+| Group keys | The ordered list of `PatternRule` and a `Snapshot` | The `GroupKey` of each pull request whose title matches | [Grouping](grouping.md) |
 | Group and order | Classified pull requests keyed by `PullRequestRef` (designer's call), each with its `PullRequestSnapshot`, `Attention`, `MergeReadiness` and [new-activity flag](activity-events.md#new-activity) from the tracked pull requests aggregate, plus `Viewer`, `KnownBots`, the ordered list of `PatternRule`, `MutedRepositories`, `CollapseState`, `View` and `SearchQuery` | A `DisplayTree` of ordered sections, groups and rows. Group and order divides rows by `Counted` and forms groups within each section of each tab. It then applies Match and keeps only the pull requests that match the query. Each row carries its new-activity flag and marks matches in the title, reference and actor names. The tree includes a match count when the query has words. | [Grouping](grouping.md) |
 | Preview rows | One preview group, the tracked pull requests and `MutedRepositories` | The group key, the repository if all members share it, and a `Row` for each member in the snapshot, in group order. With no snapshot the rows are empty. Each row marks the pattern match in the title and shows `owner/name #number` without marks. It carries the sequence, new-activity and muted flags, whether the viewer is the author, and the pull request's open target. It has no actor lines or status line. | [Grouping](grouping.md) |
 | Count | Classified pull requests | `BadgeCount` | [Attention rules](attention.md) |
 
+[^issue-394]: Snapshot evaluation and classification, issue #394
 [^issue-332]: Update notice, issue #332
 [^design-session]: User decisions from the design session
 [^issue-318]: Review thread and snapshot fields, issue #318

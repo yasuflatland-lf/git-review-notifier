@@ -1070,7 +1070,7 @@ fn a_future_commit_does_not_answer_a_reply_after_a_rebase() {
             &viewer,
             &KnownBots::default(),
             &MutedRepositories::default(),
-            &evaluate(pr.merge_inputs(), pr.draft(), None),
+            &evaluate(&pr, None),
         );
         assert_eq!(
             attention.map(|a| a.category()),
