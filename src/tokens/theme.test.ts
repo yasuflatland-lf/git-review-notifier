@@ -19,6 +19,9 @@ const [raw, light, dark, reduced] = [...css.matchAll(/:root\s*\{([^}]+)\}/g)].ma
 const theme = declarations(
   [...css.matchAll(/@theme static\s*\{([^}]+)\}/g)].map((match) => match[1]).join("\n"),
 );
+const settings = declarations(
+  css.match(/:root\[data-window="settings"\]\s*\{([^}]+)\}/)?.[1] ?? "",
+);
 
 test("spacing and type contain exactly the approved steps", () => {
   const scale = (prefix: string) =>
@@ -62,6 +65,46 @@ test("slot chips use review-requested blue at 16% in both appearances", () => {
       "color-mix(in srgb, var(--action-review-requested) 16%, transparent)",
     );
   }
+});
+
+test("the settings window selects in gray and keeps each part's normal color", () => {
+  expect(light["neutral-selected"]).toBe("var(--raw-gray-200)");
+  expect(dark["neutral-selected"]).toBe("var(--raw-gray-700)");
+  expect(settings).toEqual({
+    "color-card-bg": "var(--card)",
+    "color-row-selected-bg": "var(--neutral-selected)",
+    "color-row-selected-text": "var(--foreground)",
+    "color-row-selected-secondary-text": "var(--text-secondary)",
+    "color-row-selection-ring": "var(--separator)",
+    "color-search-selected-highlight-bg": "var(--search-highlight)",
+    "color-avatar-selected-bg": "var(--muted)",
+    "color-count-pill-selected-bg": "var(--muted)",
+    "color-count-pill-selected-text": "var(--text-secondary)",
+    "color-count-pill-selected-ring": "transparent",
+    "color-sequence-tag-selected-bg": "var(--muted)",
+    "color-sequence-tag-selected-text": "var(--text-secondary)",
+    "color-sequence-tag-selected-ring": "transparent",
+    "color-action-badge-selected-bg": "var(--muted)",
+    "color-action-badge-selected-text": "var(--foreground)",
+    "color-action-badge-selected-ring": "var(--separator)",
+    "color-action-badge-selected-changes-requested-bg": "var(--action-changes-requested-fill)",
+    "color-action-badge-selected-changes-requested-text": "var(--action-changes-requested)",
+    "color-action-badge-selected-changes-requested-ring": "var(--action-changes-requested-ring)",
+    "color-status-line-selected-bg": "var(--muted)",
+    "color-status-line-selected-text": "var(--foreground)",
+    "color-status-line-selected-ring": "var(--separator)",
+  });
+});
+
+test("cards are white only in the light settings window", () => {
+  expect(theme["color-card-bg"]).toBe("var(--hover)");
+  expect(light.card).toBe("var(--raw-white)");
+  expect(dark.card).toBe("var(--raw-white-a06)");
+});
+
+test("an open list keeps the accent highlight", () => {
+  expect(theme["color-select-item-active-bg"]).toBe("var(--selected)");
+  expect(settings).not.toHaveProperty("selected");
 });
 
 test("the body leaves the desktop visible through translucent surfaces", () => {
@@ -292,23 +335,18 @@ const mockContrastExceptions: Record<string, string> = {
   "dark count-pill-selected panel-bg row-selected-bg count-pill-selected-bg": "3.96",
 };
 
-test("every component text color meets 4.5:1 or matches a measured mock exception", () => {
-  expect(
-    Object.keys(theme)
-      .filter((k) => k.endsWith("-text"))
-      .sort(),
-  ).toEqual(
-    Object.keys(surfaces)
-      .map((k) => `color-${k}-text`)
-      .sort(),
-  );
+/** Contrast below 4.5:1 for each text color on its stacks of backgrounds, in both appearances. */
+function contrastFailures(
+  textSurfaces: Record<string, string[][]>,
+  overrides: Record<string, string> = {},
+) {
   const desktop = { light: "#e9ebee", dark: "#0b0d0f" };
   const failures: Record<string, string> = {};
   for (const [mode, meanings] of Object.entries({ light, dark })) {
-    const tokens = { ...raw, ...meanings, ...theme };
+    const tokens = { ...raw, ...meanings, ...theme, ...overrides };
     const page = color(mode, desktop).rgb;
     const paint = (name: string) => color(`color-${name}`, tokens);
-    for (const [text, backgrounds] of Object.entries(surfaces)) {
+    for (const [text, backgrounds] of Object.entries(textSurfaces)) {
       for (const layers of backgrounds) {
         const surface = layers.map(paint).reduce(over, page);
         const a = luminance(surface);
@@ -319,5 +357,34 @@ test("every component text color meets 4.5:1 or matches a measured mock exceptio
       }
     }
   }
-  expect(failures).toEqual(mockContrastExceptions);
+  return failures;
+}
+
+test("every component text color meets 4.5:1 or matches a measured mock exception", () => {
+  expect(
+    Object.keys(theme)
+      .filter((k) => k.endsWith("-text"))
+      .sort(),
+  ).toEqual(
+    Object.keys(surfaces)
+      .map((k) => `color-${k}-text`)
+      .sort(),
+  );
+  expect(contrastFailures(surfaces)).toEqual(mockContrastExceptions);
+});
+
+test("text on a gray row in the settings window meets 4.5:1 or is a pair it never draws", () => {
+  const gray = Object.fromEntries(
+    Object.entries(surfaces)
+      .filter(([text]) => text.includes("selected"))
+      .map(([text, stacks]) => [
+        text,
+        stacks.map((stack) => ["panel-solid-bg", "card-bg", ...stack.slice(1)]),
+      ]),
+  );
+  // Only panel search marks a reference line, so this pair is never drawn in settings.
+  expect(contrastFailures(gray, settings)).toEqual({
+    "dark row-selected-secondary panel-solid-bg card-bg row-selected-bg search-selected-highlight-bg":
+      "3.44",
+  });
 });

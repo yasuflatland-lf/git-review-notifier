@@ -72,7 +72,7 @@ export function PatternList({ patterns, addButton, onAdd }: Props) {
               key={row.id}
               data-pattern-index={index}
               aria-current={active || undefined}
-              className="min-w-0 border-l-2 border-l-transparent aria-[current=true]:border-l-pattern-row-selected-bar aria-[current=true]:bg-pattern-row-selected-bg"
+              className="min-w-0 aria-[current=true]:bg-pattern-row-selected-bg"
               onKeyDown={(event) => {
                 if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
                 event.preventDefault();

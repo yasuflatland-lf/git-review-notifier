@@ -13,3 +13,15 @@ test("defaults to a plain button and keeps an explicit type", () => {
   expect(plain.getAttribute("type")).toBe("button");
   expect(save.getAttribute("type")).toBe("submit");
 });
+
+test("the current navigation item uses the row selection instead of the primary button color", () => {
+  render(
+    <Button variant="nav" aria-current="page">
+      General
+    </Button>,
+  );
+  const classes = [...screen.getByRole("button").classList];
+  expect(classes).toContain("bg-row-selected-bg");
+  expect(classes).toContain("text-row-selected-text");
+  expect(classes).not.toContain("bg-button-primary-bg");
+});

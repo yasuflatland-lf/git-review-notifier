@@ -76,6 +76,8 @@
   --raw-black-a35: rgba(0, 0, 0, 0.35);
   --raw-yellow-200: #ffe27a;
   --raw-yellow-500: #e0b83a;
+  --raw-gray-200: #dfdfe1;
+  --raw-gray-700: #3b3c3f;
   --raw-gray-900-a88: rgba(30, 31, 34, 0.88);
   --raw-gray-900: #1e1f22;
   --raw-white-a08: rgba(255, 255, 255, 0.08);
@@ -102,6 +104,7 @@
   --background: var(--raw-gray-50);
   --muted: var(--raw-black-a06);
   --hover: var(--raw-black-a05);
+  --card: var(--raw-white);
   --pressed: var(--raw-black-a16);
   --control-active: var(--raw-white);
   --separator: var(--raw-black-a09);
@@ -121,6 +124,7 @@
   --radius: var(--radius-8);
   --section: var(--surface);
   --selected: var(--primary);
+  --neutral-selected: var(--raw-gray-200);
   --status-ready: var(--action-approved);
   --status-waiting: var(--text-faint);
   --on-selected: var(--raw-white);
@@ -142,7 +146,6 @@
   --status-blocked-fill: color-mix(in srgb, var(--status-blocked) 12%, transparent);
   --search-highlight: color-mix(in srgb, var(--highlight) 34%, transparent);
   --slot-fill: color-mix(in srgb, var(--action-review-requested) 16%, transparent);
-  --selected-pattern-fill: color-mix(in srgb, var(--primary) 22%, transparent);
   --failure-fill: color-mix(in srgb, var(--status-blocked) 16%, transparent);
 }
 
@@ -152,6 +155,7 @@
     --background: var(--raw-gray-900);
     --muted: var(--raw-white-a08);
     --hover: var(--raw-white-a06);
+    --card: var(--raw-white-a06);
     --pressed: var(--raw-white-a30);
     --control-active: var(--raw-white-a17);
     --separator: var(--raw-white-a09);
@@ -171,6 +175,7 @@
     --radius: var(--radius-8);
     --section: var(--surface);
     --selected: var(--primary);
+    --neutral-selected: var(--raw-gray-700);
     --status-ready: var(--action-approved);
     --status-waiting: var(--text-faint);
     --on-selected: var(--raw-white);
@@ -200,7 +205,6 @@
     --status-blocked-fill: color-mix(in srgb, var(--status-blocked) 12%, transparent);
     --search-highlight: color-mix(in srgb, var(--highlight) 34%, transparent);
     --slot-fill: color-mix(in srgb, var(--action-review-requested) 16%, transparent);
-    --selected-pattern-fill: color-mix(in srgb, var(--primary) 22%, transparent);
     --failure-fill: color-mix(in srgb, var(--status-blocked) 16%, transparent);
   }
 }
@@ -213,6 +217,7 @@
   --color-panel-separator: var(--separator);
   --color-section-header-bg: var(--section);
   --color-row-soft-bg: var(--hover);
+  --color-card-bg: var(--hover);
   --color-row-selected-bg: var(--selected);
   --color-row-selected-text: var(--on-selected);
   --color-row-selected-secondary-text: var(--on-selected-secondary);
@@ -259,8 +264,7 @@
   --color-count-pill-selected-text: var(--on-selected);
   --color-count-pill-selected-ring: var(--selection-ring);
   --color-pattern-field-slot-bg: var(--slot-fill);
-  --color-pattern-row-selected-bg: var(--selected-pattern-fill);
-  --color-pattern-row-selected-bar: var(--primary);
+  --color-pattern-row-selected-bg: var(--neutral-selected);
   --color-control-focus: var(--ring);
   --color-input-bg: var(--muted);
   --color-input-text: var(--foreground);
@@ -305,6 +309,32 @@
   --color-button-pressed-ring: var(--selection-ring);
   --shadow-tabs-active: var(--control-shadow);
   --shadow-switch-thumb: var(--thumb-shadow);
+}
+
+/* The settings window selects in gray, so each part keeps its normal color. */
+:root[data-window="settings"] {
+  --color-card-bg: var(--card);
+  --color-row-selected-bg: var(--neutral-selected);
+  --color-row-selected-text: var(--foreground);
+  --color-row-selected-secondary-text: var(--text-secondary);
+  --color-row-selection-ring: var(--separator);
+  --color-search-selected-highlight-bg: var(--search-highlight);
+  --color-avatar-selected-bg: var(--muted);
+  --color-count-pill-selected-bg: var(--muted);
+  --color-count-pill-selected-text: var(--text-secondary);
+  --color-count-pill-selected-ring: transparent;
+  --color-sequence-tag-selected-bg: var(--muted);
+  --color-sequence-tag-selected-text: var(--text-secondary);
+  --color-sequence-tag-selected-ring: transparent;
+  --color-action-badge-selected-bg: var(--muted);
+  --color-action-badge-selected-text: var(--foreground);
+  --color-action-badge-selected-ring: var(--separator);
+  --color-action-badge-selected-changes-requested-bg: var(--action-changes-requested-fill);
+  --color-action-badge-selected-changes-requested-text: var(--action-changes-requested);
+  --color-action-badge-selected-changes-requested-ring: var(--action-changes-requested-ring);
+  --color-status-line-selected-bg: var(--muted);
+  --color-status-line-selected-text: var(--foreground);
+  --color-status-line-selected-ring: var(--separator);
 }
 
 @utility panel-surface {

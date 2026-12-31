@@ -5,6 +5,9 @@ description: The spacing scale, type scale, proportions, and emphasis levels tha
 tags: [ui, design-tokens, spacing, typography]
 generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-31T23:10:00Z" }
 sources:
+  - id: macos-settings
+    resource: Design session with the user (2027-01-01)
+    title: User decision on the macOS look of the settings window
   - id: login-spacing
     resource: Design session with the user (2027-01-01)
     title: User decision on login screen spacing
@@ -113,7 +116,7 @@ Each action and each merge state has one color, used for its badge or status lin
 
 The exact values are tokens in the Tailwind theme, one set for light appearance and one for dark. Color is never the only signal: every badge has an icon and a label.
 
-Inside a selected row the badges turn white on the accent fill, with one exception: "Changes requested" keeps its yellow fill with dark text, so it stays the first thing read.[^design-session]
+Inside a selected row in the panel the badges turn white on the accent fill, with one exception: "Changes requested" keeps its yellow fill with dark text, so it stays the first thing read.[^design-session]
 
 # Proportions
 
@@ -147,7 +150,9 @@ The window title is 13px semibold in secondary text. It is quieter than the page
 
 # Selection and surfaces
 
-A selected element is filled with the accent color, has a 1px inner ring, and draws its text in white. The pointer moves the selection as it does in a native menu, so hovering and keyboard selection look the same. When an actor line or a status line inside a row is selected, the line takes the accent fill and its row takes a faint fill.
+Outside the settings window, a selected element is filled with the accent color, has a 1px inner ring, and draws its text in white. The pointer moves the selection as it does in a native menu, so hovering and keyboard selection look the same. When an actor line or a status line inside a row is selected, the line takes the accent fill and its row takes a faint fill.
+
+The settings window selects in gray, as macOS settings screens do.[^macos-settings] The current sidebar item, the selected pattern, and the row under the pointer in the result area take an opaque gray fill, and their text and badges keep their normal colors. The highlighted option in an open list keeps the accent fill and white text, as in a macOS menu (designer's call). Blue is otherwise left to switches, primary buttons, links, and focus rings. Cards in this window are white in light appearance.
 
 Pressed default and ghost buttons use a 16% black fill in light appearance and a 30% white fill in dark appearance (designer's call). The default button keeps its border, and the ghost button uses the default button's text color. A pressed primary button has a 30% white inner ring.
 
@@ -165,5 +170,6 @@ The OS draws the tray icon, the tray menu, notifications, and window title bars.
 
 [^design-session]: User decisions from the design session
 [^issue-7]: Design tokens, Tailwind theme, and shadcn/ui parts
+[^macos-settings]: User decision on the macOS look of the settings window
 [^login-spacing]: User decision on login screen spacing
 [^hig-accessibility]: Apple Human Interface Guidelines, Accessibility
