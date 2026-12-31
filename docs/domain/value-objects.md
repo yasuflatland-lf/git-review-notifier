@@ -109,6 +109,7 @@ A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` c
 | `OpenTarget` | A URL for the browser | An https URL on the same host as the `Host` |
 | `Notification` | A `NotificationContent` and a `NotificationTarget`. The `NotificationIcon` is derived from the content. | Batched review requests, more departures and the absence summary open the panel. The other cases open an `OpenTarget`. Pull request activity has at least one action. |
 | `NotificationContent` | One of the nine cases below | None |
+| `Headline` | One of fifteen cases derived from `NotificationContent` | None |
 | `NotificationIcon` | Approved, mergeable, reply, or pull request | None |
 | `NotificationTarget` | An `OpenTarget` or the panel | None |
 | `AbsenceSummary` | Number of events | 1 or more |
@@ -214,6 +215,7 @@ These functions take value objects and return value objects. A function that nee
 | Evaluate merge readiness | `PullRequestSnapshot`, the previous `MergeReadiness` | `MergeReadiness` | [Merge readiness](merge-readiness.md) |
 | Derive events | For the previous and current sync, each `PullRequestSnapshot` with its `Attention` when classified and its `MergeReadiness`. Also a list of `Departure`, the previous fetch time, `Viewer`, `KnownBots`, `MutedRepositories` and current time | The `ActivityEvent` list, an `AbsenceSummary` when the sync is an absence and the count is positive, and the current sync time for each open pull request that had an event, muted repositories included. Departures do not count toward the `AbsenceSummary` and get no recorded sync time. During an absence the list holds only merged and closed events. | [Activity events](activity-events.md) |
 | Batch notifications | A list of `ActivityEvent`, the `AbsenceSummary` when present, `MutedRepositories`, and each pull request's `GroupKey` when it has one | A list of `Notification` | [Notifications](../ui/notifications.md) |
+| Choose a headline | `NotificationContent` | An optional `Headline` | [Notifications](../ui/notifications.md) |
 | Resolve language | `LanguagePreference`, OS language tags in order, `ShippedLocales` | A `Locale` | [Languages](../ui/languages.md) |
 | List repositories | The current `Snapshot` when available, `MutedRepositories` and a `SearchQuery` | Repositories that are muted or have an open pull request, filtered by the query and sorted alphabetically by owner and then name, ignoring case. Each entry includes the name as `MarkedText`, the number of open pull requests and whether the repository is muted. | [Settings](../ui/settings.md) |
 | Match | A classified pull request's searchable fields (title, repository name, number, actor names) and a `SearchQuery` | Each field as `MarkedText`, or nothing | [Panel](../ui/panel.md) |
