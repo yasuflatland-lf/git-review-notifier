@@ -5,6 +5,9 @@ description: How the DDD layered architecture divides the code, which way depend
 tags: [architecture, ddd, layers, cohesion]
 generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:37:45Z" }
 sources:
+  - id: issue-336
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/336
+    title: Add the update check procedure and its schedule
   - id: issue-332
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/332
     title: Add the domain types, ports and panel state field for the update notice
@@ -102,6 +105,8 @@ A module has one job. These rules keep it that way.
 | Procedure | Trigger | What it does |
 |---|---|---|
 | Sync | The interval, a wake, "Refresh" | Fetches, derives events, sends notifications, updates the count and the display, saves the snapshot |
+| Check for an update | The [update schedule](update-check.md#schedule) | Reads the latest version, remembers it, redraws the panel and calls Announce an update.[^issue-336] |
+| Announce an update | A finished check, a completed login | Sends a notification if the viewer is logged in and the available version is newer than any announced so far. Remembers the version it announced.[^issue-336] |
 | Build the display | The panel opens, a sync finishes, settings change, the search query changes | Classifies pull requests and checks which ones had activity detected by a sync since the panel last closed. Passes the results and query to Group and order, which forms groups before filtering and sorts the matching rows, groups and sections. Sends the display tree to the screen. |
 | Switch the view | The view switch or Tab | Saves the view and redraws |
 | Collapse or expand | A section or group heading, or Left and Right while the search field is closed | Saves the collapse state and redraws |
@@ -116,7 +121,7 @@ A module has one job. These rules keep it that way.
 | Log out | Settings | Deletes the tokens and the snapshot |
 | Read and change settings | Settings | Reads and writes general settings and bot handling |
 
-A procedure that waits for the network runs in three steps. It reads what it needs from the session, releases the session while it waits, then applies the result only if the session still belongs to the same account. A poll result is applied only while the login code it was made for is still the pending one.
+A procedure that waits for the network runs in three steps. It reads what it needs from the session, releases the session while it waits, then applies the result. A result that belongs to an account is applied only if the session still belongs to that account. A poll result is applied only while the login code it was made for is still the pending one.
 
 When a notification's target is the panel, the composition root has the Rust presentation code show the panel.
 
@@ -195,6 +200,7 @@ No screen or setting is built for these in the first version. The preparation is
 
 In any layer, a test can state a property that a rule or pure function must satisfy for every input. The test can generate inputs or list every input in a finite set. A property can replace example rows only if it states the whole rule. Keep rows that mirror a table in a rule document. Property tests follow the same limits as other tests in their layer, including a fixed clock and no real network calls.
 
+[^issue-336]: Update check and schedule, issue #336
 [^issue-332]: Update notice, issue #332
 [^design-session]: User decisions from the design session
 [^issue-159]: Content security policy and a narrower capability for the screens, issue #159
