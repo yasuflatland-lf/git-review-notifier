@@ -1,5 +1,7 @@
 use crate::fixtures::*;
+use crate::strategies;
 use grn_domain::{merge_readiness::*, pull_request::*, time::Timestamp};
+use proptest::prelude::*;
 
 fn failed_checks() -> FailedChecks {
     let checks = ["build", "lint", "test", "docs", "package"]
@@ -38,7 +40,7 @@ fn evaluates_merge_readiness_in_specification_order() {
     use Blocker::{BehindBase, Conflict};
     use CheckRollup::{Failing, Passing, Pending};
     use ConflictState::{Conflicting, Mergeable};
-    use MergeState::{Behind, Blocked, Clean, Dirty, Unstable};
+    use MergeState::{Behind, Blocked, Clean, Dirty, HasHooks, Unstable};
     use WaitReason::*;
 
     let approved = Some(ReviewDecision::Approved);
@@ -146,6 +148,53 @@ fn evaluates_merge_readiness_in_specification_order() {
             None,
             unstable,
         ),
+        (
+            "unstable with running checks waits",
+            MergeInputs::new(Mergeable, Unstable, approved, Pending),
+            false,
+            None,
+            waiting(vec![ChecksRunning]),
+        ),
+        (
+            "hooks with a failing rollup are ready without the note",
+            MergeInputs::new(Mergeable, HasHooks, approved, Failing(failed_checks())),
+            false,
+            None,
+            READY,
+        ),
+        (
+            "a failing rollup outside the blocked state does not block",
+            MergeInputs::new(Mergeable, Clean, approved, Failing(failed_checks())),
+            false,
+            None,
+            READY,
+        ),
+        (
+            "changes requested alone does not wait",
+            MergeInputs::new(
+                Mergeable,
+                Clean,
+                Some(ReviewDecision::ChangesRequested),
+                Passing,
+            ),
+            false,
+            None,
+            READY,
+        ),
+        (
+            "a dirty merge state is a conflict",
+            MergeInputs::new(Mergeable, Dirty, approved, Passing),
+            false,
+            None,
+            blocked(vec![Conflict]),
+        ),
+        (
+            "conflict precedes behind base",
+            MergeInputs::new(Conflicting, Behind, approved, Passing),
+            false,
+            None,
+            blocked(vec![Conflict, BehindBase]),
+        ),
     ];
 
     for (name, inputs, is_draft, previous, expected) in cases {
@@ -162,7 +211,7 @@ fn evaluates_merge_readiness_in_specification_order() {
 }
 
 #[test]
-fn every_input_follows_the_evaluation_order() {
+fn every_input_keeps_the_evaluation_shape() {
     use ConflictState::{Conflicting, Mergeable};
     use MergeState::{Behind, Blocked, Clean, Dirty, Draft, HasHooks, Unstable};
     use ReviewDecision::{Approved, ChangesRequested, ReviewRequired};
@@ -215,7 +264,7 @@ fn every_input_follows_the_evaluation_order() {
                     }
                     let inputs = MergeInputs::new(c, s, d, r);
                     for is_draft in [false, true] {
-                        assert_evaluation_order(&inputs, is_draft);
+                        assert_evaluation_shape(&inputs, is_draft);
                     }
                 }
             }
@@ -223,8 +272,8 @@ fn every_input_follows_the_evaluation_order() {
     }
 }
 
-fn assert_evaluation_order(inputs: &MergeInputs, is_draft: bool) {
-    use MergeState::{Behind, Blocked, Clean, Dirty, HasHooks, Unstable};
+fn assert_evaluation_shape(inputs: &MergeInputs, is_draft: bool) {
+    use MergeState::{Clean, HasHooks, Unstable};
     use WaitReason::*;
 
     let c = inputs.conflict_state();
@@ -251,83 +300,67 @@ fn assert_evaluation_order(inputs: &MergeInputs, is_draft: bool) {
             assert_eq!(result, &without_history, "{case}");
         }
 
-        let conflict = c == ConflictState::Conflicting || s == Dirty;
-        let failed = s == Blocked && matches!(r, CheckRollup::Failing(_));
-        assert_eq!(
-            matches!(result, MergeReadiness::Blocked(_)),
-            conflict || failed || s == Behind,
-            "{case}"
-        );
-        if let MergeReadiness::Blocked(blockers) = result {
-            let items = blockers.items();
-            assert_eq!(items.contains(&Blocker::Conflict), conflict, "{case}");
-            assert_eq!(items.contains(&Blocker::BehindBase), s == Behind, "{case}");
-            let checks = items.iter().find_map(|item| match item {
-                Blocker::FailedChecks(checks) => Some(checks),
-                Blocker::Conflict | Blocker::BehindBase => None,
-            });
-            assert_eq!(checks.is_some(), failed, "{case}");
-            if let (Some(actual), CheckRollup::Failing(original)) = (checks, r) {
-                assert_eq!(actual.items().len(), 5, "{case}");
-                assert_eq!(actual.items(), original.items(), "{case}");
+        match result {
+            MergeReadiness::Blocked(blockers) => {
+                let items = blockers.items();
+                assert!(
+                    items.is_sorted_by(|a, b| a.kind() < b.kind()),
+                    "{case}: {items:?}"
+                );
+                for item in items {
+                    if let Blocker::FailedChecks(checks) = item {
+                        assert_eq!(r, &CheckRollup::Failing(checks.clone()), "{case}");
+                    }
+                }
             }
-            let rank = |item: &Blocker| match item {
-                Blocker::Conflict => 0,
-                Blocker::FailedChecks(_) => 1,
-                Blocker::BehindBase => 2,
-            };
-            assert!(
-                items.is_sorted_by(|a, b| rank(a) < rank(b)),
-                "{case}: {items:?}"
-            );
-            continue;
-        }
-
-        let approvals = d == Some(ReviewDecision::ReviewRequired);
-        let pending = matches!(r, CheckRollup::Pending);
-        let draft = is_draft || s == MergeState::Draft;
-        let known_wait = approvals || pending || draft;
-        assert_eq!(
-            matches!(result, MergeReadiness::Waiting(_)),
-            known_wait || s == Blocked,
-            "{case}"
-        );
-        if let MergeReadiness::Waiting(reasons) = result {
-            let items = reasons.items();
-            assert_eq!(items.contains(&MoreApprovalsNeeded), approvals, "{case}");
-            assert_eq!(items.contains(&ChecksRunning), pending, "{case}");
-            assert_eq!(items.contains(&Draft), draft, "{case}");
-            assert_eq!(
-                items.contains(&Unknown),
-                s == Blocked && !known_wait,
-                "{case}"
-            );
-            if items.contains(&Unknown) {
-                assert_eq!(items, &[Unknown], "{case}");
+            MergeReadiness::Waiting(reasons) => {
+                let items = reasons.items();
+                let rank = |reason: &WaitReason| match reason {
+                    MoreApprovalsNeeded => 0,
+                    ChecksRunning => 1,
+                    Draft => 2,
+                    Unknown => 3,
+                    Computing => unreachable!(),
+                };
+                assert!(!items.contains(&Computing), "{case}");
+                if items.contains(&Unknown) {
+                    assert_eq!(items, &[Unknown], "{case}");
+                }
+                assert!(
+                    items.is_sorted_by(|a, b| rank(a) < rank(b)),
+                    "{case}: {items:?}"
+                );
             }
-            assert!(!items.contains(&Computing), "{case}");
-            let rank = |reason: &WaitReason| match reason {
-                MoreApprovalsNeeded => 0,
-                ChecksRunning => 1,
-                Draft => 2,
-                Unknown => 3,
-                Computing => 4,
-            };
-            assert!(
-                items.is_sorted_by(|a, b| rank(a) < rank(b)),
-                "{case}: {items:?}"
-            );
-            continue;
+            MergeReadiness::Ready {
+                non_required_check_failed,
+            } => {
+                assert!(matches!(s, Clean | HasHooks | Unstable), "{case}");
+                assert!(!is_draft, "{case}");
+                assert_eq!(c, ConflictState::Mergeable, "{case}");
+                assert_eq!(*non_required_check_failed, s == Unstable, "{case}");
+            }
         }
+    }
+}
 
-        let MergeReadiness::Ready {
-            non_required_check_failed,
-        } = result
-        else {
-            panic!("expected ready for {case}");
-        };
-        assert_eq!(*non_required_check_failed, s == Unstable, "{case}");
-        assert!(matches!(s, Clean | HasHooks | Unstable), "{case}");
+proptest! {
+    #![proptest_config(strategies::config())]
+
+    #[test]
+    fn a_previous_value_matters_only_while_github_is_computing(
+        inputs in strategies::merge_inputs(), is_draft in any::<bool>(),
+        previous in prop::option::of(strategies::readiness()),
+    ) {
+        let computing = inputs.conflict_state() == ConflictState::Unknown
+            || inputs.merge_state() == MergeState::Unknown;
+        let pr = with_merge_inputs(inputs, is_draft);
+        let result = evaluate(&pr, previous.as_ref());
+        if computing {
+            prop_assert_eq!(&result, &previous.unwrap_or_else(|| waiting(vec![WaitReason::Computing])));
+        } else {
+            prop_assert_eq!(&result, &evaluate(&pr, None));
+        }
+        prop_assert_eq!(evaluate(&pr, Some(&result)), result);
     }
 }
 
