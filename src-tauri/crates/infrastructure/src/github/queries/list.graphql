@@ -29,6 +29,17 @@ query Search {
       }
     }
   }
+  reviewed: search(
+    type: ISSUE
+    first: 100
+    query: "is:pr is:open reviewed-by:@me -author:@me archived:false sort:updated-desc"
+  ) {
+    nodes {
+      ... on PullRequest {
+        id
+      }
+    }
+  }
 }
 
 query Summaries($ids: [ID!]!) {

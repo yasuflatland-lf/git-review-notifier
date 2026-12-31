@@ -226,6 +226,77 @@ async fn later_sync_keeps_computing_readiness_and_notifies_once_per_new_request(
     assert!(d.tray.calls.get()[1].0.new_activity);
 }
 
+#[tokio::test]
+async fn review_follow_up_only_notifies_for_a_pull_request_in_the_previous_snapshot() {
+    use grn_domain::{
+        attention::AttentionCategory, notification::NotificationIcon, section::SectionKey,
+    };
+
+    let pr = review(1, "kai").with_reviews(vec![], vec![]);
+    let comment = |id: &str, author, time| {
+        Comment::new(
+            CommentId::new(id.into()),
+            author,
+            Timestamp::new(time),
+            String::new(),
+            pr.target().clone(),
+        )
+    };
+    let mine = comment(
+        "mine",
+        actor(account().login().as_str(), ActorKind::Human),
+        5_000,
+    );
+    let reply = comment("reply", actor("kai", ActorKind::Human), 8_000);
+    let before = pr
+        .clone()
+        .with_comments(
+            vec![ReviewThread::new(mine.clone(), ViewerTookPart::Yes)],
+            vec![],
+        )
+        .with_seen_ids([mine.id().clone()].into(), Default::default());
+    let current = pr
+        .with_comments(
+            vec![ReviewThread::new(reply.clone(), ViewerTookPart::Yes)],
+            vec![],
+        )
+        .with_seen_ids(
+            [mine.id().clone(), reply.id().clone()].into(),
+            Default::default(),
+        );
+
+    for known in [false, true] {
+        let (d, mut session) = setup();
+        previous(
+            &mut session,
+            if known { vec![before.clone()] } else { vec![] },
+        );
+        let result = fetched(vec![current.clone()]);
+        d.pull_request_source.fetch.push(Ok(result.clone()));
+        assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);
+        let tracked = session.signed_in().unwrap().tracked();
+        assert_eq!(tracked.snapshot(), Some(&result.snapshot));
+        assert_eq!(
+            d.snapshot_store.calls.get(),
+            [SnapshotStoreCall::Save(Box::new(tracked.clone()))]
+        );
+        let panel = crate::testing::panel(&session);
+        assert_eq!(
+            panel.tree.watching()[0].key(),
+            &SectionKey::Category(AttentionCategory::ReviewFollowUp)
+        );
+        let calls = d.notifier.calls.get();
+        if known {
+            assert_eq!(calls.len(), 1);
+            assert_eq!(calls[0].0.icon(), NotificationIcon::Reply);
+            assert!(tracked.event_times().contains_key(current.reference()));
+        } else {
+            assert!(calls.is_empty());
+            assert!(tracked.event_times().is_empty());
+        }
+    }
+}
+
 fn approved(state: MergeState) -> PullRequestSnapshot {
     let pr = pull_request(
         1,
