@@ -522,6 +522,8 @@ fn shuffled_request() -> impl Strategy<Value = (PullRequestSnapshot, PullRequest
     })
 }
 
+/// 0 to 4 commits. Author and committer are each absent, "mika" or "ken".
+/// The web and merge flags are any `bool`. The time is `strategies::event_time()`.
 fn branch_commits() -> impl Strategy<Value = Vec<BranchCommit>> {
     let account = || prop::sample::select(vec![None, Some(login("mika")), Some(login("ken"))]);
     let commit = (

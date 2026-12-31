@@ -253,6 +253,8 @@ fn known_bots_decide_who_counts_as_human() {
     }
 }
 
+/// Four fixed keys, of which a property takes any subset: the Review and Respond category sections,
+/// the repository section for acme/api, and the group "P-1" inside that repository section.
 fn collapse_keys() -> Vec<CollapseKey> {
     let repo = SectionKey::Repository(repository("api"));
     vec![
@@ -263,6 +265,8 @@ fn collapse_keys() -> Vec<CollapseKey> {
     ]
 }
 
+/// Up to 10 characters from "ab", space, tab, U+3000, "é", "σ" and "日", with marks on runs of whole characters.
+/// Two marks never touch, so `MarkedText::new` accepts the result.
 fn marked_text() -> impl Strategy<Value = MarkedText> {
     let character = select(vec!['a', 'b', ' ', '\t', '\u{3000}', 'é', 'σ', '日']);
     prop::collection::vec((character, any::<bool>()), 0..=10).prop_map(|characters| {
