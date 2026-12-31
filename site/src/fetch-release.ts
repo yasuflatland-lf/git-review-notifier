@@ -2,6 +2,7 @@ import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { setTimeout } from "node:timers/promises";
 import { releaseFilePath } from "./release-file.ts";
 import { resolveInstallers } from "./releases.ts";
+import { isHigherVersion, stableVersion } from "./version.ts";
 
 type Release = {
   id: number;
@@ -11,13 +12,10 @@ type Release = {
 };
 
 function isNewer(latest: Release, expected: Release): boolean {
-  const stable = /^v(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}$/;
   if (latest.draft !== false || latest.prerelease !== false) return false;
-  if (!stable.test(latest.tag_name) || !stable.test(expected.tag_name)) return false;
-  const actual = latest.tag_name.slice(1).split(".").map(BigInt);
-  const previous = expected.tag_name.slice(1).split(".").map(BigInt);
-  const index = actual.findIndex((part, i) => part !== previous[i]);
-  return index !== -1 && actual[index] > previous[index];
+  const actual = stableVersion(latest.tag_name);
+  const previous = stableVersion(expected.tag_name);
+  return actual !== undefined && previous !== undefined && isHigherVersion(actual, previous);
 }
 
 function describe(release: Release): string {
