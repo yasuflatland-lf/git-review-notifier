@@ -241,7 +241,7 @@ fn evaluates_merge_readiness_in_specification_order() {
 
     for (name, inputs, is_draft, previous, expected) in cases {
         assert_eq!(
-            evaluate(&inputs, is_draft, previous),
+            evaluate(&with_merge_inputs(inputs.clone(), is_draft), previous),
             expected,
             "{name}: c={:?}, s={:?}, d={:?}, r={:?}, is_draft={is_draft}, previous={previous:?}",
             inputs.conflict_state(),
@@ -323,8 +323,9 @@ fn assert_evaluation_order(inputs: &MergeInputs, is_draft: bool) {
     let d = inputs.review_decision();
     let r = inputs.check_rollup();
     let history = blocked(vec![Blocker::BehindBase]);
-    let without_history = evaluate(inputs, is_draft, None);
-    let with_history = evaluate(inputs, is_draft, Some(&history));
+    let pr = with_merge_inputs(inputs.clone(), is_draft);
+    let without_history = evaluate(&pr, None);
+    let with_history = evaluate(&pr, Some(&history));
 
     for (previous, result) in [(None, &without_history), (Some(&history), &with_history)] {
         let case = format!(
