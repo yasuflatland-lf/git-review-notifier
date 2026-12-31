@@ -1,5 +1,5 @@
 import { Globe, LayoutList } from "lucide-react";
-import { type KeyboardEvent, useId, useRef, useState } from "react";
+import { type KeyboardEvent, useId, useState } from "react";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { RowFailure } from "@/components/RowFailure";
@@ -8,15 +8,22 @@ import { SettingsPage } from "@/components/SettingsPage";
 import { SettingsRow } from "@/components/SettingsRow";
 import { ToggleRow } from "@/components/ToggleRow";
 import { languages, useT } from "@/i18n";
+import { hasKind, useCommandFailure } from "@/ipc/commandFailure";
+import type { CommandErrorDto } from "@/ipc/generated/CommandErrorDto";
 import type { ModifierDto } from "@/ipc/generated/ModifierDto";
 import type { ShortcutDto } from "@/ipc/generated/ShortcutDto";
+import type { ShortcutErrorDto } from "@/ipc/generated/ShortcutErrorDto";
 import { useIpc } from "@/ipc/IpcProvider";
+import { send } from "@/ipc/send";
 import { currentPlatform, type Platform } from "@/lib/platform";
 import type { PageProps } from "./pages";
 
 export function GeneralPage({ state }: PageProps) {
   const t = useT();
   const client = useIpc();
+  const { failure, run } = useCommandFailure((reason) =>
+    hasKind<CommandErrorDto>(reason, "systemFailed") ? reason : undefined,
+  );
   return (
     <SettingsPage title={t("settings.page.general")}>
       <Card>
@@ -36,8 +43,10 @@ export function GeneralPage({ state }: PageProps) {
           ]}
           value={state.language.kind === "explicit" ? state.language.locale : "matchSystem"}
           onChange={(locale) =>
-            client.setLanguage(
-              locale === "matchSystem" ? { kind: "matchSystem" } : { kind: "explicit", locale },
+            send(
+              client.setLanguage(
+                locale === "matchSystem" ? { kind: "matchSystem" } : { kind: "explicit", locale },
+              ),
             )
           }
         />
@@ -57,16 +66,19 @@ export function GeneralPage({ state }: PageProps) {
           ]}
           value={state.view}
           onChange={(value) => {
-            if (value === "forYou" || value === "byRepository") client.setView(value);
+            if (value === "forYou" || value === "byRepository") send(client.setView(value));
           }}
         />
       </Card>
       <Card>
-        <ToggleRow
-          name={t("settings.general.launch_at_login")}
-          value={state.launchAtLogin}
-          onChange={(value) => client.setLaunchAtLogin(value)}
-        />
+        <div>
+          <ToggleRow
+            name={t("settings.general.launch_at_login")}
+            value={state.launchAtLogin}
+            onChange={(value) => run(client.setLaunchAtLogin(value))}
+          />
+          {failure && <RowFailure>{t("settings.general.launch_at_login_failed")}</RowFailure>}
+        </div>
         <ShortcutRow shortcut={state.shortcut} />
       </Card>
     </SettingsPage>
@@ -101,12 +113,13 @@ function ShortcutRow({ shortcut }: { shortcut: ShortcutDto | null }) {
   const t = useT();
   const client = useIpc();
   const [recording, setRecording] = useState(false);
-  const [failure, setFailure] = useState<"clash" | "unsupported">();
-  const attempt = useRef(0);
+  const { failure, run, clear } = useCommandFailure((reason) =>
+    hasKind<ShortcutErrorDto>(reason, "clash", "unsupported") ? reason.kind : undefined,
+  );
   const labelId = useId();
   const buttonId = useId();
 
-  async function record(event: KeyboardEvent<HTMLButtonElement>) {
+  function record(event: KeyboardEvent<HTMLButtonElement>) {
     if (!recording) return;
     const modifiers: ModifierDto[] = [];
     if (event.ctrlKey) modifiers.push("control");
@@ -124,22 +137,7 @@ function ShortcutRow({ shortcut }: { shortcut: ShortcutDto | null }) {
     if (!event.code || event.repeat || modifierOnly) return;
 
     setRecording(false);
-    const currentAttempt = ++attempt.current;
-    setFailure(undefined);
-    try {
-      await client.setShortcut({ modifiers, key: event.code.replace(/^(Key|Digit)/, "") });
-    } catch (error) {
-      if (
-        typeof error === "object" &&
-        error &&
-        "kind" in error &&
-        (error.kind === "clash" || error.kind === "unsupported")
-      ) {
-        if (currentAttempt === attempt.current) setFailure(error.kind);
-      } else {
-        console.error(error);
-      }
-    }
+    run(client.setShortcut({ modifiers, key: event.code.replace(/^(Key|Digit)/, "") }));
   }
 
   const current = shortcut
@@ -154,7 +152,7 @@ function ShortcutRow({ shortcut }: { shortcut: ShortcutDto | null }) {
           aria-labelledby={`${labelId} ${buttonId}`}
           onClick={(event) => {
             event.currentTarget.focus();
-            setFailure(undefined);
+            clear();
             setRecording(true);
           }}
           onKeyDown={record}

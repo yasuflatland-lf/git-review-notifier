@@ -6,8 +6,10 @@ import { RowFailure } from "@/components/RowFailure";
 import { SettingsPage } from "@/components/SettingsPage";
 import { SettingsRow } from "@/components/SettingsRow";
 import { useT } from "@/i18n";
+import { useCommandFailure } from "@/ipc/commandFailure";
 import { useIpc } from "@/ipc/IpcProvider";
 import { observe } from "@/ipc/observe";
+import { send } from "@/ipc/send";
 import type { PageProps } from "./pages";
 
 function useAvatarUrl() {
@@ -30,14 +32,9 @@ export function AccountPage({ state }: PageProps) {
   const client = useIpc();
   const t = useT();
   const avatarUrl = useAvatarUrl();
-  const [logOutFailed, setLogOutFailed] = useState(false);
+  const { failure, run } = useCommandFailure(() => true);
   const { login, host } = state.account;
   const privateIncluded = state.scope === "privateIncluded";
-
-  function logOut() {
-    setLogOutFailed(false);
-    client.logOut().catch(() => setLogOutFailed(true));
-  }
 
   return (
     <SettingsPage title={t("settings.page.account")}>
@@ -49,16 +46,18 @@ export function AccountPage({ state }: PageProps) {
             label={login}
             description={host}
           >
-            <Button onClick={logOut}>{t("settings.account.log_out")}</Button>
+            <Button onClick={() => run(client.logOut())}>{t("settings.account.log_out")}</Button>
           </SettingsRow>
-          {logOutFailed && <RowFailure>{t("settings.account.log_out_failed")}</RowFailure>}
+          {failure && <RowFailure>{t("settings.account.log_out_failed")}</RowFailure>}
         </div>
         <SettingsRow
           label={t("settings.account.permission")}
           description={t(privateIncluded ? "settings.account.private" : "settings.account.public")}
         >
           <Button
-            onClick={() => client.startLogin(privateIncluded ? "publicOnly" : "privateIncluded")}
+            onClick={() =>
+              send(client.startLogin(privateIncluded ? "publicOnly" : "privateIncluded"))
+            }
           >
             {t("settings.account.log_in_again")}
           </Button>

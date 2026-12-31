@@ -5,6 +5,7 @@ import { SettingsPage } from "@/components/SettingsPage";
 import { ToggleRow } from "@/components/ToggleRow";
 import { useT } from "@/i18n";
 import { useIpc } from "@/ipc/IpcProvider";
+import { send } from "@/ipc/send";
 import type { PageProps } from "./pages";
 
 export function BotsPage({ state }: PageProps) {
@@ -21,7 +22,7 @@ export function BotsPage({ state }: PageProps) {
               name={login}
               switchLabel={t("settings.bots.switch")}
               value={trusted}
-              onChange={(value) => client.setBotTrusted(login, value)}
+              onChange={(value) => send(client.setBotTrusted(login, value))}
             />
           ))}
         </Card>
