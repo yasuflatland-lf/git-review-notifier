@@ -9,6 +9,7 @@ mod grouping;
 mod language;
 mod merge_readiness;
 mod notification;
+mod notification_headline;
 mod refresh;
 mod repository_list;
 mod review_threads;

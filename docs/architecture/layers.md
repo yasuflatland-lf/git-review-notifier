@@ -195,6 +195,8 @@ The development policy also allows inline scripts, connections to the page's own
 
 The domain and application layers pass values and a `Locale`. The TypeScript screens and the notifier and tray adapters turn those values into text using the message catalogs in [Languages](../ui/languages.md). Rust presentation code takes the tray menu labels from the same catalogs.
 
+The domain chooses the `Headline` case, and the notifier text module maps each case to a catalog message.
+
 The composition root loads the Rust catalog reader (`grn_infrastructure::messages`) and passes it to the notifier, the tray and the menu builder. It hands `ShippedLocales` to the application layer.
 
 # Extension points
