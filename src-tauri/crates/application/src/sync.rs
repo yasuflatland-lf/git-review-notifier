@@ -170,10 +170,10 @@ async fn apply(
         .record_sync(snapshot, readiness, activity.into_event_times())?;
     signed_in.set_truncated(fetched.truncated);
     if let Err(error) = ports.snapshot_store.save(signed_in.tracked()).await {
-        eprintln!("save tracked pull requests: {error}");
+        tracing::warn!(%error, "Could not save tracked pull requests");
     }
     if added_bot && let Err(error) = ports.settings_store.save(signed_in.settings()).await {
-        eprintln!("save settings: {error}");
+        tracing::warn!(%error, "Could not save settings");
     }
     signed_in.sync_mut().last_success = Some(now);
     Ok(())
