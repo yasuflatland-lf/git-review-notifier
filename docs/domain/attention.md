@@ -56,7 +56,7 @@ If any reviewer's change request is newer than the viewer's latest push, conditi
 
 # Badge count
 
-The badge count is the number of counted pull requests. A pull request in a muted repository keeps its category and is never counted.[^design-session] Pull requests inside a group are counted one by one. When the count is zero, the tray icon shows no number. [Tray icon](../ui/tray-icon.md) defines the display.
+The badge counts all pull requests in the "To do" tab of the [panel](../ui/panel.md), regardless of the search query. Every other pull request with a category appears in "Watching". A pull request in a muted repository keeps its category and is never counted.[^design-session] Pull requests inside a group are counted one by one. When the count is zero, the tray icon shows no number. [Tray icon](../ui/tray-icon.md) defines the display.
 
 # When a row disappears
 

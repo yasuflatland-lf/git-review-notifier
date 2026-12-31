@@ -5,7 +5,7 @@ use crate::{
     view_state::{PanelAccess, PanelState, TrayState},
 };
 use grn_domain::{
-    attention,
+    attention::{self, BadgeCount},
     display::{self, DisplayInput, DisplayItem, DisplayTree},
     identity::{PullRequestRef, Viewer},
     language::Locale,
@@ -48,18 +48,23 @@ fn classified(session: &Session) -> BTreeMap<&PullRequestRef, DisplayItem<'_>> {
         .collect()
 }
 
+fn badge(items: &BTreeMap<&PullRequestRef, DisplayItem<'_>>) -> BadgeCount {
+    attention::count(items.values().map(|item| &item.attention))
+}
+
 pub fn panel_state(session: &Session, locale: &Locale) -> PanelState {
     let signed_in = session.signed_in();
     let access = match session.login_state() {
         LoginState::Idle if signed_in.is_some() => PanelAccess::LoggedIn,
         login => PanelAccess::Login(login),
     };
+    let items = classified(session);
     let (view, tree) = match signed_in {
         Some(current) => {
             let settings = current.settings();
             let account = current.account();
             let tree = display::build(&DisplayInput {
-                items: &classified(session),
+                items: &items,
                 viewer: &Viewer::new(account.clone()),
                 bots: settings.known_bots(),
                 patterns: settings.patterns(),
@@ -70,7 +75,7 @@ pub fn panel_state(session: &Session, locale: &Locale) -> PanelState {
             });
             (settings.view(), tree)
         }
-        _ => (View::ForYou, DisplayTree::new(Vec::new(), None)),
+        _ => (View::ForYou, DisplayTree::new(Vec::new(), Vec::new(), None)),
     };
     PanelState {
         locale: locale.clone(),
@@ -79,6 +84,7 @@ pub fn panel_state(session: &Session, locale: &Locale) -> PanelState {
         avatar_url: signed_in.and_then(|s| s.avatar_url()).map(str::to_owned),
         view,
         query: signed_in.map_or_else(SearchQuery::empty, |s| s.query().clone()),
+        badge: badge(&items),
         tree,
         sync: signed_in.map(|s| s.sync().clone()).unwrap_or_default(),
         update: session.available_update().cloned(),
@@ -94,7 +100,7 @@ pub fn tray_state(session: &Session) -> TrayState {
             .has_unmuted_new_activity(current.settings().muted_repositories())
     });
     TrayState {
-        badge: attention::count(classified(session).values().map(|item| &item.attention)),
+        badge: badge(&classified(session)),
         new_activity,
         cannot_fetch: signed_in.is_none_or(|s| s.sync().failure.is_some()),
     }
@@ -175,7 +181,8 @@ mod tests {
         settings.set_bot_treatment(bot.login(), true).unwrap();
 
         let state = panel(&session);
-        let [Entry::Group(group)] = state.tree.sections()[0].entries() else {
+        assert!(state.tree.watching_has_new_activity());
+        let [Entry::Group(group)] = state.tree.watching()[0].entries() else {
             panic!("Expected one group");
         };
         assert_eq!(group.rows().len(), 2);
@@ -206,7 +213,12 @@ mod tests {
         for (readiness, badge) in [(waiting, 0), (blocked, 1), (READY, 1)] {
             let session = with_requests(vec![approved.clone()], readiness.clone(), false);
             let state = panel(&session);
-            let Entry::Row(row) = &state.tree.sections()[0].entries()[0] else {
+            let sections = if badge == 0 {
+                state.tree.watching()
+            } else {
+                state.tree.to_do()
+            };
+            let Entry::Row(row) = &sections[0].entries()[0] else {
                 panic!("Expected an approved row");
             };
             assert_eq!(row.status_line().unwrap().readiness(), &readiness);
@@ -237,7 +249,8 @@ mod tests {
         let state = panel(&crate::testing::logged_out());
         assert_eq!(state.access, PanelAccess::Login(LoginState::Idle));
         assert_eq!(state.view, View::ForYou);
-        assert!(state.tree.sections().is_empty());
+        assert!(state.tree.to_do().is_empty());
+        assert!(state.tree.watching().is_empty());
     }
 
     #[tokio::test]
@@ -249,6 +262,7 @@ mod tests {
         assert_eq!(panel(&session).tree.match_count(), Some(1));
         set_query(&ports, &mut session, "missing").await;
         assert_eq!(panel(&session).tree.match_count(), Some(0));
+        assert_eq!(panel(&session).badge.count(), 1);
         assert_eq!(doubles.tray.calls.get().last().unwrap().0.badge.count(), 1);
         assert_eq!(doubles.screen_events.calls.get().len(), 2);
         assert!(doubles.settings_store.calls.get().is_empty());
@@ -278,7 +292,8 @@ mod tests {
         assert_eq!(panel(&session).sync, *session.signed_in().unwrap().sync());
         check(&crate::testing::logged_out(), (0, false, true));
         let uncategorized = with_request("me", true);
-        assert!(panel(&uncategorized).tree.sections().is_empty());
+        let tree = panel(&uncategorized).tree;
+        assert!(tree.to_do().is_empty() && tree.watching().is_empty());
         check(&uncategorized, (0, true, false));
     }
 

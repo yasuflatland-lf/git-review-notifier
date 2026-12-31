@@ -26,7 +26,6 @@ test("groups show labels, tinted title ranges and an unmatched count", () => {
               },
               title: { text: "OPS-1 Fix tests", ranges: [{ start: 0, end: 5 }] },
               reference: { text: "#1", ranges: [] },
-              emphasis: "normal",
               newActivity: false,
               muted: false,
               url: "https://github.com/org/repo/pull/1",

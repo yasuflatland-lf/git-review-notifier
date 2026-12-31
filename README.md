@@ -53,6 +53,8 @@ The token must be a classic personal access token with the `repo` scope, or `pub
 
 Click the tray icon to open the panel. On Linux, right-click it and choose "Open".
 
+The "To do" tab shows pull requests that count toward the tray number, and "Watching" shows the rest, including those from muted repositories.
+
 | Section       | What it lists                                                          | Counted                                          |
 | ------------- | ---------------------------------------------------------------------- | ------------------------------------------------ |
 | Reply or fix  | Your pull requests with a reply or change request you haven't answered | Yes                                              |
@@ -61,7 +63,7 @@ Click the tray icon to open the panel. On Linux, right-click it and choose "Open
 | Team requests | Pull requests that ask your team for a review                          | No                                               |
 
 - Click a title to open the pull request in your browser, a person to go to their comment or review, or a failed check to see its result.
-- Start typing to search. Press Tab to switch between "For you" and "By repository".
+- Start typing to search both tabs. When search is closed, press Tab or Shift+Tab to switch between "To do" and "Watching". Choose "For you" or "By repository" under "Panel sections" in General settings.
 - Notifications say who did what and where the pull request stands now, for example "mika approved" and "Ready to merge". Several events on one pull request arrive as one notification.
 - To group stacked pull requests, add a pattern under Grouping in the settings. `PLA-{id} {n}/{total}` puts `PLA-482 1/3`, `PLA-482 2/3`, and `PLA-482 3/3` under one heading.
 

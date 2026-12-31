@@ -10,4 +10,4 @@ export type PanelStateDto = { locale: string, access: PanelAccessDto, account: A
 /**
  * The normalized query can differ from the text the viewer typed. The screen keeps its own input value.
  */
-query: string, tree: DisplayTreeDto, sync: SyncStatusDto, truncated: boolean, update: UpdateDto | null, };
+query: string, badge: number, tree: DisplayTreeDto, sync: SyncStatusDto, truncated: boolean, update: UpdateDto | null, };

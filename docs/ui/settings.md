@@ -81,7 +81,7 @@ With no patterns, nothing is grouped. The app ships with no patterns registered.
 
 # Muted
 
-The viewer picks the repositories that send no notifications and add nothing to the count.[^design-session] The tray icon shows no new activity from a muted repository. Its pull requests stay in the panel, drawn like every other row that is not counted. [Notifications](notifications.md) lists everything that stays silent.
+The viewer picks the repositories that send no notifications and add nothing to the count.[^design-session] The tray icon shows no new activity from a muted repository. Its categorized pull requests appear in "Watching" with a muted mark. [Notifications](notifications.md) lists everything that stays silent.
 
 The page lists every repository that has an open pull request involving the viewer, plus every muted repository, in alphabetical order by owner and then name, ignoring case (designer's call). Each row has the repository name, the number of its open pull requests, and a switch. Switching it on mutes the repository. A row keeps its place when its switch changes, so it never moves away from the pointer.
 
@@ -109,7 +109,7 @@ The page lists the bots found during syncs, each with a switch that treats the b
 | Setting | Default | Notes |
 |---|---|---|
 | Language | Match system | A list with "Match system" first, then each language under its own name.[^design-session] Under "Match system", a second line names the language in use. [Languages](languages.md) defines the rest. |
-| Panel sections | For you | Choose "For you" or "By repository". Changing the view here or in the panel updates both windows.[^issue-319] |
+| Panel sections | For you | Choose "For you" or "By repository". Changing the view updates the sections in both panel tabs.[^issue-319] |
 | Launch at login | On | Registers the app with the OS login items |
 | Shortcut to open the panel | Not set | Pressing the button on this row starts recording (designer's call). |
 

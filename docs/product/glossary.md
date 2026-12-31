@@ -84,18 +84,21 @@ Screen copy, specification text, and code names all use the terms in these table
 | Pattern | A rule that extracts a group key and a sequence number from a pull request title. The first version uses fill-in templates. | `PatternTemplate` |
 | Group key | The name of a group, taken from the title by a pattern. Example: `PLA-482` | `GroupKey` |
 | Sequence | The `2` and `3` in `2/3`. Used for ordering. | `Sequence` |
-| Group | The pull requests in one section that share a group key | `Group` |
+| Group | The pull requests in one section of one tab that share a group key | `Group` |
 
 # Panel and settings
 
 | Term | Meaning | Code name |
 |---|---|---|
+| Tab | The list selected in the panel header | `PanelTab` |
+| To do | The tab for counted pull requests | `DisplayTree::to_do` |
+| Watching | The tab for other pull requests with a category | `DisplayTree::watching` |
 | Update banner | The panel message that shows the available version and opens its release page | `PanelState.update`, `UpdateDto` |
-| View | How the panel divides the list into sections, either "For you" or "By repository" | `View` |
+| View | How the panel divides each tab into sections, either "For you" or "By repository" | `View` |
 | Shortcut | The global key combination that opens or closes the panel | `Shortcut` |
 | Collapse key | Identifies a section or a group within a section | `CollapseKey` |
 | Collapse state | The sections and groups the viewer has collapsed | `CollapseState` |
-| Display tree | The ordered sections the panel draws, with a match count during search | `DisplayTree` |
+| Display tree | The ordered sections for each tab, with a combined match count during search | `DisplayTree` |
 | Section | A block of the panel under one heading: a category in one view, a repository in the other | `Section` |
 | Section key | The category or repository that identifies a section | `SectionKey` |
 | Entry | A single row or a group in a section | `Entry` |
@@ -103,7 +106,6 @@ Screen copy, specification text, and code names all use the terms in these table
 | Actor line | An actor and their action on a pull request | `ActorLine` |
 | Status line | An approved pull request's merge readiness and the target of a click | `StatusLine` |
 | Marked text | Text with the ranges matched by the search query | `MarkedText` |
-| Emphasis | The prominence of a row (normal, quiet or dimmed) | `Emphasis` |
 
 [^issue-332]: Update notice, issue #332
 [^design-session]: User decisions from the design session

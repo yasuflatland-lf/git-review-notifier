@@ -1,4 +1,7 @@
 {
+  "panel.tab.to_do": "To do",
+  "panel.tab.watching": "Watching",
+  "panel.empty.watching": "Nothing to watch right now",
   "panel.view.for_you": "For you",
   "panel.view.by_repository": "By repository",
   "panel.section.respond": "Reply or fix",
@@ -13,7 +16,7 @@
   },
   "panel.search.close": "Close search",
   "panel.search.no_match": "No pull request matches “{query}”",
-  "panel.empty": "Nothing needs you right now",
+  "panel.empty.to_do": "Nothing needs you right now",
   "panel.updated": "Updated {time}",
   "panel.updated_now": "Updated just now",
   "panel.last_updated": "Last updated {time}",

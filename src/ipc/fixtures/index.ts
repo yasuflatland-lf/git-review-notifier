@@ -38,6 +38,7 @@ export function createFixtures(now = Date.now()) {
     avatarUrl: "https://github.com/mika.png",
     view: settings.view,
     query: "",
+    badge: 6,
     tree: trees.forYou,
     sync: { phase: "idle", failure: null, lastSuccess: now - 60000 },
     truncated: false,
@@ -50,7 +51,11 @@ export function createFixtures(now = Date.now()) {
       url: "https://github.com/yasuflatland-lf/git-review-notifier/releases/tag/v0.3.0",
     },
   } satisfies PanelStateDto;
-  const empty: PanelStateDto = { ...panel, tree: { sections: [], matchCount: null } };
+  const empty: PanelStateDto = {
+    ...panel,
+    badge: 0,
+    tree: { toDo: [], watching: [], watchingHasNewActivity: false, matchCount: null },
+  };
   const firstSync: PanelStateDto = {
     ...empty,
     sync: { phase: "firstSync", failure: null, lastSuccess: null },

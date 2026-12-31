@@ -1,5 +1,5 @@
 use super::{
-    ActorLine, DisplayInput, DisplayItem, Emphasis, NewActivity, PreviewRows, Row, StatusLine,
+    ActorLine, DisplayInput, DisplayItem, NewActivity, PreviewRows, Row, StatusLine,
     ViewerAuthored, actor_lines::actor_lines, order::shared_repository,
 };
 use crate::{
@@ -37,7 +37,6 @@ pub fn preview_rows(
                         MarkedText::plain(reference.repository().full_name()),
                         MarkedText::plain(format!("#{}", reference.number())),
                     ),
-                    Emphasis::Normal,
                     NewActivity::from(tracked.has_new_activity(reference)),
                     Muted::from(muted.contains(reference)),
                     request.target().clone(),
@@ -111,17 +110,11 @@ pub(super) fn build_row(
     } else {
         matches.title
     };
-    let emphasis = match category {
-        AttentionCategory::TeamRequest => Emphasis::Dimmed,
-        _ if !item.attention.counted() => Emphasis::Quiet,
-        _ => Emphasis::Normal,
-    };
     Some(
         Row::new(
             reference.clone(),
             title,
             reference_text,
-            emphasis,
             NewActivity::from(item.has_new_activity),
             Muted::from(for_you && input.muted.contains(reference)),
             pr.target().clone(),

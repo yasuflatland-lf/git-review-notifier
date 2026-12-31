@@ -19,11 +19,11 @@ it("answers the scripted inputs", async () => {
   const client = new MockClient(now);
   const fixtures = createFixtures(now);
   await client.setSearchQuery("retry");
-  expect((await client.panelState()).tree.matchCount).toBe(3);
+  expect((await client.panelState()).tree.matchCount).toBe(4);
   await client.setSearchQuery(" RETRY ");
   expect(await client.panelState()).toMatchObject({
     query: " RETRY ",
-    tree: { sections: [], matchCount: 0 },
+    tree: { toDo: [], watching: [], watchingHasNewActivity: false, matchCount: 0 },
   });
 
   const { entries } = await client.repositories("api");
@@ -82,7 +82,7 @@ it("stores what a command sends and publishes it", async () => {
   panel.tree = structuredClone(trees.byRepository);
   expect(panels.shift()).toEqual(panel);
 
-  const section = panel.tree.sections[0];
+  const section = panel.tree.toDo[0];
   await client.setCollapsed({ kind: "section", section: section.key }, true);
   section.collapsed = true;
   expect(panels.shift()).toEqual(panel);

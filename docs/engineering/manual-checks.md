@@ -113,13 +113,13 @@ Turn on "Launch at login" in [Settings under General](../ui/settings.md#general)
 
 ## 8. Keyboard and screen reader
 
-Enable the screen reader and use only the [panel keys](../ui/panel.md#keyboard). Try both views with Tab and Shift+Tab. Move with Up and Down, collapse and expand sections and groups with Left and Right, and use Enter on rows, actor lines, status lines and any banner button. Hold Command on macOS or Ctrl elsewhere. Try F for search, R for Refresh and comma for Settings. Use Esc to close search, then the panel.
+Enable the screen reader and use only the [panel keys](../ui/panel.md#keyboard). Switch between "To do" and "Watching" with Tab and Shift+Tab. Search for text that appears in both tabs. Check that "To do" matches come first and Tab keeps focus in search. Close search, switch to "Watching" and reopen the panel. Check that it starts on "To do". Repeat with "By repository" selected in General settings. Move with Up and Down, collapse and expand sections and groups with Left and Right, and use Enter on rows, actor lines, status lines and any banner button. Hold Command on macOS or Ctrl elsewhere. Try F for search, R for Refresh and comma for Settings. Use Esc to close search, then the panel.
 
 Check that the selection stays visible with a fill and inner ring. Listen for [actor, action, title and time](../ui/components.md#accessibility) in that order on each actor line.
 
 ## 9. Motion and text size
 
-Enable the OS "Reduce motion" setting. Open and close search, switch views, expand groups and refresh. Check for [no animation](../ui/components.md#accessibility) throughout. Increase the OS text size and inspect long titles, actor lines and status lines. Expect larger text and wrapping without clipping.
+Enable the OS "Reduce motion" setting. Open and close search, switch tabs, expand groups and refresh. Check for [no animation](../ui/components.md#accessibility) throughout. Increase the OS text size and inspect long titles, actor lines and status lines. Expect larger text and wrapping without clipping.
 
 ## 10. Appearance
 

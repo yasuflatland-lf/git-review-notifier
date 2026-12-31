@@ -24,14 +24,14 @@ mod tests {
         assert_eq!(state.access, PanelAccess::LoggedIn);
         assert_eq!(state.view, View::ForYou);
         assert_eq!(
-            state.tree.sections()[0].key(),
+            state.tree.to_do()[0].key(),
             &SectionKey::Category(AttentionCategory::Review)
         );
         set_view(&ports, &mut session, View::ByRepository).await;
         let by_repo = session.signed_in().unwrap().settings().clone();
         assert_eq!(by_repo.view(), View::ByRepository);
         let key = SectionKey::Repository(repository());
-        assert_eq!(panel(&session).tree.sections()[0].key(), &key);
+        assert_eq!(panel(&session).tree.to_do()[0].key(), &key);
         assert_eq!(
             doubles.settings_store.calls.get(),
             [SettingsStoreCall::Save(Box::new(by_repo))]

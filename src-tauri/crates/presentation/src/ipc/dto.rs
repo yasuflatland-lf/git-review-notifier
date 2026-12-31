@@ -37,15 +37,6 @@ pub enum ReviewRequestTargetDto {
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
-pub enum EmphasisDto {
-    Normal,
-    Quiet,
-    Dimmed,
-}
-
-#[derive(Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub enum SyncPhaseDto {
     Idle,
     FirstSync,
@@ -100,6 +91,7 @@ pub struct PanelStateDto {
     pub view: ViewDto,
     /// The normalized query can differ from the text the viewer typed. The screen keeps its own input value.
     pub query: String,
+    pub badge: u32,
     pub tree: DisplayTreeDto,
     pub sync: SyncStatusDto,
     pub truncated: bool,
@@ -135,7 +127,9 @@ pub struct SyncStatusDto {
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct DisplayTreeDto {
-    pub sections: Vec<SectionDto>,
+    pub to_do: Vec<SectionDto>,
+    pub watching: Vec<SectionDto>,
+    pub watching_has_new_activity: bool,
     pub match_count: Option<u32>,
 }
 
@@ -169,7 +163,6 @@ pub struct RowDto {
     pub pull_request: PullRequestRefDto,
     pub title: MarkedTextDto,
     pub reference: MarkedTextDto,
-    pub emphasis: EmphasisDto,
     pub new_activity: bool,
     pub muted: bool,
     pub url: String,
