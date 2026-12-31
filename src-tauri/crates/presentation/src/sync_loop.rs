@@ -1,5 +1,4 @@
 use crate::state::AppState;
-use grn_application::tick::Tick;
 use std::{sync::Arc, time::Duration};
 use tokio::{sync::mpsc, time};
 
@@ -10,20 +9,7 @@ pub async fn run(state: Arc<AppState>, mut runs: mpsc::UnboundedReceiver<u64>) {
     loop {
         tokio::select! {
             _ = timer.tick() => {
-                let tick = Tick {
-                    now: state.ports.clock.now(),
-                    online: state.ports.network_probe.has_route().await,
-                };
-                state.tick(previous, tick);
-                if state.update_due(tick) {
-                    let state = state.clone();
-                    tokio::spawn(async move { state.run_update_check().await });
-                }
-                if state.take_announce_request() {
-                    let state = state.clone();
-                    tokio::spawn(async move { state.announce_update().await });
-                }
-                previous = Some(tick);
+                previous = Some(state.tick(previous).await);
             }
             run = runs.recv() => {
                 let Some(generation) = run else {return};
