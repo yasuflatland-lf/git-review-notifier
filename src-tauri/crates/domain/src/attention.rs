@@ -1,5 +1,4 @@
 use crate::{
-    error::ValueError,
     identity::{Actor, Host, KnownBots, Login, PullRequestRef, RepositoryName, Viewer},
     merge_readiness::{MergeReadiness, early_blockers},
     pull_request::{
@@ -10,17 +9,29 @@ use crate::{
 };
 use std::collections::{BTreeMap, BTreeSet};
 
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum AttentionError {
+    #[error("review follow-up cannot be counted")]
+    CountedReviewFollowUp,
+    #[error("team request cannot be counted")]
+    CountedTeamRequest,
+    #[error("muted repository cannot be counted")]
+    CountedMutedRepository,
+    #[error("duplicate muted repository")]
+    DuplicateRepository,
+}
+
 #[derive(Clone, Default, Debug, PartialEq, Eq)]
 pub struct MutedRepositories {
     repositories: BTreeSet<(Host, RepositoryName)>,
 }
 
 impl MutedRepositories {
-    pub fn new(entries: Vec<(Host, RepositoryName)>) -> Result<Self, ValueError> {
+    pub fn new(entries: Vec<(Host, RepositoryName)>) -> Result<Self, AttentionError> {
         let mut repositories = BTreeSet::new();
         for entry in entries {
             if !repositories.insert(entry) {
-                return Err(ValueError::DuplicateRepository);
+                return Err(AttentionError::DuplicateRepository);
             }
         }
         Ok(Self { repositories })
@@ -113,15 +124,15 @@ impl Attention {
         category: AttentionCategory,
         counted: Counted,
         muted: Muted,
-    ) -> Result<Self, ValueError> {
+    ) -> Result<Self, AttentionError> {
         if counted.is_yes() && category == AttentionCategory::ReviewFollowUp {
-            return Err(ValueError::CountedReviewFollowUp);
+            return Err(AttentionError::CountedReviewFollowUp);
         }
         if counted.is_yes() && category == AttentionCategory::TeamRequest {
-            return Err(ValueError::CountedTeamRequest);
+            return Err(AttentionError::CountedTeamRequest);
         }
         if counted.is_yes() && muted.is_yes() {
-            return Err(ValueError::CountedMutedRepository);
+            return Err(AttentionError::CountedMutedRepository);
         }
         Ok(Self { category, counted })
     }
@@ -299,6 +310,20 @@ pub fn retained_viewer_push(
             .filter(|time| *time <= old.updated_at())
     });
     saved.max(current)
+}
+
+/// Combines the latest qualifying commit with the push saved at the previous sync.
+pub fn current_viewer_push(
+    author: &Actor,
+    commits: &[BranchCommit],
+    viewer: &Viewer,
+    updated_at: Timestamp,
+    previous: Option<&PullRequestSnapshot>,
+) -> Option<Timestamp> {
+    retained_viewer_push(
+        previous,
+        latest_viewer_push(author, commits, viewer, updated_at),
+    )
 }
 
 fn viewer_latest_top_level_comment(

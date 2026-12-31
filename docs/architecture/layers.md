@@ -3,7 +3,7 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T16:22:56Z" }
+generated: { by: "codex/gpt-6", at: "2026-12-31T20:44:56Z" }
 sources:
   - id: issue-418
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/418
@@ -11,15 +11,18 @@ sources:
   - id: issue-417
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/417
     title: Make restoring the session an application procedure
-  - id: issue-405
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/405
-    title: Log through `tracing` in the application crate
   - id: issue-416
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/416
     title: "[45/50] Move the Rust presentation code that needs Tauri to its own crate"
+  - id: issue-405
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/405
+    title: Log through `tracing` in the application crate
   - id: issue-401
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/401
     title: "[30/50] Map access scopes to GitHub scope names in one place"
+  - id: issue-396
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/396
+    title: Move the departure cutoff and the sync failure policy into the domain
   - id: issue-379
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/379
     title: Move the network check behind a port
@@ -127,7 +130,7 @@ docs/                specification
 
 A module has one job. These rules keep it that way.
 
-- The domain layer has one module per rule: [Attention rules](../domain/attention.md), [Merge readiness](../domain/merge-readiness.md), [Activity events](../domain/activity-events.md), [Grouping](../domain/grouping.md), notification batching, and the [update notice](update-check.md). Each specification document maps to one module.
+- The domain layer has one module per rule: [Attention rules](../domain/attention.md), [Merge readiness](../domain/merge-readiness.md), [Activity events](../domain/activity-events.md), [Grouping](../domain/grouping.md), notification batching, and the [update notice](update-check.md). Two modules implement the rules in [Sync strategy](sync-strategy.md). `departure` picks the missing pull requests to look up. `refresh` decides whether detail failures stop the sync and which entries the snapshot keeps.[^issue-396]
 - A rule is implemented in one place. The panel display and the settings preview call the same grouping function. TypeScript holds no copy of a rule.
 - The application layer has one procedure per row of the table below. A procedure never serves two triggers.
 - The infrastructure layer has one module per port, with three exceptions. The screen events adapter lives in the presentation layer. The Rust catalog reader, `grn_infrastructure::messages`, implements no port. Two modules share the notifier port. `grn_infrastructure::notifier::text` builds the two lines of a notification, and `grn_desktop::notifier` sends them.[^issue-171]
@@ -212,6 +215,8 @@ The development policy also allows inline scripts, connections to the page's own
 
 The domain and application layers pass values and a `Locale`. The TypeScript screens and the notifier and tray adapters turn those values into text using the message catalogs in [Languages](../ui/languages.md). Rust presentation code takes the tray menu labels from the same catalogs.
 
+The domain chooses the `Headline` case, and the notifier text module maps each case to a catalog message.
+
 The composition root loads the Rust catalog reader (`grn_infrastructure::messages`) and passes it to the notifier and tray adapters.[^issue-416] It gives `grn-shell` a `ShellText` backed by the same reader for the tray menu labels and settings window title.[^issue-416] It hands `ShippedLocales` to the application layer.
 
 # Extension points
@@ -250,6 +255,7 @@ In any layer, a test can state a property that a rule or pure function must sati
 [^issue-417]: Make restoring the session an application procedure, issue #417
 [^issue-405]: Application logging, issue #405 (user decision, 2026-12-31)
 [^issue-379]: Move the network check behind a port, issue #379
+[^issue-396]: Move the departure cutoff and the sync failure policy into the domain, issue #396
 [^issue-401]: User decision on access scopes, 2026-12-31, issue #401
 [^issue-416]: Move the Rust presentation code that needs Tauri to its own crate, issue #416
 [^issue-418]: Route every command through one `AppState` path, issue #418

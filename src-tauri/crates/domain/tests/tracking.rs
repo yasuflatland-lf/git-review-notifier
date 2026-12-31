@@ -2,12 +2,11 @@ use crate::fixtures::*;
 use crate::strategies;
 use grn_domain::{
     attention::MutedRepositories,
-    error::ValueError,
-    identity::PullRequestRef,
+    identity::{KnownBots, PullRequestRef},
     merge_readiness::{MergeReadiness, WaitReason},
-    pull_request::Snapshot,
+    pull_request::{CheckRollup, MergeState, ReviewRequestTarget, Snapshot},
     time::Timestamp,
-    tracking::TrackedPullRequests,
+    tracking::{TrackedPullRequests, TrackingError},
 };
 use proptest::{collection::vec, prelude::*};
 use std::collections::BTreeMap;
@@ -23,6 +22,112 @@ fn snapshot(numbers: &[u32]) -> Snapshot {
             .collect(),
     )
     .unwrap()
+}
+
+#[test]
+fn evaluate_fetched_rejects_a_snapshot_of_another_account() {
+    let tracked = TrackedPullRequests::new(account("kai"));
+    let result = tracked
+        .evaluate_fetched(
+            &snapshot(&[1]),
+            &KnownBots::default(),
+            &MutedRepositories::default(),
+        )
+        .unwrap_err();
+    assert_eq!(result, TrackingError::ViewerMismatch);
+}
+
+#[test]
+fn evaluate_fetched_uses_the_stored_readiness_as_the_previous_value() {
+    let pr = with_checks("sora", false, MergeState::Unknown, CheckRollup::None);
+    let reference = pr.reference().clone();
+    let fetched = Snapshot::new(Timestamp::new(20), viewer("sora"), vec![pr]).unwrap();
+    let mut tracked = TrackedPullRequests::new(account("sora"));
+    let bots = KnownBots::default();
+    let muted = MutedRepositories::default();
+    let first = tracked.evaluate_fetched(&fetched, &bots, &muted).unwrap();
+    assert_eq!(first[0].readiness, waiting(vec![WaitReason::Computing]));
+
+    let previous = Snapshot::new(
+        Timestamp::new(10),
+        viewer("sora"),
+        vec![with_checks(
+            "sora",
+            false,
+            MergeState::Clean,
+            CheckRollup::None,
+        )],
+    )
+    .unwrap();
+    tracked
+        .record_sync(
+            previous,
+            BTreeMap::from([(reference, READY)]),
+            BTreeMap::new(),
+        )
+        .unwrap();
+    let current = tracked.evaluate_fetched(&fetched, &bots, &muted).unwrap();
+    assert_eq!(current[0].readiness, READY);
+}
+
+#[test]
+fn evaluate_stored_skips_pull_requests_without_a_stored_readiness() {
+    let mut tracked = TrackedPullRequests::new(account("sora"));
+    let bots = KnownBots::default();
+    let muted = MutedRepositories::default();
+    assert!(tracked.evaluate_stored(&bots, &muted).is_empty());
+    let stored = reference("platform", 2);
+    tracked
+        .record_sync(
+            snapshot(&[1, 2]),
+            BTreeMap::from([(stored.clone(), READY)]),
+            BTreeMap::new(),
+        )
+        .unwrap();
+    let items = tracked.evaluate_stored(&bots, &muted);
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0].pull_request.reference(), &stored);
+    assert_eq!(items[0].readiness, READY);
+    assert!(items[0].attention.is_none());
+}
+
+#[test]
+fn display_items_hold_only_classified_pull_requests() {
+    let mut tracked = TrackedPullRequests::new(account("sora"));
+    let review = |number| {
+        pull_request("platform", number, "kai", "Fix", 1)
+            .with_reviews(vec![ReviewRequestTarget::Me], vec![])
+    };
+    let snapshot = Snapshot::new(
+        Timestamp::new(10),
+        viewer("sora"),
+        vec![
+            review(1),
+            review(2),
+            pull_request("platform", 3, "sora", "Title", 1),
+            review(4),
+        ],
+    )
+    .unwrap();
+    let first = reference("platform", 1);
+    let second = reference("platform", 2);
+    tracked
+        .record_sync(
+            snapshot,
+            BTreeMap::from([
+                (first.clone(), READY),
+                (second.clone(), READY),
+                (reference("platform", 3), READY),
+            ]),
+            BTreeMap::from([(first.clone(), Timestamp::new(10))]),
+        )
+        .unwrap();
+
+    let items = tracked.display_items(&KnownBots::default(), &MutedRepositories::default());
+    assert_eq!(items.keys().copied().collect::<Vec<_>>(), [&first, &second]);
+    for (reference, item) in items {
+        assert_eq!(item.has_new_activity, tracked.has_new_activity(reference));
+    }
 }
 
 #[test]
@@ -79,7 +184,7 @@ fn sync_rejects_another_viewer_without_changing_tracked_pull_requests() {
         BTreeMap::from([(reference("platform", 1), READY)]),
         BTreeMap::from([(reference("platform", 1), Timestamp::new(15))]),
     );
-    assert_eq!(result, Err(ValueError::ViewerMismatch));
+    assert_eq!(result, Err(TrackingError::ViewerMismatch));
     assert_eq!(tracked, before);
 }
 
@@ -147,7 +252,7 @@ struct SyncInput {
 }
 
 impl SyncInput {
-    fn record(self, tracked: &mut TrackedPullRequests) -> Result<(), ValueError> {
+    fn record(self, tracked: &mut TrackedPullRequests) -> Result<(), TrackingError> {
         tracked.record_sync(self.snapshot, self.readiness, self.event_times)
     }
 }
@@ -234,7 +339,7 @@ proptest! {
             second.snapshot.fetched_at(), viewer("sora"),
             second.snapshot.pull_requests().values().cloned().collect(),
         ).unwrap();
-        prop_assert_eq!(second.record(&mut tracked), Err(ValueError::ViewerMismatch));
+        prop_assert_eq!(second.record(&mut tracked), Err(TrackingError::ViewerMismatch));
         prop_assert_eq!(tracked, before);
     }
 }

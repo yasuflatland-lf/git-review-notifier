@@ -1,6 +1,6 @@
 use crate::{panel_window, settings_window};
 use grn_application::{credentials::SecretToken, sync_schedule::Trigger};
-use grn_domain::identity::Login;
+use grn_domain::{error::ValueError, identity::Login};
 use grn_presentation::{ipc::dto::*, state::AppState};
 use std::sync::Arc;
 use tauri::State;
@@ -202,7 +202,8 @@ async fn set_bot_trusted(
     login: String,
     trusted: bool,
 ) -> Result<(), CommandErrorDto> {
-    state.set_bot_trusted(Login::new(&login)?, trusted).await;
+    let login = Login::new(&login).map_err(ValueError::from)?;
+    state.set_bot_trusted(login, trusted).await;
     Ok(())
 }
 

@@ -12,7 +12,7 @@ use grn_domain::{
     marked_text::MarkedText,
     merge_readiness::{Blockers, WaitReasons},
     open_target::OpenTarget,
-    pull_request::{FailedCheck, FailedChecks},
+    pull_request::{Excerpt, FailedCheck, FailedChecks},
     time::Timestamp,
 };
 use proptest::prelude::*;
@@ -81,7 +81,7 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
     let line = ActorLine::replied(
         actor,
         2,
-        Some("excerpt".into()),
+        Some(Excerpt::new("excerpt")),
         Timestamp::new(1234567890123),
         target(),
     )

@@ -1,9 +1,9 @@
 use crate::{ports::Ports, session::Session};
-use grn_domain::{error::ValueError, open_target::OpenTarget};
+use grn_domain::open_target::{OpenTarget, OpenTargetError};
 
 #[derive(Clone, Debug, thiserror::Error, PartialEq, Eq)]
 #[error(transparent)]
-pub struct OpenError(#[from] ValueError);
+pub struct OpenError(#[from] OpenTargetError);
 
 pub async fn open_target(ports: &Ports, session: &Session, url: &str) -> Result<(), OpenError> {
     let host = session.host();
@@ -23,7 +23,7 @@ mod tests {
         let session = crate::testing::signed_in();
         assert_eq!(
             open_target(&doubles.ports(), &session, "https://example.org/").await,
-            Err(OpenError(ValueError::HostMismatch))
+            Err(OpenError(OpenTargetError::HostMismatch))
         );
         assert!(doubles.browser.calls.get().is_empty());
     }
@@ -34,8 +34,8 @@ mod tests {
         let ports = doubles.ports();
         let session = crate::testing::logged_out();
         for (url, error) in [
-            ("https://example.org/", ValueError::HostMismatch),
-            ("http://github.com/", ValueError::InsecureScheme),
+            ("https://example.org/", OpenTargetError::HostMismatch),
+            ("http://github.com/", OpenTargetError::InsecureScheme),
         ] {
             assert_eq!(
                 open_target(&ports, &session, url).await,

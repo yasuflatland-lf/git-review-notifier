@@ -1,23 +1,13 @@
 use crate::ipc::dto::{
     AccountDto, LoginFailureDto, LoginStateDto, PanelAccessDto, PanelStateDto, PermissionChoiceDto,
-    SyncFailureDto, SyncPhaseDto, SyncStatusDto, UpdateDto,
+    SyncFailureDto, SyncStatusDto, UpdateDto,
 };
 use grn_application::{
     credentials::PermissionChoice,
-    session::{LoginFailure, LoginState, SyncFailure, SyncPhase, SyncStatus},
+    session::{LoginFailure, LoginState, SyncFailure, SyncStatus},
     view_state::{PanelAccess, PanelState},
 };
 use grn_domain::{identity::Account, update::release_page};
-
-impl From<&SyncPhase> for SyncPhaseDto {
-    fn from(value: &SyncPhase) -> Self {
-        match value {
-            SyncPhase::Idle => Self::Idle,
-            SyncPhase::FirstSync => Self::FirstSync,
-            SyncPhase::Syncing => Self::Syncing,
-        }
-    }
-}
 
 impl From<&PanelState> for PanelStateDto {
     fn from(value: &PanelState) -> Self {
