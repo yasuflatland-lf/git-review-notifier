@@ -397,6 +397,43 @@ test("relative times tick without IPC, including the empty state detail", async 
   expect(screen.getAllByText("Updated 3m ago")).toHaveLength(2);
 });
 
+test("the update notice shows the version and Download opens the release page", async () => {
+  const client = await setup(fixtures.withUpdate);
+  const open = vi.spyOn(client, "openTarget");
+  const notice = within(screen.getByRole("status"));
+  notice.getByText("Version 0.3.0 is available.");
+  await userEvent.click(notice.getByRole("button", { name: "Download" }));
+  expect(open).toHaveBeenCalledExactlyOnceWith(fixtures.withUpdate.update.url);
+});
+
+test("an offline failure hides the update notice until the failure clears", async () => {
+  const client = await setup({ ...fixtures.withUpdate, sync: fixtures.failedSyncs[0].sync });
+  expect(screen.getByRole("alert").textContent).toContain("offline");
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Download" })).toBeNull();
+  act(() => client.pushPanelState(fixtures.withUpdate));
+  expect(screen.queryByRole("alert")).toBeNull();
+  button("Download");
+});
+
+test("Down selects Download on an empty list and Enter opens the release page", async () => {
+  const client = await setup({ ...fixtures.withUpdate, tree: fixtures.empty.tree });
+  const open = vi.spyOn(client, "openTarget");
+  expect(selected()).toBeNull();
+  key("ArrowDown");
+  expect(selected()).toBe(button("Download"));
+  await act(async () => {
+    key("Enter");
+  });
+  expect(open).toHaveBeenCalledExactlyOnceWith(fixtures.withUpdate.update.url);
+});
+
+test("the panel shows no banner without an update or failure", async () => {
+  await setup();
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
 test("failures retain rows, show local clock times and put the banner action first", async () => {
   vi.useFakeTimers({ now });
   const [offline, , , rateLimit, github] = fixtures.failedSyncs;
