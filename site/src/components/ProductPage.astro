@@ -56,12 +56,12 @@ const routes = { ja: sitePath(""), en: sitePath("en/") };
   </Fragment>
   <div class="overflow-hidden bg-surface">
     <div class="wrap grid items-center md:min-h-[620px] md:grid-cols-[46%_54%]">
-      <div class="intro mx-auto w-full max-w-[552px] py-12 md:mx-0 md:pr-6">
+      <div class="intro mx-auto w-full max-w-[552px] py-12 max-md:text-center md:mx-0 md:pr-6">
         <h1 class="text-balance font-bold leading-normal">
           {hero.headline.map((line) => <span class="block">{line}</span>)}
         </h1>
-        <p class="mt-copy max-w-[456px] break-keep"><PhraseText text={hero.intro} /></p>
-        <div class="mt-action flex flex-wrap items-center gap-label lg:gap-copy">
+        <p class="mt-copy max-w-[456px] break-keep max-md:mx-auto"><PhraseText text={hero.intro} /></p>
+        <div class="mt-action flex flex-wrap items-center gap-label max-md:justify-center lg:gap-copy">
           <a class="primary" href="#download">{copy.downloads.title}<Arrow direction="download" /></a>
           <a class="flex items-center gap-2 py-2 text-[13px] font-bold text-brand lg:text-sm" href="#grouping">{hero.how}<Arrow direction="down" /></a>
         </div>
