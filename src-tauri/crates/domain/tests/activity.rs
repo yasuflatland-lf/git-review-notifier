@@ -485,7 +485,7 @@ fn early_blockers_are_announced_once_until_cleared() {
     let green = with_checks("me", false, MergeState::Clean, CheckRollup::Passing);
     fn evaluate(pr: &PullRequestSnapshot) -> Evaluated<'_> {
         Evaluated {
-            readiness: grn_domain::merge_readiness::evaluate(pr.merge_inputs(), pr.draft(), None),
+            readiness: grn_domain::merge_readiness::evaluate(pr, None),
             ..item(pr, Some(Respond))
         }
     }
