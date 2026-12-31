@@ -1,16 +1,27 @@
 use crate::{
     attention::Muted,
-    error::ValueError,
     grouping::{GroupKey, Sequence},
     identity::{Actor, PullRequestRef, RepositoryName},
     marked_text::MarkedText,
     merge_readiness::MergeReadiness,
     open_target::OpenTarget,
-    pull_request::ReviewRequestTarget,
+    pull_request::{Excerpt, ReviewRequestTarget},
     section::SectionKey,
     time::Timestamp,
 };
 use std::collections::BTreeSet;
+
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum DisplayError {
+    #[error("group requires at least two pull requests")]
+    GroupTooSmall,
+    #[error("duplicate pull request reference")]
+    DuplicatePullRequest,
+    #[error("actor line requires an actor")]
+    EmptyActorLine,
+    #[error("a reply requires at least one unanswered comment")]
+    NoUnansweredComments,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Collapsed {
@@ -158,10 +169,10 @@ pub struct Group {
     collapsed: Collapsed,
 }
 
-fn check_unique_pull_requests(rows: &[Row]) -> Result<(), ValueError> {
+fn check_unique_pull_requests(rows: &[Row]) -> Result<(), DisplayError> {
     let references: BTreeSet<_> = rows.iter().map(Row::pull_request).collect();
     if references.len() != rows.len() {
-        return Err(ValueError::DuplicatePullRequest);
+        return Err(DisplayError::DuplicatePullRequest);
     }
     Ok(())
 }
@@ -172,9 +183,9 @@ impl Group {
         shared_repository: Option<RepositoryName>,
         rows: Vec<Row>,
         collapsed: Collapsed,
-    ) -> Result<Self, ValueError> {
+    ) -> Result<Self, DisplayError> {
         if rows.len() < 2 {
-            return Err(ValueError::GroupTooSmall);
+            return Err(DisplayError::GroupTooSmall);
         }
         check_unique_pull_requests(&rows)?;
         Ok(Self {
@@ -189,9 +200,9 @@ impl Group {
         key: GroupKey,
         shared_repository: Option<RepositoryName>,
         rows: Vec<Row>,
-    ) -> Result<Self, ValueError> {
+    ) -> Result<Self, DisplayError> {
         if rows.is_empty() {
-            return Err(ValueError::GroupTooSmall);
+            return Err(DisplayError::GroupTooSmall);
         }
         check_unique_pull_requests(&rows)?;
         Ok(Self {
@@ -349,7 +360,7 @@ pub enum ActorActivity {
     Replied {
         by: (Actor, MarkedText),
         unanswered_comments: u32,
-        excerpt: Option<String>,
+        excerpt: Option<Excerpt>,
     },
     ChangesRequested {
         by: (Actor, MarkedText),
@@ -384,12 +395,12 @@ impl ActorLine {
     pub fn replied(
         by: Actor,
         unanswered_comments: u32,
-        excerpt: Option<String>,
+        excerpt: Option<Excerpt>,
         time: Timestamp,
         target: OpenTarget,
-    ) -> Result<Self, ValueError> {
+    ) -> Result<Self, DisplayError> {
         if unanswered_comments == 0 {
-            return Err(ValueError::NoUnansweredComments);
+            return Err(DisplayError::NoUnansweredComments);
         }
         Ok(Self {
             activity: ActorActivity::Replied {
@@ -416,9 +427,9 @@ impl ActorLine {
         approvers: Vec<Actor>,
         time: Timestamp,
         target: OpenTarget,
-    ) -> Result<Self, ValueError> {
+    ) -> Result<Self, DisplayError> {
         if approvers.is_empty() {
-            return Err(ValueError::EmptyActorLine);
+            return Err(DisplayError::EmptyActorLine);
         }
         Ok(Self {
             activity: ActorActivity::Approved {
@@ -516,7 +527,7 @@ mod tests {
         let key = GroupKey::new("A1".into()).unwrap();
         assert_eq!(
             Group::filtered(key, None, vec![row.clone(), row]),
-            Err(ValueError::DuplicatePullRequest)
+            Err(DisplayError::DuplicatePullRequest)
         );
     }
 }

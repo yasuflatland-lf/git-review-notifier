@@ -1,33 +1,75 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import * as fc from "fast-check";
 import { expect, test, vi } from "vitest";
+import { createTranslator } from "@/i18n";
 import type { DisplayTreeDto } from "@/ipc/generated/DisplayTreeDto";
 import { displayTree } from "@/testing/listArbitraries";
 import { listFixtures, now } from "@/testing/listFixtures";
 import { actorId, repositoryName, rowId, statusId } from "./rowIds";
 import { SectionList, selectableIds } from "./SectionList";
 
-test.each(["forYou", "byRepository"] as const)(
-  "selects every button once in display order in %s",
-  (view) => {
-    const tree = listFixtures().trees[view];
-    const onSelect = vi.fn();
-    render(
-      <SectionList
-        tree={tree}
-        selectedId={null}
-        onSelect={onSelect}
-        onToggle={vi.fn()}
-        onOpen={vi.fn()}
-        now={now}
-      />,
-    );
-    const ids = selectableIds(tree);
-    expect(new Set(ids).size).toBe(ids.length);
-    for (const button of screen.getAllByRole("button")) fireEvent.pointerMove(button);
-    expect(onSelect.mock.calls.flat()).toEqual(ids);
-  },
-);
+function renderTree(tree: DisplayTreeDto) {
+  const onSelect = vi.fn();
+  const { unmount } = render(
+    <SectionList
+      tree={tree}
+      selectedId={null}
+      onSelect={onSelect}
+      onToggle={vi.fn()}
+      onOpen={vi.fn()}
+      now={now}
+    />,
+  );
+  return { onSelect, unmount };
+}
+
+test("moving the pointer over every button selects the selectable ids in order", () => {
+  return fc.assert(
+    fc.property(displayTree(), (tree) => {
+      const { onSelect, unmount } = renderTree(tree);
+      try {
+        for (const button of screen.queryAllByRole("button")) fireEvent.pointerMove(button);
+        expect(onSelect.mock.calls).toEqual(selectableIds(tree).map((id) => [id]));
+      } finally {
+        unmount();
+      }
+    }),
+    { numRuns: 50 },
+  );
+}, 20_000);
+
+test("each section has one heading, in tree order, named with its label, the muted mark when muted, and its count", () => {
+  const t = createTranslator("en");
+  const categories = {
+    respond: "panel.section.respond",
+    approved: "panel.section.approved",
+    review: "panel.section.review",
+    reviewFollowUp: "panel.section.review_follow_up",
+    teamRequest: "panel.section.team_request",
+  } as const;
+  return fc.assert(
+    fc.property(displayTree(), (tree) => {
+      const { unmount } = renderTree(tree);
+      try {
+        const sections = [...tree.toDo, ...tree.watching];
+        const headings = screen.queryAllByRole("heading", { level: 2 });
+        expect(headings).toHaveLength(sections.length);
+        sections.forEach(({ key, muted, count }, index) => {
+          const label =
+            key.kind === "category"
+              ? t(categories[key.category])
+              : `${key.repository.owner}/${key.repository.name}`;
+          const name = muted ? `${label} ${t("row.muted")} ${count}` : `${label} ${count}`;
+          expect(screen.getAllByRole("heading", { level: 2, name })).toContain(headings[index]);
+        });
+      } finally {
+        unmount();
+      }
+    }),
+    { numRuns: 50 },
+  );
+}, 20_000);
+
 test("skips collapsed children and toggles by key, even with a different display label", () => {
   const tree = { ...listFixtures().retry.forYou, watching: [] };
   tree.toDo[1].collapsed = true;
@@ -160,47 +202,6 @@ test("reversing every row's actor lines preserves the set of ids", () => {
       expect(new Set(selectableIds(reversed))).toEqual(before);
     }),
   );
-});
-
-test.each([
-  [
-    "forYou",
-    [
-      "Reply or fix 2",
-      "Review 3",
-      "Approved 2",
-      "Review 2",
-      "Approved 1",
-      "Replies to your review 1",
-      "Team requests 1",
-    ],
-  ],
-  [
-    "byRepository",
-    [
-      "acme/platform 4",
-      "acme/api 3",
-      "acme/api 3",
-      "acme/web Muted (no notifications, not counted) 2",
-    ],
-  ],
-] as const)("names the section headings in display order in %s", (view, names) => {
-  const tree = listFixtures().trees[view];
-  render(
-    <SectionList
-      tree={tree}
-      selectedId={null}
-      onSelect={vi.fn()}
-      onToggle={vi.fn()}
-      onOpen={vi.fn()}
-      now={now}
-    />,
-  );
-  const headings = screen.getAllByRole("heading", { level: 2 });
-  expect(headings).toHaveLength(names.length);
-  names.forEach((name, index) => {
-    expect(screen.getAllByRole("heading", { level: 2, name })).toContain(headings[index]);
-  });
 });
 
 test("highlights the selected section, group, row, actor or status in the tree", () => {

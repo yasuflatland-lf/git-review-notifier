@@ -1,13 +1,8 @@
-//! Rust side of the presentation layer and the composition root.
-//! Presentation may use Tauri and the application layer. The composition root
-//! may also depend on the domain and infrastructure layers.
+//! Application startup and composition root.
+
+#![deny(clippy::print_stdout, clippy::print_stderr)]
 
 mod compose;
-mod ipc;
-mod shell;
-mod shell_actions;
-mod tray;
-mod windows;
 
 fn context() -> tauri::Context<tauri::Wry> {
     tauri::generate_context!()
@@ -15,7 +10,7 @@ fn context() -> tauri::Context<tauri::Wry> {
 
 pub fn run() {
     tracing_subscriber::fmt::init();
-    ipc::commands::register(tauri::Builder::default())
+    grn_shell::ipc::commands::register(tauri::Builder::default())
         .plugin(
             tauri_plugin_opener::Builder::new()
                 .open_js_links_on_click(false)
@@ -24,8 +19,8 @@ pub fn run() {
         .plugin(tauri_plugin_positioner::init())
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
-        .manage(windows::PanelOpen::default())
-        .on_window_event(windows::on_event)
+        .manage(grn_shell::panel_window::PanelOpen::default())
+        .on_window_event(grn_shell::panel_window::on_event)
         .setup(compose::setup)
         .run(context())
         .expect("failed to run the Tauri application");
@@ -73,6 +68,12 @@ mod tests {
             capability["permissions"],
             json!(["core:event:allow-listen", "core:event:allow-unlisten"])
         );
-        assert_eq!(capability["windows"], json!(["panel", "settings"]));
+        assert_eq!(
+            capability["windows"],
+            json!([
+                grn_shell::panel_window::LABEL,
+                grn_shell::settings_window::LABEL
+            ])
+        );
     }
 }

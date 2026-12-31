@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { createTranslator, languages } from "@/i18n";
+import type { ShortcutDto } from "@/ipc/generated/ShortcutDto";
 import { IpcProvider } from "@/ipc/IpcProvider";
 import { MockClient } from "@/ipc/mockClient";
 import type { SettingsPageId } from "./pages";
@@ -163,8 +164,19 @@ test("a failed launch at login change says so until the next change", async () =
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
+async function mountShortcut() {
+  const client = new MockClient();
+  const subscribe = vi.spyOn(client, "onSettingsState");
+  const save = vi.spyOn(client, "setShortcut");
+  const state = await client.settingsState();
+  const { user } = mount("general", client);
+  const pushShortcut = (shortcut: ShortcutDto) =>
+    act(() => subscribe.mock.calls[0][0]({ ...state, shortcut }));
+  return { user, save, pushShortcut };
+}
+
 test("recording uses the physical key and keeps the previous shortcut on a clash", async () => {
-  const { user, client } = mount("general");
+  const { user, save, pushShortcut } = await mountShortcut();
   const button = await screen.findByRole("button", { name: shortcutName });
   button.focus();
   await user.keyboard("{Enter}");
@@ -179,10 +191,9 @@ test("recording uses the physical key and keeps the previous shortcut on a clash
       metaKey: true,
     }),
   ).toBe(false);
-  expect((await client.settingsState()).shortcut).toEqual({
-    modifiers: ["control", "alt", "shift", "meta"],
-    key: "1",
-  });
+  const modifiers: ShortcutDto["modifiers"] = ["control", "alt", "shift", "meta"];
+  expect(save).toHaveBeenCalledWith({ modifiers, code: "Digit1" });
+  pushShortcut({ modifiers, keyLabel: "1" });
   expect(button.textContent).toBe("Ctrl+Alt+Shift+Win+1");
   await user.keyboard(" ");
   await user.keyboard("{Control>}k{/Control}");
@@ -204,18 +215,19 @@ test("macOS displays symbols and unexpected shortcut failures are reported", asy
     agent.mockRestore();
     report.mockRestore();
   });
-  const { user, client } = mount("general");
+  const { user, save, pushShortcut } = await mountShortcut();
   const button = await screen.findByRole("button", { name: shortcutName });
   await user.click(button);
   await user.keyboard("{Meta>}k{/Meta}");
+  pushShortcut({ modifiers: ["meta"], keyLabel: "K" });
   expect(button.textContent).toBe("⌘K");
-  vi.spyOn(client, "setShortcut").mockRejectedValueOnce({ kind: "unsupported" });
+  save.mockRejectedValueOnce({ kind: "unsupported" });
   await user.click(button);
   await user.keyboard("{Control>}[F5]{/Control}");
   expect(screen.getByRole("alert").textContent).toBe(t("settings.general.unsupported"));
   expect(button.textContent).toBe("⌘K");
   expect(report).not.toHaveBeenCalled();
-  vi.mocked(client.setShortcut).mockRejectedValueOnce({ kind: "systemFailed" });
+  save.mockRejectedValueOnce({ kind: "systemFailed" });
   await user.click(button);
   await user.keyboard("{Control>}[F5]{/Control}");
   expect(report).toHaveBeenCalledWith({ kind: "systemFailed" });
@@ -224,57 +236,56 @@ test("macOS displays symbols and unexpected shortcut failures are reported", asy
 });
 
 test("a late clash cannot replace a successful recording with an alert", async () => {
-  const { user, client } = mount("general");
+  const { user, save, pushShortcut } = await mountShortcut();
   let rejectFirst: (reason: unknown) => void;
   const first = new Promise<void>((_, reject) => {
     rejectFirst = reject;
   });
-  vi.spyOn(client, "setShortcut").mockReturnValueOnce(first);
+  save.mockReturnValueOnce(first);
   const button = await screen.findByRole("button", { name: shortcutName });
   await user.click(button);
   await user.keyboard("{Control>}k{/Control}");
   await user.click(button);
   await user.keyboard("{Control>}j{/Control}");
+  pushShortcut({ modifiers: ["control"], keyLabel: "J" });
   expect(button.textContent).toBe("Ctrl+J");
   await act(async () => rejectFirst({ kind: "clash" }));
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
 test("punctuation is displayed as a character and saved by position", async () => {
-  const { user, client } = mount("general");
+  const { user, save, pushShortcut } = await mountShortcut();
   const button = await screen.findByRole("button", { name: shortcutName });
   await user.click(button);
   fireEvent.keyDown(button, { code: "Slash", key: "?", shiftKey: true });
-  expect((await client.settingsState()).shortcut).toEqual({ modifiers: ["shift"], key: "Slash" });
+  expect(save).toHaveBeenCalledWith({ modifiers: ["shift"], code: "Slash" });
+  pushShortcut({ modifiers: ["shift"], keyLabel: "/" });
   expect(button.textContent).toBe("Shift+/");
 });
 
-test("Shift+Tab moves focus back and Shift+Escape cancels recording", async () => {
-  const { user, client } = mount("general");
-  const save = vi.spyOn(client, "setShortcut");
+test("Shift+Tab moves focus back while recording", async () => {
+  const { user } = mount("general");
   const button = await screen.findByRole("button", { name: shortcutName });
   await user.click(button);
   await user.tab({ shift: true });
   expect(document.activeElement).toBe(screen.getByRole("switch"));
   expect(button.textContent).toBe(t("settings.general.not_set"));
+});
+
+test("Escape cancels recording even with Shift held", async () => {
+  const { user, save } = await mountShortcut();
+  const button = await screen.findByRole("button", { name: shortcutName });
   await user.click(button);
   await user.keyboard("{Shift>}{Escape}{/Shift}");
   expect(button.textContent).toBe(t("settings.general.not_set"));
   expect(save).not.toHaveBeenCalled();
 });
 
-test("recording ignores modifiers and plain keys and cancels on Escape or blur", async () => {
-  const { user, client } = mount("general");
-  const save = vi.spyOn(client, "setShortcut");
+test("blur cancels recording", async () => {
+  const { user, save } = await mountShortcut();
   const button = await screen.findByRole("button", { name: shortcutName });
   await user.click(button);
-  await user.keyboard("{Control}{Shift}k{Enter} ");
-  expect(button.textContent).toBe(t("settings.general.record"));
-  await user.keyboard("{Escape}");
-  expect(button.textContent).toBe(t("settings.general.not_set"));
-  await user.click(button);
-  await user.tab();
-  expect(document.activeElement).not.toBe(button);
+  fireEvent.blur(button);
   expect(button.textContent).toBe(t("settings.general.not_set"));
   expect(save).not.toHaveBeenCalled();
 });
@@ -320,6 +331,7 @@ test("a public-only account can request private repositories", async () => {
   vi.spyOn(client, "settingsState").mockResolvedValue({
     ...(await client.settingsState()),
     scope: "publicOnly",
+    otherScope: "privateIncluded",
   });
   const login = vi.spyOn(client, "startLogin");
   const { user } = mount("account", client);

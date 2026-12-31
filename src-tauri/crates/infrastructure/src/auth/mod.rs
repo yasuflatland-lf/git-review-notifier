@@ -7,7 +7,8 @@ use crate::http_failure::{HttpFailure, classify};
 use async_trait::async_trait;
 use grn_application::{
     credentials::{
-        Credentials, DeviceLogin, LoginMethod, LoginPoll, SecretToken, TokenOwner, TokenScope,
+        Credentials, DeviceLogin, LoginMethod, LoginPoll, ScopeDetails, SecretToken, TokenOwner,
+        TokenScope,
     },
     ports::{Authentication, CheckTokenError, Clock, PollLoginError, RenewError, StartLoginError},
 };
@@ -221,17 +222,24 @@ fn scope_name(scope: AccessScope) -> &'static str {
 }
 
 fn access_scope(scopes: &str) -> Option<AccessScope> {
-    [AccessScope::PrivateIncluded, AccessScope::PublicOnly]
-        .into_iter()
-        .find(|&scope| {
-            scopes
-                .split(',')
-                .any(|item| item.trim() == scope_name(scope))
-        })
+    AccessScope::CHOICES.into_iter().find(|&scope| {
+        scopes
+            .split(',')
+            .any(|item| item.trim() == scope_name(scope))
+    })
 }
 
 #[async_trait]
 impl Authentication for GitHubAuth {
+    async fn scope_details(&self, host: &Host, scope: AccessScope) -> ScopeDetails {
+        let name = scope_name(scope);
+        ScopeDetails {
+            name: name.into(),
+            token_page: OpenTarget::new(&endpoints::token_creation(host, name), host)
+                .expect("the token page is on the login host"),
+        }
+    }
+
     async fn start_device_login(
         &self,
         host: &Host,

@@ -1,4 +1,6 @@
-use crate::credentials::{Credentials, DeviceLogin, LoginPoll, SecretToken, TokenOwner};
+use crate::credentials::{
+    Credentials, DeviceLogin, LoginPoll, ScopeDetails, SecretToken, TokenOwner,
+};
 use async_trait::async_trait;
 use grn_domain::{identity::Host, settings::AccessScope};
 use thiserror::Error;
@@ -53,6 +55,8 @@ pub enum RenewError {
 
 #[async_trait]
 pub trait Authentication: Send + Sync {
+    async fn scope_details(&self, host: &Host, scope: AccessScope) -> ScopeDetails;
+
     async fn start_device_login(
         &self,
         host: &Host,

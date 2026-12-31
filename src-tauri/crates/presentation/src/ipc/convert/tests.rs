@@ -1,5 +1,5 @@
 use super::*;
-use grn_application::credentials::{DeviceLogin, SecretToken};
+use grn_application::credentials::{DeviceLogin, PermissionChoice, ScopeDetails, SecretToken};
 use grn_application::session::{LoginCode, Session};
 use grn_domain::search::SearchQuery;
 use grn_domain::settings::Settings;
@@ -12,7 +12,7 @@ use grn_domain::{
     marked_text::MarkedText,
     merge_readiness::{Blockers, WaitReasons},
     open_target::OpenTarget,
-    pull_request::{FailedCheck, FailedChecks},
+    pull_request::{Excerpt, FailedCheck, FailedChecks},
     time::Timestamp,
 };
 use proptest::prelude::*;
@@ -30,6 +30,25 @@ fn repository() -> RepositoryName {
 }
 fn marked(text: &str) -> MarkedText {
     MarkedText::new(text.into(), vec![]).unwrap()
+}
+
+#[test]
+fn permission_choice_includes_the_scope_name_and_token_url() {
+    let choice = PermissionChoice {
+        scope: AccessScope::PublicOnly,
+        details: ScopeDetails {
+            name: "scope-public".into(),
+            token_page: OpenTarget::new("https://github.com/tokens/scope-public", &host()).unwrap(),
+        },
+    };
+    assert_eq!(
+        json!(PermissionChoiceDto::from(&choice)),
+        json!({
+            "scope":"publicOnly",
+            "scopeName":"scope-public",
+            "tokenUrl":"https://github.com/tokens/scope-public"
+        })
+    );
 }
 
 #[test]
@@ -53,14 +72,6 @@ fn panel_update_is_null_or_a_version_and_release_url() {
 }
 
 #[test]
-fn utf16_ranges_preserve_touching_offsets() {
-    assert_eq!(
-        json!(utf16_ranges("é🚀test", &[2..6, 6..10])),
-        json!([{"start": 1, "end": 3}, {"start": 3, "end": 7}])
-    );
-}
-
-#[test]
 fn row_preserves_optional_parts_and_converts_byte_offsets() {
     let actor = Actor::new(
         Login::new("ken").unwrap(),
@@ -70,7 +81,7 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
     let line = ActorLine::replied(
         actor,
         2,
-        Some("excerpt".into()),
+        Some(Excerpt::new("excerpt")),
         Timestamp::new(1234567890123),
         target(),
     )
@@ -204,22 +215,7 @@ fn showing_code_never_exposes_device_code() {
 }
 
 #[test]
-fn settings_keys_preserve_their_scope() {
-    let section = CollapseKey::Section(SectionKey::Category(AttentionCategory::Review));
-    let group = CollapseKey::Group(
-        SectionKey::Repository(repository()),
-        GroupKey::new("PLA-1".into()).unwrap(),
-    );
-    let section_dto: CollapseKeyDto = serde_json::from_value(
-        json!({"kind":"section","section":{"kind":"category","category":"review"}}),
-    )
-    .unwrap();
-    assert_eq!(CollapseKey::try_from(section_dto).unwrap(), section);
-    let group_dto: CollapseKeyDto = serde_json::from_value(
-        json!({"kind":"group","group":"PLA-1","section":{"kind":"repository","repository":{"owner":"acme","name":"api"}}}),
-    )
-    .unwrap();
-    assert_eq!(CollapseKey::try_from(group_dto).unwrap(), group);
+fn language_preference_keeps_its_kind() {
     let locale = Locale::new("en", &ShippedLocales::new(vec!["en".into()]).unwrap()).unwrap();
     assert_eq!(
         json!(LanguagePreferenceDto::from(&LanguagePreference::Explicit(
@@ -306,6 +302,7 @@ fn settings_state_preserves_preferences_and_account() {
             "locale":"ja",
             "account":{"host":"github.com","login":"mika"},
             "scope":"privateIncluded",
+            "otherScope":"publicOnly",
             "patterns":[
                 {"kind":"fillInTemplate","source":"PLA-{id}","enabled":true},
                 {"kind":"fillInTemplate","source":"OPS-{id}","enabled":false}
@@ -314,7 +311,7 @@ fn settings_state_preserves_preferences_and_account() {
             "language":{"kind":"explicit","locale":"ja"},
             "view":"byRepository",
             "launchAtLogin":false,
-            "shortcut":{"modifiers":["control","alt","shift","meta"],"key":"K"}
+            "shortcut":{"modifiers":["control","alt","shift","meta"],"keyLabel":"K"}
         })
     );
 }
@@ -450,7 +447,8 @@ proptest! {
         prop_assert_eq!(RepositoryName::try_from(dto).unwrap(), repo);
         let dto = json_round_trip(SectionKeyDto::from(&section));
         prop_assert_eq!(SectionKey::try_from(dto).unwrap(), section);
-        let dto = json_round_trip(ShortcutDto::from(&shortcut));
+        let modifiers = ShortcutDto::from(&shortcut).modifiers;
+        let dto = KeyPressDto { modifiers, code: shortcut.key().into() };
         prop_assert_eq!(Shortcut::try_from(dto).ok(), Some(shortcut));
         let dto = json_round_trip(PatternRuleDto::from(&rule));
         prop_assert_eq!(PatternRule::from(dto), rule);

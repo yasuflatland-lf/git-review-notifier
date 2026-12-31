@@ -3,8 +3,11 @@ type: Architecture Decision
 title: Sync strategy
 description: How the app learns about activity on GitHub, with the fetch interval, the fetch steps, and failure handling.
 tags: [architecture, sync, polling, rate-limit]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T12:51:27Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T15:46:20Z" }
 sources:
+  - id: issue-399
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/399
+    title: Add the Excerpt value object
   - id: issue-379
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/379
     title: Move the network check behind a port
@@ -152,6 +155,8 @@ After each successful sync the snapshot is written to a file. The first sync aft
 
 Each account has a JSON snapshot file with format version 3 (designer's call).[^issue-362] Version 2 has the same fields but lacks review summaries. Reusing its comments would hide existing summaries on unchanged pull requests and announce past summaries as new on changed pull requests.
 
+A stored excerpt is rebuilt as an `Excerpt` on load, so longer stored text is cut to 200 characters (designer's call).[^issue-399]
+
 If the app cannot read or validate the file or does not recognize its version, it logs a warning and proceeds without a saved snapshot (designer's call).
 
 [^design-session]: User decisions from the design session
@@ -162,3 +167,4 @@ If the app cannot read or validate the file or does not recognize its version, i
 [^query-costs]: The project measured query costs on 2026-12-31 using read-only GitHub GraphQL queries. The project also ran the detail, summary and departure queries without `dryRun` to confirm their costs.
 [^issue-325]: Look up pull requests that left the snapshot on GitHub, issue #325
 [^issue-379]: Move the network check behind a port, issue #379
+[^issue-399]: Add the `Excerpt` value object, issue #399

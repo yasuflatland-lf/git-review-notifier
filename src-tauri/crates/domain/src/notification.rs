@@ -2,7 +2,7 @@ use crate::{
     activity::{AbsenceSummary, ActivityEvent, ApprovalStatus, EventKind, Ownership},
     attention::{Action, MutedRepositories},
     grouping::GroupKey,
-    identity::{Actor, PullRequestRef, RepositoryName},
+    identity::{Actor, ActorKind, PullRequestRef, RepositoryName},
     merge_readiness::{Blocker, MergeReadiness},
     open_target::OpenTarget,
     update::{AppVersion, release_page},
@@ -182,6 +182,97 @@ pub enum NotificationContent {
     MoreDepartures(u32),
     AbsenceSummary(AbsenceSummary),
     UpdateAvailable(AppVersion),
+}
+
+/// The first line of a notification, before it is put into words.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Headline<'a> {
+    /// One person acted. Batched review requests use this with `Action::ReviewRequested`.
+    Acted {
+        actor: &'a Actor,
+        action: Action,
+    },
+    /// Two people acted, heaviest first.
+    TwoActed {
+        first: (&'a Actor, Action),
+        second: (&'a Actor, Action),
+    },
+    /// Three or more people acted. `others` counts the people after the first.
+    ActedWithOthers {
+        actor: &'a Actor,
+        others: usize,
+    },
+    BecameMergeable,
+    ChecksFailed,
+    Conflicts,
+    NoLongerMergeable,
+    /// A person merged the viewer's pull request.
+    MergedBy(&'a Actor),
+    /// The viewer's pull request was merged by a bot or an unknown actor.
+    Merged,
+    /// Another person's pull request was merged. The actor is its author.
+    OtherAuthorMerged(&'a Actor),
+    /// A person closed the viewer's pull request.
+    ClosedBy(&'a Actor),
+    /// The viewer's pull request was closed by a bot or an unknown actor.
+    Closed,
+    MoreDepartures(u32),
+    AbsenceSummary(&'a AbsenceSummary),
+    UpdateAvailable(&'a AppVersion),
+}
+
+impl NotificationContent {
+    /// `None` only for pull request activity with no action.
+    pub fn headline(&self) -> Option<Headline<'_>> {
+        Some(match self {
+            Self::PullRequestActivity { actions, .. } => match actions.as_slice() {
+                [] => return None,
+                [(actor, action)] => Headline::Acted {
+                    actor,
+                    action: *action,
+                },
+                [(a, first), (b, second)] => Headline::TwoActed {
+                    first: (a, *first),
+                    second: (b, *second),
+                },
+                [(actor, _), others @ ..] => Headline::ActedWithOthers {
+                    actor,
+                    others: others.len(),
+                },
+            },
+            Self::ReviewRequests { actor, .. } => Headline::Acted {
+                actor,
+                action: Action::ReviewRequested,
+            },
+            Self::BecameMergeable { .. } => Headline::BecameMergeable,
+            Self::BecameBlocked {
+                approval, blocker, ..
+            } => match (approval, blocker) {
+                (ApprovalStatus::BeforeApproval, Blocker::FailedChecks(_)) => {
+                    Headline::ChecksFailed
+                }
+                (ApprovalStatus::BeforeApproval, Blocker::Conflict) => Headline::Conflicts,
+                _ => Headline::NoLongerMergeable,
+            },
+            Self::Merged {
+                ownership: Ownership::Other(author),
+                ..
+            } => Headline::OtherAuthorMerged(author),
+            Self::Merged { by, .. } => {
+                human(by.as_ref()).map_or(Headline::Merged, Headline::MergedBy)
+            }
+            Self::Closed { by, .. } => {
+                human(by.as_ref()).map_or(Headline::Closed, Headline::ClosedBy)
+            }
+            Self::MoreDepartures(count) => Headline::MoreDepartures(*count),
+            Self::AbsenceSummary(summary) => Headline::AbsenceSummary(summary),
+            Self::UpdateAvailable(version) => Headline::UpdateAvailable(version),
+        })
+    }
+}
+
+fn human(actor: Option<&Actor>) -> Option<&Actor> {
+    actor.filter(|actor| actor.kind() == ActorKind::Human)
 }
 
 pub fn batch(

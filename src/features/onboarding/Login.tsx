@@ -12,15 +12,21 @@ import { Done } from "./Done";
 import { failureMessage } from "./failureMessage";
 import { ShowCode } from "./ShowCode";
 import { TokenLogin } from "./TokenLogin";
+import { usePermissionChoices } from "./usePermissionChoices";
 
 export function Login({ state, account }: { state: LoginStateDto; account: AccountDto | null }) {
   const t = useT();
   const ipc = useIpc();
   const [pending, setPending] = useState(false);
-  const [scope, setScope] = useState<AccessScopeDto>("privateIncluded");
+  const choices = usePermissionChoices();
+  const [scope, setScope] = useState<AccessScopeDto>();
+  const choice = choices?.find((item) => item.scope === scope) ?? choices?.[0];
   const [tokenError, setTokenError] = useState<LoginFailureDto | null>(null);
 
-  function startLogin() {
+  const choosing = state.kind === "idle" || state.kind === "failed";
+  if (choosing && !choice) return null;
+
+  function startLogin(scope: AccessScopeDto) {
     setTokenError(null);
     setPending(true);
     send(ipc.startLogin(scope).finally(() => setPending(false)));
@@ -32,20 +38,21 @@ export function Login({ state, account }: { state: LoginStateDto; account: Accou
         <ShowCode key={`${state.userCode}:${state.expiresAt}`} state={state} />
       )}
       {state.kind === "done" && <Done account={account} />}
-      {(state.kind === "idle" || state.kind === "failed") && (
+      {choosing && choices && choice && (
         <>
           {state.kind === "failed" && !tokenError && (
-            <Banner kind="failure" text={failureMessage(state.failure, t)} />
+            <Banner kind="failure" text={failureMessage(state.failure, choices, t)} />
           )}
           <ChoosePermission
-            scope={scope}
+            choices={choices}
+            scope={choice.scope}
             onChange={setScope}
             pending={pending}
-            onStart={startLogin}
+            onStart={() => startLogin(choice.scope)}
           />
           <TokenLogin
-            scope={scope}
-            error={tokenError}
+            choice={choice}
+            error={tokenError && failureMessage(tokenError, choices, t)}
             onError={setTokenError}
             pending={pending}
             onPendingChange={setPending}

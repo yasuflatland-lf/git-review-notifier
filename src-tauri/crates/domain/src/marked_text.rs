@@ -1,5 +1,14 @@
-use crate::error::ValueError;
 use std::ops::Range;
+
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum MarkedTextError {
+    #[error("invalid UTF-8 byte range")]
+    InvalidTextRange,
+    #[error("empty text range")]
+    EmptyTextRange,
+    #[error("text ranges must be ordered and separated")]
+    UnorderedTextRanges,
+}
 
 /// Ranges are half-open byte ranges into the UTF-8 text.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -9,17 +18,17 @@ pub struct MarkedText {
 }
 
 impl MarkedText {
-    pub fn new(text: String, ranges: Vec<Range<usize>>) -> Result<Self, ValueError> {
+    pub fn new(text: String, ranges: Vec<Range<usize>>) -> Result<Self, MarkedTextError> {
         let mut previous_end = None;
         for range in &ranges {
             if text.get(range.clone()).is_none() {
-                return Err(ValueError::InvalidTextRange);
+                return Err(MarkedTextError::InvalidTextRange);
             }
             if range.start == range.end {
-                return Err(ValueError::EmptyTextRange);
+                return Err(MarkedTextError::EmptyTextRange);
             }
             if previous_end.is_some_and(|end| range.start <= end) {
-                return Err(ValueError::UnorderedTextRanges);
+                return Err(MarkedTextError::UnorderedTextRanges);
             }
             previous_end = Some(range.end);
         }
