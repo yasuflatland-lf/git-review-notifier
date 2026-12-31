@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { test as base, expect, type Page } from "@playwright/test";
 import { type Copy, catalogs } from "../src/locales/index.ts";
 import { repo } from "../src/paths.ts";
@@ -194,6 +195,33 @@ for (const lang of ["ja", "en"] as const) {
 
   test.describe(`${lang} without JavaScript`, () => {
     test.use({ javaScriptEnabled: false });
+
+    test("link previews use the app icon", async ({ page }) => {
+      await page.goto(path);
+      const published = "https://yasuflatland-lf.github.io/git-review-notifier/";
+      const meta = await page
+        .locator("head meta[content]")
+        .evaluateAll((tags: HTMLMetaElement[]) =>
+          Object.fromEntries(
+            tags.map((tag) => [tag.getAttribute("property") ?? tag.name, tag.content]),
+          ),
+        );
+      expect(meta["og:image"]?.startsWith(published)).toBe(true);
+      expect(meta["twitter:image"]).toBe(meta["og:image"]);
+      expect(meta["twitter:card"]).toBe("summary");
+      expect(meta["twitter:title"]).toBe(meta["og:title"]);
+      expect(meta["twitter:description"]).toBe(copy.description);
+      expect(meta["og:url"]).toBe(new URL(path, published).href);
+      expect(meta["og:title"]).toBe(await page.title());
+      expect(meta["og:description"]).toBe(copy.description);
+
+      const image = new URL(meta["og:image"]);
+      const response = await page.request.get(image.pathname);
+      expect(response.ok()).toBe(true);
+      const icon = new URL("../../src-tauri/icons/128x128@2x.png", import.meta.url);
+      expect(await response.body()).toEqual(readFileSync(icon));
+    });
+
     test("static installer links and initial notification", async ({ page }) => {
       await page.goto(path);
       await checkInstallers(page, copy);
