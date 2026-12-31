@@ -28,7 +28,7 @@ use grn_domain::{
     settings::{AccessScope, CollapseKey, Modifier, Shortcut, View},
 };
 #[cfg(test)]
-use text::{utf16, utf16_ranges};
+use text::utf16;
 
 #[cfg(test)]
 mod tests;

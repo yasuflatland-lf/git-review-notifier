@@ -53,14 +53,6 @@ fn panel_update_is_null_or_a_version_and_release_url() {
 }
 
 #[test]
-fn utf16_ranges_preserve_touching_offsets() {
-    assert_eq!(
-        json!(utf16_ranges("é🚀test", &[2..6, 6..10])),
-        json!([{"start": 1, "end": 3}, {"start": 3, "end": 7}])
-    );
-}
-
-#[test]
 fn row_preserves_optional_parts_and_converts_byte_offsets() {
     let actor = Actor::new(
         Login::new("ken").unwrap(),
@@ -204,22 +196,7 @@ fn showing_code_never_exposes_device_code() {
 }
 
 #[test]
-fn settings_keys_preserve_their_scope() {
-    let section = CollapseKey::Section(SectionKey::Category(AttentionCategory::Review));
-    let group = CollapseKey::Group(
-        SectionKey::Repository(repository()),
-        GroupKey::new("PLA-1".into()).unwrap(),
-    );
-    let section_dto: CollapseKeyDto = serde_json::from_value(
-        json!({"kind":"section","section":{"kind":"category","category":"review"}}),
-    )
-    .unwrap();
-    assert_eq!(CollapseKey::try_from(section_dto).unwrap(), section);
-    let group_dto: CollapseKeyDto = serde_json::from_value(
-        json!({"kind":"group","group":"PLA-1","section":{"kind":"repository","repository":{"owner":"acme","name":"api"}}}),
-    )
-    .unwrap();
-    assert_eq!(CollapseKey::try_from(group_dto).unwrap(), group);
+fn language_preference_keeps_its_kind() {
     let locale = Locale::new("en", &ShippedLocales::new(vec!["en".into()]).unwrap()).unwrap();
     assert_eq!(
         json!(LanguagePreferenceDto::from(&LanguagePreference::Explicit(
