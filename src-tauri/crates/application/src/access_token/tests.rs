@@ -1,6 +1,7 @@
 use super::*;
 use crate::{
     errors::StoreError,
+    ports::CredentialStore,
     testing::{
         AuthenticationCall, CredentialStoreCall, Doubles,
         fixtures::{account, credentials},
@@ -115,7 +116,10 @@ async fn rejected_token_gets_only_one_renewal_attempt() {
 async fn renewal_sends_the_stored_credentials_and_saves_the_new_ones() {
     let d = Doubles::default();
     d.clock.set(Timestamp::new(1000));
-    d.credential_store.load.push(Ok(Some(expiring(500))));
+    d.credential_store
+        .save(&account(), &expiring(500))
+        .await
+        .unwrap();
     d.authentication.renew.push(Ok(renewed()));
     assert_eq!(
         usable_token(&d.ports(), &account()).await,
@@ -135,8 +139,9 @@ async fn renewal_sends_the_stored_credentials_and_saves_the_new_ones() {
     assert_eq!(
         d.credential_store.calls.get(),
         [
+            CredentialStoreCall::Save(account(), expiring(500)),
             CredentialStoreCall::Load(account()),
-            CredentialStoreCall::Save(account(), renewed())
+            CredentialStoreCall::Replace(account(), expiring(500), renewed())
         ]
     );
 }
@@ -144,10 +149,13 @@ async fn renewal_sends_the_stored_credentials_and_saves_the_new_ones() {
 #[tokio::test]
 async fn rejection_forces_renewal_and_retries_a_failed_save() {
     let d = Doubles::default();
-    d.credential_store.load.push(Ok(Some(expiring(900_000))));
+    d.credential_store
+        .save(&account(), &expiring(900_000))
+        .await
+        .unwrap();
     d.authentication.renew.push(Ok(renewed()));
     d.credential_store
-        .save
+        .replace
         .push(Err(StoreError::Failed("locked".into())));
     assert_eq!(
         renew_after_rejection(&d.ports(), &account()).await,
@@ -156,9 +164,10 @@ async fn rejection_forces_renewal_and_retries_a_failed_save() {
     assert_eq!(
         d.credential_store.calls.get(),
         [
+            CredentialStoreCall::Save(account(), expiring(900_000)),
             CredentialStoreCall::Load(account()),
-            CredentialStoreCall::Save(account(), renewed()),
-            CredentialStoreCall::Save(account(), renewed())
+            CredentialStoreCall::Replace(account(), expiring(900_000), renewed()),
+            CredentialStoreCall::Replace(account(), expiring(900_000), renewed())
         ]
     );
     assert_eq!(
@@ -183,7 +192,7 @@ async fn three_failed_saves_still_return_the_renewed_access_token() {
     d.authentication.renew.push(Ok(renewed()));
     for _ in 0..3 {
         d.credential_store
-            .save
+            .replace
             .push(Err(StoreError::Failed("locked".into())));
     }
     assert_eq!(
@@ -198,9 +207,9 @@ async fn three_failed_saves_still_return_the_renewed_access_token() {
         d.credential_store.calls.get(),
         [
             CredentialStoreCall::Load(account()),
-            CredentialStoreCall::Save(account(), renewed()),
-            CredentialStoreCall::Save(account(), renewed()),
-            CredentialStoreCall::Save(account(), renewed())
+            CredentialStoreCall::Replace(account(), expiring(1), renewed()),
+            CredentialStoreCall::Replace(account(), expiring(1), renewed()),
+            CredentialStoreCall::Replace(account(), expiring(1), renewed())
         ]
     );
 }
@@ -239,4 +248,39 @@ async fn renewal_reports_the_cause_without_discarding_credentials() {
             [CredentialStoreCall::Load(account())]
         );
     }
+}
+
+/// A login that needs renewal, loaded before a logout or a new login changed the store.
+fn loads_credentials_that_are_about_to_be_replaced() -> Doubles {
+    let d = Doubles::default();
+    d.clock.set(Timestamp::new(1000));
+    d.credential_store.load.push(Ok(Some(expiring(1000))));
+    d.authentication.renew.push(Ok(renewed()));
+    d
+}
+
+#[tokio::test]
+async fn a_renewal_does_not_bring_back_tokens_deleted_while_it_ran() {
+    let d = loads_credentials_that_are_about_to_be_replaced();
+
+    usable_token(&d.ports(), &account()).await.unwrap();
+
+    assert_eq!(d.credential_store.load(&account()).await, Ok(None));
+}
+
+#[tokio::test]
+async fn a_renewal_does_not_overwrite_tokens_saved_while_it_ran() {
+    let d = loads_credentials_that_are_about_to_be_replaced();
+    let from_new_login = credentials();
+    d.credential_store
+        .save(&account(), &from_new_login)
+        .await
+        .unwrap();
+
+    usable_token(&d.ports(), &account()).await.unwrap();
+
+    assert_eq!(
+        d.credential_store.load(&account()).await,
+        Ok(Some(from_new_login))
+    );
 }

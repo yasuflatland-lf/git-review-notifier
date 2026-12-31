@@ -3,7 +3,7 @@ type: Integration
 title: GitHub integration
 description: The fields fetched, authentication, token storage, and what to swap when another host is added.
 tags: [architecture, github, graphql, auth, oauth]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T08:01:17Z" }
+generated: { by: "claude-code/claude-sonnet-5-6", at: "2026-12-31T00:51:08Z" }
 sources:
   - id: gh-commits
     resource: https://docs.github.com/en/graphql/reference/commits
@@ -115,7 +115,7 @@ The two-tier choice follows Gitify, an app of the same kind.[^gitify-source] Git
 OAuth apps registered on GitHub from January 5, 2027 receive expiring tokens only. The access token lasts eight hours, and the refresh token expires after six months without use.[^gh-oauth-authorizing] The authentication code therefore does three things.
 
 - It stores both the access token and the refresh token.
-- It uses the refresh token to renew an access token when it expires within five minutes or a call fails authentication (designer's call). If the renewal response omits `scope` or returns an empty string or only whitespace, the app keeps the scope of the stored credentials (designer's call).
+- It uses the refresh token to renew an access token when it expires within five minutes or a call fails authentication (designer's call). If the renewal response omits `scope` or returns an empty string or only whitespace, the app keeps the scope of the stored credentials (designer's call). The app stores the renewed tokens only while the stored ones are still those it renewed, so a logout or a new login made during a renewal stands (designer's call).
 - If GitHub rejects the refresh token, the app asks the viewer to log in again. A renewal that fails because the network or GitHub is unavailable is reported as that failure and does not ask for a new login (designer's call).
 
 ## Logging in with a token
