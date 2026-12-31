@@ -1,16 +1,15 @@
-use crate::{
-    ipc::screen_events::TauriScreenEvents, localized_tray::LocalizedTray, settings_window,
-    shell::ShellActions, shell_actions, tray,
-};
 use grn_application::{
     locale,
     ports::{Clock, Ports},
 };
 use grn_desktop::{
-    browser::SystemBrowser, login_item::OsLoginItem, notifier::OsNotifier,
-    panel_shortcut::GlobalPanelShortcut, tray::TauriTray,
+    browser::SystemBrowser,
+    login_item::OsLoginItem,
+    notifier::OsNotifier,
+    panel_shortcut::GlobalPanelShortcut,
+    tray::{TauriTray, initial_image},
 };
-use grn_domain::update::AppVersion;
+use grn_domain::{language::Locale, update::AppVersion};
 use grn_infrastructure::{
     auth::GitHubAuth,
     clock::SystemClock,
@@ -25,9 +24,24 @@ use grn_infrastructure::{
     update::{FileUpdateStore, SiteLatestVersion},
 };
 use grn_presentation::{restore::restore, state::AppState, sync_loop};
+use grn_shell::{
+    actions::{self, ShellActions},
+    ipc::screen_events::TauriScreenEvents,
+    localized_tray::LocalizedTray,
+    text::ShellText,
+};
 use std::{sync::Arc, time::Duration};
 use tauri::{Manager, async_runtime};
 use tokio::sync::mpsc;
+
+#[derive(Clone)]
+struct CatalogText(Arc<Messages>);
+
+impl ShellText for CatalogText {
+    fn text(&self, locale: &Locale, key: &str) -> String {
+        self.0.text(locale, key, &[])
+    }
+}
 
 pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os = "macos")]
@@ -60,7 +74,12 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
             shipped.clone(),
         )),
         notifier: Arc::new(OsNotifier::new(app.clone(), messages.clone(), clicks, os)),
-        tray: Arc::new(TauriTray::new(app.clone(), messages.clone(), os)),
+        tray: Arc::new(TauriTray::new(
+            app.clone(),
+            grn_shell::tray::TRAY_ID,
+            messages.clone(),
+            os,
+        )),
         screen_events: Arc::new(TauriScreenEvents::new(app.clone())),
         browser: Arc::new(SystemBrowser::new(app.clone())),
         system_languages: Arc::new(OsLanguages),
@@ -78,25 +97,21 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
         );
     }
     let locale = async_runtime::block_on(locale::current_locale(&ports, &session));
+    let text = CatalogText(messages);
     ports.tray = Arc::new(LocalizedTray::new(
         app.clone(),
-        messages.clone(),
+        Arc::new(text.clone()),
         ports.tray,
         locale.clone(),
     ));
     let (state, runs) = AppState::new(ports, session, &locale);
     app.manage(state.clone());
-    app.manage(Arc::new(shell_actions::Actions {
+    app.manage(Arc::new(actions::Actions {
         app: app.clone(),
         state: state.clone(),
     }) as Arc<dyn ShellActions>);
-    app.manage(settings_window::SettingsTitle::new(messages.text(
-        &locale,
-        settings_window::TITLE_KEY,
-        &[],
-    )));
-    tray::install(app, &messages, &locale, os)?;
-    shell_actions::listen(app.clone(), state.clone(), clicked, pressed);
+    grn_shell::install(app, initial_image(os)?, &text, &locale)?;
+    actions::listen(app.clone(), state.clone(), clicked, pressed);
     async_runtime::spawn(async move {
         state.startup(saved).await;
         sync_loop::run(state, runs).await;

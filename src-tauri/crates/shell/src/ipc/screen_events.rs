@@ -8,10 +8,10 @@ use tauri::{AppHandle, Emitter, Runtime};
 const PANEL_STATE: &str = "panel-state";
 const SETTINGS_STATE: &str = "settings-state";
 
-pub(crate) struct TauriScreenEvents<R: Runtime = tauri::Wry>(AppHandle<R>);
+pub struct TauriScreenEvents<R: Runtime = tauri::Wry>(AppHandle<R>);
 
 impl<R: Runtime> TauriScreenEvents<R> {
-    pub(crate) fn new(app: AppHandle<R>) -> Self {
+    pub fn new(app: AppHandle<R>) -> Self {
         Self(app)
     }
 }
@@ -46,7 +46,7 @@ mod tests {
 
     #[test]
     fn the_screens_listen_for_the_same_event_names() {
-        let client = include_str!("../../../src/ipc/tauriClient.ts");
+        let client = include_str!("../../../../../src/ipc/tauriClient.ts");
         for name in [PANEL_STATE, SETTINGS_STATE] {
             assert!(
                 client.contains(&format!(r#""{name}""#)),

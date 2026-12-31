@@ -1,7 +1,7 @@
 use crate::{
+    actions::ShellActions,
     panel_position::position,
     panel_size::{PANEL_WIDTH, panel_height},
-    shell::ShellActions,
     tray::click::PanelClick,
 };
 use std::sync::{
@@ -10,11 +10,11 @@ use std::sync::{
 };
 use tauri::{AppHandle, LogicalSize, Manager, Runtime, WebviewWindow, WindowEvent};
 
-pub(crate) const LABEL: &str = "panel";
+pub const LABEL: &str = "panel";
 
 // The panel starts hidden. Keep transitions independent of native visibility events.
 #[derive(Default)]
-pub(crate) struct PanelOpen(AtomicBool);
+pub struct PanelOpen(AtomicBool);
 
 fn panel<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<WebviewWindow<R>> {
     app.get_webview_window(LABEL)
@@ -71,7 +71,7 @@ pub(crate) fn toggle_panel<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> 
     }
 }
 
-pub(crate) fn on_event<R: Runtime>(window: &tauri::Window<R>, event: &WindowEvent) {
+pub fn on_event<R: Runtime>(window: &tauri::Window<R>, event: &WindowEvent) {
     if window.label() != LABEL {
         return;
     }

@@ -7,8 +7,6 @@ use appearance::TrayImage;
 use grn_infrastructure::os::Os;
 use tauri::image::Image;
 
-pub const TRAY_ID: &str = "main";
-
 const OVERFLOW: usize = 100;
 
 // build.rs indexes both tables by count, with 100 for overflow.

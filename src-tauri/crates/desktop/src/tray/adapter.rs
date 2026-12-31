@@ -1,5 +1,5 @@
 use super::appearance::appearance;
-use super::{TRAY_ID, image};
+use super::image;
 use async_trait::async_trait;
 use grn_application::{ports::Tray, view_state::TrayState};
 use grn_domain::language::Locale;
@@ -10,20 +10,26 @@ use tauri::image::Image;
 
 pub struct TauriTray {
     app: tauri::AppHandle,
+    id: &'static str,
     messages: Arc<Messages>,
     os: Os,
 }
 
 impl TauriTray {
-    pub fn new(app: tauri::AppHandle, messages: Arc<Messages>, os: Os) -> Self {
-        Self { app, messages, os }
+    pub fn new(app: tauri::AppHandle, id: &'static str, messages: Arc<Messages>, os: Os) -> Self {
+        Self {
+            app,
+            id,
+            messages,
+            os,
+        }
     }
 }
 
 #[async_trait]
 impl Tray for TauriTray {
     async fn show(&self, state: &TrayState, locale: &Locale) {
-        let Some(mut icon) = self.app.tray_by_id(TRAY_ID) else {
+        let Some(mut icon) = self.app.tray_by_id(self.id) else {
             tracing::warn!("Missing main tray icon");
             return;
         };
