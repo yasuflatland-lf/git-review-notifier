@@ -6,7 +6,7 @@ use grn_domain::settings::Settings;
 use grn_domain::{
     attention::Muted,
     display::{Collapsed, NewActivity, ViewerAuthored},
-    grouping::GroupKey,
+    grouping::{GroupKey, PatternList},
     identity::{ActorKind, Host, Login},
     language::{Locale, ShippedLocales},
     marked_text::MarkedText,
@@ -253,13 +253,10 @@ fn repository_and_preview_use_utf16_offsets() {
         Session::new(grn_domain::language::ShippedLocales::new(vec!["en".into()]).unwrap());
     let preview = grn_application::preview_pattern::preview(&session, source);
     let result = PatternPreviewDto::from(&preview);
-    assert_eq!(
-        json!(result)["slots"][0],
-        json!({"slot":"id","range":{"start":2,"end":6}})
-    );
+    assert_eq!(json!(result)["slots"][0], json!({"start":2,"end":6}));
     assert_eq!(
         json!(result)["outcome"],
-        json!({"kind":"rejected","error":{"kind":"duplicateSlot","slot":"id"}})
+        json!({"kind":"rejected","error":{"kind":"duplicateSlot"}})
     );
 }
 
@@ -269,13 +266,13 @@ fn settings_state_preserves_preferences_and_account() {
     let shipped_locales = ShippedLocales::new(vec!["en".into(), "ja".into()]).unwrap();
     let locale = Locale::new("ja", &shipped_locales).unwrap();
     let mut settings = Settings::default_for(account.clone());
-    for (source, enabled) in [("PLA-{id}", true), ("OPS-{id}", false)] {
-        settings.add_pattern(PatternRule::new(
-            PatternKind::FillInTemplate,
-            source.into(),
-            enabled,
-        ));
-    }
+    settings.set_patterns(
+        PatternList::new(vec![
+            PatternRule::new(PatternKind::FillInTemplate, "PLA-{id}".into(), true),
+            PatternRule::new(PatternKind::FillInTemplate, "OPS-{id}".into(), false),
+        ])
+        .unwrap(),
+    );
     settings.mute(host(), repository());
     let trusted = Login::new("builder").unwrap();
     settings.record_bot(trusted.clone());
@@ -562,14 +559,6 @@ fn every_variant_keeps_its_tag() {
         assert_eq!(json!(ModifierDto::from(&value)), expected);
     }
 
-    for value in [Slot::Id, Slot::N, Slot::Total] {
-        match value {
-            Slot::Id | Slot::N | Slot::Total => {}
-        }
-        let expected = tag(&value);
-        assert_eq!(json!(SlotDto::from(value)), expected);
-    }
-
     let actor = Actor::new(
         Login::new("ken").unwrap(),
         ActorKind::Human,
@@ -715,13 +704,13 @@ fn every_variant_keeps_its_tag() {
         json!(TemplateErrorDto::from(TemplateError::DuplicateSlot(
             Slot::Total
         ))),
-        json!({"kind":"duplicateSlot","slot":"total"})
+        json!({"kind":"duplicateSlot"})
     );
     assert_eq!(
         json!(TemplateErrorDto::from(TemplateError::UnknownSlot(
             "x".into()
         ))),
-        json!({"kind":"unknownSlot","slot":"x"})
+        json!({"kind":"unknownSlot"})
     );
 }
 

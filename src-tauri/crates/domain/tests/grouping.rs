@@ -196,7 +196,6 @@ fn pattern_lists_reject_the_first_enabled_rejected_template() {
 
     let rules = vec![rule("{bad}", false), rule("Fix-{id}", true)];
     let list = PatternList::new(rules.clone()).unwrap();
-    assert_eq!(list.rules(), rules);
     assert_eq!(list.into_rules(), rules);
 }
 

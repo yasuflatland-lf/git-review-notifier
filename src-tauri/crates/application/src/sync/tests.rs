@@ -10,8 +10,8 @@ use crate::{
     },
 };
 use grn_domain::{
-    activity::AbsenceSummary,
-    grouping::{GroupKey, PatternKind, PatternRule},
+    activity::{AbsenceSummary, ApprovalStatus},
+    grouping::{GroupKey, PatternKind, PatternList, PatternRule},
     identity::{Actor, ActorKind, Login, PullRequestRef, RepositoryName, Viewer},
     language::ShippedLocales,
     merge_readiness::{Blocker, WaitReason, WaitReasons},
@@ -356,7 +356,7 @@ async fn stored_ready_to_dirty_notifies_once_that_the_request_became_blocked() {
     assert_eq!(
         calls[0].0.content(),
         &NotificationContent::BecameBlocked {
-            approved: true,
+            approval: ApprovalStatus::Approved,
             reference: pr.reference().clone(),
             title: pr.title().into(),
             blocker: Blocker::Conflict
@@ -421,11 +421,14 @@ async fn matching_titles_group_requests_from_the_same_author() {
         .signed_in_mut()
         .unwrap()
         .settings_mut()
-        .add_pattern(PatternRule::new(
-            PatternKind::FillInTemplate,
-            "OPS-{id}".into(),
-            true,
-        ));
+        .set_patterns(
+            PatternList::new(vec![PatternRule::new(
+                PatternKind::FillInTemplate,
+                "OPS-{id}".into(),
+                true,
+            )])
+            .unwrap(),
+        );
     let first = review(1, "lee");
     d.pull_request_source
         .fetch
@@ -537,11 +540,9 @@ async fn a_token_renewed_in_this_sync_is_not_renewed_again() {
         ..credentials()
     };
     d.authentication.renew.push(Ok(renewed.clone()));
-    d.authentication.renew.push(Ok(renewed.clone()));
     d.pull_request_source
         .fetch
         .push(Err(SourceError::Unauthorized));
-    d.pull_request_source.fetch.push(Ok(fetched(vec![])));
 
     assert_eq!(
         sync(&d.ports(), &mut session).await,
@@ -677,9 +678,19 @@ impl crate::ports::SystemLanguages for UnexpectedLanguages {
     }
 }
 
+struct UnexpectedNetworkProbe;
+
+#[async_trait::async_trait]
+impl crate::ports::NetworkProbe for UnexpectedNetworkProbe {
+    async fn has_route(&self) -> bool {
+        panic!("unexpected network probe")
+    }
+}
+
 fn unused_ports(d: &Doubles) -> Ports {
     Ports {
         system_languages: std::sync::Arc::new(UnexpectedLanguages),
+        network_probe: std::sync::Arc::new(UnexpectedNetworkProbe),
         ..d.ports()
     }
 }
@@ -758,7 +769,8 @@ async fn a_successful_finish_publishes_the_settings_once() {
 
 #[tokio::test]
 async fn finish_discards_a_response_for_another_account() {
-    let (d, mut session) = setup();
+    let d = Doubles::default();
+    let mut session = signed_in();
     let request = begin(&d.ports(), &mut session).await.unwrap();
     session.complete_login(
         Settings::default_for(other_account()),
