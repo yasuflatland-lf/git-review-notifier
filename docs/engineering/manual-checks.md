@@ -4,7 +4,7 @@ title: Manual checks
 description: How to check the app by hand on macOS, Windows, and Linux and record the results.
 tags: [engineering, testing, platform]
 status: draft
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-31T23:14:03Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-31T23:46:43Z" }
 sources:
   - id: issue-326
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/326
@@ -33,7 +33,7 @@ A person can run these checks on macOS, Windows, and Linux at any time. A releas
 - Have an input method and screen reader ready. Allow notifications and turn off Focus or Do Not Disturb.
 - Use a GitHub account and an unmuted test repository. For [device login](../ui/onboarding.md#login-steps), use a build with an OAuth client ID and device flow enabled. Choose "Log in with GitHub", then "Copy and open browser" and approve the code. Alternatively, choose "Log in with a token" and paste a classic personal access token with the chosen scope.
 - In the test repository, protect the target branch so that merging requires two approving reviews and a passing status check you can fail and rerun (designer's call). Arrange for two other people or accounts to approve your pull requests. Ask one to request your review, comment on your pull requests and request changes. For "Approved, waiting" in check 3, let the check pass and sync after the first approval, before the second. Wait for the first sync before creating events.
-- In [Settings under Grouping](../ui/settings.md#grouping), add the pattern `TEST-{id}`. Keep two open pull requests titled `TEST-1 first part` and `TEST-1 second part` in the same section so the panel shows a group (designer's call).
+- In [Settings under Grouping](../ui/settings.md#grouping), choose "Add pattern", enter `TEST-{id}`, and choose "Add". Keep two open pull requests titled `TEST-1 first part` and `TEST-1 second part` in the same section so the panel shows a group (designer's call).
 
 # Results
 
