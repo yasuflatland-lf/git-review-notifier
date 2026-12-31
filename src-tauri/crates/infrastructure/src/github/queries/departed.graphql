@@ -1,0 +1,18 @@
+fragment DepartureFields on PullRequest {
+  state
+  closedAt
+  mergedBy {
+    __typename
+    login
+  }
+  timelineItems(last: 1, itemTypes: CLOSED_EVENT) {
+    nodes {
+      ... on ClosedEvent {
+        actor {
+          __typename
+          login
+        }
+      }
+    }
+  }
+}
