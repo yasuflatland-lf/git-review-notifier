@@ -3,8 +3,11 @@ type: Integration
 title: GitHub integration
 description: The fields fetched, authentication, token storage, and what to swap when another host is added.
 tags: [architecture, github, graphql, auth, oauth]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T08:45:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T15:17:48Z" }
 sources:
+  - id: issue-397
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/397
+    title: Move thread participation and seen identifiers into the domain
   - id: issue-363
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/363
     title: Use the publication time for review thread comments
@@ -116,7 +119,7 @@ The domain computes [the viewer's latest push](../domain/attention.md#the-viewer
 
 Comment excerpts keep the first 200 characters of `bodyText` after collapsing whitespace to single spaces (designer's call).
 
-The infrastructure layer converts values from GitHub into [Value objects](../domain/value-objects.md). When a summary or detail value cannot be converted (an unknown enum value, for example), that pull request keeps its previous state for the sync and the problem is logged. A requested reviewer or a check whose type the app does not know is skipped and logged, and the rest of the pull request is read (designer's call).
+The infrastructure layer converts values from GitHub into [Value objects](../domain/value-objects.md). The domain selects the last submitted comment, determines whether the viewer took part in the thread and records which comment and review identifiers the pull request has seen.[^issue-397] When a summary or detail value cannot be converted (an unknown enum value, for example), that pull request keeps its previous state for the sync and the problem is logged. A requested reviewer or a check whose type the app does not know is skipped and logged, and the rest of the pull request is read (designer's call).
 
 ## Pull requests missing from the new snapshot
 
@@ -239,3 +242,4 @@ Supporting GitHub Enterprise means replacing the code that derives these from th
 [^issue-361]: Count only the viewer's own commits as their latest push, issue #361
 [^github-checks]: Checks on scratch pull requests run on 2026-12-31, issue #359
 [^review-summaries]: User decisions on review summaries, change requests and the viewer's latest push, 2026-12-31
+[^issue-397]: Move thread participation and seen identifiers into the domain, issue #397

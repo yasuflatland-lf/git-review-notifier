@@ -27,7 +27,7 @@ use grn_domain::{
     tracking::TrackedPullRequests,
 };
 use proptest::prelude::*;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 const NOW: i64 = 400_000;
 
@@ -437,6 +437,29 @@ fn absence_snapshots() -> impl Strategy<Value = (Snapshot, Snapshot)> {
 
 proptest! {
     #![proptest_config(strategies::config())]
+
+    #[test]
+    fn seen_ids_are_the_previous_ones_plus_everything_in_the_entry(
+        previous in proptest::option::of(strategies::pull_request(reference("repo", 1))),
+        entry in strategies::pull_request(reference("repo", 1)),
+        thread_ids in proptest::collection::btree_set(
+            (0..6u8).prop_map(|id| CommentId::new(format!("thread-{id}"))), 0..=3,
+        ),
+    ) {
+        let comments: BTreeSet<_> = previous.iter()
+            .flat_map(|old| old.seen_comments())
+            .chain(&thread_ids)
+            .chain(entry.top_level_comments().iter().map(|c| c.id()))
+            .cloned().collect();
+        let reviews: BTreeSet<_> = previous.iter()
+            .flat_map(|old| old.seen_reviews())
+            .chain(entry.opinions().iter().map(|r| r.id()))
+            .cloned().collect();
+
+        let snapshot = entry.with_seen_since(previous.as_ref(), thread_ids);
+        prop_assert_eq!(snapshot.seen_comments(), &comments);
+        prop_assert_eq!(snapshot.seen_reviews(), &reviews);
+    }
 
     #[test]
     fn a_snapshot_compared_with_itself_has_no_events(
