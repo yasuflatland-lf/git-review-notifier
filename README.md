@@ -71,6 +71,8 @@ The "To do" tab shows pull requests that count toward the tray number, and "Watc
 - You get a notification when another person or a bot merges your pull request or when someone else closes it without merging. Merge notifications also cover other people's pull requests in "Review" or "Replies to your review". Merged pull requests have no row. Your own merges and closes are silent, even when GitHub merges the PR for you after you turn on auto-merge.
 - To group stacked pull requests, add a pattern under Grouping in the settings. `PLA-{id} {n}/{total}` puts `PLA-482 1/3`, `PLA-482 2/3`, and `PLA-482 3/3` under one heading.
 
+Once a day, the app asks the project site whether a newer version is available and sends no information about you with that request.
+
 The specification has the details: [panel](docs/ui/panel.md), [notifications](docs/ui/notifications.md), [settings](docs/ui/settings.md).
 
 ## Development

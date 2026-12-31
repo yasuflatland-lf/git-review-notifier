@@ -14,6 +14,16 @@ pub enum SourceError {
 }
 
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
+pub enum UpdateCheckError {
+    #[error("network offline")]
+    Offline,
+    #[error("latest version source unavailable")]
+    Unavailable,
+    #[error("invalid latest version response")]
+    Invalid,
+}
+
+#[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum StoreError {
     /// The diagnostic must never contain tokens.
     #[error("store operation failed: {0}")]

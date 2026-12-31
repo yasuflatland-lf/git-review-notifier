@@ -60,7 +60,7 @@ jobs:
           SITE_PUBLISH: "1"
           SITE_BASE: ${{ steps.pages.outputs.base_path }}/
           SITE_RELEASE_FILE: ${{ runner.temp }}/release.json
-      - name: Verify installer links on both pages
+      - name: Verify installer links and the latest version file
         if: steps.release.outputs.publish == 'true'
         run: node site/src/verify-build.ts "$RUNNER_TEMP/release.json" site/dist
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

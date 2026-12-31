@@ -96,6 +96,15 @@ pub struct PanelStateDto {
     pub tree: DisplayTreeDto,
     pub sync: SyncStatusDto,
     pub truncated: bool,
+    pub update: Option<UpdateDto>,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub struct UpdateDto {
+    pub version: String,
+    pub url: String,
 }
 
 #[derive(Clone, Serialize)]

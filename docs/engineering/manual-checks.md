@@ -9,6 +9,9 @@ sources:
   - id: issue-326
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/326
     title: "[9/9] Refresh the README, the screenshots and the product site"
+  - id: issue-338
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/338
+    title: Switch the update check on
   - id: issue-159
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/159
     title: Content security policy and a narrower capability for the screens
@@ -24,7 +27,7 @@ A person can run these checks on macOS, Windows, and Linux at any time. A releas
 
 # Preparation
 
-- For each manual check, install bundles from a single run (Apple silicon or Intel on macOS, x86_64 on Windows and Linux). Use the latest weekly [Build workflow](ci.md#build) run on the default branch or a pull request's Build run if it produced bundles. For a chosen commit, use the Release workflow's draft release bundles or manual dry run artifacts.
+- For checks 1 through 11, install bundles from a single run (Apple silicon or Intel on macOS, x86_64 on Windows and Linux). Use the latest weekly [Build workflow](ci.md#build) run on the default branch or a pull request's Build run if it produced bundles. For a chosen commit, use the Release workflow's draft release bundles or manual dry run artifacts.
 - The bundles are not signed. On macOS, copy the app to Applications and run `xattr -dr com.apple.quarantine /Applications/git-review-notifier.app`. On Windows, if SmartScreen blocks the installer, choose "More info", then "Run anyway". On Linux, make the AppImage executable before starting it (designer's call).
 - Include a Linux Wayland session. Note the desktop, session type, tray extension if any (especially on GNOME), and notification server. Check [Platform constraints](../architecture/platform-constraints.md) when comparing desktops.
 - Have an input method and screen reader ready. Allow notifications and turn off Focus or Do Not Disturb.
@@ -49,6 +52,7 @@ Start with empty cells for each run. Enter the outcome and OS version in each ce
 | "Reduce motion" stops every animation, and a larger text size cuts nothing off | | | |
 | Light and dark appearance match the reference mock | | | |
 | The screens work under the content security policy | | | |
+| The update notification appears once and the banner appears on each start | | | |
 
 # Checks
 
@@ -132,6 +136,16 @@ Open Settings. On the General page, open the language select, change the languag
 
 If anything stays empty or does not respond, build with `pnpm tauri build --debug`. Open the web inspector and record any console lines that mention the content security policy or a missing permission.
 
+## 12. Update notice
+
+This check needs a published stable release newer than `0.0.1` and a deployed `latest.json` that lists it.[^issue-338]
+
+1. Quit the app. Move any existing `update.json` out of the app data directory. It remembers which version the app already announced.
+2. In `src-tauri/Cargo.toml`, lower `version` under `[workspace.package]` to `0.0.1` locally. Do not commit the change.
+3. Run `pnpm tauri dev` from the repository root. Stay logged in for at least ten seconds. Expect one [update notification](../ui/notifications.md) and a banner in the panel. Choose "Download" and check that the browser opens that version's release page.
+4. Quit and run `pnpm tauri dev` again. Leave the new `update.json` in place. Expect the banner as soon as the panel opens. Wait at least ten seconds while logged in and check that no second notification arrives.
+5. Quit the app. Restore the original version and undo any resulting changes to `src-tauri/Cargo.lock`. Remove the test file and put back any earlier `update.json`.
+
 # Wake and network return
 
 Try each [sync trigger](../architecture/sync-strategy.md#triggers) separately on each OS. Before each trial, wait for a successful sync, then open and close the panel. Confirm that the macOS badge or the Windows or Linux dot has cleared. First put the machine to sleep for more than ten seconds, then wake it. In a second trial, disconnect all network routes, wait a few seconds and reconnect. In each trial, while the machine is asleep or offline, have the second account post a new comment on a pull request you wrote. Return well before the next 60-second sync. Without opening the panel or refreshing, watch for a notification or a sign of new activity in the tray. On Windows and Linux, look for a dot. On macOS, look for a badge only if the count is above zero. Expect an immediate sync. Record both outcomes and OS versions below the table.
@@ -153,6 +167,7 @@ Record OS limitations in [Platform constraints](../architecture/platform-constra
 | 9. Motion and text size | [Shared components](../ui/components.md#accessibility) | None |
 | 10. Appearance | [Visual style](../ui/visual-style.md#reference-mock) | None |
 | 11. Screen restrictions | [Layers](../architecture/layers.md#what-the-screens-may-load-and-call) | The app's own origin; The `ipc:` scheme in WebKitGTK; GitHub avatar host |
+| 12. Update notice | [Update check](../architecture/update-check.md) | None |
 | Wake and network return | [Sync strategy](../architecture/sync-strategy.md#triggers) | Wake and network return |
 
 For each confirmed behavior, state what worked and on which OS versions in the owning document. Where a capability is unavailable, apply the fallback in that row, document it and open a follow-up issue if code must change. Remove each row once all affected platforms have a confirmed result or an applied fallback. Leave code signing, notarization and the product name in Open questions.[^issue-37]
@@ -182,3 +197,4 @@ Use the running app with sample data for the README and product site.[^issue-326
 [^issue-37]: Manual checks on three operating systems, issue #37
 [^optional-checks]: User decision that a release does not need the manual checks
 [^issue-159]: Content security policy and a narrower capability for the screens, issue #159
+[^issue-338]: Switch the update check on, issue #338

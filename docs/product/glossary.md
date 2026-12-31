@@ -3,7 +3,7 @@ type: Glossary
 title: Glossary
 description: Terms shared by the screens, this specification, and the code.
 tags: [product, ubiquitous-language]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:48:54Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T03:59:38Z" }
 sources:
   - id: issue-324
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/324
@@ -11,6 +11,9 @@ sources:
   - id: issue-321
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/321
     title: Show failed checks and conflicts on the viewer's pull requests before approval
+  - id: issue-332
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/332
+    title: Add the domain types, ports and panel state field for the update notice
   - id: issue-318
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/318
     title: Model review threads as a value object and store the viewer's latest review
@@ -79,9 +82,10 @@ Screen copy, specification text, and code names all use the terms in these table
 | Sync | One pass that fetches a snapshot and departures, compares the snapshots, and updates notifications and the display | `SyncPullRequests` |
 | Event kind | Which action or change occurred, with its comment count, ownership, merge readiness or blocker when applicable | `EventKind` |
 | Activity event | One action or state change derived from two snapshots and any departures | `ActivityEvent` |
+| Update notice | The OS notification and panel banner for a newer stable version of the app.[^issue-332] | `AppVersion`, `UpdateState`, `NotificationContent::UpdateAvailable` |
 | Notification | The content, icon and click target sent to the notifier | `Notification` |
-| Notification content | The activity, change in merge readiness, review requests, departures or absence summary to announce | `NotificationContent` |
-| Notification icon | The symbol for an approval, a mergeable or merged pull request, a reply or other pull request activity | `NotificationIcon` |
+| Notification content | The activity, change in merge readiness, review requests, departures, absence summary or available update to announce | `NotificationContent` |
+| Notification icon | The symbol for an approval, a mergeable or merged pull request, a reply, other pull request activity or an available update | `NotificationIcon` |
 | Notification target | What a click opens, either a browser destination or the panel | `NotificationTarget` |
 | Open target | The URL the browser opens when the viewer clicks a notification or a row | `OpenTarget` |
 | New-activity dot | A mark on a pull request that had an activity event since the viewer last closed the panel | The new-activity flag of `Row` |
@@ -103,6 +107,7 @@ Screen copy, specification text, and code names all use the terms in these table
 | Tab | The list selected in the panel header | `PanelTab` |
 | To do | The tab for counted pull requests | `DisplayTree::to_do` |
 | Watching | The tab for other pull requests with a category | `DisplayTree::watching` |
+| Update banner | The panel message that shows the available version and opens its release page | `PanelState.update`, `UpdateDto` |
 | View | How the panel divides each tab into sections, either "For you" or "By repository" | `View` |
 | Shortcut | The global key combination that opens or closes the panel | `Shortcut` |
 | Collapse key | Identifies a section or a group within a section | `CollapseKey` |
@@ -116,6 +121,7 @@ Screen copy, specification text, and code names all use the terms in these table
 | Status line | Merge readiness or blockers before approval, with the target of a click | `StatusLine` |
 | Marked text | Text with the ranges matched by the search query | `MarkedText` |
 
+[^issue-332]: Update notice, issue #332
 [^design-session]: User decisions from the design session
 [^issue-318]: Review thread and snapshot fields, issue #318
 [^issue-321]: Blockers before approval, issue #321
