@@ -1,5 +1,6 @@
 use super::LoginStep::{Finished, PollAgainAfter};
 use super::*;
+use crate::testing::strategies;
 use crate::{
     credentials::{DeviceLogin, TokenOwner},
     session::{LoginCode, LoginState, SyncFailure, SyncStatus},
@@ -22,6 +23,7 @@ use grn_domain::{
     time::Timestamp,
     tracking::TrackedPullRequests,
 };
+use proptest::{prelude::*, sample::select};
 
 async fn start_login(ports: &Ports, session: &mut Session, scope: AccessScope) {
     let host = session.host();
@@ -170,32 +172,235 @@ async fn device_login_checks_the_grant_and_saves_the_account_and_defaults() {
     assert_eq!(states[1].view, View::ForYou);
 }
 
-#[tokio::test]
-async fn slow_down_accumulates_and_pending_or_outages_keep_the_interval() {
-    let d = Doubles::default();
-    let mut session = start(&d).await;
-    assert!(session.signed_in().is_none());
-    for (response, seconds) in [
-        (Ok(LoginPoll::SlowDown), 10),
-        (Ok(LoginPoll::SlowDown), 15),
-        (Ok(LoginPoll::Pending), 15),
-        (Err(PollLoginError::Offline), 15),
-        (Err(PollLoginError::Unavailable), 15),
-    ] {
-        d.authentication.poll_device_login.push(response);
-        assert_eq!(
-            poll_login(&d.ports(), &mut session).await,
-            PollAgainAfter(Duration::from_secs(seconds))
-        );
-        assert_eq!(
-            session.pending_login().unwrap().code(),
-            &DeviceLogin {
-                interval: Duration::from_secs(seconds),
-                ..device_login()
+proptest! {
+    #![proptest_config(strategies::config())]
+
+    #[test]
+    fn polling_follows_the_answers_until_a_terminal_one(
+        answers in prop::collection::vec(select(vec![
+            Ok(LoginPoll::Pending), Ok(LoginPoll::SlowDown),
+            Err(PollLoginError::Offline), Err(PollLoginError::Unavailable),
+        ]), 0..=8),
+        terminal in prop::option::of(select(vec![
+            (PollLoginError::Denied, LoginFailure::Denied),
+            (PollLoginError::NotConfigured, LoginFailure::NotConfigured),
+        ])),
+    ) {
+        strategies::runtime().block_on(async {
+            let d = Doubles::default();
+            let mut session = start(&d).await;
+            let mut interval = Duration::from_secs(5);
+            assert_eq!(panels(&d).len(), 1);
+            for answer in answers {
+                if answer == Ok(LoginPoll::SlowDown) {
+                    interval += Duration::from_secs(5);
+                }
+                d.authentication.poll_device_login.push(answer);
+                assert_eq!(poll_login(&d.ports(), &mut session).await, PollAgainAfter(interval));
+                assert_eq!(session.pending_login().unwrap().code(), &DeviceLogin { interval, ..device_login() });
+                assert_eq!(panels(&d).len(), 1);
             }
-        );
+            if let Some((error, failure)) = terminal {
+                d.authentication.poll_device_login.push(Err(error));
+                assert_eq!(poll_login(&d.ports(), &mut session).await, Finished);
+                let published = panels(&d);
+                assert_eq!(published.len(), 2);
+                assert_eq!(published[1].access, PanelAccess::Login(LoginState::Failed(failure)));
+                assert!(session.pending_login().is_none());
+            }
+        });
     }
-    assert_eq!(panels(&d).len(), 1);
+}
+
+#[test]
+fn every_start_failure_is_published_as_a_login_failure() {
+    strategies::runtime().block_on(async {
+        for restart in [false, true] {
+            for (error, failure) in [
+                (StartLoginError::Offline, LoginFailure::Offline),
+                (StartLoginError::Unavailable, LoginFailure::Unavailable),
+                (StartLoginError::NotConfigured, LoginFailure::NotConfigured),
+            ] {
+                let d = Doubles::default();
+                if restart {
+                    let mut session = start(&d).await;
+                    d.clock.set(device_login().expires_at);
+                    d.authentication.start_device_login.push(Err(error));
+                    assert_eq!(poll_login(&d.ports(), &mut session).await, Finished);
+                } else {
+                    let mut session = crate::testing::logged_out();
+                    d.authentication.start_device_login.push(Err(error));
+                    start_login(&d.ports(), &mut session, AccessScope::PublicOnly).await;
+                }
+                assert_eq!(
+                    panels(&d).last().unwrap().access,
+                    PanelAccess::Login(LoginState::Failed(failure))
+                );
+            }
+        }
+    });
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FailingStep {
+    Revoked,
+    Offline,
+    Unavailable,
+    MissingScope,
+    LoadSettings,
+    SaveCredentials,
+    SaveCurrentAccount,
+}
+
+impl FailingStep {
+    const ALL: [Self; 7] = [
+        Self::Revoked,
+        Self::Offline,
+        Self::Unavailable,
+        Self::MissingScope,
+        Self::LoadSettings,
+        Self::SaveCredentials,
+        Self::SaveCurrentAccount,
+    ];
+
+    fn script(self, d: &Doubles, account: &Account) -> LoginFailure {
+        let scope = AccessScope::PublicOnly;
+        let token_owner = |scope| {
+            Ok(TokenOwner {
+                login: account.login().clone(),
+                ..owner(scope)
+            })
+        };
+        let granted = token_owner(TokenScope::Granted(scope));
+        let error = StoreError::Failed("full".into());
+        let (response, failure) = match self {
+            Self::Revoked => (Err(CheckTokenError::Revoked), LoginFailure::Denied),
+            Self::Offline => (Err(CheckTokenError::Offline), LoginFailure::Offline),
+            Self::Unavailable => (Err(CheckTokenError::Unavailable), LoginFailure::Unavailable),
+            Self::MissingScope => (
+                token_owner(TokenScope::Missing(scope)),
+                LoginFailure::MissingScope(scope),
+            ),
+            Self::LoadSettings => {
+                d.settings_store.load.push(Err(error));
+                (granted, LoginFailure::Unavailable)
+            }
+            Self::SaveCredentials => {
+                d.credential_store.save.push(Err(error));
+                (granted, LoginFailure::Unavailable)
+            }
+            Self::SaveCurrentAccount => {
+                d.settings_store.save_current_account.push(Err(error));
+                (granted, LoginFailure::Unavailable)
+            }
+        };
+        d.authentication.check_token.push(response);
+        failure
+    }
+}
+
+fn assert_no_settings_saved(d: &Doubles) {
+    assert!(
+        !d.settings_store
+            .calls
+            .get()
+            .iter()
+            .any(|call| matches!(call, SettingsStoreCall::Save(_)))
+    );
+}
+
+#[test]
+fn a_failed_token_login_changes_nothing() {
+    strategies::runtime().block_on(async {
+        let alex = Account::new(account().host().clone(), Login::new("alex").unwrap());
+        for previous in [None, Some(account())] {
+            for owner in [&account(), &alex] {
+                for step in FailingStep::ALL {
+                    if step == FailingStep::SaveCurrentAccount && previous.as_ref() == Some(owner) {
+                        continue;
+                    }
+                    let d = Doubles::default();
+                    let ports = d.ports();
+                    let mut session = if let Some(account) = &previous {
+                        ports
+                            .credential_store
+                            .save(account, &credentials())
+                            .await
+                            .unwrap();
+                        ports
+                            .settings_store
+                            .save_current_account(Some(account))
+                            .await
+                            .unwrap();
+                        signed_in()
+                    } else {
+                        crate::testing::logged_out()
+                    };
+                    let before = session.clone();
+                    let failure = step.script(&d, owner);
+                    let token = SecretToken::new("new-token".into());
+                    assert_eq!(
+                        login_with_token(&ports, &mut session, token).await,
+                        Err(failure),
+                        "{step:?}"
+                    );
+                    assert_eq!(session, before);
+                    assert!(panels(&d).is_empty());
+                    assert_no_settings_saved(&d);
+                    assert_eq!(
+                        ports.settings_store.load_current_account().await.unwrap(),
+                        previous
+                    );
+                    assert_eq!(
+                        ports.credential_store.load(&account()).await.unwrap(),
+                        previous.as_ref().map(|_| credentials())
+                    );
+                    assert_eq!(ports.credential_store.load(&alex).await.unwrap(), None);
+                    assert!(
+                        !d.snapshot_store
+                            .calls
+                            .get()
+                            .iter()
+                            .any(|call| matches!(call, SnapshotStoreCall::Delete(_)))
+                    );
+                    if let Some(account) = &previous {
+                        assert!(
+                            !d.credential_store
+                                .calls
+                                .get()
+                                .contains(&CredentialStoreCall::Delete(account.clone()))
+                        );
+                    }
+                }
+            }
+        }
+    });
+}
+
+#[test]
+fn a_failed_device_login_shows_the_failure_and_stores_nothing() {
+    strategies::runtime().block_on(async {
+        for step in FailingStep::ALL {
+            let d = Doubles::default();
+            let mut session = start(&d).await;
+            d.authentication
+                .poll_device_login
+                .push(Ok(LoginPoll::Granted(credentials())));
+            let failure = step.script(&d, &account());
+            assert_eq!(poll_login(&d.ports(), &mut session).await, Finished);
+            assert!(session.signed_in().is_none());
+            assert_eq!(
+                panels(&d).last().unwrap().access,
+                PanelAccess::Login(LoginState::Failed(failure)),
+                "{step:?}"
+            );
+            assert_no_settings_saved(&d);
+            assert_eq!(
+                d.ports().credential_store.load(&account()).await.unwrap(),
+                None
+            );
+        }
+    });
 }
 
 #[tokio::test]
@@ -280,99 +485,6 @@ async fn cancelled_or_denied_login_keeps_the_granted_scope() {
 }
 
 #[tokio::test]
-async fn failed_start_and_failed_restart_publish_the_failure() {
-    let d = Doubles::default();
-    let mut session = crate::testing::logged_out();
-    d.authentication
-        .start_device_login
-        .push(Err(StartLoginError::NotConfigured));
-    start_login(&d.ports(), &mut session, AccessScope::PublicOnly).await;
-    assert_eq!(
-        panels(&d)[0].access,
-        PanelAccess::Login(LoginState::Failed(LoginFailure::NotConfigured))
-    );
-    let mut session = start(&d).await;
-    d.clock.set(device_login().expires_at);
-    d.authentication
-        .start_device_login
-        .push(Err(StartLoginError::Offline));
-    assert_eq!(poll_login(&d.ports(), &mut session).await, Finished);
-    assert_eq!(
-        panels(&d)[2].access,
-        PanelAccess::Login(LoginState::Failed(LoginFailure::Offline))
-    );
-}
-
-#[tokio::test]
-async fn unavailable_device_login_reports_unavailable() {
-    let d = Doubles::default();
-    let mut session = crate::testing::logged_out();
-    d.authentication
-        .start_device_login
-        .push(Err(StartLoginError::Unavailable));
-    start_login(&d.ports(), &mut session, AccessScope::PublicOnly).await;
-    assert_eq!(
-        session.login_state(),
-        LoginState::Failed(LoginFailure::Unavailable)
-    );
-}
-
-#[tokio::test]
-async fn terminal_poll_errors_end_login() {
-    for (error, failure) in [
-        (PollLoginError::Denied, LoginFailure::Denied),
-        (PollLoginError::NotConfigured, LoginFailure::NotConfigured),
-    ] {
-        let d = Doubles::default();
-        let mut session = start(&d).await;
-        d.authentication.poll_device_login.push(Err(error));
-        assert_eq!(poll_login(&d.ports(), &mut session).await, Finished);
-        assert_eq!(
-            panels(&d)[1].access,
-            PanelAccess::Login(LoginState::Failed(failure))
-        );
-    }
-}
-
-#[tokio::test]
-async fn device_completion_reports_missing_scope_or_failed_save() {
-    let scope = AccessScope::PublicOnly;
-    for (grant, failure) in [
-        (
-            TokenScope::Missing(scope),
-            LoginFailure::MissingScope(scope),
-        ),
-        (TokenScope::Granted(scope), LoginFailure::Unavailable),
-    ] {
-        let d = Doubles::default();
-        let mut session = start(&d).await;
-        d.authentication
-            .poll_device_login
-            .push(Ok(LoginPoll::Granted(credentials())));
-        d.authentication.check_token.push(Ok(owner(grant.clone())));
-        if matches!(grant, TokenScope::Granted(_)) {
-            d.credential_store
-                .save
-                .push(Err(StoreError::Failed("locked".into())));
-        }
-        assert_eq!(poll_login(&d.ports(), &mut session).await, Finished);
-        assert_eq!(session.signed_in().map(|s| s.account().clone()), None);
-        assert_eq!(
-            panels(&d)[1].access,
-            PanelAccess::Login(LoginState::Failed(failure))
-        );
-        if matches!(grant, TokenScope::Granted(_)) {
-            assert_eq!(
-                d.settings_store.calls.get(),
-                [SettingsStoreCall::Load(account())]
-            );
-        } else {
-            assert!(d.settings_store.calls.get().is_empty());
-        }
-    }
-}
-
-#[tokio::test]
 async fn pasted_token_is_checked_once_and_saved_with_either_granted_scope() {
     for scope in [AccessScope::PrivateIncluded, AccessScope::PublicOnly] {
         let d = Doubles::default();
@@ -435,89 +547,6 @@ async fn only_a_successful_pasted_token_clears_a_pending_login() {
     assert_eq!(session.login_state(), LoginState::Done(1));
     assert_eq!(session.pending_login(), None);
     assert_eq!(poll_login(&d.ports(), &mut session).await, Finished);
-}
-
-#[tokio::test]
-async fn rejected_or_insufficient_token_leaves_the_session_and_stores_alone() {
-    let scope = AccessScope::PublicOnly;
-    for (response, failure) in [
-        (
-            Ok(owner(TokenScope::Missing(scope))),
-            LoginFailure::MissingScope(scope),
-        ),
-        (Err(CheckTokenError::Revoked), LoginFailure::Denied),
-        (Err(CheckTokenError::Offline), LoginFailure::Offline),
-        (Err(CheckTokenError::Unavailable), LoginFailure::Unavailable),
-    ] {
-        let d = Doubles::default();
-        let mut session = signed_in();
-        let before = session.clone();
-        d.authentication.check_token.push(response);
-        assert_eq!(
-            login_with_token(&d.ports(), &mut session, credentials().access_token).await,
-            Err(failure)
-        );
-        assert_eq!(session, before);
-        assert!(panels(&d).is_empty());
-        assert!(d.credential_store.calls.get().is_empty());
-        assert!(d.settings_store.calls.get().is_empty());
-    }
-}
-
-#[tokio::test]
-async fn failed_account_switch_keeps_the_previous_session_and_stored_credentials() {
-    let other = Account::new(account().host().clone(), Login::new("alex").unwrap());
-    enum Step {
-        LoadSettings,
-        SaveCurrentAccount,
-    }
-    for step in [Step::LoadSettings, Step::SaveCurrentAccount] {
-        let d = Doubles::default();
-        let ports = d.ports();
-        let mut session = signed_in();
-        let before = session.clone();
-        ports
-            .settings_store
-            .save_current_account(Some(&account()))
-            .await
-            .unwrap();
-        ports
-            .credential_store
-            .save(&account(), &credentials())
-            .await
-            .unwrap();
-        d.authentication.check_token.push(Ok(TokenOwner {
-            login: other.login().clone(),
-            ..owner(TokenScope::Granted(session.signed_in().unwrap().scope()))
-        }));
-        let error = StoreError::Failed("disk full".into());
-        match step {
-            Step::LoadSettings => d.settings_store.load.push(Err(error)),
-            Step::SaveCurrentAccount => d.settings_store.save_current_account.push(Err(error)),
-        }
-        assert_eq!(
-            login_with_token(&ports, &mut session, credentials().access_token).await,
-            Err(LoginFailure::Unavailable)
-        );
-        assert_eq!(session, before);
-        assert!(panels(&d).is_empty());
-        assert_eq!(
-            ports.settings_store.load_current_account().await.unwrap(),
-            Some(account())
-        );
-        assert_eq!(
-            ports.credential_store.load(&account()).await.unwrap(),
-            Some(credentials())
-        );
-        assert_eq!(ports.credential_store.load(&other).await.unwrap(), None);
-        assert!(
-            !d.credential_store
-                .calls
-                .get()
-                .contains(&CredentialStoreCall::Delete(account()))
-        );
-        assert!(d.snapshot_store.calls.get().is_empty());
-    }
 }
 
 #[tokio::test]
@@ -649,30 +678,6 @@ async fn cancel_keeps_the_done_screen_visible() {
 }
 
 #[tokio::test]
-async fn switching_accounts_retries_the_deletion_of_previous_tokens() {
-    let d = Doubles::default();
-    let ports = d.ports();
-    let mut session = signed_in();
-    ports
-        .credential_store
-        .save(&account(), &credentials())
-        .await
-        .unwrap();
-    d.authentication.check_token.push(Ok(TokenOwner {
-        login: Login::new("alex").unwrap(),
-        ..owner(TokenScope::Granted(session.signed_in().unwrap().scope()))
-    }));
-    d.credential_store
-        .delete
-        .push(Err(StoreError::Failed("locked".into())));
-    assert_eq!(
-        login_with_token(&ports, &mut session, credentials().access_token).await,
-        Ok(())
-    );
-    assert_eq!(ports.credential_store.load(&account()).await.unwrap(), None);
-}
-
-#[tokio::test]
 async fn switching_accounts_succeeds_when_deleting_previous_tokens_fails_three_times() {
     let d = Doubles::default();
     let ports = d.ports();
@@ -710,59 +715,6 @@ async fn switching_accounts_succeeds_when_deleting_previous_tokens_fails_three_t
             .filter(|call| **call == CredentialStoreCall::Delete(account()))
             .count(),
         3
-    );
-}
-
-#[tokio::test]
-async fn a_failed_login_as_the_same_account_keeps_the_stored_tokens() {
-    let d = Doubles::default();
-    let ports = d.ports();
-    let mut session = signed_in();
-    let before = session.clone();
-    ports
-        .credential_store
-        .save(&account(), &credentials())
-        .await
-        .unwrap();
-    d.authentication
-        .check_token
-        .push(Ok(owner(TokenScope::Granted(AccessScope::PublicOnly))));
-    d.credential_store
-        .save
-        .push(Err(StoreError::Failed("locked".into())));
-    let result = login_with_token(&ports, &mut session, SecretToken::new("new-token".into())).await;
-    assert_eq!(result, Err(LoginFailure::Unavailable));
-    assert_eq!(session, before);
-    assert_eq!(
-        ports.credential_store.load(&account()).await.unwrap(),
-        Some(credentials())
-    );
-}
-
-#[tokio::test]
-async fn a_failed_first_login_saves_no_settings() {
-    let d = Doubles::default();
-    let mut session = start(&d).await;
-    d.authentication
-        .poll_device_login
-        .push(Ok(LoginPoll::Granted(credentials())));
-    d.authentication
-        .check_token
-        .push(Ok(owner(TokenScope::Granted(AccessScope::PublicOnly))));
-    d.credential_store
-        .save
-        .push(Err(StoreError::Failed("locked".into())));
-    assert_eq!(poll_login(&d.ports(), &mut session).await, Finished);
-    assert_eq!(
-        session.login_state(),
-        LoginState::Failed(LoginFailure::Unavailable)
-    );
-    assert!(
-        !d.settings_store
-            .calls
-            .get()
-            .iter()
-            .any(|call| matches!(call, SettingsStoreCall::Save(_)))
     );
 }
 

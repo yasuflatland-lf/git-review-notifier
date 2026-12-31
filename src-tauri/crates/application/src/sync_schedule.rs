@@ -222,27 +222,7 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_finished_sync_sets_the_next_run() {
-        for outcome in [
-            Succeeded,
-            Failed(Offline),
-            Failed(RateLimited(at(90_000))),
-            Failed(LoginExpired),
-        ] {
-            let mut schedule = SyncSchedule::starting_at(at(0));
-            assert_eq!(schedule.on_trigger(Refresh, at(0)), Start);
-            schedule.on_finished(&outcome, at(1_000));
-            let next = schedule.next_run();
-            let now = match next {
-                At(due) => at(due.millis() - 1),
-                WhenLoggedIn => at(i64::MAX),
-            };
-            assert_eq!(schedule.on_tick(None, Tick { now, online: true }), Skip);
-        }
-    }
-
-    #[derive(Clone, Default)]
+    #[derive(Default)]
     struct Expected {
         last_finished: Option<i64>,
         pending_reset: Option<i64>,
@@ -258,16 +238,21 @@ mod tests {
                     self.pending_reset = None;
                     self.transient_failures = 0;
                     self.banner = None;
-                    At(at(now + 60_000))
+                    At(at(now.saturating_add(60_000)))
                 }
                 Failed(failure @ (Offline | GitHubFailing)) => {
-                    let backoff = (60_000 * 2_i64.pow(self.transient_failures)).min(900_000);
+                    let backoff = match self.transient_failures {
+                        n if n < 4 => 60_000 << n,
+                        _ => 900_000,
+                    };
                     self.transient_failures += 1;
                     if self.transient_failures >= 3 {
                         self.banner = Some(failure.clone());
                     }
                     self.pending_reset = self.pending_reset.filter(|&reset| reset > now);
-                    At(at((now + backoff).max(self.pending_reset.unwrap_or(now))))
+                    At(at(now
+                        .saturating_add(backoff)
+                        .max(self.pending_reset.unwrap_or(now))))
                 }
                 Failed(RateLimited(reset)) => {
                     self.pending_reset = Some(reset.millis());
@@ -275,7 +260,7 @@ mod tests {
                     if now < reset.millis() {
                         At(*reset)
                     } else {
-                        At(at(now + 60_000))
+                        At(at(now.saturating_add(60_000)))
                     }
                 }
                 Failed(failure @ (LoginExpired | LoginRevoked)) => {
@@ -289,7 +274,7 @@ mod tests {
         fn panel_opened(&self, time: i64) -> Decision {
             let recent = self
                 .last_finished
-                .is_some_and(|last| (0..15_000).contains(&(time - last)));
+                .is_some_and(|last| (0..15_000).contains(&time.saturating_sub(last)));
             if recent || self.pending_reset.is_some_and(|reset| time < reset) {
                 Skip
             } else {
@@ -306,7 +291,7 @@ mod tests {
         let &(now, ref outcome) = history.last().unwrap();
         assert_eq!(schedule.on_trigger(Refresh, at(now)), Start, "{history:?}");
         for trigger in TRIGGERS {
-            for time in [now - 1, now, now + 1_000_000] {
+            for time in [now.saturating_sub(1), now, now.saturating_add(1_000_000)] {
                 assert_eq!(
                     schedule.on_trigger(trigger, at(time)),
                     Skip,
@@ -324,6 +309,21 @@ mod tests {
             "{history:?}"
         );
 
+        let before_due = match next {
+            At(due) => at(due.millis().saturating_sub(1)),
+            WhenLoggedIn => at(i64::MAX),
+        };
+        assert_eq!(
+            schedule.clone().on_tick(
+                None,
+                Tick {
+                    now: before_due,
+                    online: true
+                }
+            ),
+            Skip
+        );
+
         for trigger in [Timer, Wake, NetworkBack, Refresh] {
             assert_eq!(
                 schedule.clone().on_trigger(trigger, at(now)),
@@ -338,58 +338,56 @@ mod tests {
                 "{history:?}, PanelOpened at {time}"
             );
         };
-        for time in [now - 1, now, now + 14_999, now + 15_000] {
+        for time in [
+            now.saturating_sub(1),
+            now,
+            now.saturating_add(14_999),
+            now.saturating_add(15_000),
+        ] {
             check_panel(time);
         }
         if let Some(reset) = expected.pending_reset {
-            check_panel(reset - 1);
+            check_panel(reset.saturating_sub(1));
             check_panel(reset);
         }
     }
 
-    fn walk(
-        schedule: &SyncSchedule,
-        expected: &Expected,
-        history: &mut Vec<(i64, SyncOutcome)>,
-        now: i64,
-    ) {
-        for outcome in [
-            Succeeded,
-            Failed(Offline),
-            Failed(GitHubFailing),
-            Failed(LoginExpired),
-            Failed(LoginRevoked),
-            Failed(RateLimited(at(now - 1))),
-            Failed(RateLimited(at(now))),
-            Failed(RateLimited(at(now + 10_000))),
-            Failed(RateLimited(at(now + 2_000_000))),
-        ] {
-            history.push((now, outcome));
-            let mut branch = schedule.clone();
-            let mut model = expected.clone();
-            check_round(&mut branch, &mut model, history);
-            if history.len() < 4 {
-                for step in [-30_000, 0, 20_000, 1_000_000] {
-                    walk(&branch, &model, history, now + step);
-                }
-            }
-            history.pop();
-        }
+    fn round() -> impl Strategy<Value = (i64, SyncOutcome)> {
+        let step = prop_oneof![Just(0), Just(-30_000), 1i64..=2_000_000, Just(i64::MAX)];
+        let outcome = prop_oneof![
+            Just(Succeeded),
+            Just(Failed(Offline)),
+            Just(Failed(GitHubFailing)),
+            Just(Failed(LoginExpired)),
+            Just(Failed(LoginRevoked)),
+            select(vec![-1, 0, 10_000, 2_000_000])
+                .prop_map(|offset| Failed(RateLimited(at(offset)))),
+        ];
+        (step, outcome)
     }
 
-    #[test]
-    fn every_short_history_follows_the_schedule_rules() {
-        let schedule = SyncSchedule::starting_at(Timestamp::new(0));
-        let now = 5_000_000;
-        assert_eq!(schedule.visible_failure(), None, "empty history");
-        for trigger in TRIGGERS {
-            assert_eq!(
-                schedule.clone().on_trigger(trigger, at(now)),
-                Start,
-                "empty history, trigger {trigger:?}"
-            );
+    proptest! {
+        #![proptest_config(crate::testing::strategies::config())]
+
+        #[test]
+        fn any_history_follows_the_schedule_rules(rounds in prop::collection::vec(round(), 1..=80)) {
+            let mut schedule = SyncSchedule::starting_at(at(0));
+            let mut expected = Expected::default();
+            let mut history = Vec::new();
+            let mut now = 5_000_000i64;
+            prop_assert_eq!(schedule.visible_failure(), None);
+            for trigger in TRIGGERS {
+                prop_assert_eq!(schedule.clone().on_trigger(trigger, at(now)), Start);
+            }
+            for (step, mut outcome) in rounds {
+                now = now.saturating_add(step);
+                if let Failed(RateLimited(offset)) = &mut outcome {
+                    *offset = at(now.saturating_add(offset.millis()));
+                }
+                history.push((now, outcome));
+                check_round(&mut schedule, &mut expected, &history);
+            }
         }
-        walk(&schedule, &Expected::default(), &mut Vec::new(), now);
     }
 
     #[test]
@@ -447,28 +445,5 @@ mod tests {
             assert_eq!(schedule.next_run(), next, "{outcome:?}");
             assert_eq!(schedule.visible_failure(), banner.as_ref(), "{outcome:?}");
         }
-    }
-
-    #[test]
-    fn seventy_transient_failures_stay_at_the_cap() {
-        let mut schedule = SyncSchedule::starting_at(Timestamp::new(0));
-        for round in 1..=70 {
-            let now = round * 1_000;
-            assert_eq!(schedule.on_trigger(Timer, at(now)), Start);
-            schedule.on_finished(&Failed(Offline), at(now));
-            if round >= 5 {
-                assert_eq!(schedule.next_run(), At(at(now + 900_000)), "round {round}");
-            }
-        }
-    }
-
-    #[test]
-    fn the_last_representable_time_saturates() {
-        let mut schedule = SyncSchedule::starting_at(Timestamp::new(0));
-        let now = Timestamp::new(i64::MAX);
-        assert_eq!(schedule.on_trigger(Timer, now), Start);
-        schedule.on_finished(&Succeeded, now);
-        assert_eq!(schedule.next_run(), At(now));
-        assert_eq!(schedule.on_trigger(PanelOpened, now), Skip);
     }
 }

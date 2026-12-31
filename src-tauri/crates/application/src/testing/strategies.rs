@@ -4,7 +4,8 @@ use grn_domain::{
     grouping::{PatternKind, PatternList, PatternRule},
     identity::RepositoryName,
     pull_request::ReviewRequestTarget,
-    settings::View,
+    section::SectionKey,
+    settings::{CollapseKey, View},
 };
 use proptest::{collection::vec, prelude::*, sample::select};
 
@@ -93,4 +94,40 @@ pub(crate) fn pattern_rules() -> impl Strategy<Value = Vec<PatternRule>> {
         PatternRule::new(PatternKind::FillInTemplate, text.into(), enabled)
     });
     vec(rule, 0..=5)
+}
+
+pub(crate) fn runtime() -> tokio::runtime::Runtime {
+    tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap()
+}
+
+#[derive(Clone, Debug)]
+pub(crate) enum SettingsChange {
+    View(View),
+    Muted(RepositoryName, bool),
+    Collapsed(CollapseKey, bool),
+    Patterns(Vec<PatternRule>),
+    LaunchAtLogin(bool),
+}
+
+pub(crate) fn settings_change() -> impl Strategy<Value = SettingsChange> {
+    prop_oneof![
+        select(vec![View::ForYou, View::ByRepository]).prop_map(SettingsChange::View),
+        (repository(), any::<bool>()).prop_map(|(repo, muted)| SettingsChange::Muted(repo, muted)),
+        (repository(), any::<bool>()).prop_map(|(repo, collapsed)| {
+            SettingsChange::Collapsed(
+                CollapseKey::Section(SectionKey::Repository(repo)),
+                collapsed,
+            )
+        }),
+        pattern_rules()
+            .prop_filter("enabled rules must parse", |rules| {
+                rules
+                    .iter()
+                    .all(|rule| !rule.enabled() || rule.parse().is_ok())
+            })
+            .prop_map(SettingsChange::Patterns),
+        any::<bool>().prop_map(SettingsChange::LaunchAtLogin),
+    ]
 }

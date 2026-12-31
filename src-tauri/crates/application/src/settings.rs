@@ -102,10 +102,7 @@ pub async fn set_shortcut(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        errors::StoreError,
-        testing::{Doubles, ScreenEventsCall, SettingsStoreCall, signed_in},
-    };
+    use crate::testing::{Doubles, ScreenEventsCall, SettingsStoreCall, signed_in};
     use grn_domain::{
         language::ShippedLocales,
         settings::{AccessScope, Modifier},
@@ -215,25 +212,6 @@ mod tests {
         );
         assert_eq!(doubles.settings_store.calls.get().len(), 1);
         assert_eq!(doubles.screen_events.calls.get().len(), 2);
-    }
-
-    #[tokio::test]
-    async fn failed_save_still_publishes_the_running_settings() {
-        let doubles = Doubles::default();
-        doubles
-            .settings_store
-            .save
-            .push(Err(StoreError::Failed("full".into())));
-        let mut session = signed_in();
-        set_launch_at_login(&doubles.ports(), &mut session, false)
-            .await
-            .unwrap();
-        assert!(matches!(
-            doubles.screen_events.calls.get().as_slice(),
-            [ScreenEventsCall::PanelChanged(_), ScreenEventsCall::SettingsChanged(state)]
-                if !state.settings.launch_at_login()
-        ));
-        assert_eq!(doubles.tray.calls.get().len(), 1);
     }
 
     #[tokio::test]
