@@ -731,7 +731,7 @@ fn early_blockers_count_only_on_non_drafts_without_approval() {
     let normal = MutedRepositories::default();
     let muted = MutedRepositories::new(vec![(host(), repository("repo"))]).unwrap();
     let attention = |pr: &PullRequestSnapshot, repos| {
-        let readiness = grn_domain::merge_readiness::evaluate(pr.merge_inputs(), pr.draft(), None);
+        let readiness = grn_domain::merge_readiness::evaluate(pr, None);
         classify(pr, &viewer("me"), &KnownBots::default(), repos, &readiness)
             .map(|a| (a.category(), a.counted()))
     };

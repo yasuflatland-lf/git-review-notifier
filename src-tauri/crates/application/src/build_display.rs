@@ -14,38 +14,14 @@ use grn_domain::{
 };
 use std::collections::BTreeMap;
 
-fn classified(session: &Session) -> BTreeMap<&PullRequestRef, DisplayItem<'_>> {
+fn display_items(session: &Session) -> BTreeMap<&PullRequestRef, DisplayItem<'_>> {
     let Some(signed_in) = session.signed_in() else {
         return BTreeMap::new();
     };
     let settings = signed_in.settings();
-    let tracked = signed_in.tracked();
-    let Some(snapshot) = tracked.snapshot() else {
-        return BTreeMap::new();
-    };
-    snapshot
-        .pull_requests()
-        .iter()
-        .filter_map(|(reference, pull_request)| {
-            let readiness = tracked.readiness().get(reference)?;
-            let attention = attention::classify(
-                pull_request,
-                snapshot.viewer(),
-                settings.known_bots(),
-                settings.muted_repositories(),
-                readiness,
-            )?;
-            Some((
-                reference,
-                DisplayItem {
-                    pull_request,
-                    attention,
-                    readiness,
-                    has_new_activity: tracked.has_new_activity(reference),
-                },
-            ))
-        })
-        .collect()
+    signed_in
+        .tracked()
+        .display_items(settings.known_bots(), settings.muted_repositories())
 }
 
 fn badge(items: &BTreeMap<&PullRequestRef, DisplayItem<'_>>) -> BadgeCount {
@@ -53,18 +29,25 @@ fn badge(items: &BTreeMap<&PullRequestRef, DisplayItem<'_>>) -> BadgeCount {
 }
 
 pub fn panel_state(session: &Session, locale: &Locale) -> PanelState {
+    panel_from(session, locale, &display_items(session))
+}
+
+fn panel_from(
+    session: &Session,
+    locale: &Locale,
+    items: &BTreeMap<&PullRequestRef, DisplayItem<'_>>,
+) -> PanelState {
     let signed_in = session.signed_in();
     let access = match session.login_state() {
         LoginState::Idle if signed_in.is_some() => PanelAccess::LoggedIn,
         login => PanelAccess::Login(login),
     };
-    let items = classified(session);
     let (view, tree) = match signed_in {
         Some(current) => {
             let settings = current.settings();
             let account = current.account();
             let tree = display::build(&DisplayInput {
-                items: &items,
+                items,
                 viewer: &Viewer::new(account.clone()),
                 bots: settings.known_bots(),
                 patterns: settings.patterns(),
@@ -84,7 +67,7 @@ pub fn panel_state(session: &Session, locale: &Locale) -> PanelState {
         avatar_url: signed_in.and_then(|s| s.avatar_url()).map(str::to_owned),
         view,
         query: signed_in.map_or_else(SearchQuery::empty, |s| s.query().clone()),
-        badge: badge(&items),
+        badge: badge(items),
         tree,
         sync: signed_in.map(|s| s.sync().clone()).unwrap_or_default(),
         update: session.available_update().cloned(),
@@ -93,6 +76,10 @@ pub fn panel_state(session: &Session, locale: &Locale) -> PanelState {
 }
 
 pub fn tray_state(session: &Session) -> TrayState {
+    tray_from(session, &display_items(session))
+}
+
+fn tray_from(session: &Session, items: &BTreeMap<&PullRequestRef, DisplayItem<'_>>) -> TrayState {
     let signed_in = session.signed_in();
     let new_activity = signed_in.is_some_and(|current| {
         current
@@ -100,7 +87,7 @@ pub fn tray_state(session: &Session) -> TrayState {
             .has_unmuted_new_activity(current.settings().muted_repositories())
     });
     TrayState {
-        badge: badge(&classified(session)),
+        badge: badge(items),
         new_activity,
         cannot_fetch: signed_in.is_none_or(|s| s.sync().failure.is_some()),
     }
@@ -108,11 +95,12 @@ pub fn tray_state(session: &Session) -> TrayState {
 
 pub async fn publish(ports: &Ports, session: &Session) {
     let locale = current_locale(ports, session).await;
+    let items = display_items(session);
     ports
         .screen_events
-        .panel_changed(&panel_state(session, &locale))
+        .panel_changed(&panel_from(session, &locale, &items))
         .await;
-    ports.tray.show(&tray_state(session), &locale).await;
+    ports.tray.show(&tray_from(session, &items), &locale).await;
 }
 
 pub async fn set_query(ports: &Ports, session: &mut Session, text: &str) {

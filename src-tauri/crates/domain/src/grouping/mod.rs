@@ -4,9 +4,12 @@ mod template;
 pub use preview::{PatternPreview, PreviewGroup, PreviewMember, preview};
 pub use template::{PatternTemplate, Slot, TemplateError, TitleMatch};
 
-use std::{cmp::Ordering, collections::HashSet};
+use std::{
+    cmp::Ordering,
+    collections::{BTreeMap, HashSet},
+};
 
-use crate::error::ValueError;
+use crate::{error::ValueError, identity::PullRequestRef, pull_request::Snapshot};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PatternKind {
@@ -157,4 +160,18 @@ pub fn apply_patterns(rules: &[PatternRule], title: &str) -> Option<TitleMatch> 
         .iter()
         .filter(|rule| rule.enabled())
         .find_map(|rule| rule.parse().ok()?.match_title(title))
+}
+
+/// The group key of every pull request whose title matches an enabled pattern.
+pub fn group_keys(
+    rules: &[PatternRule],
+    snapshot: &Snapshot,
+) -> BTreeMap<PullRequestRef, GroupKey> {
+    snapshot
+        .pull_requests()
+        .iter()
+        .filter_map(|(reference, pr)| {
+            apply_patterns(rules, pr.title()).map(|matched| (reference.clone(), matched.key))
+        })
+        .collect()
 }

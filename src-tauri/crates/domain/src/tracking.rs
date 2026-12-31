@@ -1,9 +1,11 @@
 use crate::{
-    attention::MutedRepositories,
+    activity::Evaluated,
+    attention::{self, Attention, MutedRepositories},
+    display::DisplayItem,
     error::ValueError,
-    identity::{Account, PullRequestRef},
-    merge_readiness::MergeReadiness,
-    pull_request::Snapshot,
+    identity::{Account, KnownBots, PullRequestRef},
+    merge_readiness::{self, MergeReadiness},
+    pull_request::{PullRequestSnapshot, Snapshot},
     time::Timestamp,
 };
 use std::collections::BTreeMap;
@@ -26,6 +28,95 @@ impl TrackedPullRequests {
             readiness: BTreeMap::new(),
             event_times: BTreeMap::new(),
         }
+    }
+
+    /// Evaluates and classifies each fetched pull request using its stored readiness as history.
+    /// Returns `ValueError::ViewerMismatch` if the snapshot belongs to another account.
+    pub fn evaluate_fetched<'a>(
+        &self,
+        snapshot: &'a Snapshot,
+        bots: &KnownBots,
+        muted: &MutedRepositories,
+    ) -> Result<Vec<Evaluated<'a>>, ValueError> {
+        if snapshot.viewer().account() != &self.account {
+            return Err(ValueError::ViewerMismatch);
+        }
+        Ok(snapshot
+            .pull_requests()
+            .iter()
+            .map(|(reference, pr)| {
+                let readiness = merge_readiness::evaluate(pr, self.readiness.get(reference));
+                let attention = attention::classify(pr, snapshot.viewer(), bots, muted, &readiness);
+                Evaluated {
+                    pull_request: pr,
+                    attention,
+                    readiness,
+                }
+            })
+            .collect())
+    }
+
+    fn stored_items<'a>(
+        &'a self,
+        bots: &KnownBots,
+        muted: &MutedRepositories,
+    ) -> impl Iterator<
+        Item = (
+            &'a PullRequestSnapshot,
+            &'a MergeReadiness,
+            Option<Attention>,
+        ),
+    > {
+        self.snapshot.iter().flat_map(move |snapshot| {
+            snapshot
+                .pull_requests()
+                .iter()
+                .filter_map(move |(reference, pr)| {
+                    let readiness = self.readiness.get(reference)?;
+                    let attention =
+                        attention::classify(pr, snapshot.viewer(), bots, muted, readiness);
+                    Some((pr, readiness, attention))
+                })
+        })
+    }
+
+    /// Classifies stored pull requests that have a recorded readiness.
+    /// Returns an empty list when there is no stored snapshot.
+    pub fn evaluate_stored(
+        &self,
+        bots: &KnownBots,
+        muted: &MutedRepositories,
+    ) -> Vec<Evaluated<'_>> {
+        self.stored_items(bots, muted)
+            .map(|(pull_request, readiness, attention)| Evaluated {
+                pull_request,
+                attention,
+                readiness: readiness.clone(),
+            })
+            .collect()
+    }
+
+    /// Lists classified pull requests with their stored readiness and new-activity flag.
+    /// Returns an empty map when there is no stored snapshot.
+    pub fn display_items(
+        &self,
+        bots: &KnownBots,
+        muted: &MutedRepositories,
+    ) -> BTreeMap<&PullRequestRef, DisplayItem<'_>> {
+        self.stored_items(bots, muted)
+            .filter_map(|(pull_request, readiness, attention)| {
+                let reference = pull_request.reference();
+                Some((
+                    reference,
+                    DisplayItem {
+                        pull_request,
+                        attention: attention?,
+                        readiness,
+                        has_new_activity: self.has_new_activity(reference),
+                    },
+                ))
+            })
+            .collect()
     }
 
     pub fn record_sync(
