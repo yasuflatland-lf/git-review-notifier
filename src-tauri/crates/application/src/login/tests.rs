@@ -794,7 +794,7 @@ async fn cancel_login_publishes_the_tracked_review_request() {
     let [ScreenEventsCall::PanelChanged(panel)] = calls.as_slice() else {
         panic!("expected one panel update")
     };
-    let [section] = panel.tree.sections() else {
+    let [section] = panel.tree.to_do() else {
         panic!("expected one section")
     };
     assert_eq!(

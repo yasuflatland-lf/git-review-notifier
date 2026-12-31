@@ -17,6 +17,7 @@ pub struct PanelState {
     pub avatar_url: Option<String>,
     pub view: View,
     pub query: SearchQuery,
+    pub badge: BadgeCount,
     pub tree: DisplayTree,
     pub sync: SyncStatus,
     pub truncated: bool,

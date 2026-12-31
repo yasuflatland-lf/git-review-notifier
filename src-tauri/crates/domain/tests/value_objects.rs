@@ -3,7 +3,7 @@ use crate::strategies;
 use grn_domain::{
     activity::AbsenceSummary,
     attention::{Attention, AttentionCategory, Counted, Muted, MutedRepositories},
-    display::{ActorLine, Collapsed, Emphasis, Group, NewActivity, Row},
+    display::{ActorLine, Collapsed, Group, NewActivity, Row},
     error::ValueError,
     grouping::*,
     identity::*,
@@ -175,7 +175,6 @@ fn group_row() -> Row {
         reference("platform", 1),
         text.clone(),
         text,
-        Emphasis::Normal,
         NewActivity::No,
         Muted::No,
         target("platform/pull/1"),

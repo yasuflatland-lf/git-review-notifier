@@ -27,6 +27,7 @@ impl From<&PanelState> for PanelStateDto {
             avatar_url: value.avatar_url.clone(),
             view: (&value.view).into(),
             query: value.query.words().join(" "),
+            badge: value.badge.count(),
             tree: (&value.tree).into(),
             sync: (&value.sync).into(),
             truncated: value.truncated,

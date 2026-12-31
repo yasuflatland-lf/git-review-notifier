@@ -1,6 +1,6 @@
 use super::{Collapsed, DisplayTree, Entry, Group, Row, Section, row::build_row};
 use crate::{
-    attention::{Attention, AttentionCategory, Muted, MutedRepositories},
+    attention::{Attention, Muted, MutedRepositories},
     grouping::{GroupKey, PatternRule, TitleMatch, apply_patterns, sequence_order},
     identity::{KnownBots, PullRequestRef, RepositoryName, Viewer},
     merge_readiness::MergeReadiness,
@@ -32,7 +32,8 @@ pub struct DisplayInput<'a> {
 }
 
 pub fn build(input: &DisplayInput<'_>) -> DisplayTree {
-    let mut sections = BTreeMap::new();
+    let mut to_do = BTreeMap::new();
+    let mut watching = BTreeMap::new();
     for item in input.items.values() {
         let key = match input.view {
             View::ForYou => SectionKey::Category(item.attention.category()),
@@ -40,9 +41,25 @@ pub fn build(input: &DisplayInput<'_>) -> DisplayTree {
                 SectionKey::Repository(item.pull_request.reference().repository().clone())
             }
         };
+        let sections = if item.attention.counted() {
+            &mut to_do
+        } else {
+            &mut watching
+        };
         sections.entry(key).or_insert_with(Vec::new).push(item);
     }
 
+    let to_do = build_sections(input, to_do);
+    let watching = build_sections(input, watching);
+    let matches =
+        (!input.query.is_empty()).then(|| to_do.iter().chain(&watching).map(Section::count).sum());
+    DisplayTree::new(to_do, watching, matches)
+}
+
+fn build_sections(
+    input: &DisplayInput<'_>,
+    sections: BTreeMap<SectionKey, Vec<&DisplayItem<'_>>>,
+) -> Vec<Section> {
     // SectionKey orders categories. The stable sort preserves byte order for
     // repository names that tie after lowercasing.
     let mut shown: Vec<_> = sections
@@ -50,16 +67,14 @@ pub fn build(input: &DisplayInput<'_>) -> DisplayTree {
         .filter_map(|(key, items)| build_section(input, key, items))
         .collect();
     if input.view == View::ByRepository {
-        shown.sort_by_cached_key(|(counted, newest, section)| {
+        shown.sort_by_cached_key(|(newest, section)| {
             let SectionKey::Repository(repo) = section.key() else {
                 unreachable!("repository view has only repository sections")
             };
-            (Reverse((*counted, *newest)), repo.alphabetical_key())
+            (Reverse((section.count(), *newest)), repo.alphabetical_key())
         });
     }
-    let sections: Vec<_> = shown.into_iter().map(|(_, _, section)| section).collect();
-    let matches = (!input.query.is_empty()).then(|| sections.iter().map(Section::count).sum());
-    DisplayTree::new(sections, matches)
+    shown.into_iter().map(|(_, section)| section).collect()
 }
 
 struct GroupHeading {
@@ -72,8 +87,7 @@ struct Batch<'a> {
     members: Vec<(&'a DisplayItem<'a>, Option<TitleMatch>)>,
 }
 
-struct VisibleRow<'a> {
-    item: &'a DisplayItem<'a>,
+struct VisibleRow {
     time: Timestamp,
     row: Row,
 }
@@ -121,8 +135,7 @@ fn build_section(
     input: &DisplayInput<'_>,
     key: SectionKey,
     items: Vec<&DisplayItem<'_>>,
-) -> Option<(u32, Timestamp, Section)> {
-    let searching = !input.query.is_empty();
+) -> Option<(Timestamp, Section)> {
     let mut batches = Vec::new();
     for batch in form_batches(input, items) {
         let grouped = batch.heading.is_some();
@@ -134,7 +147,7 @@ fn build_section(
                 let time = row
                     .activity_time()
                     .unwrap_or(item.pull_request.updated_at());
-                Some(VisibleRow { item, time, row })
+                Some(VisibleRow { time, row })
             })
             .collect();
         if !rows.is_empty() {
@@ -144,10 +157,7 @@ fn build_section(
 
     let visible_rows = || batches.iter().flat_map(|(_, rows)| rows);
     let newest = visible_rows().map(|row| row.time).max()?;
-    let counted = visible_rows()
-        .filter(|row| row.item.attention.counted())
-        .count() as u32;
-    let total = visible_rows().count() as u32;
+    let count = visible_rows().count() as u32;
     let muted = input.view == View::ByRepository
         && visible_rows().any(|visible| input.muted.contains(visible.row.pull_request()));
 
@@ -156,11 +166,6 @@ fn build_section(
         .map(|(heading, rows)| build_entry(input, &key, heading, rows))
         .collect();
     entries.sort_by(|a, b| a.0.cmp(&b.0));
-    let count = if searching || input.view == View::ForYou {
-        total
-    } else {
-        counted
-    };
     let collapsed = is_collapsed(input, &CollapseKey::Section(key.clone()));
     let section = Section::new(
         key,
@@ -169,26 +174,23 @@ fn build_section(
         collapsed,
         entries.into_iter().map(|(_, entry)| entry).collect(),
     );
-    Some((counted, newest, section))
+    Some((newest, section))
 }
 
-type EntryOrder = (bool, Reverse<Timestamp>, PullRequestRef);
+type EntryOrder = (Reverse<Timestamp>, PullRequestRef);
 
 fn build_entry(
     input: &DisplayInput<'_>,
     section: &SectionKey,
     heading: Option<GroupHeading>,
-    mut rows: Vec<VisibleRow<'_>>,
+    mut rows: Vec<VisibleRow>,
 ) -> (EntryOrder, Entry) {
-    let team_only = rows
-        .iter()
-        .all(|visible| visible.item.attention.category() == AttentionCategory::TeamRequest);
     let (time, reference) = rows
         .iter()
         .map(|visible| (Reverse(visible.time), visible.row.pull_request()))
         .min()
         .expect("a visible batch has rows");
-    let order = (team_only, time, reference.clone());
+    let order = (time, reference.clone());
 
     let Some(heading) = heading else {
         return (order, Entry::Row(Box::new(rows.remove(0).row)));

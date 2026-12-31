@@ -15,6 +15,8 @@ import type { ShortcutDto } from "./generated/ShortcutDto";
 import type { ShortcutErrorDto } from "./generated/ShortcutErrorDto";
 import type { ViewDto } from "./generated/ViewDto";
 
+const viewKey = "grn.mock.view";
+
 function sameRepository(a: RepositoryNameDto, b: RepositoryNameDto) {
   return a.owner === b.owner && a.name === b.name;
 }
@@ -28,7 +30,7 @@ function sameSection(a: SectionKeyDto, b: SectionKeyDto) {
 function sampleTree(fixtures: ReturnType<typeof createFixtures>, view: ViewDto, query: string) {
   if (query === "") return structuredClone(fixtures.trees[view]);
   if (query === "retry") return structuredClone(fixtures.retry[view]);
-  return { sections: [], matchCount: 0 };
+  return { toDo: [], watching: [], watchingHasNewActivity: false, matchCount: 0 };
 }
 
 function missingScope(failedLogins: PanelStateDto[]) {
@@ -47,6 +49,7 @@ function missingScope(failedLogins: PanelStateDto[]) {
 // Search "retry" in the panel or "api" in repositories. Pattern sources are in
 // fixtures.previews. The token "missing-scope" fails login and Control+K clashes.
 export class MockClient implements IpcClient {
+  private readonly mockWindow = import.meta.env.VITE_IPC === "mock" ? window : undefined;
   private readonly fixtures;
   private panel: PanelStateDto;
   private readonly settings: SettingsStateDto;
@@ -60,19 +63,28 @@ export class MockClient implements IpcClient {
     this.fixtures = createFixtures(now);
     this.panel = structuredClone(initial ?? this.fixtures.panel);
     this.settings = structuredClone(this.fixtures.settings);
+    this.settings.view = this.panel.view;
+    if (!initial) {
+      const view = this.mockWindow?.localStorage.getItem(viewKey);
+      if (view === "forYou" || view === "byRepository") this.applyView(view);
+    }
   }
 
   onPanelState(listener: (state: PanelStateDto) => void) {
     this.panelListeners.add(listener);
+    this.mockWindow?.addEventListener("storage", this.onStorage);
     return () => {
       this.panelListeners.delete(listener);
+      this.stopStorageIfIdle();
     };
   }
 
   onSettingsState(listener: (state: SettingsStateDto) => void) {
     this.settingsListeners.add(listener);
+    this.mockWindow?.addEventListener("storage", this.onStorage);
     return () => {
       this.settingsListeners.delete(listener);
+      this.stopStorageIfIdle();
     };
   }
 
@@ -98,9 +110,27 @@ export class MockClient implements IpcClient {
   }
 
   async setView(view: ViewDto) {
-    this.panel.view = view;
+    this.mockWindow?.localStorage.setItem(viewKey, view);
+    this.applyView(view);
+  }
+
+  private readonly onStorage = ({ key, newValue }: StorageEvent) => {
+    if (key === viewKey && (newValue === "forYou" || newValue === "byRepository")) {
+      this.applyView(newValue);
+    }
+  };
+
+  private stopStorageIfIdle() {
+    if (!this.panelListeners.size && !this.settingsListeners.size) {
+      this.mockWindow?.removeEventListener("storage", this.onStorage);
+    }
+  }
+
+  private applyView(view: ViewDto) {
+    this.settings.view = this.panel.view = view;
     this.panel.tree = sampleTree(this.fixtures, view, this.panel.query);
     this.emitPanel();
+    this.emitSettings();
   }
 
   async setSearchQuery(query: string) {
@@ -110,8 +140,10 @@ export class MockClient implements IpcClient {
   }
 
   async setCollapsed(key: CollapseKeyDto, collapsed: boolean) {
-    const section = this.panel.tree.sections.find((s) => sameSection(s.key, key.section));
-    if (section) {
+    const { toDo, watching, matchCount } = this.panel.tree;
+    if (matchCount !== null) return;
+    for (const section of [...toDo, ...watching]) {
+      if (!sameSection(section.key, key.section)) continue;
       if (key.kind === "section") section.collapsed = collapsed;
       else {
         for (const entry of section.entries) {
@@ -222,7 +254,7 @@ export class MockClient implements IpcClient {
     return structuredClone(
       this.fixtures.previews.get(source) ?? {
         slots: [],
-        outcome: { kind: "result", groups: [], unmatched: 10 },
+        outcome: { kind: "result", groups: [], unmatched: 11 },
       },
     );
   }

@@ -1,14 +1,12 @@
 use crate::ipc::dto::{
     ActorActivityDto, ActorDto, ActorLineDto, AttentionCategoryDto, BlockerDto, DisplayTreeDto,
-    EmphasisDto, EntryDto, GroupDto, MergeReadinessDto, PullRequestRefDto, RepositoryNameDto,
+    EntryDto, GroupDto, MergeReadinessDto, PullRequestRefDto, RepositoryNameDto,
     ReviewRequestTargetDto, RowDto, SectionDto, SectionKeyDto, SequenceDto, StatusLineDto,
     WaitReasonDto,
 };
 use grn_domain::{
     attention::AttentionCategory,
-    display::{
-        ActorActivity, ActorLine, DisplayTree, Emphasis, Entry, Group, Row, Section, StatusLine,
-    },
+    display::{ActorActivity, ActorLine, DisplayTree, Entry, Group, Row, Section, StatusLine},
     grouping::Sequence,
     identity::{Actor, PullRequestRef, RepositoryName},
     marked_text::MarkedText,
@@ -37,16 +35,6 @@ impl From<&ReviewRequestTarget> for ReviewRequestTargetDto {
     }
 }
 
-impl From<&Emphasis> for EmphasisDto {
-    fn from(value: &Emphasis) -> Self {
-        match value {
-            Emphasis::Normal => Self::Normal,
-            Emphasis::Quiet => Self::Quiet,
-            Emphasis::Dimmed => Self::Dimmed,
-        }
-    }
-}
-
 impl From<&WaitReason> for WaitReasonDto {
     fn from(value: &WaitReason) -> Self {
         match value {
@@ -62,7 +50,9 @@ impl From<&WaitReason> for WaitReasonDto {
 impl From<&DisplayTree> for DisplayTreeDto {
     fn from(value: &DisplayTree) -> Self {
         Self {
-            sections: value.sections().iter().map(Into::into).collect(),
+            to_do: value.to_do().iter().map(Into::into).collect(),
+            watching: value.watching().iter().map(Into::into).collect(),
+            watching_has_new_activity: value.watching_has_new_activity(),
             match_count: value.match_count(),
         }
     }
@@ -105,7 +95,6 @@ impl From<&Row> for RowDto {
             pull_request: value.pull_request().into(),
             title: value.title().into(),
             reference: value.reference().into(),
-            emphasis: (&value.emphasis()).into(),
             new_activity: value.new_activity(),
             muted: value.muted(),
             url: value.target().as_str().into(),

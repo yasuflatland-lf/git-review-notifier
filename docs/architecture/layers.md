@@ -3,7 +3,7 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T11:17:33Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T01:57:10Z" }
 sources:
   - id: issue-171
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/171
@@ -99,8 +99,8 @@ A module has one job. These rules keep it that way.
 | Procedure | Trigger | What it does |
 |---|---|---|
 | Sync | The interval, a wake, "Refresh" | Fetches, derives events, sends notifications, updates the count and the display, saves the snapshot |
-| Build the display | The panel opens, a sync finishes, settings change, the search query changes | Classifies pull requests and checks which ones had activity detected by a sync since the panel last closed. Passes the results and query to Group and order, which forms groups before filtering and sorts the matching rows, groups and sections. Sends the display tree to the screen. |
-| Switch the view | The view switch or Tab | Saves the view and redraws |
+| Build the display | The panel opens, a sync finishes, settings change, the search query changes | Classifies pull requests and checks which ones had activity detected by a sync since the panel last closed. Passes the results and query to Group and order, which forms groups before filtering and sorts the matching rows, groups and sections. Sends the display tree and the unfiltered badge count to the screen. |
+| Switch the view | General settings | Saves the view and updates the panel and settings window |
 | Collapse or expand | A section or group heading, or Left and Right while the search field is closed | Saves the collapse state and redraws |
 | Record that the panel was seen | The panel closes | Updates the reference time for new activity and leaves a Done or failed login screen that the viewer saw |
 | Open a target | A click on a row, or on a notification whose target is an `OpenTarget` | Opens only HTTPS URLs on the account's host (github.com while logged out) in the browser (designer's call) |
@@ -141,7 +141,7 @@ The clock is a port so that tests can fix the time when they exercise rules that
 
 # Passing data to the screen
 
-The screen draws the display tree defined in [Value objects](../domain/value-objects.md). The tree holds sections, groups, rows, actor lines, and status lines, with every value the copy needs and every open target. The screen does not compute category, count, order, merge readiness, or search matches. It sends the search query as the viewer types and receives a filtered tree with the matched ranges marked.
+The screen draws the display tree defined in [Value objects](../domain/value-objects.md). The tree holds separate section lists for "To do" and "Watching". Each contains groups, rows, actor lines, and status lines, with every value the copy needs and every open target. The selected tab is local to the screen. The screen does not compute category, count, order, merge readiness, or search matches. It sends the search query as the viewer types and receives a filtered tree with the matched ranges marked.
 
 For a failed-checks blocker, the screen receives the names to show and the number of checks left out. The [merge readiness rule](../domain/merge-readiness.md#blockers) chooses which checks to name. The screen only formats the list.
 

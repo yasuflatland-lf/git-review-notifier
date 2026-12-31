@@ -27,6 +27,7 @@ export function createFixtures(now = Date.now()) {
       { login: "renovate[bot]", trusted: false },
     ],
     language: { kind: "matchSystem" },
+    view: "forYou",
     launchAtLogin: true,
     shortcut: null,
   };
@@ -35,13 +36,18 @@ export function createFixtures(now = Date.now()) {
     access: { kind: "loggedIn" },
     account,
     avatarUrl: "https://github.com/mika.png",
-    view: "forYou",
+    view: settings.view,
     query: "",
+    badge: 7,
     tree: trees.forYou,
     sync: { phase: "idle", failure: null, lastSuccess: now - 60000 },
     truncated: false,
   };
-  const empty: PanelStateDto = { ...panel, tree: { sections: [], matchCount: null } };
+  const empty: PanelStateDto = {
+    ...panel,
+    badge: 0,
+    tree: { toDo: [], watching: [], watchingHasNewActivity: false, matchCount: null },
+  };
   const firstSync: PanelStateDto = {
     ...empty,
     sync: { phase: "firstSync", failure: null, lastSuccess: null },
@@ -107,7 +113,7 @@ export function createFixtures(now = Date.now()) {
           groups: [
             { key: "PLA-482", label: "PLA-482", count: 3, repository: platform, members: pla },
           ],
-          unmatched: 7,
+          unmatched: 8,
         },
       },
     ],
@@ -118,7 +124,7 @@ export function createFixtures(now = Date.now()) {
         outcome: {
           kind: "result",
           groups: [{ key: "OPS-17", label: "OPS-17", count: 2, repository: web, members: ops }],
-          unmatched: 8,
+          unmatched: 9,
         },
       },
     ],

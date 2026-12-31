@@ -30,7 +30,6 @@ export function PullRequestRow({ row, indent, selectedPart, now, onOpen, onSelec
   const rowAttributes = {
     "data-selected": selected || undefined,
     "data-line-selected": lineSelected || undefined,
-    "data-emphasis": row.emphasis,
   };
   function lineProps(key: string) {
     return {
@@ -45,7 +44,6 @@ export function PullRequestRow({ row, indent, selectedPart, now, onOpen, onSelec
       className={cn(
         "relative flex gap-5 rounded-8 px-8 py-5 text-13",
         selected ? selection : lineSelected && "bg-row-soft-bg",
-        row.emphasis === "dimmed" && !selected && !lineSelected && "*:opacity-62",
       )}
     >
       {indent && (
@@ -68,12 +66,7 @@ export function PullRequestRow({ row, indent, selectedPart, now, onOpen, onSelec
               id={titleId}
               onPointerMove={() => onSelect?.(id)}
               onClick={() => onOpen(row.url)}
-              className={cn(
-                "min-w-0 cursor-pointer text-left",
-                row.emphasis === "quiet"
-                  ? "font-medium text-row-secondary-text in-data-selected:text-inherit"
-                  : "font-semibold",
-              )}
+              className="min-w-0 cursor-pointer text-left font-semibold"
             >
               {/* Stretch the title target across the row, below the line buttons. */}
               <span aria-hidden="true" className={cn("row-target", pressed)} />
