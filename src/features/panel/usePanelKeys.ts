@@ -1,4 +1,5 @@
 import { type RefObject, useEffect, useEffectEvent, useRef } from "react";
+import { panelShortcutFor } from "./panelShortcuts";
 import type { useSelection } from "./useSelection";
 
 type Controls = {
@@ -25,14 +26,14 @@ export function usePanelKeys(close: () => void, controls?: Controls) {
     } else if (!controls) {
       return;
     } else if (shortcut) {
-      switch (key.toLowerCase()) {
-        case "f":
+      switch (panelShortcutFor(key)) {
+        case "search":
           controls.openSearch();
           break;
-        case "r":
+        case "refresh":
           controls.refresh();
           break;
-        case ",":
+        case "settings":
           controls.settings();
           break;
         default:

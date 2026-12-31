@@ -1,15 +1,16 @@
 use grn_domain::{
     activity::Evaluated,
     attention::{MutedRepositories, classify},
+    departure::{Departure, DepartureOutcome},
     identity::{
         Account, Actor, ActorKind, Host, KnownBots, Login, PullRequestRef, RepositoryName, Viewer,
     },
-    merge_readiness::{Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
+    merge_readiness::{self, Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
     open_target::OpenTarget,
     pull_request::{
         CheckRollup, Comment, CommentId, ConflictState, FailedCheck, FailedChecks, MergeInputs,
-        MergeState, PullRequestSnapshot, ReviewId, ReviewOpinion, ReviewRequestTarget,
-        ReviewThread, ReviewVerdict, Snapshot, ViewerTookPart,
+        MergeState, PullRequestSnapshot, ReviewDecision, ReviewId, ReviewOpinion,
+        ReviewRequestTarget, ReviewThread, ReviewVerdict, Snapshot, ViewerTookPart,
     },
     time::Timestamp,
 };
@@ -129,8 +130,55 @@ pub fn readiness() -> impl Strategy<Value = MergeReadiness> {
     ]
 }
 
+/// 0 to 12 milliseconds, so generated times collide often.
+pub fn event_time() -> impl Strategy<Value = Timestamp> {
+    (0i64..=12).prop_map(Timestamp::new)
+}
+
+/// None, passing, pending, or failing with one or two checks named "check0" and "check1".
+pub fn check_rollup() -> impl Strategy<Value = CheckRollup> {
+    prop_oneof![
+        Just(CheckRollup::None),
+        Just(CheckRollup::Passing),
+        Just(CheckRollup::Pending),
+        (1..=2).prop_map(|count| {
+            let checks = (0..count)
+                .map(|i| {
+                    FailedCheck::new(
+                        format!("check{i}"),
+                        generated_target(&format!("checks/{i}")),
+                    )
+                    .unwrap()
+                })
+                .collect();
+            CheckRollup::Failing(FailedChecks::new(checks).unwrap())
+        }),
+    ]
+}
+
+/// Every `ConflictState`, every `MergeState`, no review decision or any `ReviewDecision`, and `check_rollup()`.
+pub fn merge_inputs() -> impl Strategy<Value = MergeInputs> {
+    use MergeState::*;
+    let conflict = select(vec![
+        ConflictState::Mergeable,
+        ConflictState::Conflicting,
+        ConflictState::Unknown,
+    ]);
+    let state = select(vec![
+        Clean, HasHooks, Unstable, Blocked, Behind, Dirty, Draft, Unknown,
+    ]);
+    let decision = proptest::option::of(select(vec![
+        ReviewDecision::Approved,
+        ReviewDecision::ChangesRequested,
+        ReviewDecision::ReviewRequired,
+    ]));
+    (conflict, state, decision, check_rollup()).prop_map(|(conflict, state, decision, checks)| {
+        MergeInputs::new(conflict, state, decision, checks)
+    })
+}
+
 fn comments(prefix: &'static str) -> impl Strategy<Value = Vec<Comment>> {
-    vec((actor(), timestamp()), 0..=3).prop_map(move |entries| {
+    vec((actor(), event_time()), 0..=3).prop_map(move |entries| {
         entries
             .into_iter()
             .enumerate()
@@ -153,7 +201,7 @@ fn opinions() -> impl Strategy<Value = Vec<ReviewOpinion>> {
         ReviewVerdict::Approved,
         ReviewVerdict::ChangesRequested,
     ]);
-    vec((actor(), verdict, timestamp()), 0..=3).prop_map(|entries| {
+    vec((actor(), verdict, event_time()), 0..=3).prop_map(|entries| {
         entries
             .into_iter()
             .enumerate()
@@ -179,22 +227,48 @@ pub fn pull_request(reference: PullRequestRef) -> impl Strategy<Value = PullRequ
         repo.name(),
         reference.number()
     ));
+    let threads = comments("thread").prop_flat_map(|comments| {
+        let participation = vec(any::<bool>(), comments.len());
+        (Just(comments), participation)
+    });
     (
         actor(),
-        select(vec!["P-1 x", "P-1 y", "P-2 z", "Fix login"]),
+        select(vec![
+            "P-1 1/3 a",
+            "P-1 2/3 b",
+            "P-1 c",
+            "P-2 1/2 z",
+            "Fix login",
+            "P-1 5/3 q",
+            "P-1 2/3 dup",
+        ]),
         any::<bool>(),
-        timestamp(),
+        event_time(),
+        merge_inputs(),
         subsequence(
             vec![ReviewRequestTarget::Me, ReviewRequestTarget::Team],
             0..=2,
         ),
         opinions(),
-        comments("thread"),
+        threads,
         comments("top"),
-        proptest::option::of(timestamp()),
+        proptest::option::of(event_time()),
+        proptest::option::of(event_time()),
     )
         .prop_map(
-            move |(author, title, draft, updated, requests, opinions, threads, top, push)| {
+            move |(
+                author,
+                title,
+                draft,
+                updated,
+                inputs,
+                requests,
+                opinions,
+                (threads, participation),
+                top,
+                push,
+                review,
+            )| {
                 let seen_comments = threads.iter().chain(&top).map(|c| c.id().clone()).collect();
                 let seen_reviews = opinions.iter().map(|r| r.id().clone()).collect();
                 PullRequestSnapshot::new(
@@ -204,25 +278,33 @@ pub fn pull_request(reference: PullRequestRef) -> impl Strategy<Value = PullRequ
                     author,
                     draft,
                     updated,
-                    MergeInputs::new(
-                        ConflictState::Mergeable,
-                        MergeState::Clean,
-                        None,
-                        CheckRollup::None,
-                    ),
+                    inputs,
                 )
                 .with_reviews(requests, opinions)
                 .with_comments(
                     threads
                         .into_iter()
-                        .map(|c| ReviewThread::new(c, ViewerTookPart::No))
+                        .zip(participation)
+                        .map(|(c, took_part)| ReviewThread::new(c, ViewerTookPart::from(took_part)))
                         .collect(),
                     top,
                 )
                 .with_latest_viewer_push(push)
+                .with_viewer_latest_review(review)
                 .with_seen_ids(seen_comments, seen_reviews)
             },
         )
+        // Unboxed nested strategy values overflow the default test thread stack in debug builds.
+        .boxed()
+}
+
+/// A pull request written by `viewer()`.
+pub fn my_pull_request() -> impl Strategy<Value = PullRequestSnapshot> {
+    pull_request_ref()
+        .prop_flat_map(pull_request)
+        .prop_filter("viewer is the author", |pr| {
+            pr.author().login() == viewer().account().login()
+        })
 }
 
 pub fn snapshot() -> impl Strategy<Value = Snapshot> {
@@ -244,6 +326,78 @@ pub(super) fn evaluated<'a>(
         .enumerate()
         .map(|(i, pr)| {
             let readiness = readiness[i].clone();
+            Evaluated {
+                pull_request: pr,
+                attention: classify(pr, snapshot.viewer(), bots, muted, &readiness),
+                readiness,
+            }
+        })
+        .collect()
+}
+
+pub const SYNC_TIME: i64 = 1_000_000;
+
+#[derive(Clone, Debug)]
+pub struct SyncPair {
+    pub previous: Snapshot,
+    pub current: Snapshot,
+    pub departures: Vec<Departure>,
+}
+
+pub fn sync_pair() -> impl Strategy<Value = SyncPair> {
+    btree_set(pull_request_ref(), 1..=4)
+        .prop_flat_map(|refs| {
+            refs.into_iter()
+                .map(|reference| {
+                    (
+                        proptest::option::of(pull_request(reference.clone())),
+                        proptest::option::of(pull_request(reference.clone())),
+                        Just(reference),
+                        select(vec![DepartureOutcome::Merged, DepartureOutcome::Closed]),
+                        proptest::option::of(actor()),
+                        any::<bool>(),
+                    )
+                })
+                .collect::<Vec<_>>()
+        })
+        .prop_map(|entries| {
+            let mut previous = Vec::new();
+            let mut current = Vec::new();
+            let mut departures = Vec::new();
+            for (old, new, reference, outcome, by, departed) in entries {
+                previous.extend(old);
+                if let Some(pr) = new {
+                    current.push(pr);
+                } else if departed {
+                    departures.push(Departure::new(reference, outcome, by));
+                }
+            }
+            SyncPair {
+                previous: Snapshot::new(Timestamp::new(SYNC_TIME - 60_000), viewer(), previous)
+                    .unwrap(),
+                current: Snapshot::new(Timestamp::new(SYNC_TIME), viewer(), current).unwrap(),
+                departures,
+            }
+        })
+}
+
+/// Evaluates each pull request with `merge_readiness::evaluate` and classifies it with the result.
+/// The previous readiness of a pull request is the one `previous` holds for the same reference.
+pub fn evaluated_from_inputs<'a>(
+    snapshot: &'a Snapshot,
+    previous: &[Evaluated<'_>],
+    bots: &KnownBots,
+    muted: &MutedRepositories,
+) -> Vec<Evaluated<'a>> {
+    snapshot
+        .pull_requests()
+        .values()
+        .map(|pr| {
+            let old = previous
+                .iter()
+                .find(|item| item.pull_request.reference() == pr.reference())
+                .map(|item| &item.readiness);
+            let readiness = merge_readiness::evaluate(pr.merge_inputs(), pr.draft(), old);
             Evaluated {
                 pull_request: pr,
                 attention: classify(pr, snapshot.viewer(), bots, muted, &readiness),

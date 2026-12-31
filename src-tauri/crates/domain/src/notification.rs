@@ -56,7 +56,7 @@ impl Notification {
                 reference,
                 title,
                 blocker,
-                approved: approval == ApprovalStatus::Approved,
+                approval,
             },
             target: NotificationTarget::Open(target),
         }
@@ -161,7 +161,7 @@ pub enum NotificationContent {
         reference: PullRequestRef,
         title: String,
         blocker: Blocker,
-        approved: bool,
+        approval: ApprovalStatus,
     },
     ReviewRequests {
         actor: Actor,
@@ -421,7 +421,7 @@ fn state_notification(events: &[&ActivityEvent], target: OpenTarget) -> Notifica
             EventKind::BecameBlocked(blocker, approval) => Some((blocker, *approval)),
             _ => None,
         })
-        .min_by_key(|(blocker, _)| blocker.rank());
+        .min_by_key(|(blocker, _)| blocker.kind());
     if let Some((blocker, approval)) = blocker {
         Notification::became_blocked(reference, title, blocker.clone(), approval, target)
     } else {

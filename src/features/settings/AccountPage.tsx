@@ -7,7 +7,7 @@ import { SettingsPage } from "@/components/SettingsPage";
 import { SettingsRow } from "@/components/SettingsRow";
 import { useT } from "@/i18n";
 import { useIpc } from "@/ipc/IpcProvider";
-import { observe } from "./observe";
+import { observe } from "@/ipc/observe";
 import type { PageProps } from "./pages";
 
 function useAvatarUrl() {

@@ -35,6 +35,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm exec vite build
       - run: pnpm test:coverage
+      - run: pnpm test:tools
       - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         if: env.HAS_CODECOV_TOKEN == 'true' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)
         with:

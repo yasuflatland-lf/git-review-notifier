@@ -46,11 +46,16 @@ pub(crate) fn restored(locales: ShippedLocales, settings: Settings) -> Session {
 }
 
 pub(crate) fn setup() -> (Doubles, Arc<AppState>, mpsc::UnboundedReceiver<u64>) {
+    let (doubles, state, runs) = setup_unscripted();
+    doubles.authentication.check_token.push(Ok(token_owner()));
+    (doubles, state, runs)
+}
+
+pub(crate) fn setup_unscripted() -> (Doubles, Arc<AppState>, mpsc::UnboundedReceiver<u64>) {
     let doubles = Doubles::default();
     let session = Session::new(ShippedLocales::new(vec!["en".into(), "ja".into()]).unwrap());
     let locale = Locale::new("en", session.shipped_locales()).unwrap();
     let (state, runs) = AppState::new(doubles.ports(), session, &locale);
-    doubles.authentication.check_token.push(Ok(token_owner()));
     (doubles, state, runs)
 }
 
