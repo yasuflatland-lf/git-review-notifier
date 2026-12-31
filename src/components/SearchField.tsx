@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { useT } from "@/i18n";
+import { isBlankQuery } from "@/lib/search-query";
 import { Button } from "./Button";
 import { Input } from "./ui/input";
 
@@ -143,7 +144,7 @@ export function SearchField({
           else if (text !== query) onQueryChange(text);
         }}
       />
-      {open && matchCount !== null && query.trim() !== "" && (
+      {open && matchCount !== null && !isBlankQuery(query) && (
         <span aria-live="polite" className="text-11 whitespace-nowrap tabular-nums">
           {t(`${prefix}.matches`, { count: matchCount })}
         </span>

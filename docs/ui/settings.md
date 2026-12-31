@@ -3,8 +3,11 @@ type: UI Spec
 title: Settings
 description: The settings window for grouping, muted repositories, bots, language, panel sections, startup, and the shortcut.
 tags: [ui, settings, grouping]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T01:57:10Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T12:51:00Z" }
 sources:
+  - id: issue-388
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/388
+    title: "[17/50] Remove the unreachable path that clears the shortcut"
   - id: issue-319
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/319
     title: "[2/9] Move the view choice from the panel header to General settings"
@@ -117,6 +120,8 @@ The second line under "Panel sections" reads "Sections follow what you need to d
 
 The app records the next key the viewer presses while holding Control, Alt, Shift, Command on macOS, or the Windows key on Windows (designer's call). It ignores modifiers pressed on their own and keys pressed without a modifier (designer's call). Pressing Esc, with or without modifiers, or moving focus away cancels recording (designer's call). Tab and Shift+Tab move focus as usual (designer's call).
 
+A new recording replaces the shortcut. The app has no way to clear it.[^issue-388]
+
 The app records the key by its position, so holding Option does not change which key it records (designer's call). The button names the key as a US keyboard labels it and shows punctuation keys as their characters (designer's call). macOS shows modifier symbols, while Windows and Linux show the key names joined with "+" (designer's call).
 
 On Windows and Linux with a non-US keyboard layout, the registered key may differ from the one pressed. The registration library's code suggests this, but it remains unconfirmed in use. See [Open questions](../product/open-questions.md).
@@ -136,3 +141,4 @@ The first version handles one account. There is no action to add another.[^desig
 [^design-session]: User decisions from the design session
 [^issue-319]: Move the view choice from the panel header to General settings, issue #319
 [^issue-175]: Settings: say when log out fails, issue #175
+[^issue-388]: User decision on replacing the shortcut, 2026-12-31, issue #388

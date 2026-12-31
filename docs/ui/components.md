@@ -3,8 +3,11 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:24:40Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T12:50:22Z" }
 sources:
+  - id: issue-387
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/387
+    title: "[16/50] Use one `Avatar` and one failure text component"
   - id: issue-337
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/337
     title: Show the update banner in the panel
@@ -57,11 +60,12 @@ The screens are assembled from a small set of shared components. The same look a
 | `PatternField` | An input field that shows slots as chips | Pattern text, validation result | Settings |
 | `PatternPreview` | The preview result | The result | Settings |
 | `SettingsRow` | A settings row with a name, an optional second line, an optional icon, and a control[^issue-131] | Name, second line, icon, control, variant | `ToggleRow`, `SelectRow`, the shortcut row, and the account page |
-| `RowFailure` | A line under a settings row that says why its control had no effect[^issue-175] | Text | The shortcut row and the account page |
+| `FailureText` | A line of failure text under a control. It is announced as an alert unless the control already describes itself with it | Text, id, whether to announce | `RowFailure`, token login and `PatternField` |
+| `RowFailure` | Places a `FailureText` under a settings row to explain why its control had no effect[^issue-175] | Text | The shortcut row and the account page |
 | `Card` | A bordered group of rows with a divider between them | Rows | Every settings page |
 | `Caption` | Explanatory text at 11 in secondary text | Text, element, weight | Settings, the login screen, and the panel |
 | `ToggleRow` | A name, an optional second line, and a switch | Name, second line, value, optional switch label | Settings |
-| `Avatar` | An account image or the uppercase first letter of the login if the image is missing or fails to load | Image URL, login | The account page |
+| `Avatar` | An account image or the uppercase first letter of the login if the image is missing or fails to load[^issue-387] | Image URL, login, size | The account page and `ActorActionLine` |
 | `SelectRow` | A name, an optional second line, and a list to choose from | Name, second line, options, value | Language and Panel sections in General |
 | `SettingsPage` | The frame of a settings page: a title row, an optional description, and a body that scrolls | Title, description | Every settings page |
 | `MutedMark` | The mark for a muted repository | Nothing | Inside `PullRequestRow` and `SectionHeader` |
@@ -108,7 +112,7 @@ The user chose shadcn/ui and the latest Tailwind CSS for the screens.[^design-se
 | `SegmentedControl` | Tabs |
 | `CollapsibleHeading` | Collapsible |
 | `ActionBadge`, `SequenceTag` | Badge |
-| `Avatar` and the avatar in `ActorActionLine` | Avatar |
+| `Avatar` | Avatar |
 | `Banner` | Alert |
 | `ToggleRow` | Switch |
 | `SelectRow` | Select |
@@ -169,3 +173,4 @@ These are acceptance criteria.
 [^issue-133]: One collapsible heading and selection read from the ancestor, issue #133
 [^issue-175]: Settings: say when log out fails, issue #175
 [^issue-337]: Show the update banner in the panel, issue #337
+[^issue-387]: Use one `Avatar` and one failure text component, issue #387
