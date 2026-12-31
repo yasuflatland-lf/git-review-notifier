@@ -49,6 +49,7 @@ pub enum CredentialStoreCall {
     Save(Account, Credentials),
     Load(Account),
     Delete(Account),
+    Replace(Account, Credentials, Credentials),
 }
 
 #[derive(Default)]
@@ -57,6 +58,7 @@ pub struct FakeCredentialStore {
     pub save: Script<Result<(), StoreError>>,
     pub load: Script<Result<Option<Credentials>, StoreError>>,
     pub delete: Script<Result<(), StoreError>>,
+    pub replace: Script<Result<(), StoreError>>,
     values: Values<Credentials>,
 }
 
@@ -80,6 +82,26 @@ impl CredentialStore for FakeCredentialStore {
         self.calls
             .record(CredentialStoreCall::Delete(account.clone()));
         delete(&self.values, &self.delete, account)
+    }
+
+    async fn replace(
+        &self,
+        account: &Account,
+        expected: &Credentials,
+        credentials: &Credentials,
+    ) -> Result<bool, StoreError> {
+        self.calls.record(CredentialStoreCall::Replace(
+            account.clone(),
+            expected.clone(),
+            credentials.clone(),
+        ));
+        self.replace.next().unwrap_or(Ok(()))?;
+        let mut values = self.values.lock().unwrap();
+        let unchanged = values.get(account) == Some(expected);
+        if unchanged {
+            values.insert(account.clone(), credentials.clone());
+        }
+        Ok(unchanged)
     }
 }
 
