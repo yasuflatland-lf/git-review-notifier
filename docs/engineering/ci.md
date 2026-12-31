@@ -3,7 +3,7 @@ type: Engineering Standard
 title: CI
 description: GitHub Actions runs checks, builds the app, manages releases and publishes the site.
 tags: [engineering, ci, github-actions, build, release, sonarqube]
-generated: { by: "codex/gpt-6", at: "2026-12-31T12:49:14Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T12:49:14Z" }
 sources:
   - id: issue-373
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/373
