@@ -3,7 +3,7 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:24:34Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:29:54Z" }
 sources:
   - id: issue-336
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/336
@@ -121,7 +121,7 @@ A module has one job. These rules keep it that way.
 | Log out | Settings | Deletes the tokens and the snapshot |
 | Read and change settings | Settings | Reads and writes general settings and bot handling |
 
-An account-specific procedure that waits for the network runs in three steps. It reads what it needs from the session, releases the session while it waits, then applies the result only if the session still belongs to the same account. A poll result is applied only while the login code it was made for is still the pending one.
+A procedure that waits for the network runs in three steps. It reads what it needs from the session, releases the session while it waits, then applies the result. A result that belongs to an account is applied only if the session still belongs to that account. A poll result is applied only while the login code it was made for is still the pending one.
 
 When a notification's target is the panel, the composition root has the Rust presentation code show the panel.
 
