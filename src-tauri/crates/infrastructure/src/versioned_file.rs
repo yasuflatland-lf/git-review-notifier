@@ -7,7 +7,6 @@ use std::{
 };
 use tokio::task::spawn_blocking;
 
-pub const VERSION: u64 = 1;
 pub type Invalid = Box<dyn std::error::Error + Send + Sync>;
 
 #[derive(Deserialize)]
@@ -24,6 +23,7 @@ pub enum Unreadable {
 }
 
 pub async fn load<F: DeserializeOwned, R>(
+    version: u64,
     path: PathBuf,
     unreadable: Unreadable,
     convert: impl FnOnce(F) -> Result<R, Invalid>,
@@ -38,7 +38,7 @@ pub async fn load<F: DeserializeOwned, R>(
     let decode = || -> Result<R, Invalid> {
         let bytes = bytes?;
         let header: Header = serde_json::from_slice(&bytes)?;
-        if header.version != VERSION {
+        if header.version != version {
             return Err("unknown format version".into());
         }
         convert(serde_json::from_slice(&bytes)?)
@@ -111,7 +111,7 @@ mod tests {
     async fn missing_file_returns_none() {
         let dir = tempdir().unwrap();
         let path = dir.path().join("missing.json");
-        let result = load(path, Unreadable::KeepAside, |file: File| Ok(file.value)).await;
+        let result = load(1, path, Unreadable::KeepAside, |file: File| Ok(file.value)).await;
         assert_eq!(result.unwrap(), None);
     }
 
@@ -121,11 +121,9 @@ mod tests {
         let path = dir.path().join("file.json");
         for raw in [r#"{"version":2,"value":42}"#, "invalid JSON"] {
             fs::write(&path, raw).unwrap();
-            let result = load(
-                path.clone(),
-                Unreadable::Ignore,
-                |file: File| Ok(file.value),
-            )
+            let result = load(1, path.clone(), Unreadable::Ignore, |file: File| {
+                Ok(file.value)
+            })
             .await;
             assert_eq!(result.unwrap(), None);
             assert_eq!(fs::read_to_string(&path).unwrap(), raw);
@@ -139,7 +137,7 @@ mod tests {
         let path = dir.path().join("file.json");
         let raw = r#"{"version":1,"value":0}"#;
         fs::write(&path, raw).unwrap();
-        let result = load(path.clone(), Unreadable::KeepAside, |_: File| {
+        let result = load(1, path.clone(), Unreadable::KeepAside, |_: File| {
             Err::<(), _>("invalid value".into())
         })
         .await;
@@ -156,15 +154,15 @@ mod tests {
         let dir = tempdir().unwrap();
         let path = dir.path().join("nested/file.json");
         let file = File {
-            version: VERSION,
+            version: 2,
             value: 42,
         };
         save(path.clone(), file).await.unwrap();
         assert_eq!(
             fs::read_to_string(&path).unwrap(),
-            r#"{"version":1,"value":42}"#
+            r#"{"version":2,"value":42}"#
         );
-        let result = load(path, Unreadable::Ignore, |file: File| Ok(file.value)).await;
+        let result = load(2, path, Unreadable::Ignore, |file: File| Ok(file.value)).await;
         assert_eq!(result.unwrap(), Some(42));
     }
 }

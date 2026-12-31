@@ -112,8 +112,11 @@ async fn merges_searches_and_follows_failed_checks() {
     assert_eq!(mine.discussion_counts(), Some(DiscussionCounts::new(2, 1)));
     assert_eq!(mine.latest_viewer_push(), Some(mine.updated_at()));
     assert_eq!(mine.opinions()[0].verdict(), ReviewVerdict::Approved);
-    assert_eq!(mine.unresolved_thread_comments().len(), 1);
-    assert_eq!(mine.unresolved_thread_comments()[0].id().value(), "C3");
+    assert_eq!(mine.unresolved_threads().len(), 1);
+    assert_eq!(
+        mine.unresolved_threads()[0].last_comment().id().value(),
+        "C3"
+    );
     assert_eq!(mine.top_level_comments().len(), 1);
     let comment = &mine.top_level_comments()[0];
     assert_eq!(comment.author().kind(), ActorKind::Bot);
@@ -189,6 +192,11 @@ async fn reuses_comments_but_refreshes_list_fields_and_detects_truncation() {
     assert!(pr.draft());
     assert_eq!(pr.merge_inputs().check_rollup(), &CheckRollup::Pending);
     assert_eq!(pr.top_level_comments(), first(&old).top_level_comments());
+    assert_eq!(pr.unresolved_threads(), first(&old).unresolved_threads());
+    assert_eq!(
+        pr.viewer_latest_review(),
+        first(&old).viewer_latest_review()
+    );
     assert_eq!(server.received_requests().await.unwrap().len(), 2);
 }
 
@@ -793,9 +801,53 @@ async fn reopened_thread_already_has_a_seen_comment() {
     detail["data"]["node"]["reviewThreads"]["nodes"][1]["isResolved"] = json!(false);
     let server = server([ok(one()), ok(data), ok(detail)]).await;
     let result = fetch(&server, Some(&old)).await.unwrap();
-    let reopened = &first(&result.snapshot).unresolved_thread_comments()[1];
+    let reopened = first(&result.snapshot).unresolved_threads()[1].last_comment();
     assert_eq!(reopened.id().value(), "C4");
     assert!(first(&old).seen_comments().contains(reopened.id()));
+}
+
+#[test]
+fn participation_checks_the_first_comment_and_recent_submitted_replies() {
+    for (first, state, recent, expected) in [
+        ("me", "SUBMITTED", "kim", true),
+        ("me", "PENDING", "kim", false),
+        ("kim", "SUBMITTED", "me", true),
+        ("kim", "SUBMITTED", "kim", false),
+    ] {
+        let mut detail = fixture("comments");
+        let thread = &mut detail["data"]["node"]["reviewThreads"]["nodes"][0];
+        let mut reply = thread["comments"]["nodes"][0].clone();
+        reply["replyTo"] = json!({"state": state, "author": {"login": first}});
+        // Only the ten replies fit in the query, so the first comment appears only in replyTo.
+        let mut replies = vec![reply; 10];
+        for (index, reply) in replies.iter_mut().take(9).enumerate() {
+            reply["id"] = json!(format!("earlier-{index}"));
+        }
+        replies[0]["author"]["login"] = json!(recent);
+        thread["comments"]["nodes"] = json!(replies);
+        let pr = converted(summary()["data"]["nodes"][0].take(), detail);
+        let thread = &pr.unresolved_threads()[0];
+        assert_eq!(thread.viewer_took_part(), expected);
+        assert_eq!(thread.last_comment().id().value(), "C3");
+    }
+}
+
+#[test]
+fn only_submitted_viewer_reviews_have_a_time() {
+    let at = "2026-12-29T12:00:00Z";
+    for (review, expected) in [
+        (
+            json!({"state":"COMMENTED","submittedAt":at}),
+            Some(convert::timestamp(at).unwrap()),
+        ),
+        (json!({"state":"PENDING","submittedAt":at}), None),
+        (Value::Null, None),
+    ] {
+        let mut detail = fixture("comments");
+        detail["data"]["node"]["viewerLatestReview"] = review;
+        let pr = converted(summary()["data"]["nodes"][0].take(), detail);
+        assert_eq!(pr.viewer_latest_review(), expected);
+    }
 }
 
 #[test]
@@ -815,12 +867,13 @@ fn pending_replies_neither_hide_comments_nor_count_as_seen() {
     threads[1]["comments"]["nodes"] = json!([draft]);
     threads[1]["isResolved"] = json!(false);
     let pr = converted(summary()["data"]["nodes"][0].take(), detail);
-    assert_eq!(pr.unresolved_thread_comments().len(), 1);
-    assert_eq!(pr.unresolved_thread_comments()[0].id().value(), "C3");
+    assert_eq!(pr.unresolved_threads().len(), 1);
+    assert_eq!(pr.unresolved_threads()[0].last_comment().id().value(), "C3");
+    assert!(!pr.unresolved_threads()[0].viewer_took_part());
     assert_eq!(pr.seen_comments().len(), 2);
     assert!(
         pr.seen_comments()
-            .contains(pr.unresolved_thread_comments()[0].id())
+            .contains(pr.unresolved_threads()[0].last_comment().id())
     );
 }
 

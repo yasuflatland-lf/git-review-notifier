@@ -134,6 +134,13 @@ pub(crate) fn panel(session: &Session) -> PanelState {
 
 pub(crate) fn first_row_shows_dot(session: &Session) -> bool {
     let state = panel(session);
-    let first = &state.tree.sections()[0].entries()[0];
+    let first = &state
+        .tree
+        .to_do()
+        .iter()
+        .chain(state.tree.watching())
+        .next()
+        .unwrap()
+        .entries()[0];
     matches!(first, Entry::Row(row) if row.new_activity())
 }

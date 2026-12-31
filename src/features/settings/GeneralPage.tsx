@@ -1,4 +1,4 @@
-import { Globe } from "lucide-react";
+import { Globe, LayoutList } from "lucide-react";
 import { type KeyboardEvent, useId, useRef, useState } from "react";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
@@ -40,6 +40,25 @@ export function GeneralPage({ state }: PageProps) {
               locale === "matchSystem" ? { kind: "matchSystem" } : { kind: "explicit", locale },
             )
           }
+        />
+      </Card>
+      <Card>
+        <SelectRow
+          name={t("settings.general.panel_sections")}
+          secondLine={
+            state.view === "forYou"
+              ? t("settings.general.sections_for_you")
+              : t("settings.general.sections_by_repository")
+          }
+          icon={<LayoutList />}
+          options={[
+            { value: "forYou", label: t("panel.view.for_you") },
+            { value: "byRepository", label: t("panel.view.by_repository") },
+          ]}
+          value={state.view}
+          onChange={(value) => {
+            if (value === "forYou" || value === "byRepository") client.setView(value);
+          }}
         />
       </Card>
       <Card>

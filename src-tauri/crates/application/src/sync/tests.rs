@@ -19,7 +19,7 @@ use grn_domain::{
     open_target::OpenTarget,
     pull_request::{
         CheckRollup, Comment, CommentId, ConflictState, MergeInputs, MergeState, ReviewDecision,
-        ReviewId, ReviewOpinion, ReviewRequestTarget, ReviewVerdict,
+        ReviewId, ReviewOpinion, ReviewRequestTarget, ReviewThread, ReviewVerdict, ViewerTookPart,
     },
     time::Timestamp,
 };
@@ -284,6 +284,7 @@ async fn stored_ready_to_dirty_notifies_once_that_the_request_became_blocked() {
     assert_eq!(
         calls[0].0.content(),
         &NotificationContent::BecameBlocked {
+            approved: true,
             reference: pr.reference().clone(),
             title: pr.title().into(),
             blocker: Blocker::Conflict
@@ -396,9 +397,10 @@ async fn records_each_bot_source_once_and_preserves_trust() {
             target.clone(),
         )
     };
-    let pr = pr
-        .with_reviews(vec![], vec![opinion])
-        .with_comments(vec![comment("thread")], vec![comment("top")]);
+    let pr = pr.with_reviews(vec![], vec![opinion]).with_comments(
+        vec![ReviewThread::new(comment("thread"), ViewerTookPart::No)],
+        vec![comment("top")],
+    );
     let result = fetched(vec![pr]);
     d.pull_request_source.fetch.push(Ok(result.clone()));
     assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);
@@ -610,6 +612,8 @@ fn unused_ports(d: &Doubles) -> Ports {
 }
 
 fn assert_no_calls(d: &Doubles) {
+    assert!(d.latest_version_source.calls.get().is_empty());
+    assert!(d.update_store.calls.get().is_empty());
     assert!(d.authentication.calls.get().is_empty());
     assert!(d.browser.calls.get().is_empty());
     assert!(d.clock.calls.get().is_empty());

@@ -3,8 +3,17 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T11:17:33Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:41:19Z" }
 sources:
+  - id: issue-338
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/338
+    title: Switch the update check on
+  - id: issue-336
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/336
+    title: Add the update check procedure and its schedule
+  - id: issue-332
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/332
+    title: Add the domain types, ports and panel state field for the update notice
   - id: issue-171
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/171
     title: Move the adapters that need Tauri to their own crate
@@ -88,7 +97,7 @@ docs/                specification
 
 A module has one job. These rules keep it that way.
 
-- The domain layer has one module per rule: [Attention rules](../domain/attention.md), [Merge readiness](../domain/merge-readiness.md), [Activity events](../domain/activity-events.md), [Grouping](../domain/grouping.md), and notification batching. Each specification document maps to one module.
+- The domain layer has one module per rule: [Attention rules](../domain/attention.md), [Merge readiness](../domain/merge-readiness.md), [Activity events](../domain/activity-events.md), [Grouping](../domain/grouping.md), notification batching, and the [update notice](update-check.md). Each specification document maps to one module.
 - A rule is implemented in one place. The panel display and the settings preview call the same grouping function. TypeScript holds no copy of a rule.
 - The application layer has one procedure per row of the table below. A procedure never serves two triggers.
 - The infrastructure layer has one module per port, with three exceptions. The screen events adapter lives in the presentation layer. The Rust catalog reader, `grn_infrastructure::messages`, implements no port. Two modules share the notifier port. `grn_infrastructure::notifier::text` builds the two lines of a notification, and `grn_desktop::notifier` sends them.[^issue-171]
@@ -99,8 +108,10 @@ A module has one job. These rules keep it that way.
 | Procedure | Trigger | What it does |
 |---|---|---|
 | Sync | The interval, a wake, "Refresh" | Fetches, derives events, sends notifications, updates the count and the display, saves the snapshot |
-| Build the display | The panel opens, a sync finishes, settings change, the search query changes | Classifies pull requests and checks which ones had activity detected by a sync since the panel last closed. Passes the results and query to Group and order, which forms groups before filtering and sorts the matching rows, groups and sections. Sends the display tree to the screen. |
-| Switch the view | The view switch or Tab | Saves the view and redraws |
+| Check for an update | The [update schedule](update-check.md#schedule) | Reads the latest version, remembers it, redraws the panel and calls Announce an update.[^issue-336] |
+| Announce an update | A finished check, a completed login | Sends a notification if the viewer is logged in and the available version is newer than any announced so far. Remembers the version it announced.[^issue-336] |
+| Build the display | The panel opens, a sync finishes, settings change, the search query changes | Classifies pull requests and checks which ones had activity detected by a sync since the panel last closed. Passes the results and query to Group and order, which forms groups before filtering and sorts the matching rows, groups and sections. Sends the display tree and the unfiltered badge count to the screen. |
+| Switch the view | General settings | Saves the view and updates the panel and settings window |
 | Collapse or expand | A section or group heading, or Left and Right while the search field is closed | Saves the collapse state and redraws |
 | Record that the panel was seen | The panel closes | Updates the reference time for new activity and leaves a Done or failed login screen that the viewer saw |
 | Open a target | A click on a row, or on a notification whose target is an `OpenTarget` | Opens only HTTPS URLs on the account's host (github.com while logged out) in the browser (designer's call) |
@@ -113,7 +124,7 @@ A module has one job. These rules keep it that way.
 | Log out | Settings | Deletes the tokens and the snapshot |
 | Read and change settings | Settings | Reads and writes general settings and bot handling |
 
-A procedure that waits for the network runs in three steps. It reads what it needs from the session, releases the session while it waits, then applies the result only if the session still belongs to the same account. A poll result is applied only while the login code it was made for is still the pending one.
+A procedure that waits for the network runs in three steps. It reads what it needs from the session, releases the session while it waits, then applies the result. A result that belongs to an account is applied only if the session still belongs to that account. A poll result is applied only while the login code it was made for is still the pending one.
 
 When a notification's target is the panel, the composition root has the Rust presentation code show the panel.
 
@@ -123,6 +134,8 @@ The application layer declares these ports for everything outside the app. Infra
 
 | Port | Trait | What it does | First implementation |
 |---|---|---|---|
+| Latest version source | `LatestVersionSource` | Reads the latest stable version for the [update check](update-check.md).[^issue-332] | `latest.json` on the project site[^issue-338] |
+| Update store | `UpdateStore` | Loads and saves the installation's `UpdateState` | A file in the app data directory (`update.json`)[^issue-338] |
 | Pull request source | `PullRequestSource` | Takes an account, an access token and the previous snapshot if available. Returns a snapshot and reports whether either search reached 100 pull requests. | GitHub GraphQL API |
 | Authentication | `Authentication` | Starts and polls a device login, checks tokens and renews credentials | OAuth device flow, pasted token |
 | Credential store | `CredentialStore` | Saves, loads and deletes credentials per account | The OS credential store |
@@ -141,7 +154,7 @@ The clock is a port so that tests can fix the time when they exercise rules that
 
 # Passing data to the screen
 
-The screen draws the display tree defined in [Value objects](../domain/value-objects.md). The tree holds sections, groups, rows, actor lines, and status lines, with every value the copy needs and every open target. The screen does not compute category, count, order, merge readiness, or search matches. It sends the search query as the viewer types and receives a filtered tree with the matched ranges marked.
+The screen draws the display tree defined in [Value objects](../domain/value-objects.md). The tree holds separate section lists for "To do" and "Watching". Each contains groups, rows, actor lines, and status lines, with every value the copy needs and every open target. The selected tab is local to the screen. The screen does not compute category, count, order, merge readiness, or search matches. It sends the search query as the viewer types and receives a filtered tree with the matched ranges marked.
 
 For a failed-checks blocker, the screen receives the names to show and the number of checks left out. The [merge readiness rule](../domain/merge-readiness.md#blockers) chooses which checks to name. The screen only formats the list.
 
@@ -190,7 +203,10 @@ No screen or setting is built for these in the first version. The preparation is
 
 In any layer, a test can state a property that a rule or pure function must satisfy for every input. The test can generate inputs or list every input in a finite set. A property can replace example rows only if it states the whole rule. Keep rows that mirror a table in a rule document. Property tests follow the same limits as other tests in their layer, including a fixed clock and no real network calls.
 
+[^issue-336]: Update check and schedule, issue #336
+[^issue-332]: Update notice, issue #332
 [^design-session]: User decisions from the design session
 [^issue-159]: Content security policy and a narrower capability for the screens, issue #159
 [^issue-170]: Move the Rust presentation code that needs no Tauri to its own crate, issue #170
 [^issue-171]: Move the adapters that need Tauri to their own crate, issue #171
+[^issue-338]: Switch the update check on, issue #338

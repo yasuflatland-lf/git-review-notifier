@@ -29,14 +29,18 @@ test.each(["forYou", "byRepository"] as const)(
   },
 );
 test("skips collapsed children and toggles by key, even with a different display label", () => {
-  const tree = listFixtures().retry.forYou;
-  tree.sections[1].collapsed = true;
-  const entry = tree.sections[0].entries[0];
+  const tree = { ...listFixtures().retry.forYou, watching: [] };
+  tree.toDo[1].collapsed = true;
+  const entry = tree.toDo[0].entries[0];
   if (entry.kind !== "group") throw Error("Expected a group");
   entry.group.collapsed = true;
   entry.group.label = "PLA";
   const ids = selectableIds(tree);
-  expect(ids).toEqual(["category:review", "group:category:review:PLA-482", "category:approved"]);
+  expect(ids).toEqual([
+    "category:toDo:review",
+    "group:category:toDo:review:PLA-482",
+    "category:toDo:approved",
+  ]);
   const onToggle = vi.fn();
   render(
     <SectionList
@@ -51,7 +55,7 @@ test("skips collapsed children and toggles by key, even with a different display
   expect(screen.getAllByRole("button")).toHaveLength(3);
   fireEvent.click(screen.getByRole("button", { name: "Review 2" }));
   fireEvent.click(screen.getByRole("button", { name: "PLA 2 acme/platform" }));
-  const section = tree.sections[0].key;
+  const section = tree.toDo[0].key;
   expect(onToggle.mock.calls).toEqual([
     [{ kind: "section", section }],
     [{ kind: "group", section, group: "PLA-482" }],
@@ -59,7 +63,7 @@ test("skips collapsed children and toggles by key, even with a different display
 });
 
 function rows(tree: DisplayTreeDto, visibleOnly: boolean) {
-  return tree.sections.flatMap((section) => {
+  return tree.toDo.flatMap((section) => {
     if (visibleOnly && section.collapsed) return [];
     return section.entries.flatMap((entry) => {
       if (entry.kind === "row") return [entry.row];
@@ -82,7 +86,7 @@ test("counts only visible headings, rows, actor lines and status lines", () => {
     fc.property(displayTree(), (tree) => {
       const ids = selectableIds(tree);
       let groups = 0;
-      for (const section of tree.sections) {
+      for (const section of tree.toDo) {
         if (!section.collapsed)
           groups += section.entries.filter((entry) => entry.kind === "group").length;
       }
@@ -94,10 +98,10 @@ test("counts only visible headings, rows, actor lines and status lines", () => {
       }
       expect(
         ids.filter((id) => id.startsWith("category:") || id.startsWith("repository:")),
-      ).toHaveLength(tree.sections.length);
+      ).toHaveLength(tree.toDo.length);
       expect(ids.filter((id) => id.startsWith("group:"))).toHaveLength(groups);
       expect(ids.filter((id) => id.startsWith("pr:")).sort()).toEqual(expected.sort());
-      expect(ids).toHaveLength(tree.sections.length + groups + expected.length);
+      expect(ids).toHaveLength(tree.toDo.length + groups + expected.length);
     }),
   );
 });
@@ -106,10 +110,10 @@ test("keeps section order and puts actor lines then status immediately after eac
   return fc.assert(
     fc.property(displayTree(), (tree) => {
       const ids = selectableIds(tree);
-      const headings = tree.sections.map(({ key }) =>
+      const headings = tree.toDo.map(({ key }) =>
         key.kind === "category"
-          ? `category:${key.category}`
-          : `repository:${repositoryName(key.repository)}`,
+          ? `category:toDo:${key.category}`
+          : `repository:toDo:${repositoryName(key.repository)}`,
       );
       expect(
         ids.filter((id) => id.startsWith("category:") || id.startsWith("repository:")),
@@ -138,10 +142,18 @@ test("reversing every row's actor lines preserves the set of ids", () => {
 });
 
 test.each([
-  ["forYou", ["Reply or fix 1", "Review 5", "Approved 3", "Team requests 1"]],
+  [
+    "forYou",
+    ["Reply or fix 2", "Review 3", "Approved 2", "Review 2", "Approved 1", "Team requests 1"],
+  ],
   [
     "byRepository",
-    ["acme/platform 4", "acme/api 2", "acme/web Muted (no notifications, not counted) 0"],
+    [
+      "acme/platform 4",
+      "acme/api 3",
+      "acme/api 2",
+      "acme/web Muted (no notifications, not counted) 2",
+    ],
   ],
 ] as const)("names the section headings in display order in %s", (view, names) => {
   const tree = listFixtures().trees[view];
@@ -158,13 +170,13 @@ test.each([
   const headings = screen.getAllByRole("heading", { level: 2 });
   expect(headings).toHaveLength(names.length);
   names.forEach((name, index) => {
-    expect(screen.getByRole("heading", { level: 2, name })).toBe(headings[index]);
+    expect(screen.getAllByRole("heading", { level: 2, name })).toContain(headings[index]);
   });
 });
 
 test("highlights the selected section, group, row, actor or status in the tree", () => {
   const { retry } = listFixtures();
-  const tree = retry.forYou;
+  const tree = { ...retry.forYou, watching: [] };
   const ids = selectableIds(tree);
   const [section, group, row, actor] = ids;
   const status = ids[ids.length - 1];
@@ -180,4 +192,26 @@ test("highlights the selected section, group, row, actor or status in the tree",
   expect(button(/sora Review requested Wire/).hasAttribute("data-selected")).toBe(true);
   rerender(<SectionList {...props} selectedId={status} />);
   expect(button(/Ready to merge/).hasAttribute("data-selected")).toBe(true);
+});
+
+test("a Reply or fix row without actors selects and opens its failed check", () => {
+  const { trees, failing } = listFixtures();
+  const tree = trees.forYou;
+  const ids = selectableIds(tree);
+  const id = rowId(failing);
+  expect(failing.actorLines).toEqual([]);
+  expect(ids[ids.indexOf(id) + 1]).toBe(statusId(id));
+  const onOpen = vi.fn();
+  render(
+    <SectionList
+      tree={tree}
+      selectedId={statusId(id)}
+      onSelect={vi.fn()}
+      onToggle={vi.fn()}
+      onOpen={onOpen}
+      now={now}
+    />,
+  );
+  fireEvent.click(screen.getByText("integration"));
+  expect(onOpen).toHaveBeenCalledWith(failing.statusLine?.url);
 });

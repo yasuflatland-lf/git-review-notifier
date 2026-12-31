@@ -1,10 +1,13 @@
 ---
 type: UI Spec
 title: Settings
-description: The settings window for grouping, muted repositories, bots, language, startup, and the shortcut.
+description: The settings window for grouping, muted repositories, bots, language, panel sections, startup, and the shortcut.
 tags: [ui, settings, grouping]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T05:26:30Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T01:57:10Z" }
 sources:
+  - id: issue-319
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/319
+    title: "[2/9] Move the view choice from the panel header to General settings"
   - id: issue-175
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/175
     title: "Settings: say when log out fails"
@@ -26,7 +29,7 @@ Every page has the same frame: a title row, one line under it that says what the
 | Grouping | Register, reorder, and preview patterns |
 | Muted | The repositories whose notifications are switched off |
 | Bots | The bots seen so far, and whether each is treated like a human |
-| General | Language, launch at login, and the shortcut |
+| General | Language, panel sections, launch at login, and the shortcut |
 | Account | The logged-in account, its permission, and log out |
 
 # Grouping
@@ -78,7 +81,7 @@ With no patterns, nothing is grouped. The app ships with no patterns registered.
 
 # Muted
 
-The viewer picks the repositories that send no notifications and add nothing to the count.[^design-session] The tray icon shows no new activity from a muted repository. Its pull requests stay in the panel, drawn like every other row that is not counted. [Notifications](notifications.md) lists everything that stays silent.
+The viewer picks the repositories that send no notifications and add nothing to the count.[^design-session] The tray icon shows no new activity from a muted repository. Its categorized pull requests appear in "Watching" with a muted mark. [Notifications](notifications.md) lists everything that stays silent.
 
 The page lists every repository that has an open pull request involving the viewer, plus every muted repository, in alphabetical order by owner and then name, ignoring case (designer's call). Each row has the repository name, the number of its open pull requests, and a switch. Switching it on mutes the repository. A row keeps its place when its switch changes, so it never moves away from the pointer.
 
@@ -106,8 +109,11 @@ The page lists the bots found during syncs, each with a switch that treats the b
 | Setting | Default | Notes |
 |---|---|---|
 | Language | Match system | A list with "Match system" first, then each language under its own name.[^design-session] Under "Match system", a second line names the language in use. [Languages](languages.md) defines the rest. |
+| Panel sections | For you | Choose "For you" or "By repository". Changing the view updates the sections in both panel tabs.[^issue-319] |
 | Launch at login | On | Registers the app with the OS login items |
 | Shortcut to open the panel | Not set | Pressing the button on this row starts recording (designer's call). |
+
+The second line under "Panel sections" reads "Sections follow what you need to do" for "For you" and "Sections follow repositories" for "By repository" (designer's call).[^issue-319]
 
 The app records the next key the viewer presses while holding Control, Alt, Shift, Command on macOS, or the Windows key on Windows (designer's call). It ignores modifiers pressed on their own and keys pressed without a modifier (designer's call). Pressing Esc, with or without modifiers, or moving focus away cancels recording (designer's call). Tab and Shift+Tab move focus as usual (designer's call).
 
@@ -128,4 +134,5 @@ If the system does not delete the login tokens, log out fails and the viewer sta
 The first version handles one account. There is no action to add another.[^design-session]
 
 [^design-session]: User decisions from the design session
+[^issue-319]: Move the view choice from the panel header to General settings, issue #319
 [^issue-175]: Settings: say when log out fails, issue #175

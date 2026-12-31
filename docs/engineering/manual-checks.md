@@ -4,8 +4,11 @@ title: Manual checks
 description: How to check the app by hand on macOS, Windows, and Linux and record the results.
 tags: [engineering, testing, platform]
 status: draft
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T09:02:42Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:41:19Z" }
 sources:
+  - id: issue-338
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/338
+    title: Switch the update check on
   - id: issue-159
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/159
     title: Content security policy and a narrower capability for the screens
@@ -21,7 +24,7 @@ A person can run these checks on macOS, Windows, and Linux at any time. A releas
 
 # Preparation
 
-- For each manual check, install bundles from a single run (Apple silicon or Intel on macOS, x86_64 on Windows and Linux). Use the latest weekly [Build workflow](ci.md#build) run on the default branch or a pull request's Build run if it produced bundles. For a chosen commit, use the Release workflow's draft release bundles or manual dry run artifacts.
+- For checks 1 through 11, install bundles from a single run (Apple silicon or Intel on macOS, x86_64 on Windows and Linux). Use the latest weekly [Build workflow](ci.md#build) run on the default branch or a pull request's Build run if it produced bundles. For a chosen commit, use the Release workflow's draft release bundles or manual dry run artifacts.
 - The bundles are not signed. On macOS, copy the app to Applications and run `xattr -dr com.apple.quarantine /Applications/git-review-notifier.app`. On Windows, if SmartScreen blocks the installer, choose "More info", then "Run anyway". On Linux, make the AppImage executable before starting it (designer's call).
 - Include a Linux Wayland session. Note the desktop, session type, tray extension if any (especially on GNOME), and notification server. Check [Platform constraints](../architecture/platform-constraints.md) when comparing desktops.
 - Have an input method and screen reader ready. Allow notifications and turn off Focus or Do Not Disturb.
@@ -46,6 +49,7 @@ Start with empty cells for each run. Enter the outcome and OS version in each ce
 | "Reduce motion" stops every animation, and a larger text size cuts nothing off | | | |
 | Light and dark appearance match the reference mock | | | |
 | The screens work under the content security policy | | | |
+| The update notification appears once and the banner appears on each start | | | |
 
 # Checks
 
@@ -109,13 +113,13 @@ Turn on "Launch at login" in [Settings under General](../ui/settings.md#general)
 
 ## 8. Keyboard and screen reader
 
-Enable the screen reader and use only the [panel keys](../ui/panel.md#keyboard). Try both views with Tab and Shift+Tab. Move with Up and Down, collapse and expand sections and groups with Left and Right, and use Enter on rows, actor lines, status lines and any banner button. Hold Command on macOS or Ctrl elsewhere. Try F for search, R for Refresh and comma for Settings. Use Esc to close search, then the panel.
+Enable the screen reader and use only the [panel keys](../ui/panel.md#keyboard). Switch between "To do" and "Watching" with Tab and Shift+Tab. Search for text that appears in both tabs. Check that "To do" matches come first and Tab keeps focus in search. Close search, switch to "Watching" and reopen the panel. Check that it starts on "To do". Repeat with "By repository" selected in General settings. Move with Up and Down, collapse and expand sections and groups with Left and Right, and use Enter on rows, actor lines, status lines and any banner button. Hold Command on macOS or Ctrl elsewhere. Try F for search, R for Refresh and comma for Settings. Use Esc to close search, then the panel.
 
 Check that the selection stays visible with a fill and inner ring. Listen for [actor, action, title and time](../ui/components.md#accessibility) in that order on each actor line.
 
 ## 9. Motion and text size
 
-Enable the OS "Reduce motion" setting. Open and close search, switch views, expand groups and refresh. Check for [no animation](../ui/components.md#accessibility) throughout. Increase the OS text size and inspect long titles, actor lines and status lines. Expect larger text and wrapping without clipping.
+Enable the OS "Reduce motion" setting. Open and close search, switch tabs, expand groups and refresh. Check for [no animation](../ui/components.md#accessibility) throughout. Increase the OS text size and inspect long titles, actor lines and status lines. Expect larger text and wrapping without clipping.
 
 ## 10. Appearance
 
@@ -128,6 +132,16 @@ Install a bundle built from this change or a later revision.[^issue-159] Log in 
 Open Settings. On the General page, open the language select, change the language and change it back. Mute a repository and unmute it. Check that the panel reflects each change immediately. Log out and log in again.
 
 If anything stays empty or does not respond, build with `pnpm tauri build --debug`. Open the web inspector and record any console lines that mention the content security policy or a missing permission.
+
+## 12. Update notice
+
+This check needs a published stable release newer than `0.0.1` and a deployed `latest.json` that lists it.[^issue-338]
+
+1. Quit the app. Move any existing `update.json` out of the app data directory. It remembers which version the app already announced.
+2. In `src-tauri/Cargo.toml`, lower `version` under `[workspace.package]` to `0.0.1` locally. Do not commit the change.
+3. Run `pnpm tauri dev` from the repository root. Stay logged in for at least ten seconds. Expect one [update notification](../ui/notifications.md) and a banner in the panel. Choose "Download" and check that the browser opens that version's release page.
+4. Quit and run `pnpm tauri dev` again. Leave the new `update.json` in place. Expect the banner as soon as the panel opens. Wait at least ten seconds while logged in and check that no second notification arrives.
+5. Quit the app. Restore the original version and undo any resulting changes to `src-tauri/Cargo.lock`. Remove the test file and put back any earlier `update.json`.
 
 # Wake and network return
 
@@ -150,6 +164,7 @@ Record OS limitations in [Platform constraints](../architecture/platform-constra
 | 9. Motion and text size | [Shared components](../ui/components.md#accessibility) | None |
 | 10. Appearance | [Visual style](../ui/visual-style.md#reference-mock) | None |
 | 11. Screen restrictions | [Layers](../architecture/layers.md#what-the-screens-may-load-and-call) | The app's own origin; The `ipc:` scheme in WebKitGTK; GitHub avatar host |
+| 12. Update notice | [Update check](../architecture/update-check.md) | None |
 | Wake and network return | [Sync strategy](../architecture/sync-strategy.md#triggers) | Wake and network return |
 
 For each confirmed behavior, state what worked and on which OS versions in the owning document. Where a capability is unavailable, apply the fallback in that row, document it and open a follow-up issue if code must change. Remove each row once all affected platforms have a confirmed result or an applied fallback. Leave code signing, notarization and the product name in Open questions.[^issue-37]
@@ -157,3 +172,4 @@ For each confirmed behavior, state what worked and on which OS versions in the o
 [^issue-37]: Manual checks on three operating systems, issue #37
 [^optional-checks]: User decision that a release does not need the manual checks
 [^issue-159]: Content security policy and a narrower capability for the screens, issue #159
+[^issue-338]: Switch the update check on, issue #338

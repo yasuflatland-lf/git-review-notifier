@@ -9,7 +9,7 @@ use grn_domain::{
     pull_request::{
         CheckRollup, Comment, CommentId, ConflictState, DiscussionCounts, FailedCheck,
         FailedChecks, MergeInputs, MergeState, PullRequestSnapshot, ReviewDecision, ReviewId,
-        ReviewOpinion, ReviewRequestTarget, ReviewVerdict, Snapshot,
+        ReviewOpinion, ReviewRequestTarget, ReviewThread, ReviewVerdict, Snapshot,
     },
     time::Timestamp,
     tracking::TrackedPullRequests,
@@ -19,6 +19,8 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     path::PathBuf,
 };
+
+const VERSION: u64 = 2;
 
 pub struct FileSnapshotStore {
     dir: PathBuf,
@@ -37,6 +39,7 @@ impl FileSnapshotStore {
 impl SnapshotStore for FileSnapshotStore {
     async fn save(&self, tracked: &TrackedPullRequests) -> Result<(), StoreError> {
         account_file::save(
+            VERSION,
             self.path(tracked.account()),
             tracked.account(),
             Tracking::from(tracked),
@@ -45,6 +48,7 @@ impl SnapshotStore for FileSnapshotStore {
     }
     async fn load(&self, account: &Account) -> Result<Option<TrackedPullRequests>, StoreError> {
         account_file::load(
+            VERSION,
             self.path(account),
             Some(account),
             Unreadable::Ignore,
@@ -280,19 +284,22 @@ impl From<&Comment> for StoredComment {
     }
 }
 
-fn comments(items: Vec<StoredComment>, host: &Host) -> Result<Vec<Comment>, ValueError> {
-    items
-        .into_iter()
-        .map(|c| {
-            Ok(Comment::new(
-                CommentId::new(c.id),
-                c.author.restore()?,
-                Timestamp::new(c.time),
-                c.excerpt,
-                OpenTarget::new(&c.target, host)?,
-            ))
-        })
-        .collect()
+impl StoredComment {
+    fn restore(self, host: &Host) -> Result<Comment, ValueError> {
+        Ok(Comment::new(
+            CommentId::new(self.id),
+            self.author.restore()?,
+            Timestamp::new(self.time),
+            self.excerpt,
+            OpenTarget::new(&self.target, host)?,
+        ))
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct StoredThread {
+    last_comment: StoredComment,
+    viewer_took_part: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -317,7 +324,8 @@ struct Request {
     opinions: Vec<Opinion>,
     #[serde(default)]
     discussion_counts: Option<StoredDiscussionCounts>,
-    unresolved_thread_comments: Vec<StoredComment>,
+    unresolved_threads: Vec<StoredThread>,
+    viewer_latest_review: Option<i64>,
     top_level_comments: Vec<StoredComment>,
     latest_viewer_push: Option<i64>,
     seen_comments: Vec<String>,
@@ -349,11 +357,15 @@ impl From<&PullRequestSnapshot> for Request {
                 comments: counts.comments(),
                 unresolved_threads: counts.unresolved_threads(),
             }),
-            unresolved_thread_comments: p
-                .unresolved_thread_comments()
+            unresolved_threads: p
+                .unresolved_threads()
                 .iter()
-                .map(Into::into)
+                .map(|thread| StoredThread {
+                    last_comment: thread.last_comment().into(),
+                    viewer_took_part: thread.viewer_took_part(),
+                })
                 .collect(),
+            viewer_latest_review: p.viewer_latest_review().map(|t| t.millis()),
             top_level_comments: p.top_level_comments().iter().map(Into::into).collect(),
             latest_viewer_push: p.latest_viewer_push().map(|t| t.millis()),
             seen_comments: p
@@ -401,8 +413,21 @@ impl Request {
             .into_iter()
             .map(|o| o.restore(host))
             .collect::<Result<_, _>>()?;
-        let threads = comments(self.unresolved_thread_comments, host)?;
-        let top_level = comments(self.top_level_comments, host)?;
+        let threads = self
+            .unresolved_threads
+            .into_iter()
+            .map(|thread| {
+                Ok(ReviewThread::new(
+                    thread.last_comment.restore(host)?,
+                    thread.viewer_took_part.into(),
+                ))
+            })
+            .collect::<Result<Vec<_>, ValueError>>()?;
+        let top_level = self
+            .top_level_comments
+            .into_iter()
+            .map(|c| c.restore(host))
+            .collect::<Result<Vec<_>, _>>()?;
         let request = PullRequestSnapshot::new(
             reference,
             self.title,
@@ -417,6 +442,7 @@ impl Request {
             opinions,
         )
         .with_comments(threads, top_level)
+        .with_viewer_latest_review(self.viewer_latest_review.map(Timestamp::new))
         .with_latest_viewer_push(self.latest_viewer_push.map(Timestamp::new))
         .with_seen_ids(
             seen_ids(self.seen_comments, CommentId::new)?,

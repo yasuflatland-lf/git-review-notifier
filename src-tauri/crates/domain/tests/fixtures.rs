@@ -43,6 +43,10 @@ pub fn target(path: &str) -> OpenTarget {
 }
 
 /// The comment opens `target(id)`.
+pub fn review_thread(id: &str, author: &str, time: i64, excerpt: &str) -> ReviewThread {
+    ReviewThread::new(comment(id, author, time, excerpt), ViewerTookPart::No)
+}
+
 pub fn comment(id: &str, author: &str, time: i64, excerpt: &str) -> Comment {
     Comment::new(
         CommentId::new(id.into()),
@@ -107,4 +111,28 @@ pub fn shipped_locales(tags: &[&str]) -> ShippedLocales {
 
 pub fn collapse_key() -> CollapseKey {
     CollapseKey::Section(SectionKey::Category(AttentionCategory::Review))
+}
+
+pub fn check_failure() -> FailedChecks {
+    FailedChecks::new(vec![
+        FailedCheck::new("lint".into(), target("lint")).unwrap(),
+    ])
+    .unwrap()
+}
+
+pub fn with_checks(
+    author: &str,
+    draft: bool,
+    state: MergeState,
+    rollup: CheckRollup,
+) -> PullRequestSnapshot {
+    PullRequestSnapshot::new(
+        reference("repo", 1),
+        "Fix".into(),
+        target("repo/pull/1"),
+        actor(author),
+        draft,
+        Timestamp::new(10),
+        MergeInputs::new(ConflictState::Mergeable, state, None, rollup),
+    )
 }

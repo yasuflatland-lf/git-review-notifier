@@ -65,6 +65,41 @@ fn failed(names: &[&str]) -> Blocker {
 }
 
 #[test]
+fn update_available_in_english_and_japanese() {
+    use grn_domain::{notification::Notification, update::AppVersion};
+
+    let notice = Notification::update_available(AppVersion::parse("0.3.0").unwrap());
+    check(
+        notice.content().clone(),
+        (
+            "Version 0.3.0 is available",
+            "Click to open the download page",
+        ),
+    );
+
+    let messages = Messages::load();
+    let locale = Locale::new("ja", &messages.shipped()).unwrap();
+    let ja: serde_json::Value = serde_json::from_str(include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../locales/ja.json"
+    )))
+    .unwrap();
+    assert_eq!(
+        render(notice.content(), &locale, &messages),
+        (
+            ja["notification.update_available"]
+                .as_str()
+                .unwrap()
+                .replace("{version}", "0.3.0"),
+            ja["notification.open_download"]
+                .as_str()
+                .unwrap()
+                .to_owned(),
+        )
+    );
+}
+
+#[test]
 fn escapes_markup_in_a_title() {
     let title = r#"Fix <a href="x"> & links"#;
     assert_eq!(
@@ -179,12 +214,30 @@ fn readiness_changes_and_absence_summary() {
     );
     check(
         NotificationContent::BecameBlocked {
+            approved: true,
             reference: reference(),
             title: "Rename billing module".into(),
             blocker: Blocker::Conflict,
         },
         ("No longer mergeable", "Rename billing module · Conflicts"),
     );
+    for (blocker, lines) in [
+        (Blocker::Conflict, ("Conflicts", "Fix · Conflicts")),
+        (
+            failed(&["lint"]),
+            ("Checks failed", "Fix · Checks failed: lint"),
+        ),
+    ] {
+        check(
+            NotificationContent::BecameBlocked {
+                approved: false,
+                reference: reference(),
+                title: "Fix".into(),
+                blocker,
+            },
+            lines,
+        );
+    }
     check(
         NotificationContent::AbsenceSummary(AbsenceSummary::new(6).unwrap()),
         ("6 updates while you were away", "Click to open the list"),
@@ -363,6 +416,7 @@ fn content() -> impl Strategy<Value = NotificationContent> {
         }),
         (pull_request(), NAME, blocker()).prop_map(|(reference, title, blocker)| {
             NotificationContent::BecameBlocked {
+                approved: true,
                 reference,
                 title,
                 blocker,

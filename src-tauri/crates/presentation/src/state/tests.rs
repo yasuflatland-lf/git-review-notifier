@@ -77,7 +77,7 @@ async fn login_sync_notify_close_and_log_out() {
     close.await;
     let panel = state.panel().await;
     assert_eq!(panel.access, PanelAccess::LoggedIn);
-    assert_eq!(panel.tree.sections().len(), 1);
+    assert_eq!(panel.tree.to_do().len(), 1);
     assert_eq!(state.panel().await, panel);
     {
         let session = state.session.lock().await;

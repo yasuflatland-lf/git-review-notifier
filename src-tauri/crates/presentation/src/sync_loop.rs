@@ -41,6 +41,14 @@ pub async fn run(
             _ = timer.tick() => {
                 let tick = Tick { now: state.ports.clock.now(), online: probe() };
                 state.tick(previous, tick);
+                if state.update_due(tick) {
+                    let state = state.clone();
+                    tokio::spawn(async move { state.run_update_check().await });
+                }
+                if state.take_announce_request() {
+                    let state = state.clone();
+                    tokio::spawn(async move { state.announce_update().await });
+                }
                 previous = Some(tick);
             }
             run = runs.recv() => {

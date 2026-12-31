@@ -4,7 +4,7 @@ use crate::{
     attention::{self, Attention, AttentionCategory, MutedRepositories},
     error::ValueError,
     identity::{Actor, KnownBots, Login, PullRequestRef, Viewer},
-    merge_readiness::{Blocker, MergeReadiness},
+    merge_readiness::{Blocker, Blockers, MergeReadiness, early_blockers},
     open_target::OpenTarget,
     pull_request::{Comment, PullRequestSnapshot, ReviewVerdict},
     time::Timestamp,
@@ -17,7 +17,13 @@ pub enum EventKind {
     ChangesRequested(u32),
     Approved(MergeReadiness),
     BecameMergeable,
-    BecameBlocked(Blocker),
+    BecameBlocked(Blocker, ApprovalStatus),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ApprovalStatus {
+    BeforeApproval,
+    Approved,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -204,7 +210,8 @@ pub fn derive(
         let old = by_ref.get(pr.reference()).copied();
         let before = old.and_then(Evaluated::category);
         let after = item.category();
-        if attention::viewer_is_author(pr, viewer) {
+        let viewer_is_author = attention::viewer_is_author(pr, viewer);
+        if viewer_is_author {
             discussion_events(item, old.map(|o| o.pull_request), login, bots, &mut events);
         } else if after == Some(AttentionCategory::Review) && before != after {
             events.push(item.event(
@@ -219,6 +226,19 @@ pub fn derive(
             && after == before
         {
             events.extend(readiness_event(&old.readiness, item, now));
+        } else if viewer_is_author
+            && after != Some(AttentionCategory::Approved)
+            && let Some(current) = early_blockers(pr, &item.readiness)
+            && attention::standing_approvals(pr, bots).is_empty()
+        {
+            let previous = old.and_then(|o| early_blockers(o.pull_request, &o.readiness));
+            events.extend(blocker_event(
+                previous.as_ref(),
+                &current,
+                ApprovalStatus::BeforeApproval,
+                item,
+                now,
+            ));
         }
     }
 
@@ -253,8 +273,9 @@ fn discussion_events(
     let included = |actor: &Actor| actor.login() != viewer && bots.treats_as_human(actor);
     let mut replies = BTreeMap::new();
     for comment in pr
-        .unresolved_thread_comments()
+        .unresolved_threads()
         .iter()
+        .map(|thread| thread.last_comment())
         .chain(pr.top_level_comments())
     {
         if previous.is_some_and(|old| old.seen_comments().contains(comment.id()))
@@ -311,16 +332,32 @@ fn readiness_event(
         }
         (_, Blocked(current)) => {
             let old = match previous {
-                Blocked(blockers) => blockers.items(),
-                _ => &[],
+                Blocked(blockers) => Some(blockers),
+                _ => None,
             };
-            let blocker = current.items().iter().find(|&candidate| {
-                !old.iter()
-                    .any(|b| discriminant(b) == discriminant(candidate))
-            })?;
-            let target = blocker.open_target(item.pull_request);
-            Some(item.event(EventKind::BecameBlocked(blocker.clone()), None, target, now))
+            blocker_event(old, current, ApprovalStatus::Approved, item, now)
         }
         _ => None,
     }
+}
+
+fn blocker_event(
+    previous: Option<&Blockers>,
+    current: &Blockers,
+    approval: ApprovalStatus,
+    item: &Evaluated<'_>,
+    now: Timestamp,
+) -> Option<ActivityEvent> {
+    let old = previous.map_or(&[][..], Blockers::items);
+    let blocker = current.items().iter().find(|&candidate| {
+        !old.iter()
+            .any(|b| discriminant(b) == discriminant(candidate))
+    })?;
+    let target = blocker.open_target(item.pull_request);
+    Some(item.event(
+        EventKind::BecameBlocked(blocker.clone(), approval),
+        None,
+        target,
+        now,
+    ))
 }

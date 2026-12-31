@@ -85,8 +85,20 @@ pub fn render(
         NotificationContent::BecameMergeable { title, .. } => {
             (text("notification.became_mergeable", &[]), title.clone())
         }
-        NotificationContent::BecameBlocked { title, blocker, .. } => (
-            text("notification.became_blocked", &[]),
+        NotificationContent::BecameBlocked {
+            title,
+            blocker,
+            approved,
+            ..
+        } => (
+            text(
+                match (approved, blocker) {
+                    (false, Blocker::FailedChecks(_)) => "notification.checks_failed",
+                    (false, Blocker::Conflict) => "notification.conflicts",
+                    _ => "notification.became_blocked",
+                },
+                &[],
+            ),
             status(title, blocker_text(blocker, locale, messages)),
         ),
         NotificationContent::ReviewRequests {
@@ -115,6 +127,13 @@ pub fn render(
             };
             (sentence(actor, &Action::ReviewRequested), second)
         }
+        NotificationContent::UpdateAvailable(version) => (
+            text(
+                "notification.update_available",
+                &[("version", Text(&version.to_string()))],
+            ),
+            text("notification.open_download", &[]),
+        ),
         NotificationContent::AbsenceSummary(summary) => (
             text(
                 "notification.absence_summary",

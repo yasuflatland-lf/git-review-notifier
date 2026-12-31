@@ -3,8 +3,17 @@ type: Glossary
 title: Glossary
 description: Terms shared by the screens, this specification, and the code.
 tags: [product, ubiquitous-language]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T14:00:00Z" }
+generated: { by: "codex/gpt-6", at: "2026-12-31T03:59:38Z" }
 sources:
+  - id: issue-321
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/321
+    title: Show failed checks and conflicts on the viewer's pull requests before approval
+  - id: issue-332
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/332
+    title: Add the domain types, ports and panel state field for the update notice
+  - id: issue-318
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/318
+    title: Model review threads as a value object and store the viewer's latest review
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -30,7 +39,7 @@ Screen copy, specification text, and code names all use the terms in these table
 |---|---|---|
 | Your turn | The state of a pull request where the viewer acts next. The specification uses this term for what the design session also called "awaiting response". | `Attention` |
 | Category | The kind of turn. One of the four below. | `AttentionCategory` |
-| Reply or fix | The viewer's pull request has unanswered activity | `Respond` |
+| Reply or fix | The viewer's pull request has unanswered activity or a blocker before approval.[^issue-321] | `Respond` |
 | Review | Someone else's pull request, with a review requested from the viewer personally | `Review` |
 | Approved | The viewer's pull request has one or more approvals and no unanswered activity | `Approved` |
 | Team request | Someone else's pull request, with a review requested from a team the viewer belongs to and no request to the viewer by name | `TeamRequest` |
@@ -47,9 +56,11 @@ Screen copy, specification text, and code names all use the terms in these table
 | Term | Meaning | Code name |
 |---|---|---|
 | Action | What an actor did toward the viewer: requested a review, replied, requested changes, or approved | `Action` |
+| Review thread | A discussion on a pull request that starts with a review comment and includes its replies.[^issue-318] | `ReviewThread` |
 | Personal request | A review request addressed to the viewer by name | `ReviewRequestTarget::Me` |
 | Merge readiness | Whether an approved pull request can be merged now: ready, blocked, or waiting | `MergeReadiness` |
 | Blocker | A reason the pull request is blocked that the viewer can fix: a conflict, failed checks, or a branch behind its base | `Blocker` |
+| Blocker before approval | A conflict or any failed check on a non-draft pull request without a standing approval.[^issue-321] | `early_blockers` |
 | Wait reason | A reason the pull request cannot be merged that the viewer cannot fix: missing approvals, running checks, and so on | `WaitReason` |
 
 # Fetching and notifying
@@ -61,9 +72,10 @@ Screen copy, specification text, and code names all use the terms in these table
 | Sync | One pass that fetches a snapshot, compares it with the previous one, and updates notifications and the display | `SyncPullRequests` |
 | Event kind | Which action or change occurred, with its comment count, merge readiness or blocker when applicable | `EventKind` |
 | Activity event | One action or state change derived from the difference between two snapshots | `ActivityEvent` |
+| Update notice | The OS notification and panel banner for a newer stable version of the app.[^issue-332] | `AppVersion`, `UpdateState`, `NotificationContent::UpdateAvailable` |
 | Notification | The content, icon and click target sent to the notifier | `Notification` |
-| Notification content | The activity, change in merge readiness, review requests or absence summary to announce | `NotificationContent` |
-| Notification icon | The symbol for an approval, a mergeable pull request, a reply or other pull request activity | `NotificationIcon` |
+| Notification content | The activity, change in merge readiness, review requests, absence summary or available update to announce | `NotificationContent` |
+| Notification icon | The symbol for an approval, a mergeable pull request, a reply or other notification | `NotificationIcon` |
 | Notification target | What a click opens, either a browser destination or the panel | `NotificationTarget` |
 | Open target | The URL the browser opens when the viewer clicks a notification or a row | `OpenTarget` |
 | New-activity dot | A mark on a pull request that had an activity event since the viewer last closed the panel | The new-activity flag of `Row` |
@@ -76,24 +88,30 @@ Screen copy, specification text, and code names all use the terms in these table
 | Pattern | A rule that extracts a group key and a sequence number from a pull request title. The first version uses fill-in templates. | `PatternTemplate` |
 | Group key | The name of a group, taken from the title by a pattern. Example: `PLA-482` | `GroupKey` |
 | Sequence | The `2` and `3` in `2/3`. Used for ordering. | `Sequence` |
-| Group | The pull requests in one section that share a group key | `Group` |
+| Group | The pull requests in one section of one tab that share a group key | `Group` |
 
 # Panel and settings
 
 | Term | Meaning | Code name |
 |---|---|---|
-| View | How the panel divides the list into sections, either "For you" or "By repository" | `View` |
+| Tab | The list selected in the panel header | `PanelTab` |
+| To do | The tab for counted pull requests | `DisplayTree::to_do` |
+| Watching | The tab for other pull requests with a category | `DisplayTree::watching` |
+| Update banner | The panel message that shows the available version and opens its release page | `PanelState.update`, `UpdateDto` |
+| View | How the panel divides each tab into sections, either "For you" or "By repository" | `View` |
 | Shortcut | The global key combination that opens or closes the panel | `Shortcut` |
 | Collapse key | Identifies a section or a group within a section | `CollapseKey` |
 | Collapse state | The sections and groups the viewer has collapsed | `CollapseState` |
-| Display tree | The ordered sections the panel draws, with a match count during search | `DisplayTree` |
+| Display tree | The ordered sections for each tab, with a combined match count during search | `DisplayTree` |
 | Section | A block of the panel under one heading: a category in one view, a repository in the other | `Section` |
 | Section key | The category or repository that identifies a section | `SectionKey` |
 | Entry | A single row or a group in a section | `Entry` |
 | Row | One pull request in the panel | `Row` |
 | Actor line | An actor and their action on a pull request | `ActorLine` |
-| Status line | An approved pull request's merge readiness and the target of a click | `StatusLine` |
+| Status line | Merge readiness or blockers before approval, with the target of a click | `StatusLine` |
 | Marked text | Text with the ranges matched by the search query | `MarkedText` |
-| Emphasis | The prominence of a row (normal, quiet or dimmed) | `Emphasis` |
 
+[^issue-332]: Update notice, issue #332
 [^design-session]: User decisions from the design session
+[^issue-318]: Review thread and snapshot fields, issue #318
+[^issue-321]: Blockers before approval, issue #321

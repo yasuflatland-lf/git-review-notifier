@@ -7,6 +7,27 @@ use crate::{
     },
 };
 
+/// Blockers the author can act on before anyone approves.
+pub fn early_blockers(
+    pull_request: &PullRequestSnapshot,
+    readiness: &MergeReadiness,
+) -> Option<Blockers> {
+    if pull_request.draft() {
+        return None;
+    }
+    let mut blockers = Vec::new();
+    if let MergeReadiness::Blocked(current) = readiness
+        && current.items().contains(&Blocker::Conflict)
+    {
+        blockers.push(Blocker::Conflict);
+    }
+    if let CheckRollup::Failing(checks) = pull_request.merge_inputs().check_rollup() {
+        blockers.push(Blocker::FailedChecks(checks.clone()));
+    }
+    blockers.sort_by_key(Blocker::rank);
+    Blockers::new(blockers).ok()
+}
+
 pub fn evaluate(
     inputs: &MergeInputs,
     is_draft: bool,

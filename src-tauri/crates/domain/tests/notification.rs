@@ -2,7 +2,7 @@ use crate::fixtures::*;
 use crate::strategies;
 
 use grn_domain::{
-    activity::{AbsenceSummary, ActivityEvent, EventKind::*, Previous, derive},
+    activity::{AbsenceSummary, ActivityEvent, ApprovalStatus, EventKind::*, Previous, derive},
     attention::{Action, MutedRepositories},
     grouping::GroupKey,
     identity::*,
@@ -64,7 +64,13 @@ fn icon_follows_the_content() {
             Icon::Mergeable,
         ),
         (
-            Notification::became_blocked(pr.clone(), "Fix".into(), Blocker::Conflict, page),
+            Notification::became_blocked(
+                pr.clone(),
+                "Fix".into(),
+                Blocker::Conflict,
+                ApprovalStatus::Approved,
+                page,
+            ),
             Icon::PullRequest,
         ),
         (
@@ -166,7 +172,13 @@ fn batches_one_sync() {
     };
     let state = |blocker, dest: &OpenTarget| {
         (
-            Notification::became_blocked(first.clone(), "Fix".into(), blocker, dest.clone()),
+            Notification::became_blocked(
+                first.clone(),
+                "Fix".into(),
+                blocker,
+                ApprovalStatus::Approved,
+                dest.clone(),
+            ),
             Icon::PullRequest,
             Open(dest.clone()),
         )
@@ -174,8 +186,18 @@ fn batches_one_sync() {
     let reply = event(Replied(2), Some("ken"), &comment, 2);
     let changes = event(ChangesRequested(8), Some("mika"), &review, 3);
     let approval = event(Approved(READY), Some("mika"), &page, 1);
-    let failure = event(BecameBlocked(failed.clone()), None, &check, 1);
-    let behind = event(BecameBlocked(Blocker::BehindBase), None, &page, 0);
+    let failure = event(
+        BecameBlocked(failed.clone(), ApprovalStatus::Approved),
+        None,
+        &check,
+        1,
+    );
+    let behind = event(
+        BecameBlocked(Blocker::BehindBase, ApprovalStatus::Approved),
+        None,
+        &page,
+        0,
+    );
     let single = activity(
         vec![(actor("sora"), Action::ReviewRequested)],
         Repository(repo.clone()),
@@ -501,7 +523,12 @@ fn batches_one_sync() {
             "conflict before checks",
             vec![
                 failure.clone(),
-                event(BecameBlocked(Blocker::Conflict), None, &page, 2),
+                event(
+                    BecameBlocked(Blocker::Conflict, ApprovalStatus::Approved),
+                    None,
+                    &page,
+                    2,
+                ),
             ],
             None,
             vec![state(Blocker::Conflict, &page)],
@@ -627,4 +654,38 @@ proptest! {
             }
         }
     }
+}
+
+#[test]
+fn a_blocker_before_approval_keeps_its_target_and_approval_status() {
+    let check = target("lint");
+    let event = ActivityEvent::new(
+        BecameBlocked(
+            Blocker::FailedChecks(check_failure()),
+            ApprovalStatus::BeforeApproval,
+        ),
+        reference("repo", 1),
+        "Fix".into(),
+        None,
+        check.clone(),
+        Timestamp::new(1),
+    );
+    let notifications = batch(
+        &[event],
+        None,
+        &MutedRepositories::default(),
+        &BTreeMap::new(),
+    );
+    let [notification] = notifications.as_slice() else {
+        panic!()
+    };
+    assert!(matches!(
+        notification.content(),
+        Content::BecameBlocked {
+            approved: false,
+            ..
+        }
+    ));
+    assert_eq!(notification.target(), &Open(check));
+    assert_eq!(notification.icon(), Icon::PullRequest);
 }

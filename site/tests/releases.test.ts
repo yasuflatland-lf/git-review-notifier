@@ -6,7 +6,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { buildInstallerLinks, loadInstallers } from "../src/load-installers.ts";
 import { repo } from "../src/paths.ts";
-import { resolveInstallers } from "../src/releases.ts";
+import { resolveInstallers, resolveRelease } from "../src/releases.ts";
 import release from "./fixtures/release.json" with { type: "json" };
 
 const expected = {
@@ -23,6 +23,10 @@ const expected = {
     "https://github.com/yasuflatland-lf/git-review-notifier/releases/download/v1.2.3/git-review-notifier_1.2.3_amd64.AppImage",
   ),
 };
+
+test("resolves the release version and installer links together", () => {
+  assert.deepEqual(resolveRelease(release), { version: "1.2.3", installers: expected });
+});
 
 test("loads the four installers alongside MSI, DEB, RPM and macOS tarballs", () => {
   const file = fileURLToPath(new URL("./fixtures/release.json", import.meta.url));

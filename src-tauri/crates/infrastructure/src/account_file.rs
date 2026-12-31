@@ -40,12 +40,13 @@ pub fn path(dir: &Path, kind: &str, account: &Account) -> PathBuf {
 }
 
 pub async fn load<T: DeserializeOwned, R>(
+    version: u64,
     path: PathBuf,
     expected: Option<&Account>,
     unreadable: Unreadable,
     convert: impl FnOnce(Account, T) -> Result<R, Invalid>,
 ) -> Result<Option<R>, StoreError> {
-    versioned_file::load(path, unreadable, |file: AccountFile<T>| {
+    versioned_file::load(version, path, unreadable, |file: AccountFile<T>| {
         let account = Account::new(Host::new(&file.host)?, Login::new(&file.login)?);
         if expected.is_some_and(|a| a != &account) {
             return Err("account mismatch".into());
@@ -56,12 +57,13 @@ pub async fn load<T: DeserializeOwned, R>(
 }
 
 pub async fn save<T: Serialize + Send + 'static>(
+    version: u64,
     path: PathBuf,
     account: &Account,
     data: T,
 ) -> Result<(), StoreError> {
     let file = AccountFile {
-        version: versioned_file::VERSION,
+        version,
         host: account.host().as_str().into(),
         login: account.login().as_str().into(),
         data,

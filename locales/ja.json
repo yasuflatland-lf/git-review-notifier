@@ -1,4 +1,7 @@
 {
+  "panel.tab.to_do": "やること",
+  "panel.tab.watching": "見守り中",
+  "panel.empty.watching": "いまは見守るプルリクエストがありません",
   "panel.view.for_you": "自分への依頼",
   "panel.view.by_repository": "リポジトリ別",
   "panel.section.respond": "返事する・直す",
@@ -12,7 +15,7 @@
   },
   "panel.search.close": "検索を閉じる",
   "panel.search.no_match": "「{query}」に一致する PR がありません",
-  "panel.empty": "いまは何もありません",
+  "panel.empty.to_do": "いまは何もありません",
   "panel.updated": "{time}に更新",
   "panel.updated_now": "たったいま更新",
   "panel.last_updated": "最終更新 {time}",
@@ -46,6 +49,8 @@
   "status.wait.draft": "ドラフト",
   "status.wait.computing": "マージできるか確認中",
   "status.wait.unknown": "GitHub がマージをブロックしています",
+  "banner.update_available": "バージョン {version} が利用できます。",
+  "banner.download": "ダウンロード",
   "banner.offline": "オフラインです。つながり次第、更新します。",
   "banner.login_expired": "ログインの有効期限が切れました。",
   "banner.login_revoked": "GitHub がこのログインを取り消しました。",
@@ -122,6 +127,9 @@
   "settings.general.language": "言語",
   "settings.general.match_system": "システムに合わせる",
   "settings.general.system_language": "システムの言語：{language}",
+  "settings.general.panel_sections": "パネルのセクション",
+  "settings.general.sections_for_you": "必要な対応ごとに分けます",
+  "settings.general.sections_by_repository": "リポジトリごとに分けます",
   "settings.general.launch_at_login": "ログイン時に起動",
   "settings.general.shortcut": "パネルを開くショートカット",
   "settings.general.not_set": "未設定",
@@ -146,6 +154,8 @@
   "tray.tooltip": {
     "other": "{count}件処理が必要"
   },
+  "notification.update_available": "バージョン {version} が利用できます",
+  "notification.open_download": "クリックするとダウンロードページを開きます",
   "notification.review_requested": "{actor} からレビュー依頼",
   "notification.review_request.single": "{title}・{repository}",
   "notification.review_request.group": {
@@ -165,6 +175,8 @@
   "notification.approved": "{actor} が承認しました",
   "notification.status": "{title}・{status}",
   "notification.became_mergeable": "マージできるようになりました",
+  "notification.checks_failed": "チェックに失敗しました",
+  "notification.conflicts": "コンフリクトが発生しました",
   "notification.became_blocked": "マージできなくなりました",
   "notification.absence_summary": {
     "other": "不在の間に{count}件の動き"

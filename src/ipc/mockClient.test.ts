@@ -1,5 +1,4 @@
-// @vitest-environment node
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { createFixtures, plaSource } from "./fixtures";
 import { api } from "./fixtures/trees";
 import type { PanelStateDto } from "./generated/PanelStateDto";
@@ -10,8 +9,8 @@ import { MockClient } from "./mockClient";
 const now = 1700000000000;
 
 it("starts on every sample state", async () => {
-  const { failedLogins, failedSyncs, firstSync, empty } = createFixtures(now);
-  for (const state of [...failedLogins, ...failedSyncs, firstSync, empty]) {
+  const { failedLogins, failedSyncs, firstSync, empty, withUpdate } = createFixtures(now);
+  for (const state of [...failedLogins, ...failedSyncs, firstSync, empty, withUpdate]) {
     expect(await new MockClient(now, state).panelState()).toEqual(state);
   }
 });
@@ -20,11 +19,11 @@ it("answers the scripted inputs", async () => {
   const client = new MockClient(now);
   const fixtures = createFixtures(now);
   await client.setSearchQuery("retry");
-  expect((await client.panelState()).tree.matchCount).toBe(3);
+  expect((await client.panelState()).tree.matchCount).toBe(4);
   await client.setSearchQuery(" RETRY ");
   expect(await client.panelState()).toMatchObject({
     query: " RETRY ",
-    tree: { sections: [], matchCount: 0 },
+    tree: { toDo: [], watching: [], watchingHasNewActivity: false, matchCount: 0 },
   });
 
   const { entries } = await client.repositories("api");
@@ -33,7 +32,7 @@ it("answers the scripted inputs", async () => {
   expect(await client.previewPattern(plaSource)).toEqual(fixtures.previews.get(plaSource));
   expect(await client.previewPattern("unknown")).toEqual({
     slots: [],
-    outcome: { kind: "result", groups: [], unmatched: 10 },
+    outcome: { kind: "result", groups: [], unmatched: 11 },
   });
   await expect(client.loginWithToken("missing-scope")).rejects.toEqual({
     kind: "failed",
@@ -44,20 +43,46 @@ it("answers the scripted inputs", async () => {
   });
 });
 
+it("regroups the panel when another mock window changes the view", async ({ onTestFinished }) => {
+  const key = "grn.mock.view";
+  vi.stubEnv("VITE_IPC", "mock");
+  onTestFinished(() => {
+    vi.unstubAllEnvs();
+    localStorage.removeItem(key);
+  });
+  const panel = new MockClient(now);
+  const settings = new MockClient(now);
+  await panel.setSearchQuery("retry");
+  const changed = vi.fn();
+  const stop = panel.onPanelState(changed);
+  await settings.setView("byRepository");
+  expect(localStorage.getItem(key)).toBe("byRepository");
+  window.dispatchEvent(new StorageEvent("storage", { key, newValue: "byRepository" }));
+  expect(changed).toHaveBeenCalledWith(
+    expect.objectContaining({ view: "byRepository", tree: createFixtures(now).retry.byRepository }),
+  );
+  expect((await panel.settingsState()).view).toBe("byRepository");
+  stop();
+  expect((await new MockClient(now).panelState()).view).toBe("byRepository");
+});
+
 it("stores what a command sends and publishes it", async () => {
   const client = new MockClient(now);
-  const { panel, settings, trees, empty } = createFixtures(now);
+  const { panel, settings, trees, empty, withUpdate, loggedOut } = createFixtures(now);
   const panels: PanelStateDto[] = [];
   const updates: SettingsStateDto[] = [];
   const stopPanel = client.onPanelState((state) => panels.push(state));
   const stopSettings = client.onSettingsState((state) => updates.push(state));
 
+  expect((await client.panelState()).update).toBeNull();
   await client.setView("byRepository");
+  settings.view = "byRepository";
+  expect(updates.shift()).toEqual(settings);
   panel.view = "byRepository";
   panel.tree = structuredClone(trees.byRepository);
   expect(panels.shift()).toEqual(panel);
 
-  const section = panel.tree.sections[0];
+  const section = panel.tree.toDo[0];
   await client.setCollapsed({ kind: "section", section: section.key }, true);
   section.collapsed = true;
   expect(panels.shift()).toEqual(panel);
@@ -94,9 +119,13 @@ it("stores what a command sends and publishes it", async () => {
   expect(updates.shift()).toEqual(settings);
 
   await client.refresh();
+  panel.update = withUpdate.update;
   panel.tree = trees.byRepository;
   panel.sync = { phase: "idle", failure: null, lastSuccess: now };
   expect(panels.shift()).toEqual(panel);
+
+  await client.logOut();
+  expect(panels.shift()).toEqual({ ...loggedOut, locale: panel.locale, view: panel.view });
 
   client.pushPanelState(empty);
   expect(panels.shift()).toEqual(empty);

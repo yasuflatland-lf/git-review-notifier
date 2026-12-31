@@ -3,8 +3,11 @@ type: UI Spec
 title: First run and login
 description: The login steps, the permission choice, and the messages shown when fetching fails.
 tags: [ui, onboarding, auth, errors]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T20:19:02Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:24:40Z" }
 sources:
+  - id: issue-337
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/337
+    title: Show the update banner in the panel
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -54,6 +57,8 @@ When a fetch fails, a banner appears at the top of the panel. It gives the reaso
 | Rate limit reached | GitHub's request limit was reached. Updates resume at 12:30. | None |
 | GitHub is failing | GitHub isn't responding. Retrying shortly. | Refresh |
 
+Every failure banner takes priority over the update banner. When the failure clears, the update banner returns if the update is still available.[^issue-337]
+
 The wording "GitHub isn't responding. Retrying shortly." fits on one line beside the Refresh button (designer's call).
 
 For "offline" and "GitHub is failing", one failure does not show the banner. It appears after three failures in a row, so that a brief failure does not make `!` flicker.
@@ -76,3 +81,4 @@ If the viewer's organization restricts OAuth apps, its pull requests are absent 
 
 [^design-session]: User decisions from the design session
 [^gh-oauth-authorizing]: GitHub Docs, Authorizing OAuth apps
+[^issue-337]: Show the update banner in the panel, issue #337

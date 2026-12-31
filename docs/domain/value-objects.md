@@ -3,8 +3,14 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T09:46:41Z" }
+generated: { by: "codex/gpt-6", at: "2026-12-31T03:59:38Z" }
 sources:
+  - id: issue-332
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/332
+    title: Add the domain types, ports and panel state field for the update notice
+  - id: issue-318
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/318
+    title: Model review threads as a value object and store the viewer's latest review
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -83,11 +89,12 @@ A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` c
 
 | Type | Contents | Invariant |
 |---|---|---|
-| `EventKind` | Review requested, replied (number of new comments), changes requested (number of new comments), approved (`MergeReadiness` at that moment), became mergeable, or became blocked (the `Blocker`) | A comment count is 0 or more |
+| `EventKind` | Review requested, replied (number of new comments), changes requested (number of new comments), approved (`MergeReadiness` at that moment), became mergeable, or became blocked (the `Blocker` and `ApprovalStatus`) | A comment count is 0 or more |
+| `ApprovalStatus` | Before approval or approved | Approved means at least one approval stands |
 | `ActivityEvent` | `EventKind`, `PullRequestRef`, pull request title, actor when there is one, `OpenTarget`, `Timestamp` | None |
 | `OpenTarget` | A URL for the browser | An https URL on the same host as the `Host` |
-| `Notification` | A `NotificationContent` and a `NotificationTarget`. The `NotificationIcon` is derived from the content. | Review requests and the absence summary open the panel. The other three open an `OpenTarget`. Pull request activity has at least one action. |
-| `NotificationContent` | One of the five cases below | None |
+| `Notification` | A `NotificationContent` and a `NotificationTarget`. The `NotificationIcon` is derived from the content. | Review requests and the absence summary open the panel. All other notifications open an `OpenTarget`. Pull request activity has at least one action. |
+| `NotificationContent` | One of the six cases below | None |
 | `NotificationIcon` | Approved, mergeable, reply, or pull request | None |
 | `NotificationTarget` | An `OpenTarget` or the panel | None |
 | `AbsenceSummary` | Number of events | 1 or more |
@@ -96,11 +103,21 @@ A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` c
 |---|---|
 | Pull request activity | `PullRequestRef`, title, one `Action` per `Actor` with the heaviest first, and a detail (repository, comment count, or `MergeReadiness`) |
 | Became mergeable | `PullRequestRef` and title |
-| Became blocked | `PullRequestRef`, title and `Blocker` |
+| Became blocked | `PullRequestRef`, title, `Blocker` and whether an approval stands (`approved`) |
 | Review requests | `Actor`, number of pull requests and scope (a group in a repository, one repository, or a number of repositories) |
 | Absence summary | Number of events |
+| Update available | `AppVersion` |
 
 `OpenTarget` checks the host so that the app never opens an arbitrary URL found in fetched data. An open target cannot include a user name, a password, or a port other than the default (designer's call). A failed check whose result page is on another host, such as an external CI service, gets the pull request's checks tab on GitHub as its `OpenTarget`.
+
+# Update notice
+
+The [update check](../architecture/update-check.md) compares versions and remembers the result across logins.[^issue-332]
+
+| Type | Contents | Invariant |
+|---|---|---|
+| `AppVersion` | Major, minor and patch as three `u64` values | Three decimal numbers separated by dots, without leading zeros except for zero itself. Compare the numbers in order. |
+| `UpdateState` | Two optional `AppVersion` values | `latest` is the result of the last successful check. `announced` is the highest version the app sent a notification for. Either can be higher. |
 
 # Points in time
 
@@ -108,7 +125,9 @@ A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` c
 |---|---|---|
 | `Timestamp` | A time in UTC | None |
 | `DiscussionCounts` | Total comments and unresolved review threads seen in the list step (designer's call) | None |
-| `PullRequestSnapshot` | The state of one pull request at one moment: title, author, draft or not, review request targets, each reviewer's latest opinion, the last submitted comment found for each unresolved thread, top-level comments, optional `DiscussionCounts`, time of the latest push, the inputs to merge readiness, and the identifiers of comments and reviews already seen | Identified by `PullRequestRef` |
+| `ViewerTookPart` | Whether the viewer wrote a submitted comment among those checked for participation | Yes or no |
+| `ReviewThread` | The last submitted comment found in the thread and `ViewerTookPart`.[^issue-318] | Requires a comment |
+| `PullRequestSnapshot` | The state of one pull request at one moment: title, author, draft or not, review request targets, each reviewer's latest opinion, unresolved review threads, the optional time of the viewer's latest submitted review, top-level comments, optional `DiscussionCounts`, time of the latest push, the inputs to merge readiness, and the identifiers of comments and reviews already seen | Identified by `PullRequestRef` |
 | `Snapshot` | Fetch time, `Viewer`, and a set of `PullRequestSnapshot` | No two share a `PullRequestRef` |
 
 # Language
@@ -147,19 +166,18 @@ Group and order returns a `DisplayTree` for the [Panel](../ui/panel.md).
 
 | Type | Contents |
 |---|---|
-| `DisplayTree` | Ordered sections and the match count when a query is set |
-| `Section` | `SectionKey`, count, `Muted`, `Collapsed` and ordered entries |
+| `DisplayTree` | Separate lists of ordered sections for "To do" and "Watching". The tree reports whether any "Watching" row has new activity and gives the total matches across both lists when a query is set. |
+| `Section` | `SectionKey`, number of rows in the section, `Muted`, `Collapsed` and ordered entries |
 | `SectionKey` | An `AttentionCategory` or a `RepositoryName` |
 | `Entry` | A `Row` or a `Group` |
 | `Group` | `GroupKey`, ordered rows, `Collapsed` and an optional shared `RepositoryName`. Only the "For you" view includes the repository name, and only when all members share it before filtering. |
-| `Row` | `PullRequestRef`, reference text as `MarkedText` (`#number` preceded by the repository name only in the "For you" view), title as `MarkedText`, `Sequence` when present, `Emphasis`, `NewActivity`, `Muted`, `ViewerAuthored`, `OpenTarget`, actor lines and a status line when approved |
+| `Row` | `PullRequestRef`, reference text as `MarkedText` (`#number` preceded by the repository name only in the "For you" view), title as `MarkedText`, `Sequence` when present, `NewActivity`, `Muted`, `ViewerAuthored`, `OpenTarget`, zero or more actor lines and an optional status line |
 | `Collapsed` | Whether the section or group is collapsed |
 | `NewActivity` | Whether an event arrived since the panel was last closed |
 | `ViewerAuthored` | Whether the viewer wrote the pull request |
 | `ActorLine` | One of four activities with a `Timestamp` and an `OpenTarget`. Review requested: the `Actor` and the `ReviewRequestTarget`. Replied: the `Actor`, the number of unanswered comments (1 or more) and an excerpt when there is one. Changes requested: the `Actor`. Approved: one or more approvers. Each actor's name is a `MarkedText`. |
 | `StatusLine` | `MergeReadiness` and the `OpenTarget` for the status |
 | `MarkedText` | Text and the ranges the query matched in it, used for titles, references and actor names. Each range lies on character boundaries and is not empty. The ranges are in ascending order and neither overlap nor touch (designer's call). |
-| `Emphasis` | Normal, quiet, or dimmed |
 
 During search the display tree keeps only matching rows in each group. The screen adapter counts the visible rows.
 
@@ -176,8 +194,10 @@ These functions take value objects and return value objects. A function that nee
 | Resolve language | `LanguagePreference`, OS language tags in order, `ShippedLocales` | A `Locale` | [Languages](../ui/languages.md) |
 | List repositories | The current `Snapshot` when available, `MutedRepositories` and a `SearchQuery` | Repositories that are muted or have an open pull request, filtered by the query and sorted alphabetically by owner and then name, ignoring case. Each entry includes the name as `MarkedText`, the number of open pull requests and whether the repository is muted. | [Settings](../ui/settings.md) |
 | Match | A classified pull request's searchable fields (title, repository name, number, actor names) and a `SearchQuery` | Each field as `MarkedText`, or nothing | [Panel](../ui/panel.md) |
-| Group and order | Classified pull requests keyed by `PullRequestRef` (designer's call), each with its `PullRequestSnapshot`, `Attention`, `MergeReadiness` and [new-activity flag](activity-events.md#new-activity) from the tracked pull requests aggregate, plus `Viewer`, `KnownBots`, the ordered list of `PatternRule`, `MutedRepositories`, `CollapseState`, `View` and `SearchQuery` | A `DisplayTree` of ordered sections, groups and rows. Group and order forms groups before it applies Match and keeps only the pull requests that match the query. Each row carries its new-activity flag and marks matches in the title, reference and actor names. The tree includes a match count when the query has words. | [Grouping](grouping.md) |
-| Preview rows | One preview group, the tracked pull requests and `MutedRepositories` | The group key, the repository if all members share it, and a `Row` for each member in the snapshot, in group order. With no snapshot the rows are empty. Each row marks the pattern match in the title and shows `owner/name #number` without marks. It carries the sequence, new-activity and muted flags, whether the viewer is the author, and the pull request's open target. It has normal emphasis, no actor lines and no status line. | [Grouping](grouping.md) |
+| Group and order | Classified pull requests keyed by `PullRequestRef` (designer's call), each with its `PullRequestSnapshot`, `Attention`, `MergeReadiness` and [new-activity flag](activity-events.md#new-activity) from the tracked pull requests aggregate, plus `Viewer`, `KnownBots`, the ordered list of `PatternRule`, `MutedRepositories`, `CollapseState`, `View` and `SearchQuery` | A `DisplayTree` of ordered sections, groups and rows. Group and order divides rows by `Counted` and forms groups within each section of each tab. It then applies Match and keeps only the pull requests that match the query. Each row carries its new-activity flag and marks matches in the title, reference and actor names. The tree includes a match count when the query has words. | [Grouping](grouping.md) |
+| Preview rows | One preview group, the tracked pull requests and `MutedRepositories` | The group key, the repository if all members share it, and a `Row` for each member in the snapshot, in group order. With no snapshot the rows are empty. Each row marks the pattern match in the title and shows `owner/name #number` without marks. It carries the sequence, new-activity and muted flags, whether the viewer is the author, and the pull request's open target. It has no actor lines or status line. | [Grouping](grouping.md) |
 | Count | Classified pull requests | `BadgeCount` | [Attention rules](attention.md) |
 
+[^issue-332]: Update notice, issue #332
 [^design-session]: User decisions from the design session
+[^issue-318]: Review thread and snapshot fields, issue #318

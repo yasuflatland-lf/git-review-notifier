@@ -5,7 +5,7 @@ use grn_domain::{
     pull_request::{
         CheckRollup, Comment, CommentId, ConflictState, DiscussionCounts, FailedCheck,
         FailedChecks, MergeInputs, MergeState, PullRequestSnapshot, ReviewDecision, ReviewId,
-        ReviewOpinion, ReviewRequestTarget, ReviewVerdict,
+        ReviewOpinion, ReviewRequestTarget, ReviewThread, ReviewVerdict,
     },
     time::Timestamp,
 };
@@ -82,25 +82,53 @@ fn opinions(reviews: Vec<response::Review>, host: &Host) -> Result<Vec<ReviewOpi
 /// The panel shows a single line. Keep up to 200 Unicode characters after collapsing whitespace.
 const EXCERPT_CHARS: usize = 200;
 
-fn comments(items: impl Iterator<Item = response::Comment>, host: &Host) -> Result<Vec<Comment>> {
-    let mut result = Vec::new();
-    for item in items {
-        let Some(author) = item.author else { continue };
-        let excerpt = item
-            .body_text
-            .split_whitespace()
-            .flat_map(|word| word.chars().chain([' ']))
-            .take(EXCERPT_CHARS)
-            .collect::<String>();
-        result.push(Comment::new(
-            CommentId::new(item.id),
-            actor(author)?,
-            timestamp(&item.created_at)?,
-            excerpt.trim_end().into(),
-            OpenTarget::new(&item.url, host)?,
-        ));
+fn comment(item: response::Comment, host: &Host) -> Result<Option<Comment>> {
+    let Some(author) = item.author else {
+        return Ok(None);
+    };
+    let excerpt = item
+        .body_text
+        .split_whitespace()
+        .flat_map(|word| word.chars().chain([' ']))
+        .take(EXCERPT_CHARS)
+        .collect::<String>();
+    Ok(Some(Comment::new(
+        CommentId::new(item.id),
+        actor(author)?,
+        timestamp(&item.created_at)?,
+        excerpt.trim_end().into(),
+        OpenTarget::new(&item.url, host)?,
+    )))
+}
+
+fn review_thread(
+    thread: response::Thread,
+    viewer: &Login,
+    host: &Host,
+    seen: &mut std::collections::BTreeSet<CommentId>,
+) -> Result<Option<ReviewThread>> {
+    let submitted = |c: &response::Comment| c.state.as_deref() != Some("PENDING");
+    let participated = thread.comments.nodes.iter().any(|c| {
+        (submitted(c)
+            && c.author
+                .as_ref()
+                .is_some_and(|a| a.login == viewer.as_str()))
+            || c.reply_to.as_ref().is_some_and(|first| {
+                first.state != "PENDING"
+                    && first
+                        .author
+                        .as_ref()
+                        .is_some_and(|a| a.login == viewer.as_str())
+            })
+    });
+    let Some(last) = thread.comments.nodes.into_iter().rfind(submitted) else {
+        return Ok(None);
+    };
+    seen.insert(CommentId::new(last.id.clone()));
+    if thread.is_resolved {
+        return Ok(None);
     }
-    Ok(result)
+    Ok(comment(last, host)?.map(|last| ReviewThread::new(last, participated.into())))
 }
 
 #[derive(PartialEq)]
@@ -192,6 +220,7 @@ fn failed_checks(contexts: Vec<Context>, host: &Host, url: &str) -> Result<Faile
 }
 
 pub struct Listed {
+    viewer: Login,
     pub id: String,
     title: String,
     target: OpenTarget,
@@ -273,6 +302,7 @@ impl Listed {
             .map(review_decision)
             .transpose()?;
         Ok(Self {
+            viewer: account.login().clone(),
             id: pr.id,
             title: pr.title,
             target: OpenTarget::new(&pr.url, host)?,
@@ -313,20 +343,28 @@ impl Listed {
         let (mut seen_comments, mut seen_reviews) = previous
             .map(|old| (old.seen_comments().clone(), old.seen_reviews().clone()))
             .unwrap_or_default();
-        let (threads, top, contexts) = if let Some(detail) = detail {
-            let last = detail
+        let (threads, top, latest_review, contexts) = if let Some(detail) = detail {
+            let threads = detail
                 .review_threads
                 .nodes
                 .into_iter()
                 .filter_map(|thread| {
-                    let last = thread
-                        .comments
-                        .nodes
-                        .into_iter()
-                        .rfind(|comment| comment.state.as_deref() != Some("PENDING"))?;
-                    seen_comments.insert(CommentId::new(last.id.clone()));
-                    (!thread.is_resolved).then_some(last)
-                });
+                    review_thread(thread, &self.viewer, host, &mut seen_comments).transpose()
+                })
+                .collect::<Result<Vec<_>>>()?;
+            let top = detail
+                .comments
+                .nodes
+                .into_iter()
+                .filter_map(|c| comment(c, host).transpose())
+                .collect::<Result<Vec<_>>>()?;
+            let latest_review = detail
+                .viewer_latest_review
+                .filter(|review| review.state != "PENDING")
+                .and_then(|review| review.submitted_at)
+                .as_deref()
+                .map(timestamp)
+                .transpose()?;
             let contexts = detail
                 .commits
                 .nodes
@@ -335,15 +373,17 @@ impl Listed {
                 .and_then(|h| h.commit.status_check_rollup)
                 .map(|r| r.contexts.nodes);
             (
-                comments(last, host)?,
-                comments(detail.comments.nodes.into_iter(), host)?,
+                threads,
+                top,
+                latest_review,
                 Some(contexts.unwrap_or_default()),
             )
         } else {
             let old = previous.ok_or("missing previous detail")?;
             (
-                old.unresolved_thread_comments().to_vec(),
+                old.unresolved_threads().to_vec(),
                 old.top_level_comments().to_vec(),
+                old.viewer_latest_review(),
                 None,
             )
         };
@@ -376,6 +416,7 @@ impl Listed {
         .with_discussion_counts(self.counts)
         .with_reviews(self.requests, self.reviews)
         .with_comments(threads, top)
+        .with_viewer_latest_review(latest_review)
         .with_latest_viewer_push(self.push)
         .with_seen_ids(seen_comments, seen_reviews))
     }

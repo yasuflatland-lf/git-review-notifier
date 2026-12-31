@@ -1,11 +1,10 @@
 import { type RefObject, useId, useLayoutEffect, useRef, useState } from "react";
-import { selectableIds } from "@/components/SectionList";
+import { type SectionLists, selectableIds } from "@/components/SectionList";
 import type { CollapseKeyDto } from "@/ipc/generated/CollapseKeyDto";
-import type { DisplayTreeDto } from "@/ipc/generated/DisplayTreeDto";
 import { currentSelection, nextSelection } from "./nextSelection";
 
 export function useSelection(
-  tree: DisplayTreeDto,
+  tree: SectionLists,
   input: RefObject<HTMLInputElement | null>,
   onToggle: (key: CollapseKeyDto, desired?: boolean) => void,
   bannerId?: string,
@@ -54,6 +53,10 @@ export function useSelection(
 
   function reset() {
     select(currentSelection(ids, null));
+    scrollToTop();
+  }
+
+  function scrollToTop() {
     const viewport = list.current?.querySelector('[data-slot="scroll-area-viewport"]');
     if (viewport) viewport.scrollTop = 0;
   }
@@ -79,5 +82,5 @@ export function useSelection(
   function toggle(key: CollapseKeyDto) {
     onToggle(key, desired.current);
   }
-  return { toggle, list, selectedId, select, move, reset, activate, expand };
+  return { toggle, list, selectedId, select, move, reset, scrollToTop, activate, expand };
 }
