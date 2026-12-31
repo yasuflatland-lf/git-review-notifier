@@ -3,7 +3,7 @@ type: Open Questions
 title: Open questions
 description: Facts to confirm at the start of implementation and decisions not yet made.
 tags: [product, risk]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T08:07:41Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T07:32:19Z" }
 sources:
   - id: gh-oauth-authorizing
     resource: https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps
@@ -44,6 +44,9 @@ This document lists what the specification states without confirmation and what 
 | OAuth endpoints on GitHub Enterprise | Unconfirmed. Out of scope for the first version; confirm when support is added. |
 | Whether GitHub returns an empty `scope` when an OAuth app renews an expiring token | Unconfirmed; no renewal has been tried against GitHub. The OAuth app documentation says the new token has the same scopes as the previous one, and its example response lists them. It does not say whether `scope` can be empty.[^gh-oauth-authorizing] For GitHub Apps, `scope` is always an empty string.[^gh-app-refresh] The app [keeps the stored scope](../architecture/github-integration.md#token-expiry) when the response reports none, so nothing depends on the answer. |
 | Whether a team's name can be read with the `repo` scope alone | Unconfirmed. The first version does not read team data, so nothing depends on the answer. |
+| Which commit fields GitHub returns when someone other than the pull request author chooses "Update branch" with rebase | Inferred from the [single-account checks](../architecture/github-integration.md#observed-github-behavior). Each rewritten commit is expected to keep the pull request author as author, list the other person as committer, have one parent and have `committedViaWeb: false`. |
+| Which account GitHub records as author when someone other than the suggestion's writer presses "Commit suggestion" | Not tried. The same account wrote and committed the suggestion. |
+| Whether a summary-only review from someone other than the pull request author changes `updatedAt` and leaves `totalCommentsCount` unchanged | Not tried. The pull request author submitted both reviews. |
 | Whether the Sonar way coverage condition fails a pull request with 20 or more new lines | Unconfirmed. The gate results for the two pull requests analyzed so far listed no coverage or duplication condition.[^sonar-project-analysis] Automatic Analysis does not support coverage.[^sonar-automatic-analysis] If the coverage condition fails, removing it requires a custom quality gate. The organization uses the Free plan.[^sonar-project-analysis] Only the Team and Enterprise plans list custom quality gates.[^sonar-subscription-plans] Check the quality gate result for the first pull request with 20 or more new lines. See [Code quality](../engineering/ci.md#code-quality). |
 
 # Not yet decided
