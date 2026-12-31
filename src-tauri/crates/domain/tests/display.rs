@@ -15,7 +15,7 @@ use grn_domain::{
     marked_text::MarkedText,
     merge_readiness::{Blocker, MergeReadiness, WaitReason},
     pull_request::{
-        FailedCheck, FailedChecks, PullRequestSnapshot,
+        Excerpt, FailedCheck, FailedChecks, PullRequestSnapshot,
         ReviewRequestTarget::{Me, Team},
         ReviewVerdict, Snapshot,
     },
@@ -295,7 +295,7 @@ fn unanswered_lines_keep_the_review_target_even_when_a_comment_is_newer() {
             ActorActivity::Replied {
                 by: by("ann"),
                 unanswered_comments: 2,
-                excerpt: Some("latest".into()),
+                excerpt: Some(Excerpt::new("latest")),
             },
             5,
             "comment-5",
@@ -886,7 +886,7 @@ fn watching_orders_follow_up_by_category_and_replies_by_latest_time() {
             &ActorActivity::Replied {
                 by: (actor(name), MarkedText::plain(name.into())),
                 unanswered_comments: count,
-                excerpt: Some(id.into())
+                excerpt: Some(Excerpt::new(id))
             }
         );
         assert_eq!(line.target(), &target(id));

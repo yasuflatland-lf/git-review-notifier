@@ -7,7 +7,7 @@ use grn_domain::{
     merge_readiness::{Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
     open_target::OpenTarget,
     pull_request::{
-        CheckRollup, Comment, CommentId, ConflictState, DiscussionCounts, FailedCheck,
+        CheckRollup, Comment, CommentId, ConflictState, DiscussionCounts, Excerpt, FailedCheck,
         FailedChecks, MergeInputs, MergeState, PullRequestSnapshot, ReviewDecision, ReviewId,
         ReviewOpinion, ReviewRequestTarget, ReviewThread, ReviewVerdict, Snapshot,
     },
@@ -291,7 +291,7 @@ impl From<&Comment> for StoredComment {
             id: c.id().value().into(),
             author: c.author().into(),
             time: c.time().millis(),
-            excerpt: c.excerpt().into(),
+            excerpt: c.excerpt().as_str().into(),
             target: c.target().as_str().into(),
         }
     }
@@ -303,7 +303,7 @@ impl StoredComment {
             CommentId::new(self.id),
             self.author.restore()?,
             Timestamp::new(self.time),
-            self.excerpt,
+            Excerpt::new(&self.excerpt),
             OpenTarget::new(&self.target, host)?,
         ))
     }

@@ -1,6 +1,6 @@
 use crate::ipc::dto::{
-    CollapseKeyDto, LanguagePreferenceDto, PatternRuleDto, RepositoryNameDto, SectionKeyDto,
-    ShortcutDto, ShortcutErrorDto,
+    CollapseKeyDto, KeyPressDto, LanguagePreferenceDto, PatternRuleDto, RepositoryNameDto,
+    SectionKeyDto, ShortcutErrorDto,
 };
 use grn_domain::{
     error::ValueError,
@@ -51,12 +51,12 @@ impl LanguagePreferenceDto {
     }
 }
 
-impl TryFrom<ShortcutDto> for Shortcut {
+impl TryFrom<KeyPressDto> for Shortcut {
     type Error = ShortcutErrorDto;
-    fn try_from(value: ShortcutDto) -> Result<Self, Self::Error> {
-        Self::new(
+    fn try_from(value: KeyPressDto) -> Result<Self, Self::Error> {
+        Self::record(
             value.modifiers.into_iter().map(Into::into).collect(),
-            value.key,
+            &value.code,
         )
         .map_err(|_| ShortcutErrorDto::Unsupported)
     }

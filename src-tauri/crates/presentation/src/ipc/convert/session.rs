@@ -1,8 +1,9 @@
 use crate::ipc::dto::{
-    AccountDto, LoginFailureDto, LoginStateDto, PanelAccessDto, PanelStateDto, SyncFailureDto,
-    SyncStatusDto, UpdateDto,
+    AccountDto, LoginFailureDto, LoginStateDto, PanelAccessDto, PanelStateDto, PermissionChoiceDto,
+    SyncFailureDto, SyncStatusDto, UpdateDto,
 };
 use grn_application::{
+    credentials::PermissionChoice,
     session::{LoginFailure, LoginState, SyncFailure, SyncStatus},
     view_state::{PanelAccess, PanelState},
 };
@@ -24,6 +25,16 @@ impl From<&PanelState> for PanelStateDto {
                 version: version.to_string(),
                 url: release_page(version).as_str().into(),
             }),
+        }
+    }
+}
+
+impl From<&PermissionChoice> for PermissionChoiceDto {
+    fn from(value: &PermissionChoice) -> Self {
+        Self {
+            scope: (&value.scope).into(),
+            scope_name: value.details.name.clone(),
+            token_url: value.details.token_page.as_str().into(),
         }
     }
 }

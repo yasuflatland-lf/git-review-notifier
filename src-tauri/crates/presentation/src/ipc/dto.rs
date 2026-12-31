@@ -124,6 +124,15 @@ pub struct UpdateDto {
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub struct PermissionChoiceDto {
+    pub scope: AccessScopeDto,
+    pub scope_name: String,
+    pub token_url: String,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct AccountDto {
     pub host: String,
     pub login: String,
@@ -286,6 +295,7 @@ pub struct SettingsStateDto {
     pub locale: String,
     pub account: AccountDto,
     pub scope: AccessScopeDto,
+    pub other_scope: AccessScopeDto,
     pub patterns: Vec<PatternRuleDto>,
     pub known_bots: Vec<KnownBotDto>,
     pub language: LanguagePreferenceDto,
@@ -302,12 +312,20 @@ pub struct KnownBotDto {
     pub trusted: bool,
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct ShortcutDto {
     pub modifiers: Vec<ModifierDto>,
-    pub key: String,
+    pub key_label: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub struct KeyPressDto {
+    pub modifiers: Vec<ModifierDto>,
+    pub code: String,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
