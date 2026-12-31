@@ -2,7 +2,6 @@ import type { LoginFailureDto } from "../generated/LoginFailureDto";
 import type { LoginStateDto } from "../generated/LoginStateDto";
 import type { PanelStateDto } from "../generated/PanelStateDto";
 import type { PatternPreviewDto } from "../generated/PatternPreviewDto";
-import type { PatternSlotDto } from "../generated/PatternSlotDto";
 import type { RepositoryEntryDto } from "../generated/RepositoryEntryDto";
 import type { SettingsStateDto } from "../generated/SettingsStateDto";
 import type { SyncFailureDto } from "../generated/SyncFailureDto";
@@ -36,7 +35,6 @@ export function createFixtures(now = Date.now()) {
     access: { kind: "loggedIn" },
     account,
     avatarUrl: "https://github.com/mika.png",
-    view: settings.view,
     query: "",
     badge: 7,
     tree: trees.forYou,
@@ -106,16 +104,12 @@ export function createFixtures(now = Date.now()) {
     { repository: platform, name: marked("acme/platform"), openPullRequests: 4, muted: false },
     { repository: web, name: marked("acme/web"), openPullRequests: 2, muted: true },
   ];
-  const id: PatternSlotDto = { slot: "id", range: { start: 4, end: 8 } };
+  const id = { start: 4, end: 8 };
   const previews = new Map<string, PatternPreviewDto>([
     [
       plaSource,
       {
-        slots: [
-          id,
-          { slot: "n", range: { start: 9, end: 12 } },
-          { slot: "total", range: { start: 13, end: 20 } },
-        ],
+        slots: [id, { start: 9, end: 12 }, { start: 13, end: 20 }],
         outcome: {
           kind: "result",
           groups: [
@@ -128,7 +122,7 @@ export function createFixtures(now = Date.now()) {
     [
       opsSource,
       {
-        slots: [id, { slot: "n", range: { start: 14, end: 17 } }],
+        slots: [id, { start: 14, end: 17 }],
         outcome: {
           kind: "result",
           groups: [{ key: "OPS-17", label: "OPS-17", count: 2, repository: web, members: ops }],
@@ -141,27 +135,27 @@ export function createFixtures(now = Date.now()) {
     [
       "PLA-{id}{id}",
       {
-        slots: [id, { slot: "id", range: { start: 8, end: 12 } }],
-        outcome: { kind: "rejected", error: { kind: "duplicateSlot", slot: "id" } },
+        slots: [id, { start: 8, end: 12 }],
+        outcome: { kind: "rejected", error: { kind: "duplicateSlot" } },
       },
     ],
     [
       "PLA-{id} {total}",
       {
-        slots: [id, { slot: "total", range: { start: 9, end: 16 } }],
+        slots: [id, { start: 9, end: 16 }],
         outcome: { kind: "rejected", error: { kind: "totalWithoutN" } },
       },
     ],
     [
       "{id}",
       {
-        slots: [{ slot: "id", range: { start: 0, end: 4 } }],
+        slots: [{ start: 0, end: 4 }],
         outcome: { kind: "rejected", error: { kind: "nothingBeforeId" } },
       },
     ],
     [
       "PLA-{id} {x}",
-      { slots: [id], outcome: { kind: "rejected", error: { kind: "unknownSlot", slot: "x" } } },
+      { slots: [id], outcome: { kind: "rejected", error: { kind: "unknownSlot" } } },
     ],
   ]);
   return structuredClone({

@@ -28,9 +28,9 @@ test("the mirror clamps stale UTF-16 ranges, follows scroll and links the error"
       ref={ref}
       source={source}
       slots={[
-        { slot: "id", range: { start: 3, end: 7 } },
-        { slot: "n", range: { start: 8, end: 11 } },
-        { slot: "total", range: { start: 12, end: 19 } },
+        { start: 3, end: 7 },
+        { start: 8, end: 11 },
+        { start: 12, end: 19 },
       ]}
       errorKey="pattern.missing_id"
       onChange={vi.fn()}
