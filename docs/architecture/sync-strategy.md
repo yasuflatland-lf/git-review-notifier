@@ -3,8 +3,14 @@ type: Architecture Decision
 title: Sync strategy
 description: How the app learns about activity on GitHub, with the fetch interval, the fetch steps, and failure handling.
 tags: [architecture, sync, polling, rate-limit]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T01:55:05Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:50:15Z" }
 sources:
+  - id: query-costs
+    resource: Project measurements from read-only queries against the GitHub GraphQL API (2026-12-31)
+    title: GitHub GraphQL dry run measurements
+  - id: issue-323
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/323
+    title: Fetch the open pull requests the viewer reviewed
   - id: issue-318
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/318
     title: Model review threads as a value object and store the viewer's latest review
@@ -42,10 +48,10 @@ One sync fetches in two steps.
 
 | Step | Covers | Fields | Purpose |
 |---|---|---|---|
-| 1. List | Open pull requests the viewer wrote, and open pull requests with a review requested from the viewer | Title, author, update time, draft or not, review request targets, each reviewer's latest opinion, the inputs to merge readiness, comment and thread counts | Detects change cheaply and supplies most of each row |
+| 1. List | Open pull requests the viewer wrote, those with a review requested from the viewer, and those by others that the viewer reviewed[^issue-323] | Title, author, update time, draft or not, review request targets, each reviewer's latest opinion, the inputs to merge readiness, comment and thread counts | Detects change cheaply and supplies most of each row |
 | 2. Detail | New pull requests, those with a changed update time or discussion counts, and those whose checks started failing | Up to 10 recent comments per thread, the last 100 top-level comments, names and URLs of failed checks | Supplies comment text and open targets |
 
-Step 1 searches for IDs only, up to 100 pull requests of each kind, most recently updated first. [Panel](../ui/panel.md) says what is shown beyond that. The app removes duplicate IDs and fetches summaries in batches of 20, one batch at a time. On 2026-12-29, a single query asking for `mergeStateStatus` on 100 search results returned HTTP 502. GitHub ends requests that take more than 10 seconds and returns HTTP 502 or 504.[^gh-graphql-limits] [GitHub integration](github-integration.md) gives the exact field names.
+Step 1 runs three ID searches in one query. Each returns up to 100 pull requests, most recently updated first. [Panel](../ui/panel.md) says what is shown beyond that. The app removes duplicate IDs and fetches summaries in batches of 20, one batch at a time. On 2026-12-29, a single query asking for `mergeStateStatus` on 100 search results returned HTTP 502. GitHub ends requests that take more than 10 seconds and returns HTTP 502 or 504.[^gh-graphql-limits] [GitHub integration](github-integration.md) gives the exact field names.
 
 The app compares only snapshots for the same account. A change in the number of unresolved threads counts even if nobody adds a comment (designer's call). Step 2 also runs when the previous entry lacks discussion counts or the checks start failing, since the rollup can change without a new update time (designer's call). Otherwise the app reuses the previous comments and any failed checks that still apply.
 
@@ -75,11 +81,20 @@ The interval values (60 seconds, 15 seconds) are not exposed as settings.
 
 GitHub allows 5,000 points per hour and 2,000 points per minute.[^gh-graphql-limits] A query costs the number of items it could return divided by 100.[^gh-graphql-limits]
 
-The builder measures the real cost of the queries from the usage figure GitHub returns with each response. If a sync after the first one costs more than 20 points, reduce the number of items requested (designer's call). At 20 points a sync, an hour costs 1,200 points, a quarter of the limit.
+The builder measures the real cost of the queries from the usage figure GitHub returns with each response. The app logs each query's cost at debug level.
 
-On 2026-12-29, GitHub charged one point per ID search and one per summary batch. At 200 pull requests, step 1 costs at most 11 points for one search and ten batches. The app logs each query's cost at debug level.
+If a sync after the first one costs more than 20 points, reduce the number of items requested (designer's call). At 20 points a sync, an hour costs 1,200 points, a quarter of the limit.
 
-Step 2 costs one point per pull request it fetches. The first sync fetches details for every pull request, so it can exceed 20 points. On 2026-12-29, the first sync of 74 pull requests cost 79 points and took 62 seconds. The next sync, with one changed pull request, cost 6 points.
+On 2026-12-31, GitHub reported one point for the list query with all three searches, one per summary batch and one per detail query. The totals below sum the costs reported by `rateLimit(dryRun: true)` for the same account with and without the search for reviewed pull requests.[^query-costs]
+
+| Searches | Unique pull requests | First sync | No changes | One changed pull request |
+|---|---|---|---|---|
+| All three | 72 | 77 points | 5 points | 6 points |
+| Authored and requested only | 62 | 67 points | 5 points | 6 points |
+
+Both cases need one list query and four summary batches. The first sync also fetches details for every pull request, so it can exceed the budget. Both later syncs stayed within budget, so the search for reviewed pull requests keeps the limit of 100.[^issue-323]
+
+Step 1 covers at most 300 distinct pull requests. One list query and 15 summary batches cost 16 points at the measured rates.
 
 # Failure handling
 
@@ -115,3 +130,5 @@ Each account has a JSON snapshot file with format version 2.[^issue-318] If the 
 [^gh-graphql-limits]: GitHub Docs, Rate limits and query limits for the GraphQL API
 [^gh-rest-notifications]: GitHub Docs, REST API endpoints for notifications
 [^issue-318]: Review thread and snapshot fields, issue #318
+[^issue-323]: Fetch the open pull requests the viewer reviewed, issue #323
+[^query-costs]: The project measured query costs on 2026-12-31 using read-only GitHub GraphQL queries with `rateLimit(dryRun: true)`.

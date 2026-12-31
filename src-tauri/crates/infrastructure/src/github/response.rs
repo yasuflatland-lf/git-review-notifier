@@ -26,6 +26,7 @@ pub struct List {
     pub viewer: LoginOnly,
     pub authored: Nodes<Value>,
     pub requested: Nodes<Value>,
+    pub reviewed: Nodes<Value>,
 }
 
 #[derive(Deserialize)]

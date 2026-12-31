@@ -22,7 +22,9 @@ pub mod settings;
 pub mod switch_view;
 pub mod sync;
 pub mod sync_schedule;
+pub mod update_check;
 pub mod update_patterns;
+pub mod update_schedule;
 pub mod view_state;
 
 #[cfg(any(test, feature = "test-support"))]

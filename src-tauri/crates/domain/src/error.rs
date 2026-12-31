@@ -1,5 +1,7 @@
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ValueError {
+    #[error("invalid app version")]
+    InvalidAppVersion,
     #[error("actor line requires an actor")]
     EmptyActorLine,
     #[error("a reply requires at least one unanswered comment")]

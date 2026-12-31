@@ -3,11 +3,14 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:48:54Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T03:59:38Z" }
 sources:
   - id: issue-324
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/324
     title: Derive merge and close events and their notifications
+  - id: issue-332
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/332
+    title: Add the domain types, ports and panel state field for the update notice
   - id: issue-318
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/318
     title: Model review threads as a value object and store the viewer's latest review
@@ -100,7 +103,7 @@ A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` c
 | `ActivityEvent` | `EventKind`, `PullRequestRef`, pull request title, actor when there is one, `OpenTarget`, `Timestamp` | None |
 | `OpenTarget` | A URL for the browser | An https URL on the same host as the `Host` |
 | `Notification` | A `NotificationContent` and a `NotificationTarget`. The `NotificationIcon` is derived from the content. | Batched review requests, more departures and the absence summary open the panel. The other cases open an `OpenTarget`. Pull request activity has at least one action. |
-| `NotificationContent` | One of the cases below | None |
+| `NotificationContent` | One of the nine cases below | None |
 | `NotificationIcon` | Approved, mergeable, reply, or pull request | None |
 | `NotificationTarget` | An `OpenTarget` or the panel | None |
 | `AbsenceSummary` | Number of events | 1 or more |
@@ -115,8 +118,18 @@ A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` c
 | Closed | `PullRequestRef`, title and optional actor |
 | More departures | Number of merges and closes beyond the individual notifications |
 | Absence summary | Number of updates excluding departures |
+| Update available | `AppVersion` |
 
 `OpenTarget` checks the host so that the app never opens an arbitrary URL found in fetched data. An open target cannot include a user name, a password, or a port other than the default (designer's call). A failed check whose result page is on another host, such as an external CI service, gets the pull request's checks tab on GitHub as its `OpenTarget`.
+
+# Update notice
+
+The [update check](../architecture/update-check.md) compares versions and remembers the result across logins.[^issue-332]
+
+| Type | Contents | Invariant |
+|---|---|---|
+| `AppVersion` | Major, minor and patch as three `u64` values | Three decimal numbers separated by dots, without leading zeros except for zero itself. Compare the numbers in order. |
+| `UpdateState` | Two optional `AppVersion` values | `latest` is the result of the last successful check. `announced` is the highest version the app sent a notification for. Either can be higher. |
 
 # Points in time
 
@@ -197,6 +210,7 @@ These functions take value objects and return value objects. A function that nee
 | Preview rows | One preview group, the tracked pull requests and `MutedRepositories` | The group key, the repository if all members share it, and a `Row` for each member in the snapshot, in group order. With no snapshot the rows are empty. Each row marks the pattern match in the title and shows `owner/name #number` without marks. It carries the sequence, new-activity and muted flags, whether the viewer is the author, and the pull request's open target. It has no actor lines or status line. | [Grouping](grouping.md) |
 | Count | Classified pull requests | `BadgeCount` | [Attention rules](attention.md) |
 
+[^issue-332]: Update notice, issue #332
 [^design-session]: User decisions from the design session
 [^issue-318]: Review thread and snapshot fields, issue #318
 [^review-follow-up]: User decisions on review follow-up
