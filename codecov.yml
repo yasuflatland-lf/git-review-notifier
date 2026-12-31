@@ -14,10 +14,14 @@ ignore:
   - src/testing/ # Sample rows and generated display trees used only by tests.
   - src/test-setup.ts # Vitest setup.
   - src/webview-globals.ts # A type declaration with no runtime code.
-  - src-tauri/src/shell_actions.rs # Desktop clicks, shortcuts and exit use the running Tauri app.
   - src-tauri/src/lib.rs # Application startup and the logging stub need a running app.
-  - src-tauri/src/tray.rs # Native menu and tray events need a running app.
-  - src-tauri/src/windows.rs # Native focus, visibility and placement need a running app.
+  - src-tauri/crates/shell/src/lib.rs # Registering the settings title and building the tray need a running app.
+  - src-tauri/crates/shell/src/actions.rs # Desktop clicks, shortcuts and exit use the running Tauri app.
+  - src-tauri/crates/shell/src/tray.rs # Native tray icon events need a running app.
+  - src-tauri/crates/shell/src/tray/menu.rs # Native menu creation and clicks need a running app.
+  - src-tauri/crates/shell/src/panel_window.rs # Native panel focus and visibility need a running app.
+  - src-tauri/crates/shell/src/panel_position.rs # Tray and monitor geometry need a running app.
+  - src-tauri/crates/shell/src/settings_window.rs # Native settings window creation and title changes need a running app.
   - src-tauri/crates/application/src/testing/ # Test doubles for the ports, compiled for tests only.
   - src-tauri/crates/desktop/src/tray/adapter.rs # Updating the system tray needs a running app.
   - src-tauri/crates/desktop/src/browser.rs # Opens the system browser through Tauri.

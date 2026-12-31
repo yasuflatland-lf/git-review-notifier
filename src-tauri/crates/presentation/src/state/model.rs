@@ -346,6 +346,19 @@ async fn cancelling_preserves_a_completed_login() {
 }
 
 #[tokio::test(start_paused = true)]
+async fn closing_before_a_login_preserves_it() {
+    let mut case = Case::new();
+    case.apply(0, Step::CloseDuringTokenLogin).await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn closing_on_a_failed_login_preserves_the_next_completed_login() {
+    let mut case = Case::new();
+    case.apply(0, Step::StartLogin { starts: false }).await;
+    case.apply(1, Step::CloseDuringTokenLogin).await;
+}
+
+#[tokio::test(start_paused = true)]
 async fn closing_on_done_preserves_the_next_completed_login() {
     let mut case = Case::new();
     case.apply(0, Step::TokenLogin { accepted: true }).await;

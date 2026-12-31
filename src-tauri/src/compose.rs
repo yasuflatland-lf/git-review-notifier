@@ -1,13 +1,14 @@
-use crate::{ipc::screen_events::TauriScreenEvents, shell::ShellActions, shell_actions, tray};
 use grn_application::{
     locale,
-    ports::{Clock, Ports, Tray},
+    ports::{Clock, Ports},
     restore::restore,
-    view_state::TrayState,
 };
 use grn_desktop::{
-    browser::SystemBrowser, login_item::OsLoginItem, notifier::OsNotifier,
-    panel_shortcut::GlobalPanelShortcut, tray::TauriTray,
+    browser::SystemBrowser,
+    login_item::OsLoginItem,
+    notifier::OsNotifier,
+    panel_shortcut::GlobalPanelShortcut,
+    tray::{TauriTray, initial_image},
 };
 use grn_domain::{language::Locale, update::AppVersion};
 use grn_infrastructure::{
@@ -24,32 +25,26 @@ use grn_infrastructure::{
     update::{FileUpdateStore, SiteLatestVersion},
 };
 use grn_presentation::{state::AppState, sync_loop};
+use grn_shell::{
+    actions::{self, ShellActions},
+    ipc::screen_events::TauriScreenEvents,
+    localized_tray::LocalizedTray,
+    text::ShellText,
+};
 use std::{sync::Arc, time::Duration};
-use tauri::{AppHandle, Manager, async_runtime};
-use tokio::sync::{Mutex, mpsc};
+use tauri::{Manager, async_runtime};
+use tokio::sync::mpsc;
 
-struct LocalizedTray {
-    app: AppHandle,
-    messages: Arc<Messages>,
-    tray: Arc<dyn Tray>,
-    locale: Mutex<Locale>,
-}
+#[derive(Clone)]
+struct CatalogText(Arc<Messages>);
 
-#[async_trait::async_trait]
-impl Tray for LocalizedTray {
-    async fn show(&self, state: &TrayState, locale: &Locale) {
-        self.tray.show(state, locale).await;
-        let mut last = self.locale.lock().await;
-        if *last != *locale {
-            match tray::locale_changed(&self.app, &self.messages, locale).await {
-                Ok(()) => *last = locale.clone(),
-                Err(error) => tracing::warn!(%error, "Could not update tray language"),
-            }
-        }
+impl ShellText for CatalogText {
+    fn text(&self, locale: &Locale, key: &str) -> String {
+        self.0.text(locale, key, &[])
     }
 }
 
-pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(target_os = "macos")]
     app.set_activation_policy(tauri::ActivationPolicy::Accessory);
     let app = app.handle();
@@ -80,7 +75,12 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             shipped.clone(),
         )),
         notifier: Arc::new(OsNotifier::new(app.clone(), messages.clone(), clicks, os)),
-        tray: Arc::new(TauriTray::new(app.clone(), messages.clone(), os)),
+        tray: Arc::new(TauriTray::new(
+            app.clone(),
+            grn_shell::tray::TRAY_ID,
+            messages.clone(),
+            os,
+        )),
         screen_events: Arc::new(TauriScreenEvents::new(app.clone())),
         browser: Arc::new(SystemBrowser::new(app.clone())),
         system_languages: Arc::new(OsLanguages),
@@ -98,20 +98,21 @@ pub fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         );
     }
     let locale = async_runtime::block_on(locale::current_locale(&ports, &session));
-    ports.tray = Arc::new(LocalizedTray {
-        app: app.clone(),
-        messages: messages.clone(),
-        tray: ports.tray,
-        locale: Mutex::new(locale.clone()),
-    });
+    let text = CatalogText(messages);
+    ports.tray = Arc::new(LocalizedTray::new(
+        app.clone(),
+        Arc::new(text.clone()),
+        ports.tray,
+        locale.clone(),
+    ));
     let (state, runs) = AppState::new(ports, session, &locale);
     app.manage(state.clone());
-    app.manage(Arc::new(shell_actions::Actions {
+    app.manage(Arc::new(actions::Actions {
         app: app.clone(),
         state: state.clone(),
     }) as Arc<dyn ShellActions>);
-    tray::install(app, &messages, &locale, os)?;
-    shell_actions::listen(app.clone(), state.clone(), clicked, pressed);
+    grn_shell::install(app, initial_image(os)?, &text, &locale)?;
+    actions::listen(app.clone(), state.clone(), clicked, pressed);
     async_runtime::spawn(async move {
         state.startup(saved).await;
         sync_loop::run(state, runs).await;

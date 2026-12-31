@@ -22,3 +22,22 @@ test("joinWith adds integers and returns null for an empty list", () => {
     }),
   );
 });
+
+test("a template with both slots keeps every item exactly once", () => {
+  const literal = fc.string().filter((s) => !s.includes("\x01") && !/[{}]/.test(s));
+  return fc.assert(
+    fc.property(
+      literal,
+      literal,
+      literal,
+      fc.boolean(),
+      fc.integer({ min: 0, max: 8 }),
+      (a, b, c, reversed, length) => {
+        const template = reversed ? `${a}{next}${b}{first}${c}` : `${a}{first}${b}{next}${c}`;
+        const items = Array.from({ length }, (_, i) => `\x01${i}\x01`);
+        const result = [joinMessages(template, items)].flat(Infinity);
+        for (const item of items) expect(result.filter((part) => part === item)).toHaveLength(1);
+      },
+    ),
+  );
+});

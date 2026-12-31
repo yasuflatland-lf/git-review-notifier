@@ -80,3 +80,20 @@ test("without ranges the whole text is unmarked and empty text has no parts", ()
     }),
   );
 });
+
+const sortedRanges = arbitraryRanges.map(({ text, ranges }) => ({
+  text,
+  ranges: [...ranges].sort((a, b) => a.start - b.start),
+}));
+
+test("with ranges sorted by start, a code unit is marked exactly when a range covers it", () => {
+  return fc.assert(
+    fc.property(sortedRanges, ({ text, ranges }) => {
+      const parts = splitByRanges(text, ranges);
+      for (let i = 0; i < text.length; i++) {
+        const part = parts.find(({ start, text }) => start <= i && i < start + text.length);
+        expect(part?.marked).toBe(ranges.some(({ start, end }) => start <= i && i < end));
+      }
+    }),
+  );
+});

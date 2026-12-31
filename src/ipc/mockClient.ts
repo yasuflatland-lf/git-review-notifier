@@ -4,6 +4,7 @@ import { createFixtures } from "./fixtures";
 import { marked } from "./fixtures/trees";
 import type { AccessScopeDto } from "./generated/AccessScopeDto";
 import type { CollapseKeyDto } from "./generated/CollapseKeyDto";
+import type { KeyPressDto } from "./generated/KeyPressDto";
 import type { LanguagePreferenceDto } from "./generated/LanguagePreferenceDto";
 import type { LoginErrorDto } from "./generated/LoginErrorDto";
 import type { PanelStateDto } from "./generated/PanelStateDto";
@@ -12,7 +13,6 @@ import type { PatternRuleDto } from "./generated/PatternRuleDto";
 import type { RepositoryNameDto } from "./generated/RepositoryNameDto";
 import type { SectionKeyDto } from "./generated/SectionKeyDto";
 import type { SettingsStateDto } from "./generated/SettingsStateDto";
-import type { ShortcutDto } from "./generated/ShortcutDto";
 import type { ShortcutErrorDto } from "./generated/ShortcutErrorDto";
 import type { ViewDto } from "./generated/ViewDto";
 
@@ -175,6 +175,10 @@ export class MockClient implements IpcClient {
 
   async panelClosed() {}
 
+  async permissionChoices() {
+    return structuredClone(this.fixtures.permissionChoices);
+  }
+
   async startLogin(_scope: AccessScopeDto) {
     this.panel.access = this.fixtures.showingCode.access;
     this.emitPanel();
@@ -258,10 +262,11 @@ export class MockClient implements IpcClient {
     this.emitSettings();
   }
 
-  async setShortcut(keys: ShortcutDto) {
-    if (keys.key === "K" && keys.modifiers.join() === "control")
+  async setShortcut(keys: KeyPressDto) {
+    if (keys.code === "KeyK" && keys.modifiers.join() === "control")
       throw { kind: "clash" } satisfies ShortcutErrorDto;
-    this.settings.shortcut = structuredClone(keys);
+    // The mock uses the raw code as the label and skips domain normalization.
+    this.settings.shortcut = { modifiers: [...keys.modifiers], keyLabel: keys.code };
     this.emitSettings();
   }
 

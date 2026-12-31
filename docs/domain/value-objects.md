@@ -3,8 +3,35 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6", at: "2026-12-31T12:50:22Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T15:46:20Z" }
 sources:
+  - id: issue-404
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/404
+    title: Derive the DTO and store copies of domain enums from one macro
+  - id: issue-402
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/402
+    title: "[31/50] Move shortcut normalization and display out of the settings screen"
+  - id: issue-401
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/401
+    title: "[30/50] Map access scopes to GitHub scope names in one place"
+  - id: issue-399
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/399
+    title: Add the Excerpt value object
+  - id: issue-398
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/398
+    title: Move failed check classification and push retention into the domain
+  - id: issue-397
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/397
+    title: Move thread participation and seen identifiers into the domain
+  - id: issue-396
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/396
+    title: Move the departure cutoff and the sync failure policy into the domain
+  - id: issue-395
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/395
+    title: Parse each pattern template once, when the rule is built
+  - id: issue-394
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/394
+    title: Evaluate and classify a snapshot in one domain function
   - id: issue-361
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/361
     title: Count only the viewer's own commits as their latest push
@@ -32,7 +59,7 @@ The domain layer wraps strings, numbers, and booleans in types that carry meanin
 - A value object never changes after it is created. To change it, create a new one.
 - Two value objects are equal when their contents are equal.
 - Invariants are checked at creation. A value that breaks them cannot exist, so code that receives one does not check again.
-- At an external boundary (to the screen, to a file, from GitHub) values are converted to and from transfer types made for that boundary. Value objects are never serialized or sent to the screen as they are. Adapters take and return them through the ports and convert at the external boundary.
+- At an external boundary (to the screen, to a file, from GitHub) values are converted to and from transfer types made for that boundary. Value objects are never serialized or sent to the screen as they are. Adapters take and return them through the ports and convert at the external boundary. When a transfer or stored enum copies a domain enum variant for variant and none of the variants carry data, declare it with `mirror_enum!`. The domain crate exports this macro, which generates the conversions.[^issue-404]
 
 # People and places
 
@@ -41,7 +68,7 @@ The domain layer wraps strings, numbers, and booleans in types that carry meanin
 | `Host` | A GitHub host | Not empty. The first version can only create github.com. |
 | `Login` | A login name | Not empty |
 | `Account` | A `Host` and a `Login` | None |
-| `AccessScope` | Private repositories included, or public only | None |
+| `AccessScope` | Private repositories included, or public only | Lists the choices in order, default first, and gives the other choice for either scope.[^issue-401] |
 | `Viewer` | The `Account` a sync runs for | None |
 | `RepositoryName` | Owner name and repository name | Neither is empty |
 | `PullRequestRef` | `Host`, `RepositoryName`, and pull request number | The number is 1 or more |
@@ -73,6 +100,10 @@ The domain layer wraps strings, numbers, and booleans in types that carry meanin
 | `Blocker` | Conflict, failed checks, behind base | Failed checks holds one or more `FailedCheck` |
 | `WaitReason` | More approvals needed, checks running, draft, computing, unknown | None |
 | `FailedCheck` | Check name and an `OpenTarget` | The name is not empty |
+| `StatusState` | Error, expected, failure, pending or success | Applies to both a status context and the check rollup |
+| `CheckRunConclusion` | Action required, cancelled, failure, neutral, skipped, stale, startup failure, success or timed out | None |
+| `CheckResult` | A check run with an optional `CheckRunConclusion`, or a status context with a `StatusState` | A run can have no conclusion yet |
+| `FetchedCheck` | Check name, `CheckResult` and an optional `OpenTarget`.[^issue-398] | Only failed checks require a name |
 
 [Merge readiness](merge-readiness.md) defines them.
 
@@ -82,8 +113,8 @@ The domain layer wraps strings, numbers, and booleans in types that carry meanin
 |---|---|---|
 | `PatternTemplate` | A parsed fill-in template | Not one of the rejected forms in [Grouping](grouping.md) |
 | `PatternKind` | Fill-in template | Regular expressions join later |
-| `PatternRule` | `PatternKind`, the source text, enabled or not | The unit stored in settings |
-| `PatternList` | An ordered list of `PatternRule` | No enabled rule has a rejected template |
+| `PatternRule` | `PatternKind`, the source text, enabled or not, and the result of parsing the text | The unit stored in settings |
+| `PatternList` | An ordered list of `PatternRule`, built when the viewer saves patterns from the settings screen | No enabled rule has a rejected template when the list is built. Settings keep the saved rules as `PatternRule`. A saved rule the app can no longer parse is kept and skipped, as [Grouping](grouping.md) says.[^issue-395] |
 | `GroupKey` | A group name | Not empty |
 | `Sequence` | Position, and length when present | Position is 1 or more. With a length, position does not exceed it. |
 | `Group` | A `GroupKey` and its ordered pull requests | Holds two or more pull requests, each appearing once (designer's call). A group left by search holds one or more pull requests, each appearing once. |
@@ -100,6 +131,9 @@ A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` c
 
 | Type | Contents | Invariant |
 |---|---|---|
+| `SearchCutoffs` | An optional `Timestamp` for each search (authored, requested and reviewed)[^issue-396] | The oldest readable update time for a search that reached its limit, or nothing |
+| `DetailRequest` | Not needed, succeeded or failed | Describes the request even if the app could not convert the response |
+| `Refresh` | A `PullRequestRef`, a `DetailRequest` and an optional `PullRequestSnapshot` | When present, the entry has the same reference |
 | `Departure` | `PullRequestRef`, `DepartureOutcome` and the `Actor` who merged or closed the pull request, if known[^issue-324] | None |
 | `DepartureOutcome` | Merged or closed | Closed means closed without merging |
 | `Ownership` | Viewer or other author (`Actor`) | The author is the person who wrote the pull request |
@@ -109,6 +143,7 @@ A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` c
 | `OpenTarget` | A URL for the browser | An https URL on the same host as the `Host` |
 | `Notification` | A `NotificationContent` and a `NotificationTarget`. The `NotificationIcon` is derived from the content. | Batched review requests, more departures and the absence summary open the panel. The other cases open an `OpenTarget`. Pull request activity has at least one action. |
 | `NotificationContent` | One of the nine cases below | None |
+| `Headline` | One of fifteen cases derived from `NotificationContent` | None |
 | `NotificationIcon` | Approved, mergeable, reply, or pull request | None |
 | `NotificationTarget` | An `OpenTarget` or the panel | None |
 | `AbsenceSummary` | Number of events | 1 or more |
@@ -144,11 +179,16 @@ The [update check](../architecture/update-check.md) compares versions and rememb
 | `Millis` | A signed length of time in milliseconds | None |
 | `DiscussionCounts` | Total comments and unresolved review threads seen in the list step (designer's call) | None |
 | `CommentId` | The GitHub node ID of a comment or, for a review summary, the review's node ID (designer's call) | None |
+| `Excerpt` | The start of a comment as one line.[^issue-399] | Whitespace collapsed to single spaces, no leading or trailing whitespace, at most 200 characters |
 | `BranchCommit` | Optional author and committer logins, `CommittedViaWeb`, `MergeCommit`, and the commit time.[^issue-361] | Each login is absent when GitHub links no account to that role |
 | `CommittedViaWeb` | Whether the commit was made on GitHub's site.[^issue-361] | Yes or no |
 | `MergeCommit` | Whether the commit has two or more parents.[^issue-361] | Yes or no |
 | `ViewerTookPart` | Whether the viewer wrote a submitted comment among those checked for participation | Yes or no |
 | `ReviewThread` | The last submitted comment found in the thread and `ViewerTookPart`.[^issue-318] | Requires a comment |
+| `CommentState` | Submitted or pending | Only submitted comments count toward participation and selection |
+| `ThreadStart` | The optional author login and `CommentState` of the comment a reply points to | The start can fall outside the fetched comments |
+| `ThreadComment` | `CommentId`, optional author login, `CommentState` and optional `ThreadStart` | One per fetched thread comment |
+| `ThreadSelection` | The position of the last submitted comment and `ViewerTookPart`.[^issue-397] | Positions start at zero, oldest first |
 | `PullRequestSnapshot` | The state of one pull request at one moment: title, author, draft or not, review request targets, each reviewer's latest opinion, unresolved review threads, the optional time of the viewer's latest submitted review, top-level comments, optional `DiscussionCounts`, time of the viewer's latest push, the inputs to merge readiness, and the identifiers of comments and reviews already seen | Identified by `PullRequestRef` |
 | `Snapshot` | Fetch time, `Viewer`, and a set of `PullRequestSnapshot` | No two share a `PullRequestRef` |
 
@@ -167,7 +207,7 @@ The domain and application layers pass values and a `Locale`. [Layers](../archit
 | Type | Contents | Invariant |
 |---|---|---|
 | `View` | For you, or by repository | None |
-| `Shortcut` | A key combination | At least one modifier and one key |
+| `Shortcut` | A key combination | At least one modifier and one non-modifier key. `Shortcut` stores the key by position without the `Key` or `Digit` prefix and gives the label printed on a US keyboard.[^issue-402] |
 | `CollapseKey` | A `SectionKey` alone or a `SectionKey` with a `GroupKey` for a group inside that section | None |
 | `CollapseState` | The sections and groups the viewer collapsed, each named by a `CollapseKey` | No key appears twice |
 
@@ -181,6 +221,8 @@ Two things have an identity and change over time.
 | Settings | `Account` | The ordered list of `PatternRule`, the `MutedRepositories`, `KnownBots`, `LanguagePreference`, `View`, `CollapseState`, launch at login and a `Shortcut` when set | The settings screen, the panel and sync |
 
 The tracked pull requests aggregate records a sync only when the snapshot's `Viewer` matches the aggregate's `Account`. Otherwise, the aggregate stays unchanged (designer's call).
+
+The aggregate evaluates and classifies a fetched snapshot only when its `Viewer` matches the aggregate's `Account`. For Group and order, it lists each classified pull request in the stored snapshot with its `Attention`, `MergeReadiness` and new-activity flag.[^issue-394]
 
 # Display tree
 
@@ -197,7 +239,7 @@ Group and order returns a `DisplayTree` for the [Panel](../ui/panel.md).
 | `Collapsed` | Whether the section or group is collapsed |
 | `NewActivity` | Whether an event arrived since the panel was last closed |
 | `ViewerAuthored` | Whether the viewer wrote the pull request |
-| `ActorLine` | One of four activities with a `Timestamp` and an `OpenTarget`. Review requested: the `Actor` and the `ReviewRequestTarget`. Replied: the `Actor`, the number of unanswered comments (1 or more) and an excerpt when there is one. Changes requested: the `Actor`. Approved: one or more approvers. Each actor's name is a `MarkedText`. |
+| `ActorLine` | One of four activities with a `Timestamp` and an `OpenTarget`. Review requested: the `Actor` and the `ReviewRequestTarget`. Replied: the `Actor`, the number of unanswered comments (1 or more) and an `Excerpt` when it is not empty. Changes requested: the `Actor`. Approved: one or more approvers. Each actor's name is a `MarkedText`. |
 | `StatusLine` | `MergeReadiness` and the `OpenTarget` for the status |
 | `MarkedText` | Text and the ranges the query matched in it, used for titles, references and actor names. Each range lies on character boundaries and is not empty. The ranges are in ascending order and neither overlap nor touch (designer's call). |
 
@@ -210,20 +252,37 @@ These functions take value objects and return value objects. A function that nee
 | Function | Takes | Returns | Defined in |
 |---|---|---|---|
 | Classify | `PullRequestSnapshot`, `Viewer`, `KnownBots`, `MutedRepositories`, the pull request's `MergeReadiness` | `Attention`, or nothing | [Attention rules](attention.md) |
+| Select the thread comment | `ThreadComment` values in order from oldest to newest and the `Viewer` | A `ThreadSelection`, or nothing if no comment was submitted | [GitHub integration](../architecture/github-integration.md#fields-read-from-a-pull-request) |
+| Accumulate seen identifiers | The current `PullRequestSnapshot`, the previous one if any and the selected `CommentId` values from all fetched threads, including resolved threads | The current snapshot with all previously seen identifiers plus those of the selected thread comments, top-level comments and opinions | [Activity events](activity-events.md#telling-new-from-old) |
 | Retain the viewer's latest push | The previous `PullRequestSnapshot`, if any, and the latest qualifying `Timestamp` from the current commits, if any | The latest valid `Timestamp`, or nothing | [Attention rules](attention.md#the-viewers-latest-push) |
-| Evaluate merge readiness | `PullRequestSnapshot`, the previous `MergeReadiness` | `MergeReadiness` | [Merge readiness](merge-readiness.md) |
+| Current viewer push | The author (`Actor`), a list of `BranchCommit` values, `Viewer`, the pull request's update time (`Timestamp`) and the previous `PullRequestSnapshot`, if any | The later of the latest qualifying commit time and the valid saved push time, or nothing if neither exists | [Attention rules](attention.md#the-viewers-latest-push) |
+| Pick the failed checks | A list of `FetchedCheck` values and the pull request's `OpenTarget` | `FailedChecks` in fetch order, using the checks tab for missing targets, or a `ValueError` | [Merge readiness](merge-readiness.md#check-rollup) |
+| Evaluate merge readiness | `PullRequestSnapshot` and the previous `MergeReadiness`, if any | `MergeReadiness` | [Merge readiness](merge-readiness.md) |
+| Pick departure lookups | Previous and current `Snapshot`, `SearchCutoffs` and `Viewer` | Missing pull requests eligible for lookup, in `PullRequestRef` order | [Sync strategy](../architecture/sync-strategy.md#fetch-steps) |
+| Assemble a snapshot | Fetch time, `Viewer`, the previous `Snapshot` if any and a list of `Refresh` values | A `Snapshot` or a `RefreshError` | [Sync strategy](../architecture/sync-strategy.md#failure-handling) |
 | Derive events | For the previous and current sync, each `PullRequestSnapshot` with its `Attention` when classified and its `MergeReadiness`. Also a list of `Departure`, the previous fetch time, `Viewer`, `KnownBots`, `MutedRepositories` and current time | The `ActivityEvent` list, an `AbsenceSummary` when the sync is an absence and the count is positive, and the current sync time for each open pull request that had an event, muted repositories included. Departures do not count toward the `AbsenceSummary` and get no recorded sync time. During an absence the list holds only merged and closed events. | [Activity events](activity-events.md) |
 | Batch notifications | A list of `ActivityEvent`, the `AbsenceSummary` when present, `MutedRepositories`, and each pull request's `GroupKey` when it has one | A list of `Notification` | [Notifications](../ui/notifications.md) |
+| Choose a headline | `NotificationContent` | An optional `Headline` | [Notifications](../ui/notifications.md) |
 | Resolve language | `LanguagePreference`, OS language tags in order, `ShippedLocales` | A `Locale` | [Languages](../ui/languages.md) |
 | List repositories | The current `Snapshot` when available, `MutedRepositories` and a `SearchQuery` | Repositories that are muted or have an open pull request, filtered by the query and sorted alphabetically by owner and then name, ignoring case. Each entry includes the name as `MarkedText`, the number of open pull requests and whether the repository is muted. | [Settings](../ui/settings.md) |
 | Match | A classified pull request's searchable fields (title, repository name, number, actor names) and a `SearchQuery` | Each field as `MarkedText`, or nothing | [Panel](../ui/panel.md) |
+| Group keys | The ordered list of `PatternRule` and a `Snapshot` | The `GroupKey` of each pull request whose title matches | [Grouping](grouping.md) |
 | Group and order | Classified pull requests keyed by `PullRequestRef` (designer's call), each with its `PullRequestSnapshot`, `Attention`, `MergeReadiness` and [new-activity flag](activity-events.md#new-activity) from the tracked pull requests aggregate, plus `Viewer`, `KnownBots`, the ordered list of `PatternRule`, `MutedRepositories`, `CollapseState`, `View` and `SearchQuery` | A `DisplayTree` of ordered sections, groups and rows. Group and order divides rows by `Counted` and forms groups within each section of each tab. It then applies Match and keeps only the pull requests that match the query. Each row carries its new-activity flag and marks matches in the title, reference and actor names. The tree includes a match count when the query has words. | [Grouping](grouping.md) |
 | Preview rows | One preview group, the tracked pull requests and `MutedRepositories` | The group key, the repository if all members share it, and a `Row` for each member in the snapshot, in group order. With no snapshot the rows are empty. Each row marks the pattern match in the title and shows `owner/name #number` without marks. It carries the sequence, new-activity and muted flags, whether the viewer is the author, and the pull request's open target. It has no actor lines or status line. | [Grouping](grouping.md) |
 | Count | Classified pull requests | `BadgeCount` | [Attention rules](attention.md) |
 
+[^issue-394]: Snapshot evaluation and classification, issue #394
 [^issue-332]: Update notice, issue #332
 [^design-session]: User decisions from the design session
 [^issue-318]: Review thread and snapshot fields, issue #318
 [^review-follow-up]: User decisions on review follow-up
 [^issue-324]: Merge and close notifications, issue #324
 [^issue-361]: Count only the viewer's own commits as their latest push, issue #361
+[^issue-395]: User decision on keeping saved patterns, 2026-12-31, issue #395
+[^issue-396]: Move the departure cutoff and the sync failure policy into the domain, issue #396
+[^issue-397]: Move thread participation and seen identifiers into the domain, issue #397
+[^issue-398]: Move failed check classification and push retention into the domain, issue #398
+[^issue-399]: Add the `Excerpt` value object, issue #399
+[^issue-401]: User decision on access scopes, 2026-12-31, issue #401
+[^issue-402]: Shortcut recording and key labels, issue #402
+[^issue-404]: Derive the DTO and store copies of domain enums from one macro, issue #404
