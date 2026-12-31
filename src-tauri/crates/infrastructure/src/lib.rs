@@ -1,7 +1,5 @@
 //! Infrastructure adapters for the application ports.
 
-#[macro_use]
-mod stored_enum;
 mod account_file;
 pub mod auth;
 pub mod clock;

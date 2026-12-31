@@ -32,7 +32,7 @@ pub(crate) async fn change_panel_settings(
         let settings = signed_in.settings_mut();
         change(settings);
         if let Err(error) = ports.settings_store.save(settings).await {
-            eprintln!("Failed to save settings: {error}");
+            tracing::warn!(%error, "Could not save settings");
         }
     }
     build_display::publish(ports, session).await;
@@ -55,10 +55,10 @@ pub async fn apply_to_system(ports: &Ports, settings: &Settings) {
         .set_enabled(settings.launch_at_login())
         .await
     {
-        eprintln!("Could not apply launch at login: {error}");
+        tracing::warn!(%error, "Could not apply launch at login");
     }
     if let Err(error) = ports.panel_shortcut.register(settings.shortcut()).await {
-        eprintln!("Could not apply panel shortcut: {error}");
+        tracing::warn!(%error, "Could not apply the panel shortcut");
     }
 }
 

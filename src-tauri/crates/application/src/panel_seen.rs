@@ -23,7 +23,7 @@ pub async fn record_panel_seen(
         let tracked = signed_in.tracked_mut();
         tracked.record_panel_closed(closed_at);
         if let Err(error) = ports.snapshot_store.save(tracked).await {
-            eprintln!("Failed to save snapshot: {error}");
+            tracing::warn!(%error, "Could not save the snapshot");
         }
     }
     publish(ports, session).await;

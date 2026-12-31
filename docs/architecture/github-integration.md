@@ -3,8 +3,20 @@ type: Integration
 title: GitHub integration
 description: The fields fetched, authentication, token storage, and what to swap when another host is added.
 tags: [architecture, github, graphql, auth, oauth]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T08:45:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T15:46:20Z" }
 sources:
+  - id: issue-401
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/401
+    title: "[30/50] Map access scopes to GitHub scope names in one place"
+  - id: issue-399
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/399
+    title: Add the Excerpt value object
+  - id: issue-398
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/398
+    title: Move failed check classification and push retention into the domain
+  - id: issue-397
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/397
+    title: Move thread participation and seen identifiers into the domain
   - id: issue-363
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/363
     title: Use the publication time for review thread comments
@@ -114,9 +126,9 @@ The app drops comments and reviews by deleted accounts and attributes their pull
 
 The domain computes [the viewer's latest push](../domain/attention.md#the-viewers-latest-push) from the branch commits. The snapshot keeps only the resulting time.[^issue-361]
 
-Comment excerpts keep the first 200 characters of `bodyText` after collapsing whitespace to single spaces (designer's call).
+The domain builds an [`Excerpt`](../domain/value-objects.md) from the first 200 characters of `bodyText` after collapsing whitespace to single spaces (designer's call).[^issue-399]
 
-The infrastructure layer converts values from GitHub into [Value objects](../domain/value-objects.md). When a summary or detail value cannot be converted (an unknown enum value, for example), that pull request keeps its previous state for the sync and the problem is logged. A requested reviewer or a check whose type the app does not know is skipped and logged, and the rest of the pull request is read (designer's call).
+The infrastructure layer converts values from GitHub into [Value objects](../domain/value-objects.md). The domain selects the last submitted comment, determines whether the viewer took part in the thread and records which comment and review identifiers the pull request has seen.[^issue-397] It also decides [which checks failed](../domain/merge-readiness.md#check-rollup) and determines the viewer's latest push from the current commits and the previous snapshot.[^issue-398] When a summary or detail value cannot be converted (an unknown enum value, for example), that pull request keeps its previous state for the sync and the problem is logged. A requested reviewer or a check whose type the app does not know is skipped and logged, and the rest of the pull request is read (designer's call).
 
 ## Pull requests missing from the new snapshot
 
@@ -173,6 +185,8 @@ The app polls at the interval GitHub returns. On a "slow down" response it adds 
 The user registers the OAuth app on GitHub and passes its client ID to the build as configuration. The device flow must be enabled in the OAuth app's settings.[^gh-oauth-authorizing]
 
 ## Permissions
+
+Only the authentication adapter maps access scopes to GitHub scope names and builds the token page URL. The login screen gets both through the `Authentication` port.[^issue-401]
 
 | Viewer's choice | Scope requested | What is visible |
 |---|---|---|
@@ -239,3 +253,7 @@ Supporting GitHub Enterprise means replacing the code that derives these from th
 [^issue-361]: Count only the viewer's own commits as their latest push, issue #361
 [^github-checks]: Checks on scratch pull requests run on 2026-12-31, issue #359
 [^review-summaries]: User decisions on review summaries, change requests and the viewer's latest push, 2026-12-31
+[^issue-397]: Move thread participation and seen identifiers into the domain, issue #397
+[^issue-398]: Move failed check classification and push retention into the domain, issue #398
+[^issue-399]: Add the `Excerpt` value object, issue #399
+[^issue-401]: User decision on access scopes, 2026-12-31, issue #401
