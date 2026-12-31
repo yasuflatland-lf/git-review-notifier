@@ -59,7 +59,7 @@ impl Shortcut {
     }
 
     /// The key as a US keyboard labels it. The eleven punctuation keys give their character:
-    /// Backquote \`, Backslash \, BracketLeft [, BracketRight ], Comma ",", Equal =, Minus -,
+    /// Backquote \`, Backslash \\, BracketLeft [, BracketRight ], Comma ",", Equal =, Minus -,
     /// Period ., Quote ', Semicolon ;, Slash /. Every other key gives `key()` unchanged.
     pub fn key_label(&self) -> &str {
         match self.key() {

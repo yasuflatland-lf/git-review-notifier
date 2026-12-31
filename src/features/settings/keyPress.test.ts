@@ -40,7 +40,9 @@ function heldModifiers(event: PressedKey) {
 }
 
 test("the outcome follows the order of the rules", () => {
-  fc.assert(
+  const plain = { ctrlKey: false, altKey: false, shiftKey: false, metaKey: false, repeat: false };
+  const escKey = { ...plain, key: "Escape", code: "Escape" };
+  return fc.assert(
     fc.property(press, (event) => {
       const modifiers = heldModifiers(event);
       const rules = [
@@ -54,11 +56,14 @@ test("the outcome follows the order of the rules", () => {
       ] as const;
       expect(readKeyPress(event).kind).toBe(rules.find(([matches]) => matches)?.[1]);
     }),
+    {
+      examples: [[escKey], [{ ...plain, key: "Tab", code: "Tab" }], [{ ...escKey, repeat: true }]],
+    },
   );
 });
 
 test("a recorded press reports the held modifiers in fixed order and the code unchanged", () => {
-  fc.assert(
+  return fc.assert(
     fc.property(press, (event) => {
       const outcome = readKeyPress(event);
       if (outcome.kind === "record") {
