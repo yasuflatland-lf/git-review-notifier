@@ -20,6 +20,12 @@ use grn_domain::{
 use proptest::{prelude::*, sample::select};
 
 #[test]
+fn the_checks_tab_appends_to_the_pull_request_target() {
+    let tab = target("web/pull/2").checks_tab().unwrap();
+    assert_eq!(tab.as_str(), "https://github.com/acme/web/pull/2/checks");
+}
+
+#[test]
 fn constructors_reject_invalid_values() {
     use ValueError::*;
     for (actual, expected) in [

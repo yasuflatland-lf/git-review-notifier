@@ -5,10 +5,11 @@ use grn_domain::{
     identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
     open_target::OpenTarget,
     pull_request::{
-        BranchCommit, CheckRollup, Comment, CommentId, CommentState, CommittedViaWeb,
-        ConflictState, DiscussionCounts, FailedCheck, FailedChecks, MergeCommit, MergeInputs,
-        MergeState, PullRequestSnapshot, ReviewDecision, ReviewId, ReviewOpinion,
-        ReviewRequestTarget, ReviewThread, ReviewVerdict, ThreadComment, ThreadStart,
+        BranchCommit, CheckResult, CheckRollup, CheckRunConclusion, Comment, CommentId,
+        CommentState, CommittedViaWeb, ConflictState, DiscussionCounts, FailedChecks, FetchedCheck,
+        MergeCommit, MergeInputs, MergeState, PullRequestSnapshot, ReviewDecision, ReviewId,
+        ReviewOpinion, ReviewRequestTarget, ReviewThread, ReviewVerdict, StatusState,
+        ThreadComment, ThreadStart,
     },
     time::Timestamp,
 };
@@ -223,20 +224,33 @@ fn review_thread(
     Ok(Some((id, unresolved)))
 }
 
-#[derive(PartialEq)]
-enum Status {
-    Passing,
-    Pending,
-    Failing,
-}
-
-fn status(value: &str) -> Result<Status> {
+fn status(value: &str) -> Result<StatusState> {
     Ok(match value {
-        "SUCCESS" => Status::Passing,
-        "PENDING" | "EXPECTED" => Status::Pending,
-        "ERROR" | "FAILURE" => Status::Failing,
+        "ERROR" => StatusState::Error,
+        "EXPECTED" => StatusState::Expected,
+        "FAILURE" => StatusState::Failure,
+        "PENDING" => StatusState::Pending,
+        "SUCCESS" => StatusState::Success,
         _ => return Err("unknown status state".into()),
     })
+}
+
+fn check_run_conclusion(value: Option<&str>) -> Result<Option<CheckRunConclusion>> {
+    let Some(value) = value else {
+        return Ok(None);
+    };
+    Ok(Some(match value {
+        "ACTION_REQUIRED" => CheckRunConclusion::ActionRequired,
+        "CANCELLED" => CheckRunConclusion::Cancelled,
+        "FAILURE" => CheckRunConclusion::Failure,
+        "NEUTRAL" => CheckRunConclusion::Neutral,
+        "SKIPPED" => CheckRunConclusion::Skipped,
+        "STALE" => CheckRunConclusion::Stale,
+        "STARTUP_FAILURE" => CheckRunConclusion::StartupFailure,
+        "SUCCESS" => CheckRunConclusion::Success,
+        "TIMED_OUT" => CheckRunConclusion::TimedOut,
+        _ => return Err("unknown check conclusion".into()),
+    }))
 }
 
 fn conflict_state(value: &str) -> Result<ConflictState> {
@@ -271,44 +285,33 @@ fn review_decision(value: &str) -> Result<ReviewDecision> {
     })
 }
 
-fn failed_checks(contexts: Vec<Context>, host: &Host, url: &str) -> Result<FailedChecks> {
-    let mut failed = Vec::new();
+fn fetched_checks(contexts: Vec<Context>, host: &Host) -> Result<Vec<FetchedCheck>> {
+    let mut checks = Vec::new();
     for context in contexts {
-        let (name, url_option) = match context {
+        let (name, result, url) = match context {
             Context::CheckRun {
                 name,
                 conclusion,
                 details_url,
-            } => match conclusion.as_deref() {
-                Some(
-                    "ACTION_REQUIRED" | "CANCELLED" | "FAILURE" | "STALE" | "STARTUP_FAILURE"
-                    | "TIMED_OUT",
-                ) => (name, details_url),
-                None | Some("SUCCESS" | "NEUTRAL" | "SKIPPED") => continue,
-                _ => return Err("unknown check conclusion".into()),
-            },
+            } => (
+                name,
+                CheckResult::Run(check_run_conclusion(conclusion.as_deref())?),
+                details_url,
+            ),
             Context::StatusContext {
                 context,
                 state,
                 target_url,
-            } => {
-                if status(&state)? != Status::Failing {
-                    continue;
-                }
-                (context, target_url)
-            }
+            } => (context, CheckResult::Status(status(&state)?), target_url),
             Context::Unknown => {
                 tracing::warn!("Skipping a GitHub check of an unknown type");
                 continue;
             }
         };
-        let target = match url_option.and_then(|u| OpenTarget::new(&u, host).ok()) {
-            Some(target) => target,
-            None => OpenTarget::new(&format!("{url}/checks"), host)?,
-        };
-        failed.push(FailedCheck::new(name, target)?);
+        let target = url.and_then(|url| OpenTarget::new(&url, host).ok());
+        checks.push(FetchedCheck::new(name, result, target));
     }
-    Ok(FailedChecks::new(failed)?)
+    Ok(checks)
 }
 
 pub struct Listed {
@@ -318,7 +321,7 @@ pub struct Listed {
     target: OpenTarget,
     author: Actor,
     draft: bool,
-    push: Option<Timestamp>,
+    commits: Vec<BranchCommit>,
     requests: Vec<ReviewRequestTarget>,
     reviews: Vec<ReviewOpinion>,
     conflict: ConflictState,
@@ -326,7 +329,7 @@ pub struct Listed {
     decision: Option<ReviewDecision>,
     updated: Timestamp,
     counts: DiscussionCounts,
-    rollup: Option<Status>,
+    rollup: Option<StatusState>,
 }
 
 impl Listed {
@@ -366,7 +369,6 @@ impl Listed {
             .into_iter()
             .map(|node| branch_commit(node.commit))
             .collect::<Result<Vec<_>>>()?;
-        let push = attention::latest_viewer_push(&author, &commits, &viewer, updated);
         let requests = pr
             .review_requests
             .nodes
@@ -400,7 +402,7 @@ impl Listed {
             target: OpenTarget::new(&pr.url, host)?,
             draft: pr.is_draft,
             author,
-            push,
+            commits,
             requests,
             reviews,
             conflict,
@@ -413,7 +415,7 @@ impl Listed {
     }
 
     pub fn failing(&self) -> bool {
-        self.rollup == Some(Status::Failing)
+        self.rollup.is_some_and(StatusState::is_failing)
     }
 
     pub fn needs_detail(&self, previous: Option<&PullRequestSnapshot>) -> bool {
@@ -484,19 +486,27 @@ impl Listed {
         };
         let rollup = match self.rollup {
             None => CheckRollup::None,
-            Some(Status::Pending) => CheckRollup::Pending,
-            Some(Status::Passing) => CheckRollup::Passing,
-            Some(Status::Failing) => match contexts {
-                Some(items) => {
-                    CheckRollup::Failing(failed_checks(items, host, self.target.as_str())?)
-                }
+            Some(state) if state.is_pending() => CheckRollup::Pending,
+            Some(state) if state.is_failing() => match contexts {
+                Some(items) => CheckRollup::Failing(FailedChecks::from_fetched(
+                    fetched_checks(items, host)?,
+                    &self.target,
+                )?),
                 None => previous
                     .ok_or("missing previous checks")?
                     .merge_inputs()
                     .check_rollup()
                     .clone(),
             },
+            Some(_) => CheckRollup::Passing,
         };
+        let push = attention::current_viewer_push(
+            &self.author,
+            &self.commits,
+            &self.viewer,
+            self.updated,
+            previous,
+        );
         Ok(PullRequestSnapshot::new(
             reference,
             self.title,
@@ -510,7 +520,7 @@ impl Listed {
         .with_reviews(self.requests, self.reviews)
         .with_comments(threads, top)
         .with_viewer_latest_review(latest_review)
-        .with_latest_viewer_push(attention::retained_viewer_push(previous, self.push))
+        .with_latest_viewer_push(push)
         .with_seen_since(previous, thread_ids))
     }
 }
