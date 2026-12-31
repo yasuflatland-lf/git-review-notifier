@@ -52,6 +52,7 @@ pub struct Summary {
     pub merge_state_status: String,
     pub total_comments_count: Option<u32>,
     pub review_threads: Nodes<ThreadState>,
+    pub recent_commits: Nodes<Head<RecentCommit>>,
     pub commits: Nodes<Head<Commit>>,
 }
 
@@ -107,8 +108,28 @@ pub struct Head<T> {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Commit {
+pub struct RecentCommit {
     pub committed_date: String,
+    pub committed_via_web: bool,
+    pub author: Option<GitActor>,
+    pub committer: Option<GitActor>,
+    pub parents: Parents,
+}
+
+#[derive(Deserialize)]
+pub struct GitActor {
+    pub user: Option<LoginOnly>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Parents {
+    pub total_count: u32,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Commit {
     pub status_check_rollup: Option<State>,
 }
 

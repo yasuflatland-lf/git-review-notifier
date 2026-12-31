@@ -58,11 +58,86 @@
             }
           ]
         },
+        "recentCommits": {
+          "nodes": [
+            {
+              "commit": {
+                "committedDate": "2026-12-29T10:00:00Z",
+                "committedViaWeb": true,
+                "author": {
+                  "user": {
+                    "login": "me"
+                  }
+                },
+                "committer": {
+                  "user": null
+                },
+                "parents": {
+                  "totalCount": 1
+                }
+              }
+            },
+            {
+              "commit": {
+                "committedDate": "2026-12-29T10:30:00Z",
+                "committedViaWeb": false,
+                "author": {
+                  "user": {
+                    "login": "me"
+                  }
+                },
+                "committer": {
+                  "user": {
+                    "login": "kim"
+                  }
+                },
+                "parents": {
+                  "totalCount": 1
+                }
+              }
+            },
+            {
+              "commit": {
+                "committedDate": "2026-12-29T11:00:00Z",
+                "committedViaWeb": false,
+                "author": {
+                  "user": {
+                    "login": "kim"
+                  }
+                },
+                "committer": {
+                  "user": {
+                    "login": "kim"
+                  }
+                },
+                "parents": {
+                  "totalCount": 1
+                }
+              }
+            },
+            {
+              "commit": {
+                "committedDate": "2026-12-29T12:00:00Z",
+                "committedViaWeb": true,
+                "author": {
+                  "user": {
+                    "login": "me"
+                  }
+                },
+                "committer": {
+                  "user": null
+                },
+                "parents": {
+                  "totalCount": 2
+                }
+              }
+            }
+          ]
+        },
         "commits": {
           "nodes": [
             {
               "commit": {
-                "committedDate": "2026-12-29T12:00:00Z",
                 "statusCheckRollup": {
                   "state": "SUCCESS"
                 }
@@ -130,11 +205,33 @@
         "reviewThreads": {
           "nodes": []
         },
-        "commits": {
+        "recentCommits": {
           "nodes": [
             {
               "commit": {
                 "committedDate": "2026-12-29T12:00:00Z",
+                "committedViaWeb": false,
+                "author": {
+                  "user": {
+                    "login": "me"
+                  }
+                },
+                "committer": {
+                  "user": {
+                    "login": "me"
+                  }
+                },
+                "parents": {
+                  "totalCount": 1
+                }
+              }
+            }
+          ]
+        },
+        "commits": {
+          "nodes": [
+            {
+              "commit": {
                 "statusCheckRollup": {
                   "state": "FAILURE"
                 }

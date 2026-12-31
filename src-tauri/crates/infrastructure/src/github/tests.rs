@@ -184,7 +184,6 @@ async fn merges_searches_and_follows_failed_checks() {
     assert_eq!(prs.len(), 2);
     let mine = first(&result.snapshot);
     assert_eq!(mine.discussion_counts(), Some(DiscussionCounts::new(2, 1)));
-    assert_eq!(mine.latest_viewer_push(), Some(mine.updated_at()));
     assert_eq!(mine.opinions()[0].verdict(), ReviewVerdict::Approved);
     assert_eq!(mine.unresolved_threads().len(), 1);
     assert_eq!(
@@ -899,6 +898,15 @@ async fn reopened_thread_already_has_a_seen_comment() {
     let reopened = first(&result.snapshot).unresolved_threads()[1].last_comment();
     assert_eq!(reopened.id().value(), "C4");
     assert!(first(&old).seen_comments().contains(reopened.id()));
+}
+
+#[test]
+fn latest_viewer_push_counts_the_web_commit_but_skips_later_commits_by_kim_and_a_merge() {
+    let pr = converted(summary()["data"]["nodes"][0].take(), fixture("comments"));
+    assert_eq!(
+        pr.latest_viewer_push(),
+        Some(convert::timestamp("2026-12-29T10:00:00Z").unwrap())
+    );
 }
 
 #[test]

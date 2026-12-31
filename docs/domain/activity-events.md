@@ -3,11 +3,11 @@ type: Domain Rule
 title: Activity events
 description: Rules that derive the events behind notifications from the difference between two snapshots.
 tags: [domain, events, diff]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T07:49:25Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T08:35:10Z" }
 sources:
   - id: review-summaries
     resource: Design session with the user (2026-12-31)
-    title: User decisions on review summaries
+    title: User decisions on review summaries, change requests and the viewer's latest push
   - id: issue-324
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/324
     title: Derive merge and close events and their notifications
@@ -95,4 +95,4 @@ Snapshots are saved to disk so that the comparison still works after a restart. 
 [^issue-322]: Review follow-up, issue #322
 [^issue-324]: Merge and close notifications, issue #324
 [^merge-notifications]: User decisions on merge notifications
-[^review-summaries]: User decisions on review summaries, 2026-12-31
+[^review-summaries]: User decisions on review summaries, change requests and the viewer's latest push, 2026-12-31
