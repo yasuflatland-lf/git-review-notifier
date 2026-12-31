@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/Button";
+import { FailureText } from "@/components/FailureText";
 import { PasswordField } from "@/components/PasswordField";
 import { useT } from "@/i18n";
 import type { AccessScopeDto } from "@/ipc/generated/AccessScopeDto";
@@ -61,11 +62,7 @@ export function TokenLogin({ scope, error, onError, pending, onPendingChange }: 
           readOnly={pending}
           onChange={setToken}
         />
-        {error && (
-          <p role="alert" className="text-11 text-alert-failure-text">
-            {failureMessage(error, t)}
-          </p>
-        )}
+        {error && <FailureText>{failureMessage(error, t)}</FailureText>}
       </div>
       <Button variant="link" onClick={() => ipc.openTarget(url)}>
         {t("login.token.create")}

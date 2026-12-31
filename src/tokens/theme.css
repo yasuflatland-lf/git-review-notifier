@@ -292,6 +292,7 @@
   --color-alert-text: var(--foreground);
   --color-alert-failure-bg: var(--failure-fill);
   --color-alert-failure-text: var(--status-blocked);
+  --color-failure-text: var(--status-blocked);
   --color-switch-bg: var(--muted);
   --color-switch-border: var(--border);
   --color-switch-checked-bg: var(--primary);

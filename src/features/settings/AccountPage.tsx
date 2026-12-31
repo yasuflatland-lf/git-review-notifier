@@ -45,7 +45,7 @@ export function AccountPage({ state }: PageProps) {
         <div>
           <SettingsRow
             variant="account"
-            before={<Avatar url={avatarUrl} login={login} />}
+            before={<Avatar url={avatarUrl} login={login} size="lg" />}
             label={login}
             description={host}
           >

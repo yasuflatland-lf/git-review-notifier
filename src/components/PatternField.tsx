@@ -2,6 +2,7 @@ import { type Ref, type SyntheticEvent, useId, useRef } from "react";
 import { type MessageKey, useT } from "@/i18n";
 import type { PatternSlotDto } from "@/ipc/generated/PatternSlotDto";
 import { splitByRanges } from "@/lib/split-by-ranges";
+import { FailureText } from "./FailureText";
 import { Input } from "./ui/input";
 
 type Props = {
@@ -57,8 +58,10 @@ export function PatternField({ ref, source, slots, errorKey, onChange }: Props) 
         />
       </div>
       {errorKey && (
-        <div id={error} className="mt-2 text-11 whitespace-nowrap text-alert-failure-text">
-          {t(errorKey)}
+        <div className="mt-2 whitespace-nowrap">
+          <FailureText id={error} announce={false}>
+            {t(errorKey)}
+          </FailureText>
         </div>
       )}
     </div>
