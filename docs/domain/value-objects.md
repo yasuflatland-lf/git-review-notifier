@@ -3,8 +3,11 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T15:17:48Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T15:31:39Z" }
 sources:
+  - id: issue-398
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/398
+    title: Move failed check classification and push retention into the domain
   - id: issue-397
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/397
     title: Move thread participation and seen identifiers into the domain
@@ -79,6 +82,10 @@ The domain layer wraps strings, numbers, and booleans in types that carry meanin
 | `Blocker` | Conflict, failed checks, behind base | Failed checks holds one or more `FailedCheck` |
 | `WaitReason` | More approvals needed, checks running, draft, computing, unknown | None |
 | `FailedCheck` | Check name and an `OpenTarget` | The name is not empty |
+| `StatusState` | Error, expected, failure, pending or success | Applies to both a status context and the check rollup |
+| `CheckRunConclusion` | Action required, cancelled, failure, neutral, skipped, stale, startup failure, success or timed out | None |
+| `CheckResult` | A check run with an optional `CheckRunConclusion`, or a status context with a `StatusState` | A run can have no conclusion yet |
+| `FetchedCheck` | Check name, `CheckResult` and an optional `OpenTarget`.[^issue-398] | Only failed checks require a name |
 
 [Merge readiness](merge-readiness.md) defines them.
 
@@ -226,6 +233,8 @@ These functions take value objects and return value objects. A function that nee
 | Select the thread comment | `ThreadComment` values in order from oldest to newest and the `Viewer` | A `ThreadSelection`, or nothing if no comment was submitted | [GitHub integration](../architecture/github-integration.md#fields-read-from-a-pull-request) |
 | Accumulate seen identifiers | The current `PullRequestSnapshot`, the previous one if any and the selected `CommentId` values from all fetched threads, including resolved threads | The current snapshot with all previously seen identifiers plus those of the selected thread comments, top-level comments and opinions | [Activity events](activity-events.md#telling-new-from-old) |
 | Retain the viewer's latest push | The previous `PullRequestSnapshot`, if any, and the latest qualifying `Timestamp` from the current commits, if any | The latest valid `Timestamp`, or nothing | [Attention rules](attention.md#the-viewers-latest-push) |
+| Current viewer push | Pull request author, branch commits, `Viewer`, update time and the previous `PullRequestSnapshot` if any | The later of the latest qualifying commit time and the valid saved push time, or nothing if neither exists | [Attention rules](attention.md#the-viewers-latest-push) |
+| Pick the failed checks | A list of `FetchedCheck` values and the pull request's `OpenTarget` | `FailedChecks` in fetch order, using the checks tab for missing targets, or a `ValueError` | [Merge readiness](merge-readiness.md#check-rollup) |
 | Evaluate merge readiness | `PullRequestSnapshot`, the previous `MergeReadiness` | `MergeReadiness` | [Merge readiness](merge-readiness.md) |
 | Pick departure lookups | Previous and current `Snapshot`, `SearchCutoffs` and `Viewer` | Missing pull requests eligible for lookup, in `PullRequestRef` order | [Sync strategy](../architecture/sync-strategy.md#fetch-steps) |
 | Assemble a snapshot | Fetch time, `Viewer`, the previous `Snapshot` if any and a list of `Refresh` values | A `Snapshot` or a `RefreshError` | [Sync strategy](../architecture/sync-strategy.md#failure-handling) |
@@ -246,3 +255,4 @@ These functions take value objects and return value objects. A function that nee
 [^issue-361]: Count only the viewer's own commits as their latest push, issue #361
 [^issue-396]: Move the departure cutoff and the sync failure policy into the domain, issue #396
 [^issue-397]: Move thread participation and seen identifiers into the domain, issue #397
+[^issue-398]: Move failed check classification and push retention into the domain, issue #398
