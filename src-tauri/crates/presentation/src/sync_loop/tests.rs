@@ -198,7 +198,8 @@ async fn the_first_tick_after_login_announces_an_update_found_while_logged_out()
     tick(&d, 11).await;
     assert_eq!(d.notifier.calls.get().len(), 1);
     assert_eq!(d.latest_version_source.calls.get(), [()]);
-    assert!(!state.take_announce_request());
+    tick(&d, 12).await;
+    assert_eq!(d.notifier.calls.get().len(), 1);
     timer.abort();
 }
 
@@ -237,7 +238,7 @@ async fn a_failed_check_leaves_the_display_alone_and_retries_in_an_hour() {
 async fn without_a_running_version_two_days_pass_without_a_check_or_banner() {
     let (d, state, runs) = setup();
     state
-        .session
+        .session()
         .lock()
         .await
         .set_update(UpdateState::new(Some(version("0.3.0")), None));
@@ -267,7 +268,7 @@ async fn the_session_is_free_during_the_version_request() {
     let source = Arc::new(GatedSource::default());
     Arc::get_mut(&mut state)
         .unwrap()
-        .ports
+        .ports_mut()
         .latest_version_source = source.clone();
     let timer = tokio::spawn(super::run(state.clone(), runs));
     sleep(Duration::from_millis(100)).await;
@@ -275,7 +276,7 @@ async fn the_session_is_free_during_the_version_request() {
     tokio::time::timeout(Duration::from_secs(1), source.started.notified())
         .await
         .unwrap();
-    assert!(state.session.try_lock().is_ok());
+    assert!(state.session().try_lock().is_ok());
     source.release.notify_one();
     tick(&d, 11).await;
     assert_eq!(state.panel().await.update, Some(version("0.3.0")));

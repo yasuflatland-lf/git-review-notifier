@@ -3,8 +3,11 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T15:57:19Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T16:22:56Z" }
 sources:
+  - id: issue-418
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/418
+    title: "[47/50] Route every command through one `AppState` path"
   - id: issue-417
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/417
     title: Make restoring the session an application procedure
@@ -80,7 +83,7 @@ Sync and notification live in Rust because they must run while the panel is clos
 
 Ports are async traits in `grn_application::ports`. The clock is the only synchronous port.
 
-Adapters that need Tauri receive an app handle and live in `grn-desktop`, with one exception. The screen events adapter lives in `grn-shell` and takes the screen's transfer types from `grn-presentation`.[^issue-416] The `grn-shell` crate builds the tray icon, its menu and the windows and handles their events.[^issue-416] Presentation code that needs no Tauri type lives in `grn-presentation`: the transfer types, the session state holder, and the sync and login loops.[^issue-170]
+Adapters that need Tauri receive an app handle and live in `grn-desktop`, with one exception. The screen events adapter lives in `grn-shell` and takes the screen's transfer types from `grn-presentation`.[^issue-416] The `grn-shell` crate builds the tray icon, its menu and the windows and handles their events.[^issue-416] The `grn-presentation` crate holds the transfer types, the session state holder with its sync and update runners, the tick loop, and the notification click handler.[^issue-170][^issue-418]
 
 Neither `grn-domain` nor `grn-application` uses `serde`. The Rust transfer types for the screen live in `src-tauri/crates/presentation/src/ipc/`. `ts-rs` generates their TypeScript definitions in `src/ipc/generated/`. Transfer types for files and GitHub live in the adapter module that uses them.
 
@@ -152,6 +155,8 @@ A module has one job. These rules keep it that way.
 | Start login, wait for completion | The login screen | Gets a code, waits for approval, stores the tokens, and applies the account's saved settings to the OS |
 | Log out | Settings | Deletes the tokens and the snapshot |
 | Read and change settings | Settings | Reads and writes general settings and bot handling |
+
+Rust presentation code calls a procedure only through the session state holder, which is the one place that locks the session.[^issue-418]
 
 A procedure that waits for the network runs in three steps. It reads what it needs from the session, releases the session while it waits, then applies the result. A result that belongs to an account is applied only if the session still belongs to that account. A poll result is applied only while the login code it was made for is still the pending one.
 
@@ -247,3 +252,4 @@ In any layer, a test can state a property that a rule or pure function must sati
 [^issue-379]: Move the network check behind a port, issue #379
 [^issue-401]: User decision on access scopes, 2026-12-31, issue #401
 [^issue-416]: Move the Rust presentation code that needs Tauri to its own crate, issue #416
+[^issue-418]: Route every command through one `AppState` path, issue #418
