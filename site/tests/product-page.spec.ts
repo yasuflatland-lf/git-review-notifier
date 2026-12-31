@@ -222,6 +222,12 @@ for (const lang of ["ja", "en"] as const) {
       expect(await response.body()).toEqual(readFileSync(icon));
     });
 
+    test("grouping link opens on a white card", async ({ page }) => {
+      await page.goto(`${path}#group-settings`);
+      const card = page.locator("#group-settings");
+      await expect(card).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    });
+
     test("static installer links and initial notification", async ({ page }) => {
       await page.goto(path);
       await checkInstallers(page, copy);
@@ -233,18 +239,78 @@ for (const lang of ["ja", "en"] as const) {
     await page.goto(path);
     const card = page.locator("#group-settings");
     const key = card.locator("b").first();
-    await expect(page.locator(".group-copy")).toHaveCSS("background-color", "rgb(246, 246, 246)");
+    const band = page.locator(".group-band");
+    await expect(band).toHaveCSS("background-image", /radial-gradient/);
+    await expect(page.locator(".group-copy")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(page.locator(".group-list")).toHaveCSS("background-color", "rgb(255, 255, 255)");
     await card.hover();
-    await expect(card).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(card).toHaveCSS("background-color", "rgba(255, 255, 255, 0.5)");
     await expect(key).toHaveCSS("background-color", "rgb(240, 226, 247)");
     await card.click();
     await card.hover();
-    await expect(card).toHaveCSS("background-color", "rgb(240, 226, 247)");
-    await expect(key).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(card).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(key).toHaveCSS("background-color", "rgb(240, 226, 247)");
     await page.emulateMedia({ forcedColors: "active" });
+    for (const width of [375, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(band).toHaveCSS("background-image", "none");
+    }
     await expect(card).toHaveCSS("outline-style", "dashed");
     await page.keyboard.press("Enter");
     await expect(card).toHaveCSS("outline-style", "solid");
+    await page.emulateMedia({ forcedColors: "none" });
+    await page.goto("about:blank");
+    await page.goto(`${path}#group-settings`);
+    await expect(card).toHaveAttribute("aria-current", "location");
+    await expect(card).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  });
+
+  test(`${lang} grouping band spans the viewport`, async ({ page }) => {
+    await page.goto(path);
+    const band = page.locator(".group-band");
+    const columns = page.locator(".group-inner");
+    const example = page.locator(".group-list");
+    for (const [width, bandPadding, cardPadding, gap] of [
+      [320, "34px", "21px", "34px"],
+      [375, "34px", "21px", "34px"],
+      [780, "34px", "21px", "34px"],
+      [781, "55px", "21px", "34px"],
+      [1000, "55px", "21px", "34px"],
+      [1001, "55px", "34px", "55px"],
+      [1440, "55px", "34px", "55px"],
+      [1920, "55px", "34px", "55px"],
+    ] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      const box = await band.boundingBox();
+      const inner = await columns.boundingBox();
+      if (!box || !inner) throw new Error("Missing grouping band");
+      expect([box.x, box.width], `${width}px`).toEqual([0, width]);
+      expect(inner.width, `${width}px`).toBeLessThanOrEqual(1080);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      await expect(band).toHaveCSS("padding-top", bandPadding);
+      await expect(band).toHaveCSS("padding-bottom", bandPadding);
+      await expect(page.locator("#for-you")).toHaveCSS("padding", cardPadding);
+      await expect(example).toHaveCSS("padding", cardPadding);
+      await expect(columns).toHaveCSS("column-gap", gap);
+    }
+  });
+
+  test(`${lang} grouping band grows with the example`, async ({ page }) => {
+    // One column, so the example alone decides how much the band grows.
+    await page.setViewportSize({ width: 375, height: 900 });
+    await page.goto(path);
+    const measure = async () => {
+      const band = await page.locator(".group-band").boundingBox();
+      const example = await page.locator(".group-list").boundingBox();
+      if (!band || !example) throw new Error("Missing grouping band");
+      const below = band.y + band.height - example.y - example.height;
+      return { height: band.height, below: Math.round(below) };
+    };
+    const closed = await measure();
+    await page.locator(".group-row summary").last().click();
+    const open = await measure();
+    expect(open.height).toBeGreaterThan(closed.height);
+    expect([closed.below, open.below]).toEqual([34, 34]);
   });
 
   test(`${lang} keyboard grouping and reduced motion`, async ({ page }) => {

@@ -22,17 +22,19 @@ The drawings in `public/notifications/` are copies of the SVGs in `src-tauri/ico
 
 ## Typography and color
 
-Use the Hiragino Kaku Gothic Pro stack, normal letter spacing and 16px body text on a 28px line. Desktop headings use 32px and 28px at weight 700. Use #333 for text and #4b1e78 for primary actions and links. Reserve light lavender for interaction states and matching group keys.
+Use the Hiragino Kaku Gothic Pro stack, normal letter spacing and 16px body text on a 28px line. Desktop headings use 32px and 28px at weight 700. Use #333 for text and #4b1e78 for primary actions and links. Reserve light lavender for matching group keys and, outside the grouping section, for hover and selected states.
 
 The header’s GitHub link shows only the logo, with no outline, in a round 40px click target that turns light lavender on hover (user's decision).
 
 ## Grouping surfaces
 
-The three explanations and pattern examples sit on a panel in the hero's gray (`--color-surface`, #f6f6f6) so they read as one group, like the card on the right (user's decision, 2026-12-30). Both panels have 8px corners.
+The explanations and the example sit on a band that reaches both edges of the window (user's decision, 2026-12-31). Lavender (#e3d0f0), blue (#d3d9f5) and pink (#f3dcea) glows fade into the hero's gray (`--color-surface`, #f6f6f6). Their sizes and positions use powers of the golden ratio (user's decision, 2026-12-31). At 780px and below the band is tall, so the glows are wider and flatter to keep them from turning into vertical stripes (designer's call).
 
-Use #222 for topic headings and body text, #41156a for the pattern heading and unselected numbers, and #d5d1da for dividers (designer's call).
+The example and the selected topic are opaque white cards (user's decision, 2026-12-31) with the shadow `0 13px 34px #2312391a`. The example has 21px corners and the topics have 13px corners. A hovered topic turns half-transparent white, and key chips stay lavender in every state (designer's call).
 
-On hover, unselected topics turn white while the selected topic stays lavender (`--color-lavender`, #f0e2f7) with white key chips (designer's call). In forced colors, a dashed outline marks the selected topic. While that topic has keyboard focus, the solid focus outline replaces the dashed outline.
+Use #222 for topic headings and body text, #41156a for the pattern heading and unselected numbers, and `rgb(75 30 120 / 17%)` for dividers, which stay visible on the lavender glow (designer's call).
+
+In forced colors, the glows disappear and a dashed outline marks the selected topic. While that topic has keyboard focus, the solid focus outline replaces the dashed outline.
 
 ## Spacing
 
@@ -46,10 +48,11 @@ Keep the 60px corner radius on all primary actions. In all four download buttons
 | Download label to icon | 13px | 13px |
 | Download button side padding | 21px | 21px |
 | Grouping section top and bottom | 89px | 55px |
-| Grouping explanation panel padding | 21px above 1000px, 13px otherwise | 13px |
+| Grouping introduction to band | 34px | 21px |
+| Grouping band top and bottom padding | 55px | 34px |
+| Grouping topic and example padding | 34px above 1000px, 21px otherwise | 21px |
+| Gap between grouping columns | 55px above 1000px, 34px otherwise | 34px |
 | Grouping divider to highlight edge | 13px | 13px |
-| Grouping highlight top and bottom padding | 21px | 21px |
-| Grouping highlight side padding | 13px | 13px |
 | Grouping number to subheading | 13px | 13px |
 | Grouping subheading to body | 13px | 13px |
 | Grouping body to pattern examples | 34px | 21px |
