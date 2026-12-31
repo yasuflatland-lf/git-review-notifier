@@ -314,7 +314,7 @@ fn settings_state_preserves_preferences_and_account() {
             "language":{"kind":"explicit","locale":"ja"},
             "view":"byRepository",
             "launchAtLogin":false,
-            "shortcut":{"modifiers":["control","alt","shift","meta"],"key":"K"}
+            "shortcut":{"modifiers":["control","alt","shift","meta"],"keyLabel":"K"}
         })
     );
 }
@@ -450,7 +450,8 @@ proptest! {
         prop_assert_eq!(RepositoryName::try_from(dto).unwrap(), repo);
         let dto = json_round_trip(SectionKeyDto::from(&section));
         prop_assert_eq!(SectionKey::try_from(dto).unwrap(), section);
-        let dto = json_round_trip(ShortcutDto::from(&shortcut));
+        let modifiers = ShortcutDto::from(&shortcut).modifiers;
+        let dto = KeyPressDto { modifiers, code: shortcut.key().into() };
         prop_assert_eq!(Shortcut::try_from(dto).ok(), Some(shortcut));
         let dto = json_round_trip(PatternRuleDto::from(&rule));
         prop_assert_eq!(PatternRule::from(dto), rule);

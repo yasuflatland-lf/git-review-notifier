@@ -36,6 +36,48 @@ pub struct Shortcut {
 }
 
 impl Shortcut {
+    /// Builds a shortcut from a key press. `code` is the position of the key as the
+    /// UI Events `code` attribute names it, for example `KeyK`, `Digit1`, `Slash`, `F5`.
+    /// A leading `Key` or `Digit` is removed, so the stored keys are `K`, `1`, `Slash`, `F5`.
+    /// Errors: `ValueError::MissingModifier` when `modifiers` is empty; `ValueError::MissingKey`
+    /// when `code` is blank or names a modifier key (`Control`, `Alt`, `Shift` or `Meta`,
+    /// alone or followed by `Left` or `Right`).
+    pub fn record(modifiers: Vec<Modifier>, code: &str) -> Result<Self, ValueError> {
+        let key = code
+            .strip_prefix("Key")
+            .or_else(|| code.strip_prefix("Digit"))
+            .unwrap_or(code);
+        let shortcut = Self::new(modifiers, key.into())?;
+        let base = code
+            .strip_suffix("Left")
+            .or_else(|| code.strip_suffix("Right"))
+            .unwrap_or(code);
+        if matches!(base, "Control" | "Alt" | "Shift" | "Meta") {
+            return Err(ValueError::MissingKey);
+        }
+        Ok(shortcut)
+    }
+
+    /// The key as a US keyboard labels it. The eleven punctuation keys give their character:
+    /// Backquote \`, Backslash \, BracketLeft [, BracketRight ], Comma ",", Equal =, Minus -,
+    /// Period ., Quote ', Semicolon ;, Slash /. Every other key gives `key()` unchanged.
+    pub fn key_label(&self) -> &str {
+        match self.key() {
+            "Backquote" => "`",
+            "Backslash" => "\\",
+            "BracketLeft" => "[",
+            "BracketRight" => "]",
+            "Comma" => ",",
+            "Equal" => "=",
+            "Minus" => "-",
+            "Period" => ".",
+            "Quote" => "'",
+            "Semicolon" => ";",
+            "Slash" => "/",
+            key => key,
+        }
+    }
+
     pub fn new(modifiers: Vec<Modifier>, key: String) -> Result<Self, ValueError> {
         if modifiers.is_empty() {
             return Err(ValueError::MissingModifier);

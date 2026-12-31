@@ -1,5 +1,6 @@
 import type { AccessScopeDto } from "./generated/AccessScopeDto";
 import type { CollapseKeyDto } from "./generated/CollapseKeyDto";
+import type { KeyPressDto } from "./generated/KeyPressDto";
 import type { LanguagePreferenceDto } from "./generated/LanguagePreferenceDto";
 import type { PanelStateDto } from "./generated/PanelStateDto";
 import type { PatternPreviewDto } from "./generated/PatternPreviewDto";
@@ -7,7 +8,6 @@ import type { PatternRuleDto } from "./generated/PatternRuleDto";
 import type { RepositoryListDto } from "./generated/RepositoryListDto";
 import type { RepositoryNameDto } from "./generated/RepositoryNameDto";
 import type { SettingsStateDto } from "./generated/SettingsStateDto";
-import type { ShortcutDto } from "./generated/ShortcutDto";
 import type { ViewDto } from "./generated/ViewDto";
 
 export interface IpcClient {
@@ -30,7 +30,7 @@ export interface IpcClient {
   setBotTrusted(login: string, trusted: boolean): Promise<void>;
   setLanguage(preference: LanguagePreferenceDto): Promise<void>;
   setLaunchAtLogin(enabled: boolean): Promise<void>;
-  setShortcut(keys: ShortcutDto): Promise<void>;
+  setShortcut(keys: KeyPressDto): Promise<void>;
   savePatterns(patterns: PatternRuleDto[]): Promise<void>;
   previewPattern(source: string): Promise<PatternPreviewDto>;
   onPanelState(listener: (state: PanelStateDto) => void): () => void;
