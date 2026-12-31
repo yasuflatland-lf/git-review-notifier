@@ -5,8 +5,8 @@ use grn_domain::{
     attention::{
         Attention,
         AttentionCategory::{Approved, Respond, Review, TeamRequest},
-        Counted, Muted, MutedRepositories, classify, count, latest_viewer_push, standing_approvals,
-        unanswered_activity,
+        Counted, Muted, MutedRepositories, classify, count, latest_viewer_push,
+        retained_viewer_push, standing_approvals, unanswered_activity,
     },
     identity::KnownBots,
     merge_readiness::{Blocker, WaitReason},
@@ -69,6 +69,15 @@ fn commits_that_count_as_the_viewers_latest_push() {
             Some(5),
         ),
         (
+            "a future commit does not displace a commit at the update time",
+            "me",
+            vec![
+                commit(me, me, false, false, 5),
+                commit(me, me, false, false, 6),
+            ],
+            Some(5),
+        ),
+        (
             "web commit, unlinked committer",
             "me",
             vec![commit(me, None, true, false, 2)],
@@ -119,9 +128,30 @@ fn commits_that_count_as_the_viewers_latest_push() {
     ];
     for (case, author, commits, expected) in cases {
         assert_eq!(
-            latest_viewer_push(&actor(author), &commits, &viewer("me")),
+            latest_viewer_push(&actor(author), &commits, &viewer("me"), Timestamp::new(5)),
             expected.map(Timestamp::new),
             "{case}"
+        );
+    }
+}
+
+#[test]
+fn keeps_the_latest_valid_viewer_push() {
+    for (previous, current, expected) in [
+        (None, None, None),
+        (None, Some(2), Some(2)),
+        (Some(2), None, Some(2)),
+        (Some(2), Some(3), Some(3)),
+        (Some(3), Some(2), Some(3)),
+        (Some(4), Some(2), Some(2)),
+        (Some(4), None, None),
+    ] {
+        let old = pull_request("repo", 1, "me", "Fix", 3)
+            .with_latest_viewer_push(previous.map(Timestamp::new));
+        assert_eq!(
+            retained_viewer_push(Some(&old), current.map(Timestamp::new)),
+            expected.map(Timestamp::new),
+            "{previous:?} then {current:?}"
         );
     }
 }

@@ -3,8 +3,14 @@ type: Domain Rule
 title: Attention rules
 description: Rules that place a pull request in a category and decide whether it is counted.
 tags: [domain, attention, badge]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T08:35:10Z" }
+generated: { by: "codex/gpt-6", at: "2026-12-31T09:32:05Z" }
 sources:
+  - id: future-commit
+    resource: User decision during the review of pull request 371 (2026-12-31)
+    title: Keep future commit times from hiding replies after a rebase
+  - id: issue-370
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/370
+    title: Keep the viewer's answer when someone else rewrites their commits
   - id: issue-359
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/359
     title: Checks on GitHub behavior
@@ -71,11 +77,13 @@ A review request is different, because the request is addressed to the viewer wh
 
 On the viewer's own pull request, the app checks the last 100 commits. The viewer's latest push is the latest commit time among those that meet all three conditions below.[^review-summaries] The time stays unset if none qualify or if someone else wrote the pull request.
 
+The viewer's latest push never moves back while the app keeps the pull request.[^issue-370] At each sync, the app keeps the later of the time it already had and the time from the current commits. A colleague who rebases or amends the viewer's commits therefore leaves earlier answers in place.
+
 1. GitHub links the author to the viewer's account.
 2. GitHub links the committer to the viewer's account, or the commit was made on GitHub's site.
 3. The commit has fewer than two parents.
 
-The app uses commit time and does not fetch push history.[^review-summaries]
+The app uses commit time and does not fetch push history.[^review-summaries] A clock that runs ahead can give a commit a future date and hide later replies even after a rebase.[^future-commit] The app ignores commits dated after the pull request's `updatedAt` on GitHub. It also discards a saved push time if it exceeds the `updatedAt` in the same saved entry (designer's call).
 
 | Case | Counts as the viewer's push |
 |---|---|
@@ -83,7 +91,7 @@ The app uses commit time and does not fetch push history.[^review-summaries]
 | The viewer amends or rebases their commits and force-pushes | Yes, at the new commit time.[^issue-359] |
 | The viewer presses "Commit suggestion" | Yes when the viewer also wrote the suggestion, as in check 4.[^issue-359] We have not tested which account GitHub records as the author when someone else wrote the suggestion. If the author is not the viewer, the commit does not count. |
 | A colleague pushes their own commit | No |
-| A colleague rebases the viewer's commits and force-pushes | No. The colleague is the committer. |
+| A colleague rebases the viewer's commits and force-pushes | No. The colleague is the committer. An earlier push time stays. |
 | Anyone presses "Update branch" by merge | No. The commit has two parents.[^issue-359] |
 | The viewer merges the base branch locally and pushes | No |
 | "Update branch" by rebase, pressed by another person | No. This is inferred from check 3 in issue #359, which used one account. The account that ran the rebase was the committer and `committedViaWeb` was false.[^issue-359] |
@@ -94,6 +102,8 @@ The app uses commit time and does not fetch push history.[^review-summaries]
 ## Known limits
 
 - An amend or rebase by the viewer counts even when it changes no content.
+- An earlier push time stays when the viewer removes their own fix with a force-push (designer's call).
+- With no earlier entry, only the current commits are known. This happens at the first sync after login, after the app discards its snapshot file, and when a pull request leaves the snapshot and returns. A rewrite by someone else before that sync leaves the earlier answer unknown.
 - A commit with an unlinked author email never counts. The viewer can reply in a thread to answer that thread or write a top-level comment to answer top-level comments and change requests.
 - Commit times depend on the clock of the machine that made the commit.
 - The app cannot see a qualifying commit older than the last 100 commits on the pull request.[^review-summaries]
@@ -133,3 +143,5 @@ The badge counts all pull requests in the "To do" tab of the [panel](../ui/panel
 [^review-follow-up]: User decisions on review follow-up
 [^review-summaries]: User decisions on review summaries, change requests and the viewer's latest push, 2026-12-31
 [^issue-359]: Checks on GitHub behavior, issue #359
+[^issue-370]: Keep the viewer's answer when someone else rewrites their commits, issue #370
+[^future-commit]: User decision during the review of pull request #371, 2026-12-31

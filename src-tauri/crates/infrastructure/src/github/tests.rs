@@ -915,6 +915,74 @@ fn latest_viewer_push_counts_the_web_commit_but_skips_later_commits_by_kim_and_a
     );
 }
 
+#[tokio::test]
+async fn keeps_the_viewers_push_when_kim_becomes_the_committer() {
+    let old = initial().await;
+    let mut data = summary();
+    let commit = &mut data["data"]["nodes"][0]["recentCommits"]["nodes"][0]["commit"];
+    commit["committer"] = json!({"user": {"login": "kim"}});
+    commit["committedViaWeb"] = json!(false);
+    let server = server([ok(one()), ok(data)]).await;
+    let result = fetch(&server, Some(&old)).await.unwrap();
+    assert_eq!(
+        first(&result.snapshot).latest_viewer_push(),
+        Some(convert::timestamp("2026-12-29T10:00:00Z").unwrap())
+    );
+}
+
+#[test]
+fn a_future_commit_does_not_answer_a_reply_after_a_rebase() {
+    use grn_domain::{
+        attention::{AttentionCategory, MutedRepositories, classify},
+        identity::KnownBots,
+        merge_readiness::evaluate,
+    };
+
+    let mut node = summary()["data"]["nodes"][0].take();
+    node["latestOpinionatedReviews"]["nodes"] = json!([]);
+    node["reviewDecision"] = Value::Null;
+    let future = "2026-12-30T10:00:00Z";
+    node["recentCommits"]["nodes"][0]["commit"]["committedDate"] = json!(future);
+    let before = converted(node.clone(), fixture("comments"));
+    // An older app may have saved the future time.
+    let saved = before
+        .clone()
+        .with_latest_viewer_push(Some(convert::timestamp(future).unwrap()));
+
+    node["updatedAt"] = json!("2026-12-29T13:00:00Z");
+    let commit = &mut node["recentCommits"]["nodes"][0]["commit"];
+    commit["committer"] = json!({"user": {"login": "kim"}});
+    commit["committedViaWeb"] = json!(false);
+    commit["committedDate"] = json!("2026-12-29T12:30:00Z");
+    let mut detail = fixture("comments")["data"]["node"].take();
+    let reply = &mut detail["reviewThreads"]["nodes"][0]["comments"]["nodes"][0];
+    reply["id"] = json!("new-reply");
+    reply["createdAt"] = json!("2026-12-29T13:00:00Z");
+    let viewer = Viewer::new(account("me"));
+    for old in [&before, &saved] {
+        let pr = Listed::new(node.clone(), viewer.account())
+            .unwrap()
+            .snapshot(
+                old.reference().clone(),
+                Some(old),
+                Some(serde_json::from_value(detail.clone()).unwrap()),
+            )
+            .unwrap();
+        let attention = classify(
+            &pr,
+            &viewer,
+            &KnownBots::default(),
+            &MutedRepositories::default(),
+            &evaluate(pr.merge_inputs(), pr.draft(), None),
+        );
+        assert_eq!(
+            attention.map(|a| a.category()),
+            Some(AttentionCategory::Respond)
+        );
+    }
+    assert_eq!(before.latest_viewer_push(), None);
+}
+
 #[test]
 fn participation_checks_the_first_comment_and_recent_submitted_replies() {
     for (first, state, recent, expected) in [

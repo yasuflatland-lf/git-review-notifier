@@ -269,6 +269,7 @@ pub fn latest_viewer_push(
     author: &Actor,
     commits: &[BranchCommit],
     viewer: &Viewer,
+    updated_at: Timestamp,
 ) -> Option<Timestamp> {
     let me = viewer.account().login();
     if author.login() != me {
@@ -282,7 +283,22 @@ pub fn latest_viewer_push(
                 && !commit.merge().is_yes()
         })
         .map(BranchCommit::committed_at)
+        .filter(|time| *time <= updated_at)
         .max()
+}
+
+/// A rebase by someone else drops the viewer's commits from the current list,
+/// which must not withdraw an answer the viewer already gave.
+pub fn retained_viewer_push(
+    previous: Option<&PullRequestSnapshot>,
+    current: Option<Timestamp>,
+) -> Option<Timestamp> {
+    // A saved snapshot may already contain a push from a clock that ran ahead.
+    let saved = previous.and_then(|old| {
+        old.latest_viewer_push()
+            .filter(|time| *time <= old.updated_at())
+    });
+    saved.max(current)
 }
 
 fn viewer_latest_top_level_comment(
