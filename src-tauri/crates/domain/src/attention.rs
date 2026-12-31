@@ -285,6 +285,15 @@ pub fn latest_viewer_push(
         .max()
 }
 
+/// A rebase by someone else drops the viewer's commits from the current list,
+/// which must not withdraw an answer the viewer already gave.
+pub fn retained_viewer_push(
+    previous: Option<Timestamp>,
+    current: Option<Timestamp>,
+) -> Option<Timestamp> {
+    previous.max(current)
+}
+
 fn viewer_latest_top_level_comment(
     pull_request: &PullRequestSnapshot,
     viewer: &Viewer,

@@ -5,8 +5,8 @@ use grn_domain::{
     attention::{
         Attention,
         AttentionCategory::{Approved, Respond, Review, TeamRequest},
-        Counted, Muted, MutedRepositories, classify, count, latest_viewer_push, standing_approvals,
-        unanswered_activity,
+        Counted, Muted, MutedRepositories, classify, count, latest_viewer_push,
+        retained_viewer_push, standing_approvals, unanswered_activity,
     },
     identity::KnownBots,
     merge_readiness::{Blocker, WaitReason},
@@ -122,6 +122,23 @@ fn commits_that_count_as_the_viewers_latest_push() {
             latest_viewer_push(&actor(author), &commits, &viewer("me")),
             expected.map(Timestamp::new),
             "{case}"
+        );
+    }
+}
+
+#[test]
+fn the_viewers_push_never_moves_back() {
+    for (previous, current, expected) in [
+        (None, None, None),
+        (None, Some(2), Some(2)),
+        (Some(2), None, Some(2)),
+        (Some(2), Some(3), Some(3)),
+        (Some(3), Some(2), Some(3)),
+    ] {
+        assert_eq!(
+            retained_viewer_push(previous.map(Timestamp::new), current.map(Timestamp::new)),
+            expected.map(Timestamp::new),
+            "{previous:?} then {current:?}"
         );
     }
 }

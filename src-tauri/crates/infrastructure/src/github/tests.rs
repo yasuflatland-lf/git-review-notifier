@@ -915,6 +915,21 @@ fn latest_viewer_push_counts_the_web_commit_but_skips_later_commits_by_kim_and_a
     );
 }
 
+#[tokio::test]
+async fn keeps_the_viewers_push_when_kim_becomes_the_committer() {
+    let old = initial().await;
+    let mut data = summary();
+    let commit = &mut data["data"]["nodes"][0]["recentCommits"]["nodes"][0]["commit"];
+    commit["committer"] = json!({"user": {"login": "kim"}});
+    commit["committedViaWeb"] = json!(false);
+    let server = server([ok(one()), ok(data)]).await;
+    let result = fetch(&server, Some(&old)).await.unwrap();
+    assert_eq!(
+        first(&result.snapshot).latest_viewer_push(),
+        Some(convert::timestamp("2026-12-29T10:00:00Z").unwrap())
+    );
+}
+
 #[test]
 fn participation_checks_the_first_comment_and_recent_submitted_replies() {
     for (first, state, recent, expected) in [
