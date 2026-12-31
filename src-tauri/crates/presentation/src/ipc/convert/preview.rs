@@ -1,32 +1,16 @@
 use super::text::utf16;
-use crate::ipc::dto::{
-    PatternOutcomeDto, PatternPreviewDto, PatternSlotDto, PreviewGroupDto, SlotDto,
-    TemplateErrorDto,
-};
+use crate::ipc::dto::{PatternOutcomeDto, PatternPreviewDto, PreviewGroupDto, TemplateErrorDto};
 use grn_application::preview_pattern::{PatternPreviewState, PreviewOutcome};
-use grn_domain::{
-    display::PreviewRows,
-    grouping::{Slot, TemplateError},
-};
-
-impl From<Slot> for SlotDto {
-    fn from(value: Slot) -> Self {
-        match value {
-            Slot::Id => Self::Id,
-            Slot::N => Self::N,
-            Slot::Total => Self::Total,
-        }
-    }
-}
+use grn_domain::{display::PreviewRows, grouping::TemplateError};
 
 impl From<TemplateError> for TemplateErrorDto {
     fn from(value: TemplateError) -> Self {
         match value {
             TemplateError::MissingId => Self::MissingId,
-            TemplateError::DuplicateSlot(slot) => Self::DuplicateSlot { slot: slot.into() },
+            TemplateError::DuplicateSlot(_) => Self::DuplicateSlot,
             TemplateError::TotalWithoutN => Self::TotalWithoutN,
             TemplateError::NothingBeforeId => Self::NothingBeforeId,
-            TemplateError::UnknownSlot(slot) => Self::UnknownSlot { slot },
+            TemplateError::UnknownSlot(_) => Self::UnknownSlot,
         }
     }
 }
@@ -49,10 +33,7 @@ impl From<&PatternPreviewState> for PatternPreviewDto {
         let slots = preview
             .slots
             .iter()
-            .map(|(slot, range)| PatternSlotDto {
-                slot: (*slot).into(),
-                range: utf16(&preview.source, range),
-            })
+            .map(|(_, range)| utf16(&preview.source, range))
             .collect();
         let outcome = match &preview.outcome {
             PreviewOutcome::Rejected(error) => PatternOutcomeDto::Rejected {

@@ -75,21 +75,11 @@ pub enum WaitReasonDto {
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
-pub enum SlotDto {
-    Id,
-    N,
-    Total,
-}
-
-#[derive(Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct PanelStateDto {
     pub locale: String,
     pub access: PanelAccessDto,
     pub account: Option<AccountDto>,
     pub avatar_url: Option<String>,
-    pub view: ViewDto,
     /// The normalized query can differ from the text the viewer typed. The screen keeps its own input value.
     pub query: String,
     pub badge: u32,
@@ -309,16 +299,8 @@ pub struct PatternRuleDto {
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct PatternPreviewDto {
-    pub slots: Vec<PatternSlotDto>,
+    pub slots: Vec<Utf16RangeDto>,
     pub outcome: PatternOutcomeDto,
-}
-
-#[derive(Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
-pub struct PatternSlotDto {
-    pub slot: SlotDto,
-    pub range: Utf16RangeDto,
 }
 
 #[derive(Clone, Serialize)]
@@ -499,10 +481,10 @@ pub enum LanguagePreferenceDto {
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub enum TemplateErrorDto {
     MissingId,
-    DuplicateSlot { slot: SlotDto },
+    DuplicateSlot,
     TotalWithoutN,
     NothingBeforeId,
-    UnknownSlot { slot: String },
+    UnknownSlot,
 }
 
 #[derive(Clone, Serialize)]

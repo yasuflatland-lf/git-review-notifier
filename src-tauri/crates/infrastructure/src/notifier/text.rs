@@ -3,7 +3,7 @@ use crate::messages::{
     Messages,
 };
 use grn_domain::{
-    activity::Ownership,
+    activity::{ApprovalStatus, Ownership},
     attention::Action,
     identity::{Actor, ActorKind, PullRequestRef},
     language::Locale,
@@ -138,13 +138,15 @@ pub fn render(
         NotificationContent::BecameBlocked {
             title,
             blocker,
-            approved,
+            approval,
             ..
         } => (
             text(
-                match (approved, blocker) {
-                    (false, Blocker::FailedChecks(_)) => "notification.checks_failed",
-                    (false, Blocker::Conflict) => "notification.conflicts",
+                match (approval, blocker) {
+                    (ApprovalStatus::BeforeApproval, Blocker::FailedChecks(_)) => {
+                        "notification.checks_failed"
+                    }
+                    (ApprovalStatus::BeforeApproval, Blocker::Conflict) => "notification.conflicts",
                     _ => "notification.became_blocked",
                 },
                 &[],
