@@ -1,3 +1,5 @@
+pub mod store;
+
 use async_trait::async_trait;
 use grn_application::{
     errors::{StoreError, UpdateCheckError},
