@@ -1,5 +1,8 @@
 import type { Installer, InstallerLinks } from "./installers.ts";
 import { repo } from "./paths.ts";
+import { stableVersion } from "./version.ts";
+
+export type Release = { version: string; installers: InstallerLinks };
 
 const suffix: Record<Installer, string> = {
   silicon: "aarch64.dmg",
@@ -12,7 +15,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function resolveInstallers(release: unknown): InstallerLinks {
+export function resolveRelease(release: unknown): Release {
   if (!isObject(release)) throw new Error("Expected a release object");
   const { tag_name: tag, assets } = release;
   const prototype = Object.getPrototypeOf(release);
@@ -21,7 +24,8 @@ export function resolveInstallers(release: unknown): InstallerLinks {
       `Expected a plain release object for ${typeof tag === "string" ? tag : "unknown tag"}`,
     );
   }
-  if (typeof tag !== "string" || !/^v(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}$/.test(tag)) {
+  const version = stableVersion(tag);
+  if (version === undefined) {
     throw new Error(
       typeof tag === "string" ? `Invalid release tag ${tag}` : "Expected a release tag string",
     );
@@ -38,7 +42,6 @@ export function resolveInstallers(release: unknown): InstallerLinks {
     files.push(asset);
   }
 
-  const version = tag.slice(1);
   function download(key: Installer): URL {
     const name = `git-review-notifier_${version}_${suffix[key]}`;
     const matches = files.filter((asset) => asset.name === name);
@@ -57,9 +60,16 @@ export function resolveInstallers(release: unknown): InstallerLinks {
   }
 
   return {
-    silicon: download("silicon"),
-    intel: download("intel"),
-    windows: download("windows"),
-    linux: download("linux"),
+    version,
+    installers: {
+      silicon: download("silicon"),
+      intel: download("intel"),
+      windows: download("windows"),
+      linux: download("linux"),
+    },
   };
+}
+
+export function resolveInstallers(release: unknown): InstallerLinks {
+  return resolveRelease(release).installers;
 }
