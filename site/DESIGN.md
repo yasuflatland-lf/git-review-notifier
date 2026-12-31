@@ -4,6 +4,12 @@ Use the [Yamaha design guide](https://github.com/kzhrknt/awesome-design-md-jp/bl
 
 The panel comes first. The grouping example shows how three repositories contribute to a single ticket. The notification demo walks through four moments on GitHub. The page ends with download and installation links. Below the md breakpoint, the hero's heading, introduction and two actions are centered (user's decision, 2026-12-31).
 
+## Link previews
+
+When someone shares either product page on Slack or X, the preview should show the review bell beside the page title and description ([user's decision](https://github.com/yasuflatland-lf/git-review-notifier/issues/312)).
+
+Both pages use the app's square PNG for Open Graph and X summary cards (designer's call). Each page supplies its own title, description and absolute URL.
+
 ## Notification card
 
 The demo card shows the app's notification icon for the event instead of the app icon (user's decision, 2026-12-30).
