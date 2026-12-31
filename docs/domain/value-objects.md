@@ -139,6 +139,7 @@ The [update check](../architecture/update-check.md) compares versions and rememb
 | Type | Contents | Invariant |
 |---|---|---|
 | `Timestamp` | A time in UTC | None |
+| `Millis` | A signed length of time in milliseconds | None |
 | `DiscussionCounts` | Total comments and unresolved review threads seen in the list step (designer's call) | None |
 | `CommentId` | The GitHub node ID of a comment or, for a review summary, the review's node ID (designer's call) | None |
 | `BranchCommit` | Optional author and committer logins, `CommittedViaWeb`, `MergeCommit`, and the commit time.[^issue-361] | Each login is absent when GitHub links no account to that role |

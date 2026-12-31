@@ -1,18 +1,12 @@
 use crate::session::{SyncFailure, SyncOutcome};
-use grn_domain::time::Timestamp;
+use crate::tick::Tick;
+use grn_domain::time::{Millis, Timestamp};
 
-const WAKE_GAP_MS: u64 = 10_000;
-const SYNC_INTERVAL_MS: i64 = 60_000;
-const PANEL_INTERVAL_MS: i64 = 15_000;
-const MAX_BACKOFF_MS: i64 = 15 * 60_000;
+const WAKE_GAP: Millis = Millis::new(10_000);
+const SYNC_INTERVAL: Millis = Millis::new(60_000);
+const PANEL_INTERVAL: Millis = Millis::new(15_000);
+const MAX_BACKOFF: Millis = Millis::new(15 * 60_000);
 const BANNER_THRESHOLD: u32 = 3;
-
-/// What the loop observed at one check of the clock.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Tick {
-    pub now: Timestamp,
-    pub online: bool,
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Trigger {
@@ -36,13 +30,9 @@ pub enum NextRun {
 }
 
 impl NextRun {
-    fn after(now: Timestamp, delay_ms: i64) -> Self {
-        Self::At(retry_at(now, delay_ms))
+    fn after(now: Timestamp, delay: Millis) -> Self {
+        Self::At(now.plus(delay))
     }
-}
-
-fn retry_at(now: Timestamp, delay_ms: i64) -> Timestamp {
-    Timestamp::new(now.millis().saturating_add(delay_ms))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -89,7 +79,7 @@ impl SyncSchedule {
     /// Decides from two consecutive ticks whether a sync starts.
     pub fn on_tick(&mut self, previous: Option<Tick>, current: Tick) -> Decision {
         if let Some(last) = previous {
-            if current.now.millis().abs_diff(last.now.millis()) > WAKE_GAP_MS {
+            if current.now.since(last.now).abs() > WAKE_GAP {
                 return self.on_trigger(Trigger::Wake, current.now);
             }
             if current.online && !last.online {
@@ -109,8 +99,7 @@ impl SyncSchedule {
 
         if trigger == Trigger::PanelOpened {
             let recent = self.last_finished.is_some_and(|finished| {
-                let elapsed = now.millis().saturating_sub(finished.millis());
-                (0..PANEL_INTERVAL_MS).contains(&elapsed)
+                (Millis::new(0)..PANEL_INTERVAL).contains(&now.since(finished))
             });
             if recent || self.rate_limit_reset.is_some_and(|reset| now < reset) {
                 return Decision::Skip;
@@ -130,7 +119,7 @@ impl SyncSchedule {
         let SyncOutcome::Failed(failure) = outcome else {
             self.transient_failures_since_success = 0;
             self.visible_failure = None;
-            self.next = NextRun::after(now, SYNC_INTERVAL_MS);
+            self.next = NextRun::after(now, SYNC_INTERVAL);
             return self.next;
         };
 
@@ -138,10 +127,10 @@ impl SyncSchedule {
             SyncFailure::Offline | SyncFailure::GitHubFailing => {
                 let earlier_failures = self.transient_failures_since_success;
                 self.transient_failures_since_success = earlier_failures.saturating_add(1);
-                let delay = SYNC_INTERVAL_MS
-                    .saturating_mul(2_i64.saturating_pow(earlier_failures))
-                    .min(MAX_BACKOFF_MS);
-                let retry = retry_at(now, delay);
+                let delay = SYNC_INTERVAL
+                    .times(2_i64.saturating_pow(earlier_failures))
+                    .min(MAX_BACKOFF);
+                let retry = now.plus(delay);
                 self.rate_limit_reset = waiting;
                 (
                     NextRun::At(waiting.map_or(retry, |reset| reset.max(retry))),
@@ -153,7 +142,7 @@ impl SyncSchedule {
                 let next = if now < *reset {
                     NextRun::At(*reset)
                 } else {
-                    NextRun::after(now, SYNC_INTERVAL_MS)
+                    NextRun::after(now, SYNC_INTERVAL)
                 };
                 (next, true)
             }
