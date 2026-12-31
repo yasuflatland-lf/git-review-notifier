@@ -33,7 +33,7 @@ export function PatternField({ ref, source, slots, errorKey, onChange }: Props) 
             slots.map((slot) => slot.range),
           ).map((part) =>
             part.marked ? (
-              <span key={part.start} className="rounded-3 bg-pattern-slot-bg">
+              <span key={part.start} className="rounded-3 bg-pattern-field-slot-bg">
                 {part.text}
               </span>
             ) : (

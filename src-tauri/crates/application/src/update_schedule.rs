@@ -1,9 +1,9 @@
-use crate::sync_schedule::Tick;
-use grn_domain::time::Timestamp;
+use crate::tick::Tick;
+use grn_domain::time::{Millis, Timestamp};
 
-const FIRST_CHECK_MS: i64 = 10_000;
-const CHECK_INTERVAL_MS: i64 = 24 * 60 * 60_000;
-const RETRY_DELAY_MS: i64 = 60 * 60_000;
+const FIRST_CHECK: Millis = Millis::new(10_000);
+const CHECK_INTERVAL: Millis = Millis::new(24 * 60 * 60_000);
+const RETRY_DELAY: Millis = Millis::new(60 * 60_000);
 
 enum Phase {
     Waiting(Timestamp),
@@ -17,7 +17,7 @@ pub struct UpdateSchedule {
 impl UpdateSchedule {
     pub fn starting_at(now: Timestamp) -> Self {
         Self {
-            phase: Phase::Waiting(after(now, FIRST_CHECK_MS)),
+            phase: Phase::Waiting(now.plus(FIRST_CHECK)),
         }
     }
 
@@ -29,8 +29,7 @@ impl UpdateSchedule {
             return false;
         }
         // A longer wait means the clock moved back.
-        let remaining = due.millis().saturating_sub(tick.now.millis());
-        if (1..=CHECK_INTERVAL_MS).contains(&remaining) {
+        if (Millis::new(1)..=CHECK_INTERVAL).contains(&due.since(tick.now)) {
             return false;
         }
         self.phase = Phase::Running;
@@ -39,16 +38,12 @@ impl UpdateSchedule {
 
     pub fn on_finished(&mut self, succeeded: bool, now: Timestamp) {
         let delay = if succeeded {
-            CHECK_INTERVAL_MS
+            CHECK_INTERVAL
         } else {
-            RETRY_DELAY_MS
+            RETRY_DELAY
         };
-        self.phase = Phase::Waiting(after(now, delay));
+        self.phase = Phase::Waiting(now.plus(delay));
     }
-}
-
-fn after(now: Timestamp, delay_ms: i64) -> Timestamp {
-    Timestamp::new(now.millis().saturating_add(delay_ms))
 }
 
 #[cfg(test)]
