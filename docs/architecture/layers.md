@@ -5,6 +5,9 @@ description: How the DDD layered architecture divides the code, which way depend
 tags: [architecture, ddd, layers, cohesion]
 generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:49:17Z" }
 sources:
+  - id: issue-324
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/324
+    title: Derive merge and close events and their notifications
   - id: issue-323
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/323
     title: Fetch the open pull requests the viewer reviewed
@@ -139,7 +142,7 @@ The application layer declares these ports for everything outside the app. Infra
 |---|---|---|---|
 | Latest version source | `LatestVersionSource` | Reads the latest stable version for the [update check](update-check.md).[^issue-332] | `latest.json` on the project site[^issue-338] |
 | Update store | `UpdateStore` | Loads and saves the installation's `UpdateState` | A file in the app data directory (`update.json`)[^issue-338] |
-| Pull request source | `PullRequestSource` | Takes an account, an access token and the previous snapshot if available. Returns a snapshot and reports whether any of the three searches reached 100 pull requests.[^issue-323] | GitHub GraphQL API |
+| Pull request source | `PullRequestSource` | Takes an account, an access token and the previous snapshot if available. Returns a snapshot, departures in newest-first order and a flag indicating whether any of the three searches reached 100 pull requests.[^issue-323][^issue-324] | GitHub GraphQL API |
 | Authentication | `Authentication` | Starts and polls a device login, checks tokens and renews credentials | OAuth device flow, pasted token |
 | Credential store | `CredentialStore` | Saves, loads and deletes credentials per account | The OS credential store |
 | Snapshot store | `SnapshotStore` | Saves, loads and deletes tracked pull requests per account | A file in the app data directory |
@@ -214,3 +217,4 @@ In any layer, a test can state a property that a rule or pure function must sati
 [^issue-171]: Move the adapters that need Tauri to their own crate, issue #171
 [^issue-323]: Fetch the open pull requests the viewer reviewed, issue #323
 [^issue-338]: Switch the update check on, issue #338
+[^issue-324]: Merge and close notifications, issue #324

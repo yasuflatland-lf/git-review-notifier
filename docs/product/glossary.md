@@ -5,6 +5,9 @@ description: Terms shared by the screens, this specification, and the code.
 tags: [product, ubiquitous-language]
 generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T03:59:38Z" }
 sources:
+  - id: issue-324
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/324
+    title: Derive merge and close events and their notifications
   - id: issue-321
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/321
     title: Show failed checks and conflicts on the viewer's pull requests before approval
@@ -73,17 +76,20 @@ Screen copy, specification text, and code names all use the terms in these table
 |---|---|---|
 | Discussion counts | The total comment count and the number of unresolved review threads seen during a sync (designer's call). | `DiscussionCounts` |
 | Snapshot | The state of every open pull request involving the viewer, fetched at one moment | `Snapshot` |
-| Sync | One pass that fetches a snapshot, compares it with the previous one, and updates notifications and the display | `SyncPullRequests` |
-| Event kind | Which action or change occurred, with its comment count, merge readiness or blocker when applicable | `EventKind` |
-| Activity event | One action or state change derived from the difference between two snapshots | `ActivityEvent` |
+| Departure | A pull request from the previous snapshot that was merged or closed, with the actor if known.[^issue-324] | `Departure` |
+| Departure outcome | Whether a pull request was merged or closed without merging | `DepartureOutcome` |
+| Ownership | Whether the viewer wrote a merged pull request, with the author when someone else wrote it | `Ownership` |
+| Sync | One pass that fetches a snapshot and departures, compares the snapshots, and updates notifications and the display | `SyncPullRequests` |
+| Event kind | Which action or change occurred, with its comment count, ownership, merge readiness or blocker when applicable | `EventKind` |
+| Activity event | One action or state change derived from two snapshots and any departures | `ActivityEvent` |
 | Update notice | The OS notification and panel banner for a newer stable version of the app.[^issue-332] | `AppVersion`, `UpdateState`, `NotificationContent::UpdateAvailable` |
 | Notification | The content, icon and click target sent to the notifier | `Notification` |
-| Notification content | The activity, change in merge readiness, review requests, absence summary or available update to announce | `NotificationContent` |
-| Notification icon | The symbol for an approval, a mergeable pull request, a reply or other notification | `NotificationIcon` |
+| Notification content | The activity, change in merge readiness, review requests, departures, absence summary or available update to announce | `NotificationContent` |
+| Notification icon | The symbol for an approval, a mergeable or merged pull request, a reply, other pull request activity or an available update | `NotificationIcon` |
 | Notification target | What a click opens, either a browser destination or the panel | `NotificationTarget` |
 | Open target | The URL the browser opens when the viewer clicks a notification or a row | `OpenTarget` |
 | New-activity dot | A mark on a pull request that had an activity event since the viewer last closed the panel | The new-activity flag of `Row` |
-| Absence summary | A single notification shown in place of individual ones right after launch or wake | `AbsenceSummary` |
+| Absence summary | A notification that counts updates on open pull requests after an absence or counted pull requests on first sync | `AbsenceSummary` |
 
 # Grouping
 
@@ -120,3 +126,4 @@ Screen copy, specification text, and code names all use the terms in these table
 [^issue-318]: Review thread and snapshot fields, issue #318
 [^issue-321]: Blockers before approval, issue #321
 [^issue-322]: Review follow-up, issue #322
+[^issue-324]: Merge and close notifications, issue #324

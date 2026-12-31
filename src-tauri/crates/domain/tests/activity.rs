@@ -5,7 +5,7 @@ use grn_domain::{
     activity::{
         AbsenceSummary, ActivityEvent, ApprovalStatus, Derivation, Evaluated,
         EventKind::{self, *},
-        Previous, derive,
+        Ownership, Previous, derive,
     },
     attention::{
         Attention,
@@ -14,8 +14,10 @@ use grn_domain::{
         },
         Counted, Muted, MutedRepositories,
     },
+    departure::{Departure, DepartureOutcome},
     identity::{Actor, KnownBots, Viewer},
     merge_readiness::{Blocker, WaitReason},
+    notification::{NotificationContent, NotificationIcon, NotificationTarget, batch},
     open_target::OpenTarget,
     pull_request::{
         CommentId, FailedCheck, FailedChecks, PullRequestSnapshot, ReviewId, ReviewVerdict,
@@ -46,12 +48,21 @@ fn item(pr: &PullRequestSnapshot, category: Option<AttentionCategory>) -> Evalua
 }
 
 fn sync(previous: Option<(&[Evaluated<'_>], i64)>, current: &[Evaluated<'_>]) -> Derivation {
+    with_departures(previous, current, &[])
+}
+
+fn with_departures(
+    previous: Option<(&[Evaluated<'_>], i64)>,
+    current: &[Evaluated<'_>],
+    departures: &[Departure],
+) -> Derivation {
     derive(
         previous.map(|(items, time)| Previous {
             items,
             fetched_at: Timestamp::new(time),
         }),
         current,
+        departures,
         &viewer("me"),
         &KnownBots::new(vec![(login("on[bot]"), true), (login("off[bot]"), false)]).unwrap(),
         &MutedRepositories::new(vec![(host(), repository("quiet"))]).unwrap(),
@@ -431,7 +442,7 @@ proptest! {
         let items = strategies::evaluated(&snapshot, &bots, &muted, &readiness);
         let fetched_at = snapshot.fetched_at();
         let now = Timestamp::new(fetched_at.millis() + elapsed);
-        let result = derive(Some(Previous { items: &items, fetched_at }), &items,
+        let result = derive(Some(Previous { items: &items, fetched_at }), &items, &[],
             snapshot.viewer(), &bots, &muted, now);
         prop_assert!(result.events().is_empty());
         prop_assert_eq!(result.summary(), None);
@@ -449,7 +460,7 @@ proptest! {
         let new = strategies::evaluated(&current, &bots, &muted, &new_readiness);
         let after = |minutes: i64| {
             let fetched_at = Timestamp::new(now.millis() - minutes * 60_000);
-            derive(Some(Previous { items: &old, fetched_at }), &new, current.viewer(), &bots, &muted, now)
+            derive(Some(Previous { items: &old, fetched_at  }), &new, &[], current.viewer(), &bots, &muted, now)
         };
         let recent = after(1);
         let absent = after(10);
@@ -609,4 +620,167 @@ fn a_follow_up_reply_is_announced_once_even_if_the_category_stays_the_same() {
         )]
     );
     assert!(sync(Some((&items, NOW - 1)), &items).events().is_empty());
+}
+
+#[test]
+fn departures_use_previous_ownership_and_category() {
+    use DepartureOutcome as Outcome;
+    for (author, category, outcome, expected) in [
+        ("me", None, Outcome::Merged, Some(Merged(Ownership::Viewer))),
+        (
+            "me",
+            Some(Respond),
+            Outcome::Merged,
+            Some(Merged(Ownership::Viewer)),
+        ),
+        ("me", None, Outcome::Closed, Some(Closed)),
+        (
+            "ken",
+            Some(Review),
+            Outcome::Merged,
+            Some(Merged(Ownership::Other(actor("ken")))),
+        ),
+        (
+            "ken",
+            Some(ReviewFollowUp),
+            Outcome::Merged,
+            Some(Merged(Ownership::Other(actor("ken")))),
+        ),
+        ("ken", Some(TeamRequest), Outcome::Merged, None),
+        ("ken", None, Outcome::Merged, None),
+        ("ken", Some(Review), Outcome::Closed, None),
+    ] {
+        let pr = pull_request("api", 1, author, "Fix", 1);
+        let old = [item(&pr, category)];
+        for by in [
+            None,
+            Some(actor("mika")),
+            Some(actor("off[bot]")),
+            Some(actor("on[bot]")),
+            Some(actor("me")),
+        ] {
+            let departure = Departure::new(pr.reference().clone(), outcome, by.clone());
+            let result = with_departures(Some((&old, NOW - 1)), &[], &[departure]);
+            let wanted = expected
+                .clone()
+                .filter(|_| by != Some(actor("me")))
+                .map(|kind| event(&pr, kind, by, pr.target().clone(), NOW));
+            assert_eq!(result.events(), wanted.as_slice());
+            assert!(result.event_times().is_empty());
+        }
+    }
+}
+
+#[test]
+fn departures_need_a_previous_pull_request() {
+    let departures = [Departure::new(
+        reference("api", 1),
+        DepartureOutcome::Merged,
+        None,
+    )];
+    for previous in [None, Some((&[][..], NOW - 1))] {
+        assert!(
+            with_departures(previous, &[], &departures)
+                .events()
+                .is_empty()
+        );
+    }
+}
+
+#[test]
+fn departures_keep_input_order_and_skip_muted_before_the_limit() {
+    let requests: Vec<_> = [9, 8, 7, 6, 5, 4, 3, 2]
+        .into_iter()
+        .map(|n| pull_request(if n == 8 { "quiet" } else { "api" }, n, "me", "Fix", 1))
+        .collect();
+    let old: Vec<_> = requests.iter().map(|pr| item(pr, None)).collect();
+    let departures: Vec<_> = requests
+        .iter()
+        .map(|pr| Departure::new(pr.reference().clone(), DepartureOutcome::Closed, None))
+        .collect();
+    let review = pull_request("api", 10, "ken", "Review", 1);
+    let muted = MutedRepositories::new(vec![(host(), repository("quiet"))]).unwrap();
+    for (then, current) in [
+        (0, vec![item(&review, Some(Review))]),
+        (0, vec![]),
+        (NOW - 1, vec![]),
+    ] {
+        let result = with_departures(Some((&old, then)), &current, &departures);
+        assert_eq!(result.events().len(), 8);
+        assert_eq!(result.event_times().len(), current.len());
+        assert_eq!(
+            result.summary().map(AbsenceSummary::event_count),
+            (!current.is_empty()).then_some(1)
+        );
+        let notifications = batch(result.events(), result.summary(), &muted, &BTreeMap::new());
+        let mut sent = notifications.iter();
+        if let Some(summary) = result.summary() {
+            assert_eq!(
+                sent.next().unwrap().content(),
+                &NotificationContent::AbsenceSummary(summary.clone())
+            );
+        }
+        for n in [9, 7, 6, 5, 4] {
+            let notice = sent.next().unwrap();
+            assert_eq!(
+                notice.content(),
+                &NotificationContent::Closed {
+                    reference: reference("api", n),
+                    title: "Fix".into(),
+                    by: None
+                }
+            );
+            assert_eq!(
+                notice.target(),
+                &NotificationTarget::Open(target(&format!("api/pull/{n}")))
+            );
+            assert_eq!(notice.icon(), NotificationIcon::PullRequest);
+        }
+        let more = sent.next().unwrap();
+        assert_eq!(more.content(), &NotificationContent::MoreDepartures(2));
+        assert_eq!(more.target(), &NotificationTarget::Panel);
+        assert_eq!(more.icon(), NotificationIcon::PullRequest);
+        assert_eq!(sent.next(), None);
+    }
+}
+
+#[test]
+fn merge_replaces_approval_even_without_an_actor() {
+    let pr = pull_request("api", 1, "me", "Fix", 1);
+    let approved = pr.clone().with_reviews(
+        vec![],
+        vec![opinion("approval", "ken", 1, ReviewVerdict::Approved)],
+    );
+    let result = with_departures(
+        Some((&[item(&pr, None)], NOW - 1)),
+        &[item(&approved, Some(ApprovedCategory))],
+        &[Departure::new(
+            pr.reference().clone(),
+            DepartureOutcome::Merged,
+            None,
+        )],
+    );
+    assert!(result.event_times().is_empty());
+    assert_eq!(result.events().len(), 2);
+    let sent = batch(
+        result.events(),
+        result.summary(),
+        &MutedRepositories::default(),
+        &BTreeMap::new(),
+    );
+    assert_eq!(sent.len(), 1);
+    assert_eq!(
+        sent[0].content(),
+        &NotificationContent::Merged {
+            reference: pr.reference().clone(),
+            title: "Fix".into(),
+            by: None,
+            ownership: Ownership::Viewer
+        }
+    );
+    assert_eq!(sent[0].icon(), NotificationIcon::Mergeable);
+    assert_eq!(
+        sent[0].target(),
+        &NotificationTarget::Open(pr.target().clone())
+    );
 }

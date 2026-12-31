@@ -613,6 +613,7 @@ fn sync_events() -> impl Strategy<Value = (Vec<ActivityEvent>, MutedRepositories
                         fetched_at,
                     }),
                     &new,
+                    &[],
                     current.viewer(),
                     &bots,
                     &muted,
@@ -627,7 +628,7 @@ proptest! {
     #![proptest_config(strategies::config())]
 
     #[test]
-    fn an_absence_summary_is_the_only_notification(
+    fn an_absence_summary_replaces_non_departure_events(
         (events, muted) in sync_events(), count in 1u32..=u32::MAX,
     ) {
         let summary = AbsenceSummary::new(count).unwrap();

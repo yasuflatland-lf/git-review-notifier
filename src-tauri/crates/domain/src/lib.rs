@@ -3,6 +3,7 @@
 
 pub mod activity;
 pub mod attention;
+pub mod departure;
 pub mod display;
 pub mod error;
 pub mod grouping;

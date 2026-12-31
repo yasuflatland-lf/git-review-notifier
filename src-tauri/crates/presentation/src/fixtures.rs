@@ -32,6 +32,7 @@ pub(crate) fn repository() -> RepositoryName {
 
 pub(crate) fn fetched(ms: i64, requests: Vec<PullRequestSnapshot>) -> Fetched {
     Fetched {
+        departed: Vec::new(),
         snapshot: Snapshot::new(Timestamp::new(ms), Viewer::new(account()), requests).unwrap(),
         truncated: false,
     }

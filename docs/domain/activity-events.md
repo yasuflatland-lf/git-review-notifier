@@ -3,8 +3,14 @@ type: Domain Rule
 title: Activity events
 description: Rules that derive the events behind notifications from the difference between two snapshots.
 tags: [domain, events, diff]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:36:09Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:48:54Z" }
 sources:
+  - id: issue-324
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/324
+    title: Derive merge and close events and their notifications
+  - id: merge-notifications
+    resource: Design session with the user (2026-12-31)
+    title: User decisions on merge notifications
   - id: issue-321
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/321
     title: Show failed checks and conflicts on the viewer's pull requests before approval
@@ -16,9 +22,9 @@ sources:
     title: "Review follow-up, issue #322"
 ---
 
-Event derivation takes each pull request of the previous and the current sync, with its `Attention` and `MergeReadiness`, and returns the events that happened between them. It is implemented as a function with no input or output. [Notifications](../ui/notifications.md) defines how events become notification text.
+Event derivation compares the previous and current snapshots, including each pull request's `Attention` and `MergeReadiness`. It also takes a list of departures, each with a merge or close outcome.[^issue-324] [Notifications](../ui/notifications.md) defines how events become notification text.
 
-GitHub does not tell the app what happened. The app fetches state twice and compares. [Sync strategy](../architecture/sync-strategy.md) explains why.
+A missing pull request alone tells the app nothing about the outcome. [Sync strategy](../architecture/sync-strategy.md) explains how the app compares snapshots.
 
 # Kinds of event
 
@@ -29,8 +35,14 @@ GitHub does not tell the app what happened. The app fetches state twice and comp
 | Replied | A pull request in "Review follow-up" has a [waiting reply](attention.md#review-follow-up) whose identifier was absent from the list of seen comments for that pull request in the previous snapshot.[^issue-322] | The commenter | That person's oldest new reply |
 | Changes requested | The viewer's pull request has a change-request review that was absent before | The reviewer | That review |
 | Approved | The viewer's pull request has an approving review that was absent before | The reviewer | The pull request |
+| Merged | A pull request from the previous snapshot was merged. The viewer wrote it or it was in "Review" or "Review follow-up". The viewer's own pull requests qualify even without a row.[^merge-notifications] | Whoever merged it, if known | The pull request |
+| Closed | Someone closed the viewer's pull request from the previous snapshot without merging it (designer's call). | Whoever closed it, if known | The pull request |
 | Became mergeable | The pull request was and is in "Approved", and its [Merge readiness](merge-readiness.md) went from blocked or waiting to ready | None | The pull request |
 | Became blocked | The viewer's pull request gains a kind of blocker while it stays in "Approved" or while it has no standing approval.[^issue-321] | None | The open target of that blocker |
+
+A departure leaves no row in the panel.[^merge-notifications] The event uses the title and target from the previous snapshot and the current sync time.[^issue-324] A merge on someone else's pull request also carries the author's name. A merge stays silent for "Team request" (designer's call) and for another person's pull request with no row, including one the viewer already approved.[^merge-notifications] Closing someone else's pull request without merging it also stays silent (designer's call).
+
+A bot's merge or close counts whether or not the viewer switched the bot on. An unknown actor also counts, so an automatic merge can trigger a notification (designer's call).
 
 Several new comments from one person on one pull request make a single "Replied" event that carries the number of comments new in this sync. The event uses the time of the oldest of those comments (designer's call).
 
@@ -60,21 +72,23 @@ Comments and reviews are recognized as new by the identifier GitHub gives them. 
 
 # New activity
 
-When a sync derives an event for a pull request, it records the sync time on that pull request in the tracked pull requests aggregate (designer's call). A row has new activity when that time is later than the time the panel was last closed. Before the viewer first closes the panel, any pull request with a recorded event has new activity (designer's call). The time is saved with the snapshot, so the mark survives a restart, and it is recorded even when the events are folded into an absence summary.
+Departures get no activity time because they leave no row.[^issue-324] When a sync derives an event for an open pull request, it records the sync time on that pull request in the tracked pull requests aggregate (designer's call). A row has new activity when that time is later than the time the panel was last closed. Before the viewer first closes the panel, any pull request with a recorded event has new activity (designer's call). The time is saved with the snapshot, so the mark survives a restart, and it is recorded even when the events are folded into an absence summary.
 
-Events in a muted repository are derived like any other, so the row still shows new activity. [Notifications](../ui/notifications.md) drops them before anything is sent.
+Events in a muted repository are derived like any other, so any remaining row still shows new activity. [Notifications](../ui/notifications.md) drops them before anything is sent.
 
 # Absence
 
-In either of these cases the function returns one absence summary in place of individual events. The sync times described under "New activity" are returned alongside it, muted repositories included.
+In either of these cases the function summarizes activity on open pull requests. It returns merge and close events separately, even when the summary count is zero (designer's call). The sync times described under "New activity" are returned alongside it, muted repositories included.
 
 - There is no previous snapshot (the first sync).
 - The previous sync was five or more minutes ago (right after launch, wake, or a network recovery).
 
-The absence summary carries the number of events derived outside muted repositories. The first sync cannot derive events, so it uses the number of counted pull requests. When the count is zero, the function omits the summary but still returns any recorded sync times.
+The absence summary carries the number of events on open pull requests outside muted repositories. The first sync cannot derive events, so it uses the number of counted pull requests. When the count is zero, the function omits the summary but still returns any recorded sync times.
 
 Snapshots are saved to disk so that the comparison still works after a restart. [Layers](../architecture/layers.md) lists the port that stores them.
 
 [^design-session]: User decisions from the design session
 [^issue-321]: Blockers before approval, issue #321
 [^issue-322]: Review follow-up, issue #322
+[^issue-324]: Merge and close notifications, issue #324
+[^merge-notifications]: User decisions on merge notifications

@@ -3,8 +3,9 @@ use crate::messages::{
     Messages,
 };
 use grn_domain::{
+    activity::Ownership,
     attention::Action,
-    identity::Actor,
+    identity::{Actor, ActorKind, PullRequestRef},
     language::Locale,
     merge_readiness::{Blocker, MergeReadiness, WaitReason},
     notification::{ActivityDetail, NotificationContent, ReviewRequestScope},
@@ -39,7 +40,56 @@ pub fn render(
         )
     };
 
+    let departure_detail = |reference: &PullRequestRef, title: &str| {
+        text(
+            "notification.departure.detail",
+            &[
+                ("title", Text(title)),
+                ("repository", Text(&reference.repository().full_name())),
+                ("number", Number(reference.number().into())),
+            ],
+        )
+    };
+    let own_departure = |by: &Option<Actor>, named: &str, unnamed: &str| match by {
+        Some(actor) if actor.kind() == ActorKind::Human => {
+            text(named, &[("actor", Text(actor.login().as_str()))])
+        }
+        _ => text(unnamed, &[]),
+    };
+
     match content {
+        NotificationContent::Merged {
+            reference,
+            title,
+            by,
+            ownership,
+        } => (
+            match ownership {
+                Ownership::Viewer => {
+                    own_departure(by, "notification.merged.by", "notification.merged.unknown")
+                }
+                Ownership::Other(author) => text(
+                    "notification.merged.other",
+                    &[("author", Text(author.login().as_str()))],
+                ),
+            },
+            departure_detail(reference, title),
+        ),
+        NotificationContent::Closed {
+            reference,
+            title,
+            by,
+        } => (
+            own_departure(by, "notification.closed.by", "notification.closed.unknown"),
+            departure_detail(reference, title),
+        ),
+        NotificationContent::MoreDepartures(count) => (
+            text(
+                "notification.more_departures",
+                &[("count", Number((*count).into()))],
+            ),
+            text("notification.open_list", &[]),
+        ),
         NotificationContent::PullRequestActivity {
             title,
             actions,
