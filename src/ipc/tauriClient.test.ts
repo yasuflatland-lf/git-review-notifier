@@ -72,7 +72,7 @@ it("sends each command with its wire arguments", async () => {
 it("preserves rejection payloads", async () => {
   const error = { kind: "clash" };
   vi.mocked(invoke).mockRejectedValueOnce(error);
-  await expect(tauriClient.setShortcut()).rejects.toBe(error);
+  await expect(tauriClient.setShortcut({ modifiers: ["control"], key: "K" })).rejects.toBe(error);
 });
 
 it.each([

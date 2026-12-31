@@ -3,7 +3,7 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:49:17Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T12:51:00Z" }
 sources:
   - id: issue-324
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/324
@@ -153,7 +153,7 @@ The application layer declares these ports for everything outside the app. Infra
 | Browser | `Browser` | Opens an `OpenTarget` | The default browser |
 | System languages | `SystemLanguages` | Returns the OS's preferred language tags in order | OS language preferences |
 | Login item | `LoginItem` | Switches launch at login on or off | OS login items |
-| Panel shortcut | `PanelShortcut` | Registers or clears the global panel shortcut and reports clashes or unsupported shortcuts | Global shortcut plugin |
+| Panel shortcut | `PanelShortcut` | Registers the account's saved shortcut, removes the registration when the account has none, and reports clashes or unsupported shortcuts | Global shortcut plugin |
 | Clock | `Clock` | Returns the current time | The system clock |
 
 The clock is a port so that tests can fix the time when they exercise rules that depend on it (absence, new activity).

@@ -232,10 +232,6 @@ impl Settings {
         self.shortcut = Some(shortcut);
     }
 
-    pub fn clear_shortcut(&mut self) {
-        self.shortcut = None;
-    }
-
     pub fn account(&self) -> &Account {
         &self.account
     }

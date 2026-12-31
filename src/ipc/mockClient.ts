@@ -260,10 +260,10 @@ export class MockClient implements IpcClient {
     this.emitSettings();
   }
 
-  async setShortcut(keys?: ShortcutDto) {
-    if (keys?.key === "K" && keys.modifiers.join() === "control")
+  async setShortcut(keys: ShortcutDto) {
+    if (keys.key === "K" && keys.modifiers.join() === "control")
       throw { kind: "clash" } satisfies ShortcutErrorDto;
-    this.settings.shortcut = structuredClone(keys ?? null);
+    this.settings.shortcut = structuredClone(keys);
     this.emitSettings();
   }
 
