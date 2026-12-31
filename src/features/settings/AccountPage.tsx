@@ -57,9 +57,7 @@ export function AccountPage({ state }: PageProps) {
           label={t("settings.account.permission")}
           description={t(privateIncluded ? "settings.account.private" : "settings.account.public")}
         >
-          <Button
-            onClick={() => client.startLogin(privateIncluded ? "publicOnly" : "privateIncluded")}
-          >
+          <Button onClick={() => client.startLogin(state.otherScope)}>
             {t("settings.account.log_in_again")}
           </Button>
         </SettingsRow>

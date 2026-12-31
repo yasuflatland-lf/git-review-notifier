@@ -308,6 +308,7 @@ test("a public-only account can request private repositories", async () => {
   vi.spyOn(client, "settingsState").mockResolvedValue({
     ...(await client.settingsState()),
     scope: "publicOnly",
+    otherScope: "privateIncluded",
   });
   const login = vi.spyOn(client, "startLogin");
   const { user } = mount("account", client);

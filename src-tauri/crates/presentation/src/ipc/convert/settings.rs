@@ -72,6 +72,7 @@ impl From<&SettingsState> for SettingsStateDto {
             locale: value.locale.tag().into(),
             account: (&value.account).into(),
             scope: (&value.scope).into(),
+            other_scope: (&value.scope.other()).into(),
             patterns: settings.patterns().iter().map(Into::into).collect(),
             known_bots: settings
                 .known_bots()

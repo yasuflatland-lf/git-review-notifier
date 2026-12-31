@@ -1,7 +1,8 @@
 use crate::{
     access_token::delete_credentials,
     credentials::{
-        Credentials, DeviceLogin, LoginMethod, LoginPoll, SecretToken, TokenOwner, TokenScope,
+        Credentials, DeviceLogin, LoginMethod, LoginPoll, PermissionChoice, SecretToken,
+        TokenOwner, TokenScope,
     },
     errors::StoreError,
     ports::{CheckTokenError, PollLoginError, Ports, StartLoginError},
@@ -18,6 +19,19 @@ use std::time::Duration;
 pub enum LoginStep {
     PollAgainAfter(Duration),
     Finished,
+}
+
+/// One entry per `AccessScope::CHOICES`, in that order, for the session's host.
+pub async fn permission_choices(ports: &Ports, session: &Session) -> Vec<PermissionChoice> {
+    let host = session.host();
+    let mut choices = Vec::with_capacity(AccessScope::CHOICES.len());
+    for scope in AccessScope::CHOICES {
+        choices.push(PermissionChoice {
+            scope,
+            details: ports.authentication.scope_details(&host, scope).await,
+        });
+    }
+    choices
 }
 
 pub async fn request_code(

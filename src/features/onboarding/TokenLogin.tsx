@@ -3,21 +3,20 @@ import { Button } from "@/components/Button";
 import { FailureText } from "@/components/FailureText";
 import { PasswordField } from "@/components/PasswordField";
 import { useT } from "@/i18n";
-import type { AccessScopeDto } from "@/ipc/generated/AccessScopeDto";
 import type { LoginErrorDto } from "@/ipc/generated/LoginErrorDto";
 import type { LoginFailureDto } from "@/ipc/generated/LoginFailureDto";
+import type { PermissionChoiceDto } from "@/ipc/generated/PermissionChoiceDto";
 import { useIpc } from "@/ipc/IpcProvider";
-import { failureMessage } from "./failureMessage";
 
 type Props = {
-  scope: AccessScopeDto;
+  choice: PermissionChoiceDto;
   pending: boolean;
   onPendingChange: (pending: boolean) => void;
-  error: LoginFailureDto | null;
+  error: string | null;
   onError: (failure: LoginFailureDto | null) => void;
 };
 
-export function TokenLogin({ scope, error, onError, pending, onPendingChange }: Props) {
+export function TokenLogin({ choice, error, onError, pending, onPendingChange }: Props) {
   const t = useT();
   const ipc = useIpc();
   const [open, setOpen] = useState(false);
@@ -35,7 +34,6 @@ export function TokenLogin({ scope, error, onError, pending, onPendingChange }: 
       </Button>
     );
 
-  const url = `https://github.com/settings/tokens/new?scopes=${scope === "privateIncluded" ? "repo" : "public_repo"}`;
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!token || pending) return;
@@ -62,9 +60,9 @@ export function TokenLogin({ scope, error, onError, pending, onPendingChange }: 
           readOnly={pending}
           onChange={setToken}
         />
-        {error && <FailureText>{failureMessage(error, t)}</FailureText>}
+        {error && <FailureText>{error}</FailureText>}
       </div>
-      <Button variant="link" onClick={() => ipc.openTarget(url)}>
+      <Button variant="link" onClick={() => ipc.openTarget(choice.tokenUrl)}>
         {t("login.token.create")}
       </Button>
       <Button type="submit" variant="primary" disabled={!token || pending}>
