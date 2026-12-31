@@ -72,18 +72,27 @@ impl SettingsStore for FileSettingsStore {
     }
 }
 
-stored_enum!(StoredView, View, ForYou, ByRepository);
-stored_enum!(StoredModifier, Modifier, Control, Alt, Shift, Meta);
-stored_enum!(
-    Category,
-    AttentionCategory,
-    Respond,
-    Review,
-    Approved,
-    ReviewFollowUp,
-    TeamRequest
-);
-stored_enum!(Kind, PatternKind, FillInTemplate);
+grn_domain::mirror_enum! {
+    #[derive(Serialize, Deserialize)]
+    enum StoredView mirrors View { ForYou, ByRepository }
+}
+
+grn_domain::mirror_enum! {
+    #[derive(Serialize, Deserialize)]
+    enum StoredModifier mirrors Modifier { Control, Alt, Shift, Meta }
+}
+
+grn_domain::mirror_enum! {
+    #[derive(Serialize, Deserialize)]
+    enum Category mirrors AttentionCategory {
+        Respond, Review, Approved, ReviewFollowUp, TeamRequest,
+    }
+}
+
+grn_domain::mirror_enum! {
+    #[derive(Serialize, Deserialize)]
+    enum Kind mirrors PatternKind { FillInTemplate }
+}
 
 #[derive(Serialize, Deserialize)]
 struct Pattern {
@@ -109,7 +118,7 @@ impl From<&RepositoryName> for Repository {
 
 impl Repository {
     fn restore(self) -> Result<RepositoryName, ValueError> {
-        RepositoryName::new(self.owner, self.name)
+        RepositoryName::new(self.owner, self.name).map_err(ValueError::from)
     }
 }
 

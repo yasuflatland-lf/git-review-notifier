@@ -18,7 +18,7 @@ use grn_domain::{
     time::Timestamp,
 };
 use proptest::prelude::*;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[test]
 fn batches_one_sync() {
@@ -567,22 +567,38 @@ proptest! {
     }
 
     #[test]
-    fn muted_events_change_nothing((events, muted) in sync_events()) {
-        let visible: Vec<_> = events.iter().filter(|e| !muted.contains(e.reference())).cloned().collect();
-        prop_assume!(visible.len() < events.len());
-        let groups = BTreeMap::new();
-        prop_assert_eq!(batch(&events, None, &muted, &groups), batch(&visible, None, &muted, &groups));
-    }
-
-    #[test]
-    fn batches_are_no_larger_than_their_events((events, muted) in sync_events()) {
+    fn a_batch_has_one_notification_per_pull_request((events, muted) in sync_events()) {
         let notifications = batch(&events, None, &muted, &BTreeMap::new());
         prop_assert!(notifications.len() <= events.len());
-        for notification in notifications {
-            if let Content::ReviewRequests { count, .. } = notification.content() {
-                prop_assert!(*count >= 2);
-            }
+        let visible: Vec<_> = events.iter().filter(|e| !muted.contains(e.reference())).cloned().collect();
+        let references: BTreeSet<_> = visible.iter().map(ActivityEvent::reference).collect();
+        let mut named = BTreeSet::new();
+        let mut requests = 0;
+        for notification in &notifications {
+            let reference = match notification.content() {
+                Content::PullRequestActivity { reference, actions, .. } => {
+                    let mut logins = BTreeSet::new();
+                    for (actor, _) in actions {
+                        prop_assert!(logins.insert(actor.login()));
+                    }
+                    reference
+                }
+                Content::BecameMergeable { reference, .. }
+                | Content::BecameBlocked { reference, .. }
+                | Content::Merged { reference, .. }
+                | Content::Closed { reference, .. } => reference,
+                Content::ReviewRequests { count, .. } => {
+                    prop_assert!(*count >= 2);
+                    requests += *count as usize;
+                    continue;
+                }
+                _ => continue,
+            };
+            prop_assert!(references.contains(reference));
+            prop_assert!(named.insert(reference));
         }
+        prop_assert_eq!(named.len() + requests, references.len());
+        prop_assert_eq!(notifications, batch(&visible, None, &muted, &BTreeMap::new()));
     }
 }
 
