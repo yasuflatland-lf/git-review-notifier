@@ -18,9 +18,16 @@ import { accept, fromRules, type Pattern, toRules } from "./patternRows";
 export type PatternStore = {
   rows: readonly Pattern[];
   saveFailure: PatternErrorDto | undefined;
+  /** Applies `edit` to the latest rows. Does nothing when `edit` returns its argument.
+   *  Saves `toRules` of the result unless `save` is false. */
   change: (edit: (rows: readonly Pattern[]) => readonly Pattern[], save?: boolean) => void;
+  /** An id no row has had. */
   newId: () => number;
+  /** Asks Rust for a preview of `source` for the row. Resolves to `undefined` when a later request
+   *  for the same row was made, the row was forgotten, or the command failed. When the preview is
+   *  not rejected, the store accepts `source` for the row and saves, even after the page has closed. */
   preview: (id: number, source: string) => Promise<PatternPreviewDto | undefined>;
+  /** Drops the pending preview of a removed row. */
   forget: (id: number) => void;
 };
 
