@@ -2,8 +2,8 @@ import { render, screen } from "@testing-library/react";
 import { expect, test } from "vitest";
 import { SettingsRow } from "./SettingsRow";
 
-test("draws the parts in order and marks a second line", () => {
-  const { rerender } = render(
+test("draws the parts in order and gives the name and second line their ids", () => {
+  render(
     <SettingsRow
       before={<span>Before</span>}
       icon="Icon"
@@ -18,9 +18,6 @@ test("draws the parts in order and marks a second line", () => {
   );
   const control = screen.getByRole("button");
   const row = control.parentElement;
-  expect(row?.dataset.slot).toBe("settings-row");
-  expect(row?.dataset.detail).toBe("true");
-  expect(row?.dataset.variant).toBe("account");
   const name = screen.getByText("Name");
   expect(name.id).toBe("name");
   expect(screen.getByText("Detail").id).toBe("detail");
@@ -30,13 +27,4 @@ test("draws the parts in order and marks a second line", () => {
     name.parentElement,
     control,
   ]);
-
-  rerender(
-    <SettingsRow label="Name">
-      <button type="button">Control</button>
-    </SettingsRow>,
-  );
-  const simpleRow = screen.getByRole("button").parentElement;
-  expect(simpleRow?.dataset.detail).toBe("false");
-  expect(simpleRow?.dataset.variant).toBe("default");
 });

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readdirSync, readFileSync } from "node:fs";
 import { expect, test } from "vitest";
-import { releaseNoteProblems } from "../scripts/check-release-notes";
+import { releaseNoteProblems } from "./check-release-notes";
 
 const valid = `## Summary
 
