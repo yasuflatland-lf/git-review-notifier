@@ -308,10 +308,8 @@
 @utility panel-surface {
   background: var(--color-panel-solid-bg);
   @supports (backdrop-filter: blur(1px)) {
-    & {
-      background: var(--color-panel-bg);
-      backdrop-filter: blur(var(--spacing-34)) saturate(1.6);
-    }
+    background: var(--color-panel-bg);
+    backdrop-filter: blur(var(--spacing-34)) saturate(1.6);
   }
   & [data-slot="scroll-area-viewport"] {
     scroll-padding-top: calc(var(--text-11--line-height) + var(--spacing-5) + 3 * var(--spacing-3));
