@@ -24,6 +24,7 @@ query Detail($id: ID!, $cursor: String) {
               }
               id
               createdAt
+              publishedAt
               bodyText
               url
               author {

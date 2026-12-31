@@ -232,6 +232,12 @@ async fn merges_searches_and_follows_failed_checks() {
     let batch = requests[1].body_json::<Value>().unwrap();
     assert_eq!(batch["operationName"], "Summaries");
     assert_eq!(batch["variables"], json!({"ids":["PR1","PR2"]}));
+    let detail = requests[2].body_json::<Value>().unwrap();
+    assert_eq!(detail["operationName"], "Detail");
+    let query = detail["query"].as_str().unwrap();
+    let (_, threads) = query.split_once("reviewThreads(").unwrap();
+    let thread_comments = threads.split("comments(").nth(1).unwrap();
+    assert!(thread_comments.contains("publishedAt"));
     assert!(DETAIL.contains("summaryReviews: reviews(last: 100, states: [COMMENTED])"));
     assert_eq!(
         requests[4].body_json::<Value>().unwrap()["variables"],
@@ -951,6 +957,29 @@ fn only_submitted_viewer_reviews_have_a_time() {
         let pr = converted(summary()["data"]["nodes"][0].take(), detail);
         assert_eq!(pr.viewer_latest_review(), expected);
     }
+}
+
+#[test]
+fn thread_comment_uses_publication_time() {
+    let mut detail = fixture("comments");
+    let thread = &mut detail["data"]["node"]["reviewThreads"]["nodes"][0];
+    let comment = &mut thread["comments"]["nodes"][0];
+    comment["createdAt"] = json!("2026-12-29T10:00:00Z");
+    comment["publishedAt"] = json!("2026-12-29T10:30:00Z");
+    let pr = converted(summary()["data"]["nodes"][0].take(), detail);
+    assert_eq!(
+        pr.unresolved_threads()[0].last_comment().time(),
+        convert::timestamp("2026-12-29T10:30:00Z").unwrap()
+    );
+}
+
+#[test]
+fn thread_comment_without_publication_time_keeps_creation_time() {
+    let pr = converted(summary()["data"]["nodes"][0].take(), fixture("comments"));
+    assert_eq!(
+        pr.unresolved_threads()[0].last_comment().time(),
+        convert::timestamp("2026-12-29T12:00:00Z").unwrap()
+    );
 }
 
 #[test]
