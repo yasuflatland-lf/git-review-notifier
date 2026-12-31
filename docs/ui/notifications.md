@@ -112,7 +112,7 @@ A state change on a pull request where someone also acted adds nothing to the fi
 | More departures or absence summary | The panel |
 | Update available | The release page for that version on github.com |
 
-A "Replied" notification opens the review when the oldest new comment from that person is a review summary (designer's call).
+For a "Replied" event, the open target is the review when the commenter's oldest new comment is a review summary (designer's call).
 
 Whether a click on a notification can be detected has to be confirmed with a prototype on each OS. Where it cannot, the notification only informs and the viewer opens things from the panel. [Open questions](../product/open-questions.md) tracks this.
 

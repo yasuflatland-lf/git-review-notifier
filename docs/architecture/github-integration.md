@@ -99,7 +99,7 @@ The snapshot records the selected comment's identifier as seen for every fetched
 
 The infrastructure layer stores review summaries as top-level comments.[^review-summaries] Only `COMMENTED` reviews qualify. GitHub allows filtering `PullRequest.reviews` only by `states` and `author`.[^gh-graphql-pulls] The app skips reviews with blank or whitespace-only text, no author or no submission time (designer's call). A thread reply can create an empty review.[^github-checks] Such reviews take up places among the last 100 comment reviews, so the app misses any summary outside that window (designer's call).
 
-The app uses the review's node ID, reviewer, submission time and URL for the comment. It sorts the combined list by time, placing conversation comments first on ties (designer's call). On other people's pull requests the app stores these comments but ignores them in its rules (designer's call).
+The app uses the review's node ID, reviewer, submission time and URL for the comment. It sorts the combined list by time, placing conversation comments first on ties (designer's call). On other people's pull requests, no attention or event rule reads these comments. A bot that wrote one still appears among the bots in settings (designer's call).
 
 The app drops comments and reviews by deleted accounts and attributes their pull requests to `ghost` (designer's call).
 

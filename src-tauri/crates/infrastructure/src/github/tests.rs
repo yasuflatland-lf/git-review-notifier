@@ -233,6 +233,7 @@ async fn merges_searches_and_follows_failed_checks() {
     let batch = requests[1].body_json::<Value>().unwrap();
     assert_eq!(batch["operationName"], "Summaries");
     assert_eq!(batch["variables"], json!({"ids":["PR1","PR2"]}));
+    assert!(DETAIL.contains("summaryReviews: reviews(last: 100, states: [COMMENTED])"));
     assert_eq!(
         requests[4].body_json::<Value>().unwrap()["variables"],
         json!({"id":"PR2","cursor":"next"})
