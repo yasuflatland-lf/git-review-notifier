@@ -3,7 +3,7 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T12:51:27Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T15:05:58Z" }
 sources:
   - id: issue-405
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/405
