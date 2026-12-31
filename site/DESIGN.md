@@ -30,6 +30,8 @@ On hover, unselected topics turn white while the selected topic stays lavender (
 
 ## Spacing
 
+The header spans the viewport (user's decision, 2026-12-31). Leave 16px on each side, 32px from 48rem and 48px from 65rem. The main content and footer keep their 1200px width limit.
+
 Keep the 60px corner radius on all primary actions. In all four download buttons, the widest label sets a common distance from the button's left edge to the icon, and each label is left aligned after its icon (user's decision, 2026-12-31). Separate the three grouping topics with two 1px rules. Leave equal space above and below each rule. Successive Fibonacci intervals approximate the golden ratio.
 
 | Space | Desktop | Mobile |
