@@ -1,5 +1,5 @@
 use grn_application::{
-    build_display, change_language, collapse, credentials::SecretToken, list_repositories,
+    build_display, change_language, collapse, credentials::SecretToken, list_repositories, login,
     mute_repository, open_target, preview_pattern, settings, switch_view, sync_schedule::Trigger,
     update_patterns,
 };
@@ -19,6 +19,7 @@ pub(crate) fn register<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::
         panel_closed,
         resize_panel,
         open_settings,
+        permission_choices,
         start_login,
         cancel_login,
         login_with_token,
@@ -76,6 +77,15 @@ async fn open_settings<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<()
         tracing::warn!(%error, "Could not open settings");
         CommandErrorDto::WindowFailed
     })
+}
+
+#[tauri::command]
+async fn permission_choices(
+    state: State<'_, Arc<AppState>>,
+) -> Result<Vec<PermissionChoiceDto>, CommandErrorDto> {
+    let session = state.session.lock().await;
+    let choices = login::permission_choices(&state.ports, &session).await;
+    Ok(choices.iter().map(Into::into).collect())
 }
 
 #[tauri::command]
@@ -231,7 +241,7 @@ async fn set_launch_at_login(
 #[tauri::command]
 async fn set_shortcut(
     state: State<'_, Arc<AppState>>,
-    keys: ShortcutDto,
+    keys: KeyPressDto,
 ) -> Result<(), ShortcutErrorDto> {
     let mut session = state.session.lock().await;
     settings::set_shortcut(&state.ports, &mut session, keys.try_into()?)
@@ -362,6 +372,7 @@ mod tests {
             ("refresh", json!({})),
             ("open_target", json!({"url":"https://github.com/"})),
             ("panel_closed", json!({})),
+            ("permission_choices", json!({})),
             ("start_login", json!({"scope":"publicOnly"})),
             ("cancel_login", json!({})),
             ("login_with_token", json!({"token":"test"})),
@@ -388,7 +399,7 @@ mod tests {
             ("set_launch_at_login", json!({"enabled":false})),
             (
                 "set_shortcut",
-                json!({"keys":{"modifiers":["control"],"key":"K"}}),
+                json!({"keys":{"modifiers":["control"],"code":"KeyK"}}),
             ),
             (
                 "save_patterns",
@@ -450,7 +461,7 @@ mod tests {
         for (cmd, body, kind) in [
             (
                 "set_shortcut",
-                json!({"keys":{"modifiers":[],"key":"A"}}),
+                json!({"keys":{"modifiers":[],"code":"KeyA"}}),
                 "unsupported",
             ),
             (

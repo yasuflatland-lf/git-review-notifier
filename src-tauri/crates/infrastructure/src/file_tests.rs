@@ -11,7 +11,7 @@ use grn_domain::{
     merge_readiness::{Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
     open_target::OpenTarget,
     pull_request::{
-        CheckRollup, Comment, CommentId, ConflictState, DiscussionCounts, FailedCheck,
+        CheckRollup, Comment, CommentId, ConflictState, DiscussionCounts, Excerpt, FailedCheck,
         FailedChecks, MergeInputs, MergeState, PullRequestSnapshot, ReviewDecision, ReviewId,
         ReviewOpinion, ReviewRequestTarget, ReviewThread, ReviewVerdict, Snapshot, ViewerTookPart,
     },
@@ -117,7 +117,7 @@ fn tracked_with_counts(account: &Account, counts: Option<DiscussionCounts>) -> T
             CommentId::new(id.into()),
             bot.clone(),
             Timestamp::new(time),
-            format!("text {id}"),
+            Excerpt::new(&format!("text {id}")),
             target(id),
         )
     };
@@ -365,6 +365,28 @@ async fn settings_reject_invalid_values_and_duplicate_keys() {
         write(&path, &file);
         assert_eq!(store.load(&a).await.unwrap(), None, "{field}");
     }
+}
+
+#[tokio::test]
+async fn a_stored_excerpt_longer_than_200_characters_is_cut_on_load() {
+    let temp = tempdir().unwrap();
+    let a = account("a");
+    let store = FileSnapshotStore::new(temp.path().into());
+    store.save(&tracked(&a)).await.unwrap();
+    let path = account_file::path(temp.path(), "snapshot", &a);
+    let pointer = "/data/snapshot/pull_requests/0/top_level_comments/0/excerpt";
+    let mut file = read(&path);
+    *file.pointer_mut(pointer).unwrap() = json!("a".repeat(300));
+    write(&path, &file);
+
+    let loaded = store.load(&a).await.unwrap().unwrap();
+    let requests = loaded.snapshot().unwrap().pull_requests();
+    let comment = &requests.values().next().unwrap().top_level_comments()[0];
+    assert_eq!(comment.excerpt().as_str(), "a".repeat(200));
+
+    store.save(&loaded).await.unwrap();
+    *file.pointer_mut(pointer).unwrap() = json!("a".repeat(200));
+    assert_eq!(read(&path), file);
 }
 
 #[tokio::test]
