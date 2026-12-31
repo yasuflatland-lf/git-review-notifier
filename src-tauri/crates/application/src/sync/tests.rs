@@ -19,7 +19,7 @@ use grn_domain::{
     open_target::OpenTarget,
     pull_request::{
         CheckRollup, Comment, CommentId, ConflictState, MergeInputs, MergeState, ReviewDecision,
-        ReviewId, ReviewOpinion, ReviewRequestTarget, ReviewVerdict,
+        ReviewId, ReviewOpinion, ReviewRequestTarget, ReviewThread, ReviewVerdict, ViewerTookPart,
     },
     time::Timestamp,
 };
@@ -396,9 +396,10 @@ async fn records_each_bot_source_once_and_preserves_trust() {
             target.clone(),
         )
     };
-    let pr = pr
-        .with_reviews(vec![], vec![opinion])
-        .with_comments(vec![comment("thread")], vec![comment("top")]);
+    let pr = pr.with_reviews(vec![], vec![opinion]).with_comments(
+        vec![ReviewThread::new(comment("thread"), ViewerTookPart::No)],
+        vec![comment("top")],
+    );
     let result = fetched(vec![pr]);
     d.pull_request_source.fetch.push(Ok(result.clone()));
     assert_eq!(sync(&d.ports(), &mut session).await, SyncOutcome::Succeeded);

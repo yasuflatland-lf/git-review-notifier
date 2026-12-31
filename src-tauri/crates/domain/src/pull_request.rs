@@ -143,6 +143,47 @@ impl Comment {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ViewerTookPart {
+    Yes,
+    No,
+}
+
+impl From<bool> for ViewerTookPart {
+    fn from(value: bool) -> Self {
+        if value { Self::Yes } else { Self::No }
+    }
+}
+
+impl ViewerTookPart {
+    pub fn is_yes(self) -> bool {
+        self == Self::Yes
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReviewThread {
+    last_comment: Comment,
+    viewer_took_part: ViewerTookPart,
+}
+
+impl ReviewThread {
+    pub fn new(last_comment: Comment, viewer_took_part: ViewerTookPart) -> Self {
+        Self {
+            last_comment,
+            viewer_took_part,
+        }
+    }
+
+    pub fn last_comment(&self) -> &Comment {
+        &self.last_comment
+    }
+
+    pub fn viewer_took_part(&self) -> bool {
+        self.viewer_took_part.is_yes()
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ConflictState {
     Mergeable,
     Conflicting,
@@ -307,8 +348,9 @@ pub struct PullRequestSnapshot {
     merge_inputs: MergeInputs,
     review_requests: Vec<ReviewRequestTarget>,
     opinions: Vec<ReviewOpinion>,
-    unresolved_thread_comments: Vec<Comment>,
+    unresolved_threads: Vec<ReviewThread>,
     top_level_comments: Vec<Comment>,
+    viewer_latest_review: Option<Timestamp>,
     latest_viewer_push: Option<Timestamp>,
     seen_comments: BTreeSet<CommentId>,
     seen_reviews: BTreeSet<ReviewId>,
@@ -335,8 +377,9 @@ impl PullRequestSnapshot {
             merge_inputs,
             review_requests: Default::default(),
             opinions: Default::default(),
-            unresolved_thread_comments: Default::default(),
+            unresolved_threads: Default::default(),
             top_level_comments: Default::default(),
+            viewer_latest_review: None,
             latest_viewer_push: Default::default(),
             seen_comments: Default::default(),
             seen_reviews: Default::default(),
@@ -368,12 +411,19 @@ impl PullRequestSnapshot {
 
     pub fn with_comments(
         self,
-        unresolved_thread_comments: Vec<Comment>,
+        unresolved_threads: Vec<ReviewThread>,
         top_level_comments: Vec<Comment>,
     ) -> Self {
         Self {
-            unresolved_thread_comments,
+            unresolved_threads,
             top_level_comments,
+            ..self
+        }
+    }
+
+    pub fn with_viewer_latest_review(self, at: Option<Timestamp>) -> Self {
+        Self {
+            viewer_latest_review: at,
             ..self
         }
     }
@@ -418,8 +468,9 @@ impl PullRequestSnapshot {
         std::iter::once(&self.author)
             .chain(self.opinions.iter().map(ReviewOpinion::reviewer))
             .chain(
-                self.unresolved_thread_comments
+                self.unresolved_threads
                     .iter()
+                    .map(ReviewThread::last_comment)
                     .chain(&self.top_level_comments)
                     .map(Comment::author),
             )
@@ -445,12 +496,16 @@ impl PullRequestSnapshot {
         &self.opinions
     }
 
-    pub fn unresolved_thread_comments(&self) -> &[Comment] {
-        &self.unresolved_thread_comments
+    pub fn unresolved_threads(&self) -> &[ReviewThread] {
+        &self.unresolved_threads
     }
 
     pub fn top_level_comments(&self) -> &[Comment] {
         &self.top_level_comments
+    }
+
+    pub fn viewer_latest_review(&self) -> Option<Timestamp> {
+        self.viewer_latest_review
     }
 
     pub fn latest_viewer_push(&self) -> Option<Timestamp> {

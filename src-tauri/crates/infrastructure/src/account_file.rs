@@ -9,7 +9,6 @@ use std::{
 };
 use tokio::task::spawn_blocking;
 
-const VERSION: u64 = 1;
 pub type Invalid = Box<dyn std::error::Error + Send + Sync>;
 
 #[derive(Deserialize)]
@@ -54,6 +53,7 @@ pub enum Unreadable {
 }
 
 pub async fn load<T: DeserializeOwned, R>(
+    version: u64,
     path: PathBuf,
     expected: Option<&Account>,
     unreadable: Unreadable,
@@ -69,7 +69,7 @@ pub async fn load<T: DeserializeOwned, R>(
     let decode = || -> Result<R, Invalid> {
         let bytes = bytes?;
         let header: Header = serde_json::from_slice(&bytes)?;
-        if header.version != VERSION {
+        if header.version != version {
             return Err("unknown format version".into());
         }
         let file: AccountFile<T> = serde_json::from_slice(&bytes)?;
@@ -112,12 +112,13 @@ fn temporary_prefix(path: &Path) -> String {
 }
 
 pub async fn save<T: Serialize + Send + 'static>(
+    version: u64,
     path: PathBuf,
     account: &Account,
     data: T,
 ) -> Result<(), StoreError> {
     let file = AccountFile {
-        version: VERSION,
+        version,
         host: account.host().as_str().into(),
         login: account.login().as_str().into(),
         data,

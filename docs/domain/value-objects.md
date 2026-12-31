@@ -3,8 +3,11 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T09:46:41Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T01:55:05Z" }
 sources:
+  - id: issue-318
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/318
+    title: Model review threads as a value object and store the viewer's latest review
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -108,7 +111,9 @@ A title such as `PLA-482 5/3` has a position past its length, so no `Sequence` c
 |---|---|---|
 | `Timestamp` | A time in UTC | None |
 | `DiscussionCounts` | Total comments and unresolved review threads seen in the list step (designer's call) | None |
-| `PullRequestSnapshot` | The state of one pull request at one moment: title, author, draft or not, review request targets, each reviewer's latest opinion, the last submitted comment found for each unresolved thread, top-level comments, optional `DiscussionCounts`, time of the latest push, the inputs to merge readiness, and the identifiers of comments and reviews already seen | Identified by `PullRequestRef` |
+| `ViewerTookPart` | Whether the viewer wrote a submitted comment among those checked for participation | Yes or no |
+| `ReviewThread` | The last submitted comment found in the thread and `ViewerTookPart`.[^issue-318] | Requires a comment |
+| `PullRequestSnapshot` | The state of one pull request at one moment: title, author, draft or not, review request targets, each reviewer's latest opinion, unresolved review threads, the optional time of the viewer's latest submitted review, top-level comments, optional `DiscussionCounts`, time of the latest push, the inputs to merge readiness, and the identifiers of comments and reviews already seen | Identified by `PullRequestRef` |
 | `Snapshot` | Fetch time, `Viewer`, and a set of `PullRequestSnapshot` | No two share a `PullRequestRef` |
 
 # Language
@@ -181,3 +186,4 @@ These functions take value objects and return value objects. A function that nee
 | Count | Classified pull requests | `BadgeCount` | [Attention rules](attention.md) |
 
 [^design-session]: User decisions from the design session
+[^issue-318]: Review thread and snapshot fields, issue #318
