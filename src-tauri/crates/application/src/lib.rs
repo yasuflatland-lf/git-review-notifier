@@ -19,6 +19,7 @@ pub mod open_target;
 pub mod panel_seen;
 pub mod ports;
 pub mod preview_pattern;
+pub mod restore;
 pub mod session;
 pub mod settings;
 pub mod switch_view;

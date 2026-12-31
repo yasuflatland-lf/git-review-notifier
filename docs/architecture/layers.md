@@ -5,6 +5,9 @@ description: How the DDD layered architecture divides the code, which way depend
 tags: [architecture, ddd, layers, cohesion]
 generated: { by: "codex/gpt-6", at: "2026-12-31T20:44:56Z" }
 sources:
+  - id: issue-417
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/417
+    title: Make restoring the session an application procedure
   - id: issue-416
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/416
     title: "[45/50] Move the Rust presentation code that needs Tauri to its own crate"
@@ -58,7 +61,7 @@ There are four layers. Dependencies point inward only, except at the composition
 | Layer | Role | Language | May depend on |
 |---|---|---|---|
 | Presentation | Screens, the tray icon and menu, windows, screen entry points and the screen events adapter | TypeScript, Rust | Application. The screen events adapter also uses Domain types. The composition root depends on every crate. |
-| Application | One procedure per trigger from the viewer or the clock. It declares ports for everything outside. | Rust | Domain |
+| Application | One procedure per trigger from the viewer, the clock or app startup.[^issue-417] It declares ports for everything outside. | Rust | Domain |
 | Domain | The rules and the [Value objects](../domain/value-objects.md). No input or output. | Rust | Nothing |
 | Infrastructure | Implementations of the ports except screen events: GitHub, the credential store, OS notifications, the tray, files. Also reads message catalogs. | Rust | Application, Domain |
 
@@ -134,6 +137,7 @@ A module has one job. These rules keep it that way.
 
 | Procedure | Trigger | What it does |
 |---|---|---|
+| Restore the session | The app starts | Loads the current account with its settings, tracked pull requests and access scope, and the update state. Applies saved settings to the OS and publishes the first display.[^issue-417] |
 | Sync | The interval, a wake, "Refresh" | Fetches, derives events, sends notifications, updates the count and the display, saves the snapshot |
 | Check for an update | The [update schedule](update-check.md#schedule) | Reads the latest version, remembers it, redraws the panel and calls Announce an update.[^issue-336] |
 | Announce an update | A finished check, a completed login | Sends a notification if the viewer is logged in and the available version is newer than any announced so far. Remembers the version it announced.[^issue-336] |
@@ -243,6 +247,7 @@ In any layer, a test can state a property that a rule or pure function must sati
 [^issue-323]: Fetch the open pull requests the viewer reviewed, issue #323
 [^issue-338]: Switch the update check on, issue #338
 [^issue-324]: Merge and close notifications, issue #324
+[^issue-417]: Make restoring the session an application procedure, issue #417
 [^issue-405]: Application logging, issue #405 (user decision, 2026-12-31)
 [^issue-379]: Move the network check behind a port, issue #379
 [^issue-396]: Move the departure cutoff and the sync failure policy into the domain, issue #396

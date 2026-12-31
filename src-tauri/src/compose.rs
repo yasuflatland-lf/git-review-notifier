@@ -1,6 +1,7 @@
 use grn_application::{
     locale,
     ports::{Clock, Ports},
+    restore::restore,
 };
 use grn_desktop::{
     browser::SystemBrowser,
@@ -23,7 +24,7 @@ use grn_infrastructure::{
     system_languages::OsLanguages,
     update::{FileUpdateStore, SiteLatestVersion},
 };
-use grn_presentation::{restore::restore, state::AppState, sync_loop};
+use grn_presentation::{state::AppState, sync_loop};
 use grn_shell::{
     actions::{self, ShellActions},
     ipc::screen_events::TauriScreenEvents,

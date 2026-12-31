@@ -6,6 +6,7 @@ use grn_application::{
     errors::StoreError,
     locale, log_out, panel_seen,
     ports::Ports,
+    restore,
     session::{Session, SyncOutcome},
     settings, sync,
     sync_schedule::Trigger,
@@ -154,10 +155,7 @@ impl AppState {
 
     pub async fn startup(&self, saved: bool) {
         let session = self.session.lock().await;
-        if saved && let Some(signed_in) = session.signed_in() {
-            settings::apply_to_system(&self.ports, signed_in.settings()).await;
-        }
-        build_display::publish(&self.ports, &session).await;
+        restore::show_restored(&self.ports, &session, saved).await;
     }
 
     pub fn logged_in(&self) {
@@ -188,5 +186,7 @@ impl AppState {
 
 #[cfg(test)]
 mod model;
+#[cfg(test)]
+mod restore_tests;
 #[cfg(test)]
 mod tests;
