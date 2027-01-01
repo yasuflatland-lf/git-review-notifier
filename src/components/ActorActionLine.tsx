@@ -62,7 +62,7 @@ export function ActorActionLine({ line, selected, titleId, now, onOpen, onSelect
       )}
       <span
         id={`${id}-time`}
-        className="ml-auto shrink-0 whitespace-nowrap text-11 tabular-nums text-row-faint-text in-data-selected:text-row-selected-secondary-text"
+        className="ml-auto shrink-0 whitespace-nowrap text-11 tabular-nums text-row-secondary-text in-data-selected:text-row-selected-secondary-text"
       >
         {formatRelativeTime(line.time, now, t)}
       </span>

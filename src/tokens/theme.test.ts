@@ -64,7 +64,18 @@ test("slot chips use review-requested blue at 16% in both appearances", () => {
   }
 });
 
-test("the body leaves the desktop visible through translucent surfaces", () => {
+test("the panel surface is opaque in both appearances", () => {
+  for (const [meanings, value] of [
+    [light, "#f8f8fa"],
+    [dark, "#1e1f22"],
+  ] as const) {
+    const surface = color("color-panel-bg", { ...raw, ...meanings, ...theme });
+    expect(surface).toEqual(color("x", { x: value }));
+  }
+  expect(css).not.toContain("backdrop-filter");
+});
+
+test("the body paints no background", () => {
   const body = css.match(/body\s*\{([^}]+)\}/)?.[1];
   expect(body).toBeDefined();
   expect(body).not.toMatch(/bg-|background/);
@@ -122,13 +133,7 @@ test("reduced motion disables animations and transitions", () => {
 });
 
 test("Tailwind generates every component and part utility and omits default scales and private colors", () => {
-  const [block, normal, blur] = compiler.candidatesToCss([
-    "[&>div]:block!",
-    "font-normal",
-    "backdrop-blur-21",
-  ]);
-  expect(theme["blur-21"]).toBe("var(--spacing-21)");
-  expect(blur).toContain("blur(var(--blur-21))");
+  const [block, normal] = compiler.candidatesToCss(["[&>div]:block!", "font-normal"]);
   expect(block).toContain("display: block !important");
   expect(normal).toContain("font-weight: var(--font-weight-normal)");
   const names = sourceCandidates(["tsx"]).filter(
@@ -194,7 +199,6 @@ function luminance(rgb: number[]) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-// Each stack starts on the mock's opaque page, underneath the translucent panel.
 const panel = ["panel-bg"];
 const solid = ["panel-solid-bg"];
 const section = [...panel, "section-header-bg"];
@@ -210,7 +214,6 @@ const row = [panel, solid, soft, ...onRows("search-highlight-bg")];
 const surfaces: Record<string, string[][]> = {
   "row-primary": [...row, section, pattern],
   "row-secondary": [...row, section],
-  "row-faint": row,
   "row-selected": [
     selected,
     [...selected, "search-selected-highlight-bg"],
@@ -268,21 +271,15 @@ const surfaces: Record<string, string[][]> = {
 
 // Keep the approved colors until the designer supplies accessible replacements.
 const mockContrastExceptions: Record<string, string> = {
-  "light row-faint panel-bg search-highlight-bg": "4.00",
-  "light row-faint panel-bg row-soft-bg search-highlight-bg": "3.88",
   "light row-selected panel-bg row-selected-bg search-selected-highlight-bg": "3.26",
   "light row-selected-secondary panel-bg row-selected-bg search-selected-highlight-bg": "2.83",
   "light row-selected-secondary panel-bg row-selected-bg status-line-selected-bg": "3.35",
-  "light action-badge-approved panel-bg row-soft-bg action-badge-approved-bg": "4.19",
+  "light action-badge-approved panel-bg row-soft-bg action-badge-approved-bg": "4.23",
   "light action-badge-selected panel-bg row-selected-bg action-badge-selected-bg": "3.96",
-  "light status-line-ready panel-bg row-soft-bg status-line-ready-bg": "4.37",
+  "light status-line-ready panel-bg row-soft-bg status-line-ready-bg": "4.42",
   "light status-line-selected panel-bg row-selected-bg status-line-selected-bg": "3.96",
   "light sequence-tag-selected panel-bg row-selected-bg sequence-tag-selected-bg": "3.96",
   "light count-pill-selected panel-bg row-selected-bg count-pill-selected-bg": "3.96",
-  "dark row-secondary panel-bg search-highlight-bg": "4.39",
-  "dark row-secondary panel-bg row-soft-bg search-highlight-bg": "3.94",
-  "dark row-faint panel-bg search-highlight-bg": "3.28",
-  "dark row-faint panel-bg row-soft-bg search-highlight-bg": "3.00",
   "dark row-selected panel-bg row-selected-bg search-selected-highlight-bg": "3.26",
   "dark row-selected-secondary panel-bg row-selected-bg search-selected-highlight-bg": "2.83",
   "dark row-selected-secondary panel-bg row-selected-bg status-line-selected-bg": "3.35",
@@ -302,15 +299,13 @@ test("every component text color meets 4.5:1 or matches a measured mock exceptio
       .map((k) => `color-${k}-text`)
       .sort(),
   );
-  const desktop = { light: "#e9ebee", dark: "#0b0d0f" };
   const failures: Record<string, string> = {};
   for (const [mode, meanings] of Object.entries({ light, dark })) {
     const tokens = { ...raw, ...meanings, ...theme };
-    const page = color(mode, desktop).rgb;
     const paint = (name: string) => color(`color-${name}`, tokens);
     for (const [text, backgrounds] of Object.entries(surfaces)) {
       for (const layers of backgrounds) {
-        const surface = layers.map(paint).reduce(over, page);
+        const surface = layers.map(paint).reduce(over, [0, 0, 0]);
         const a = luminance(surface);
         const b = luminance(over(surface, paint(`${text}-text`)));
         const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);

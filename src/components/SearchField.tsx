@@ -113,7 +113,7 @@ export function SearchField({
   return (
     <div
       data-closed={!open || undefined}
-      className="flex h-34 w-full min-w-1 flex-1 animate-search items-center gap-5 rounded-8 bg-input-bg p-5 text-row-faint-text inset-ring-1 inset-ring-input-border focus-within:inset-ring-2 focus-within:inset-ring-control-focus data-closed:contents data-closed:animate-none"
+      className="flex h-34 w-full min-w-1 flex-1 animate-search items-center gap-5 rounded-8 bg-input-bg p-5 text-row-secondary-text inset-ring-1 inset-ring-input-border focus-within:inset-ring-2 focus-within:inset-ring-control-focus data-closed:contents data-closed:animate-none"
     >
       {open ? <Search aria-hidden className="mx-3 size-13 shrink-0" /> : trigger}
       <Input

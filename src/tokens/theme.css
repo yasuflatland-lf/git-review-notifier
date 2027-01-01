@@ -12,7 +12,6 @@
   --spacing-34: 34px;
   --spacing-55: 55px;
   --spacing-89: 89px;
-  --blur-21: var(--spacing-21);
   --text-11: 0.6875rem;
   --text-11--line-height: 1.125rem;
   --text-13: 0.8125rem;
@@ -46,9 +45,8 @@
   --default-mono-font-family: var(--font-mono);
 }
 
-/* Raw colors from the prototype. */
+/* Raw colors. */
 :root {
-  --raw-gray-50-a90: rgba(248, 248, 250, 0.9);
   --raw-gray-50: #f8f8fa;
   --raw-black-a06: rgba(0, 0, 0, 0.06);
   --raw-black-a05: rgba(0, 0, 0, 0.05);
@@ -56,7 +54,7 @@
   --raw-black-a09: rgba(0, 0, 0, 0.09);
   --raw-black-a16: rgba(0, 0, 0, 0.16);
   --raw-black-a88: rgba(0, 0, 0, 0.88);
-  --raw-black-a64: rgba(0, 0, 0, 0.64);
+  --raw-black-a68: rgba(0, 0, 0, 0.68);
   --raw-black-a55: rgba(0, 0, 0, 0.55);
   --raw-blue-600: #0b5fd9;
   --raw-blue-700: #0b57c9;
@@ -76,7 +74,6 @@
   --raw-black-a35: rgba(0, 0, 0, 0.35);
   --raw-yellow-200: #ffe27a;
   --raw-yellow-500: #e0b83a;
-  --raw-gray-900-a88: rgba(30, 31, 34, 0.88);
   --raw-gray-900: #1e1f22;
   --raw-white-a08: rgba(255, 255, 255, 0.08);
   --raw-white-a06: rgba(255, 255, 255, 0.06);
@@ -84,7 +81,7 @@
   --raw-white-a09: rgba(255, 255, 255, 0.09);
   --raw-white-a15: rgba(255, 255, 255, 0.15);
   --raw-white-a93: rgba(255, 255, 255, 0.93);
-  --raw-white-a68: rgba(255, 255, 255, 0.68);
+  --raw-white-a72: rgba(255, 255, 255, 0.72);
   --raw-white-a52: rgba(255, 255, 255, 0.52);
   --raw-blue-400: #77adff;
   --raw-blue-300: #82b4ff;
@@ -98,7 +95,7 @@
 
 /* Meanings follow the OS appearance. */
 :root {
-  --surface: var(--raw-gray-50-a90);
+  --surface: var(--raw-gray-50);
   --background: var(--raw-gray-50);
   --muted: var(--raw-black-a06);
   --hover: var(--raw-black-a05);
@@ -107,7 +104,7 @@
   --separator: var(--raw-black-a09);
   --border: var(--raw-black-a16);
   --foreground: var(--raw-black-a88);
-  --text-secondary: var(--raw-black-a64);
+  --text-secondary: var(--raw-black-a68);
   --text-faint: var(--raw-black-a55);
   --ring: var(--raw-blue-600);
   --action-review-requested: var(--raw-blue-700);
@@ -122,7 +119,7 @@
   --section: var(--surface);
   --selected: var(--primary);
   --status-ready: var(--action-approved);
-  --status-waiting: var(--text-faint);
+  --status-waiting: var(--text-secondary);
   --on-selected: var(--raw-white);
   --on-selected-secondary: var(--raw-white-a86);
   --selected-fill: var(--raw-white-a20);
@@ -148,7 +145,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --surface: var(--raw-gray-900-a88);
+    --surface: var(--raw-gray-900);
     --background: var(--raw-gray-900);
     --muted: var(--raw-white-a08);
     --hover: var(--raw-white-a06);
@@ -157,7 +154,7 @@
     --separator: var(--raw-white-a09);
     --border: var(--raw-white-a15);
     --foreground: var(--raw-white-a93);
-    --text-secondary: var(--raw-white-a68);
+    --text-secondary: var(--raw-white-a72);
     --text-faint: var(--raw-white-a52);
     --ring: var(--raw-blue-400);
     --action-review-requested: var(--raw-blue-300);
@@ -172,7 +169,7 @@
     --section: var(--surface);
     --selected: var(--primary);
     --status-ready: var(--action-approved);
-    --status-waiting: var(--text-faint);
+    --status-waiting: var(--text-secondary);
     --on-selected: var(--raw-white);
     --on-selected-secondary: var(--raw-white-a86);
     --selected-fill: var(--raw-white-a20);
@@ -198,7 +195,7 @@
     );
     --status-ready-fill: color-mix(in srgb, var(--status-ready) 12%, transparent);
     --status-blocked-fill: color-mix(in srgb, var(--status-blocked) 12%, transparent);
-    --search-highlight: color-mix(in srgb, var(--highlight) 34%, transparent);
+    --search-highlight: color-mix(in srgb, var(--highlight) 22%, transparent);
     --slot-fill: color-mix(in srgb, var(--action-review-requested) 16%, transparent);
     --selected-pattern-fill: color-mix(in srgb, var(--primary) 22%, transparent);
     --failure-fill: color-mix(in srgb, var(--status-blocked) 16%, transparent);
@@ -219,7 +216,6 @@
   --color-row-selection-ring: var(--selection-ring);
   --color-row-primary-text: var(--foreground);
   --color-row-secondary-text: var(--text-secondary);
-  --color-row-faint-text: var(--text-faint);
   --color-new-dot-bg: var(--new-activity);
   --color-search-highlight-bg: var(--search-highlight);
   --color-search-selected-highlight-bg: var(--selection-ring);
@@ -308,11 +304,7 @@
 }
 
 @utility panel-surface {
-  background: var(--color-panel-solid-bg);
-  @supports (backdrop-filter: blur(1px)) {
-    background: var(--color-panel-bg);
-    backdrop-filter: blur(var(--spacing-34)) saturate(1.6);
-  }
+  background: var(--color-panel-bg);
   & [data-slot="scroll-area-viewport"] {
     scroll-padding-top: calc(var(--text-11--line-height) + var(--spacing-5) + 3 * var(--spacing-3));
   }

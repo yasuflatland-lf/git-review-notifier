@@ -75,7 +75,7 @@ export function PullRequestRow({ row, indent, selectedPart, now, onOpen, onSelec
               </span>
             </button>
           </div>
-          <div className="flex items-center gap-3 text-11 text-row-faint-text in-data-selected:text-row-selected-secondary-text">
+          <div className="flex items-center gap-3 text-11 text-row-secondary-text in-data-selected:text-row-selected-secondary-text">
             <GitPullRequest aria-hidden className="size-badge-icon shrink-0" />
             <span className="truncate tabular-nums">
               <MarkedText text={row.reference} />

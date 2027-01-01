@@ -89,14 +89,14 @@ The viewer opens the panel to learn who did what and whether a pull request can 
 | 1. Read first | The title of each pull request. The "Changes requested", "Replied", and "Approved" badges. "Ready to merge". | 13, badges 11 | Semibold | Primary text, or the action or status color |
 | 2. Who and what blocks | Actor names. "Checks failed" and "Conflicts". | 13, status 11 | Medium, status semibold | Primary text, or the status color |
 | 3. Context | Excerpts. Section headings. Group counts. The detail after "Checks failed". | 11 | Regular, headings semibold | Secondary text |
-| 4. Lookup | Repository and number, "yours", times, shortcuts, "Review requested", "Waiting". | 11 | Regular | Faint text |
+| 4. Lookup | Repository and number, "yours", times, shortcuts, "Review requested", "Waiting". | 11 | Regular | Secondary text, or blue for "Review requested" |
 
 These rules follow from the table.
 
 - Rows in both tabs use the same type and colors (designer's call).
 - "Review requested" is plain colored text with no pill. Every row in "Review" carries it, and a pill on each would outweigh the titles. The other three badges keep their pill.
 - "Ready to merge" is 13px semibold on a tinted bar. "Checks failed" and "Conflicts" are 11px semibold on a tinted bar. "Waiting" is 11px regular with no bar.
-- The reference line is faint and "yours" is plain text after a middle dot.
+- The reference line uses secondary text. A middle dot separates the pull request number from "yours".
 
 # Action and status colors
 
@@ -151,7 +151,7 @@ A selected element is filled with the accent color, has a 1px inner ring, and dr
 
 Pressed default and ghost buttons use a 16% black fill in light appearance and a 30% white fill in dark appearance (designer's call). The default button keeps its border, and the ghost button uses the default button's text color. A pressed primary button has a 30% white inner ring.
 
-The base layer paints no background, and each window root paints its own surface. The panel surface is translucent with the background blurred where the OS supports it, and solid elsewhere. Light and dark appearance follow the OS.
+The base layer paints no background, and each window root paints its own surface. The panel and login screen share an opaque background that follows the OS appearance. It is `#f8f8fa` in light mode and `#1e1f22` in dark mode. Secondary text uses black at 68% opacity in light mode and white at 72% in dark mode.
 
 # Reference mock
 
