@@ -3,7 +3,7 @@ type: Domain Rule
 title: Grouping
 description: Rules that group pull requests by a title pattern and order them by sequence number.
 tags: [domain, grouping, pattern]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T02:40:20Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T02:49:38Z" }
 sources:
   - id: series-progress
     resource: Design session with the user (2027-01-01)
@@ -113,6 +113,8 @@ A group heading shows the progress of its series when available.[^series-progres
 | The viewer wrote some but not all of the pull requests | None (designer's call) |
 
 Search filters the rows without changing the series counts. If any fetched set reaches its limit of 100 pull requests, the snapshot may be incomplete, so no group shows progress (designer's call).
+
+The app does not save whether a set reached its limit. After the app starts, no group shows progress until a sync succeeds (designer's call).
 
 # Later extension
 

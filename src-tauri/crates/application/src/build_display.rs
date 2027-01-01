@@ -50,7 +50,7 @@ fn panel_from(
             let progress = current
                 .tracked()
                 .snapshot()
-                .filter(|_| !current.truncated())
+                .filter(|_| current.snapshot_complete())
                 .map(|snapshot| series_progress(settings.patterns(), snapshot))
                 .unwrap_or_default();
             let tree = display::build(&DisplayInput {
@@ -191,6 +191,8 @@ mod tests {
             };
             group.progress()
         };
+        assert_eq!(progress(&session), None);
+        session.signed_in_mut().unwrap().set_truncated(false);
         assert_eq!(
             progress(&session),
             Some(SeriesProgress::new(ProgressKind::Reviewed, 0, 2).unwrap())
