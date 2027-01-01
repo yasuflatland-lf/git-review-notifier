@@ -4,7 +4,7 @@ title: Manual checks
 description: How to check the app by hand on macOS, Windows, and Linux and record the results.
 tags: [engineering, testing, platform]
 status: draft
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T01:21:00Z" }
+generated: { by: "codex/gpt-6", at: "2027-01-01T03:24:41Z" }
 sources:
   - id: panel-first-look
     resource: Design session with the user (2027-01-01)
@@ -197,7 +197,7 @@ Use the running app with sample data for the README and product site.[^issue-326
 3. In DevTools, emulate the table's `prefers-color-scheme` and block requests to `github.com` so the panel shows initials instead of real avatars.
 4. In a separate tab, open [mock settings](http://localhost:1420/?window=settings). Under General, choose the language and set "Panel sections" to "For you".
 5. Reload the panel. Select "To do" and collapse PLA-482. Select the first row and press Right to open its details. For the Japanese image, use DevTools to replace the English sample titles and reply excerpt with Japanese text before capture.
-6. Start at the top of the viewport and capture only the height of `.panel-surface`. Leave no transparent strip below the panel. The current images are 754 x 1130 pixels. The panel image's `height` attribute in `site/src/components/ProductPage.astro` must match the image height in pixels. Keep the site's menu bar count equal to the "To do" count and check that the README and site alt text describe the images.
+6. Start at the top of the viewport and capture only the height of `.panel-surface`. Leave no transparent strip below the panel. The current images are 754 x 1170 pixels. The panel image's `height` attribute in `site/src/components/ProductPage.astro` must match the image height in pixels. Keep the site's menu bar count equal to the "To do" count and check that the README and site alt text describe the images.
 
 | File | Appearance | Language |
 |---|---|---|
