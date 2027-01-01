@@ -66,7 +66,7 @@ export function PullRequestRow({ row, indent, selectedPart, now, onOpen, onSelec
               id={titleId}
               onPointerMove={() => onSelect?.(id)}
               onClick={() => onOpen(row.url)}
-              className="min-w-0 cursor-pointer text-left font-semibold"
+              className="min-w-0 cursor-pointer text-left font-medium"
             >
               {/* Stretch the title target across the row, below the line buttons. */}
               <span aria-hidden="true" className={cn("row-target", pressed)} />
@@ -75,7 +75,7 @@ export function PullRequestRow({ row, indent, selectedPart, now, onOpen, onSelec
               </span>
             </button>
           </div>
-          <div className="flex items-center gap-3 text-11 text-row-secondary-text in-data-selected:text-row-selected-secondary-text">
+          <div className="flex items-center gap-3 text-11 text-row-secondary-text">
             <GitPullRequest aria-hidden className="size-badge-icon shrink-0" />
             <span className="truncate tabular-nums">
               <MarkedText text={row.reference} />

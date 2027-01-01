@@ -7,15 +7,16 @@ import { ActionBadge } from "./ActionBadge";
 
 const { fix, ready, wire, team } = listFixtures();
 test.each([
-  [fix.actorLines[0], "Changes requested", "pill"],
-  [ready.actorLines[0], "Approved", "pill"],
-  [wire.actorLines[0], "Review requested", "plain"],
-  [team.actorLines[0], "Review requested from your team", "plain"],
-] as const)("renders %s with its icon and label", (line, label, look) => {
+  [fix.actorLines[0], "Changes requested"],
+  [ready.actorLines[0], "Approved"],
+  [wire.actorLines[0], "Review requested"],
+  [team.actorLines[0], "Review requested from your team"],
+] as const)("renders %s with its icon and label", (line, label) => {
   const { container } = render(<ActionBadge line={line} />);
   const badge = container.firstElementChild;
   expect(badge?.textContent).toBe(label);
-  expect(badge?.getAttribute("data-variant")).toBe(look);
+  expect(badge?.className).not.toMatch(/\bbg-|inset-ring/);
+  expect(badge?.getAttribute("data-variant")).toBe("plain");
   expect(badge?.querySelector("svg")).toBeTruthy();
 });
 
@@ -31,7 +32,8 @@ test("a reply badge shows the number of unanswered comments", () => {
       try {
         const badge = container.firstElementChild;
         expect(badge?.textContent).toBe(t("action.replied", { count }));
-        expect(badge?.getAttribute("data-variant")).toBe("pill");
+        expect(badge?.className).not.toMatch(/\bbg-|inset-ring/);
+        expect(badge?.getAttribute("data-variant")).toBe("plain");
         expect(badge?.querySelector("svg")).toBeTruthy();
       } finally {
         unmount();

@@ -6,6 +6,7 @@ import type { MergeReadinessDto } from "@/ipc/generated/MergeReadinessDto";
 import { listFixtures } from "@/testing/listFixtures";
 import en from "../../locales/en.json";
 import ja from "../../locales/ja.json";
+import { pressed, selection } from "./listStyles";
 import { StatusLine } from "./StatusLine";
 
 test.each([
@@ -27,6 +28,9 @@ test.each([
     );
     const button = screen.getByRole("button");
     expect(button.hasAttribute("data-selected")).toBe(false);
+    expect(button.className.replace(pressed, "")).not.toMatch(/\bbg-|inset-ring/);
+    expect(button.className).toContain("text-11");
+    expect(button.className.includes("font-semibold")).toBe(row !== waiting);
     expect(button.textContent).toBe(expected);
     fireEvent.click(button);
     expect(onOpen.mock.calls).toEqual([[row.statusLine?.url]]);
@@ -60,7 +64,13 @@ describe.each(["en", "ja"])("StatusLine in %s", (tag) => {
       </I18nProvider>,
     );
     try {
-      expect(screen.getByRole("button").textContent).toBe(expected);
+      const button = screen.getByRole("button");
+      expect(button.className).toContain(selection);
+      expect(button.className.replace(selection, "").replace(pressed, "")).not.toMatch(
+        /\bbg-|inset-ring/,
+      );
+      expect(button.className).toContain(`text-status-line-${readiness.kind}-text`);
+      expect(button.textContent).toBe(expected);
     } finally {
       unmount();
     }

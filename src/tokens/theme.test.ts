@@ -87,10 +87,22 @@ test("pressed buttons use the appearance-specific fill", () => {
   expect(dark.pressed).toBe("var(--raw-white-a30)");
 });
 
-test("the selected avatar mixes white into an opaque selection fill", () => {
-  expect(theme["color-avatar-selected-bg"]).toBe(
-    "color-mix(in srgb, var(--on-selected) 12%, var(--selected))",
-  );
+test("selection is a pale fill with a blue ring", () => {
+  const value = (key: string, meanings: Record<string, string>) =>
+    color(key, { ...raw, ...meanings, ...theme });
+  for (const [meanings, fill, ring] of [
+    [light, "#dce6f6", "#0b5fd9"],
+    [dark, "#183560", "#77adff"],
+  ] as const) {
+    expect(value("color-row-selected-bg", meanings)).toEqual(color("x", { x: fill }));
+    expect(value("color-row-selection-ring", meanings)).toEqual(color("x", { x: ring }));
+  }
+});
+
+test("avatar initials keep their usual colors on selection", () => {
+  expect(theme["color-avatar-bg"]).toBe("var(--muted)");
+  expect(theme["color-avatar-text"]).toBe("var(--foreground)");
+  expect(theme).not.toHaveProperty("color-avatar-selected-bg");
 });
 
 test("dark tabs use a valid transparent shadow in the shadow list", () => {
@@ -206,44 +218,19 @@ const soft = [...panel, "row-soft-bg"];
 const selected = [...panel, "row-selected-bg"];
 const card = [...solid, "row-soft-bg"];
 const pattern = [...card, "pattern-row-selected-bg"];
-const onRows = (fill: string) => [
-  [...panel, fill],
-  [...soft, fill],
-];
-const row = [panel, solid, soft, ...onRows("search-highlight-bg")];
+const rows = [panel, soft, selected];
+const rowText = [...rows, solid, section, ...rows.map((row) => [...row, "search-highlight-bg"])];
 const surfaces: Record<string, string[][]> = {
-  "row-primary": [...row, section, pattern],
-  "row-secondary": [...row, section],
-  "row-selected": [
-    selected,
-    [...selected, "search-selected-highlight-bg"],
-    [...selected, "avatar-selected-bg"],
-  ],
-  "row-selected-secondary": [
-    selected,
-    [...selected, "search-selected-highlight-bg"],
-    [...selected, "status-line-selected-bg"],
-  ],
-  "action-badge-review-requested": [panel, soft],
-  "action-badge-approved": onRows("action-badge-approved-bg"),
-  "action-badge-replied": onRows("action-badge-replied-bg"),
-  "action-badge-changes-requested": onRows("action-badge-changes-requested-bg"),
-  "action-badge-selected": [selected, [...selected, "action-badge-selected-bg"]],
-  "action-badge-selected-changes-requested": [
-    [...selected, "action-badge-selected-changes-requested-bg"],
-  ],
-  "status-line-ready": onRows("status-line-ready-bg"),
-  "status-line-blocked": onRows("status-line-blocked-bg"),
-  "status-line-detail": [...onRows("status-line-blocked-bg"), ...onRows("status-line-ready-bg")],
-  "status-line-waiting": [panel, soft],
-  "status-line-selected": [[...selected, "status-line-selected-bg"]],
-  "sequence-tag": onRows("sequence-tag-bg"),
-  "sequence-tag-selected": [[...selected, "sequence-tag-selected-bg"]],
-  "count-pill": [
-    [...panel, "count-pill-bg"],
-    [...section, "count-pill-bg"],
-  ],
-  "count-pill-selected": [[...selected, "count-pill-selected-bg"]],
+  "row-primary": [...rowText, pattern],
+  "row-secondary": rowText,
+  "action-badge-review-requested": rows,
+  "action-badge-approved": rows,
+  "action-badge-replied": rows,
+  "action-badge-changes-requested": rows,
+  "status-line-ready": rows,
+  "status-line-blocked": rows,
+  "status-line-detail": rows,
+  "status-line-waiting": rows,
   input: [
     [...panel, "input-bg"],
     [...solid, "input-bg", "pattern-field-slot-bg"],
@@ -251,7 +238,7 @@ const surfaces: Record<string, string[][]> = {
   "input-placeholder": [[...panel, "input-bg"]],
   tabs: [[...panel, "tabs-bg"]],
   "tabs-active": [[...panel, "tabs-bg", "tabs-active-bg"]],
-  avatar: [[...panel, "avatar-bg"]],
+  avatar: rows.map((row) => [...row, "avatar-bg"]),
   alert: [[...panel, "alert-bg"]],
   "alert-failure": [[...panel, "alert-failure-bg"]],
   failure: [solid, card, panel],
@@ -260,6 +247,7 @@ const surfaces: Record<string, string[][]> = {
   "select-label": [[...panel, "select-bg"], ["select-menu-bg"]],
   "select-item-active": [["select-menu-bg", "select-item-active-bg"]],
   button: [
+    selected,
     [...panel, "button-bg"],
     [...panel, "button-hover-bg"],
     [...panel, "button-pressed-bg"],
@@ -269,27 +257,9 @@ const surfaces: Record<string, string[][]> = {
   "button-primary": [[...panel, "button-primary-bg"]],
 };
 
-// Keep the approved colors until the designer supplies accessible replacements.
-const mockContrastExceptions: Record<string, string> = {
-  "light row-selected panel-bg row-selected-bg search-selected-highlight-bg": "3.26",
-  "light row-selected-secondary panel-bg row-selected-bg search-selected-highlight-bg": "2.83",
-  "light row-selected-secondary panel-bg row-selected-bg status-line-selected-bg": "3.35",
-  "light action-badge-approved panel-bg row-soft-bg action-badge-approved-bg": "4.23",
-  "light action-badge-selected panel-bg row-selected-bg action-badge-selected-bg": "3.96",
-  "light status-line-ready panel-bg row-soft-bg status-line-ready-bg": "4.42",
-  "light status-line-selected panel-bg row-selected-bg status-line-selected-bg": "3.96",
-  "light sequence-tag-selected panel-bg row-selected-bg sequence-tag-selected-bg": "3.96",
-  "light count-pill-selected panel-bg row-selected-bg count-pill-selected-bg": "3.96",
-  "dark row-selected panel-bg row-selected-bg search-selected-highlight-bg": "3.26",
-  "dark row-selected-secondary panel-bg row-selected-bg search-selected-highlight-bg": "2.83",
-  "dark row-selected-secondary panel-bg row-selected-bg status-line-selected-bg": "3.35",
-  "dark action-badge-selected panel-bg row-selected-bg action-badge-selected-bg": "3.96",
-  "dark status-line-selected panel-bg row-selected-bg status-line-selected-bg": "3.96",
-  "dark sequence-tag-selected panel-bg row-selected-bg sequence-tag-selected-bg": "3.96",
-  "dark count-pill-selected panel-bg row-selected-bg count-pill-selected-bg": "3.96",
-};
+const mockContrastExceptions: Record<string, string> = {};
 
-test("every component text color meets 4.5:1 or matches a measured mock exception", () => {
+test("every component text color meets 4.5:1", () => {
   expect(
     Object.keys(theme)
       .filter((k) => k.endsWith("-text"))

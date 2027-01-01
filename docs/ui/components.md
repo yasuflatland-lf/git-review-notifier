@@ -3,7 +3,7 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-31T23:46:43Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T00:18:40Z" }
 sources:
   - id: issue-400
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/400
@@ -41,14 +41,14 @@ The screens are assembled from a small set of shared components. The same look a
 | Component | Role | Receives | Used in |
 |---|---|---|---|
 | `SectionList` | Draws a tree of sections, groups, and rows | The display tree and the current time (designer's call) | Both views of the [Panel](panel.md) |
-| `CollapsibleHeading` | A heading that collapses the content under it, with a chevron, a label, and a count[^issue-133] | Variant (section or group), label, count, collapsed or not, selected or not | `SectionHeader` and `GroupHeader` |
+| `CollapsibleHeading` | A heading that collapses the content under it, with a leading chevron, a label, and a plain count[^issue-133] | Variant (section or group), label, count, collapsed or not, selected or not | `SectionHeader` and `GroupHeader` |
 | `SectionHeader` | A section heading with a name, a count, and collapse | Name, count, collapsed or not | Category headings and repository headings |
 | `GroupHeader` | A group heading with the group key, a count, and the repository name when all members share one | `GroupKey`, count, repository name when shared, collapsed or not | The panel, and the result area in settings |
 | `PullRequestRow` | A pull request row with title, reference, sequence, and child lines | Row data | The panel and the result area in settings |
 | `ActorActionLine` | An actor line with avatar, name, action badge, excerpt, and time | `Actor`, `Action`, count, excerpt, time | Inside `PullRequestRow` |
 | `ActionBadge` | The label for an action | The actor line. The badge reads `activity` from it: its kind, the target of a review request and the comment count of a reply. | Inside `ActorActionLine` |
 | `StatusLine` | The merge readiness line | `MergeReadiness` | Inside `PullRequestRow` |
-| `SequenceTag` | The sequence | `Sequence` | Inside `PullRequestRow` |
+| `SequenceTag` | The sequence in secondary text with tabular digits | `Sequence` | Inside `PullRequestRow` |
 | `NewDot` | The new-activity dot | Nothing | Inside `PullRequestRow` and on the "Watching" tab |
 | `Button` | Wraps the shadcn/ui Button and is the only button screens may import | Label or icon, variant, size, click handler | The panel and settings |
 | `PasswordField` | A labeled field that masks typed text | Label, value, read-only state, change handler | Token login |
@@ -93,7 +93,7 @@ The shared controls follow these rules in the panel and settings.[^issue-27]
 
 - Components make no decisions. Category, count, order, and merge readiness arrive in the display data and are drawn as given.
 - A component draws an empty list as nothing. It never fails on one. (designer's call)
-- `ActionBadge` and `StatusLine` never rely on color alone. A text label is always present.
+- Color is never the only signal. Every action and status has an icon and a label. `ActionBadge` and `StatusLine` use colored text without a background or border.
 - `StatusLine` uses `status.join` to append the note about a failed non-required check to "Ready to merge" and to separate multiple blockers or reasons for waiting (designer's call).
 - The tokens below map actions and merge readiness to colors in one place. No component contains a color value.
 - A clickable element has two looks: selected and pressed. Hovering selects, as [Visual style](visual-style.md) describes.
@@ -130,7 +130,7 @@ The user chose shadcn/ui and the latest Tailwind CSS for the screens.[^design-se
 | Component | Axis | Values |
 |---|---|---|
 | `ActionBadge` | Action | Review requested, replied, changes requested, approved |
-| `ActionBadge` | Look | Pill, or plain text for review requested |
+| `CollapsibleHeading` | Kind | Section or group |
 | `SearchField` | State | Closed (a button), or open (a field) |
 | `StatusLine` | Merge readiness | Ready, blocked, waiting |
 | `PullRequestRow` | Indent | None, or inside a group |
@@ -145,8 +145,8 @@ Color, spacing, and type size are defined in three tiers. Components refer to th
 | Tier | Example | Role |
 |---|---|---|
 | 1. Raw value | `blue-500`, `space-2` | The value itself |
-| 2. Meaning | `color-action-approve`, `color-status-blocked`, `color-text-secondary` | What it is used for |
-| 3. Component | `action-badge-approve-bg`, `status-line-blocked-text` | Which part of which component uses it |
+| 2. Meaning | `action-approved`, `status-blocked`, `text-secondary` | What it is used for |
+| 3. Component | `action-badge-approved-text`, `status-line-blocked-text` | Which part of which component uses it |
 
 The meaning tier defines at least these.
 
@@ -155,8 +155,10 @@ The meaning tier defines at least these.
 | Action | Review requested, replied, changes requested, approved |
 | Merge readiness | Ready, blocked, waiting |
 | Surface | Panel background, section heading background, selected row |
-| Text | Primary, secondary, faint |
+| Text | Primary, secondary, faint for input placeholders |
 | Marks | New-activity dot, selection ring, search highlight |
+
+Panel selection uses `row-selected-bg` and `row-selection-ring`. Counts and sequences use `row-secondary-text`. Search matches use `search-highlight-bg` even inside a selection.
 
 Light and dark appearance follow the OS setting. The difference is absorbed where raw values map to meanings, so the component tier does not know which appearance is active. The color values come from the reference mock described in [Visual style](visual-style.md).
 

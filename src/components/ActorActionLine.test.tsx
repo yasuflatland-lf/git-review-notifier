@@ -18,6 +18,10 @@ test("names the button in reading order and describes it with the excerpt", () =
     description: line.activity.excerpt ?? "",
   });
   expect(button.hasAttribute("data-selected")).toBe(true);
+  expect(button.classList).toContain("text-11");
+  const actor = screen.getByText("ken");
+  expect(actor.classList).toContain("text-13");
+  expect(actor.classList).toContain("font-medium");
 });
 test("keeps each approver's highlight and avatar on the shared line", () => {
   const { ready } = listFixtures();
@@ -64,7 +68,7 @@ test("shows one uppercase letter when an avatar image fails", ({ onTestFinished 
 test.each([
   ["wire", "plain"],
   ["team", "plain"],
-  ["fix", "pill"],
+  ["fix", "plain"],
 ] as const)("uses the requested badge variant for %s", (fixture, variant) => {
   const line = listFixtures()[fixture].actorLines[0];
   const { container } = render(

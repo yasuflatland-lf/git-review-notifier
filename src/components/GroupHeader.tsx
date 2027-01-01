@@ -20,7 +20,7 @@ export function GroupHeader({ groupKey, repository, ...props }: Props) {
       label={groupKey}
       afterCount={
         repository && (
-          <span className="ml-auto truncate text-11 font-normal text-row-secondary-text in-data-selected:text-row-selected-secondary-text">
+          <span className="ml-auto truncate text-11 font-normal text-row-secondary-text">
             {repositoryName(repository)}
           </span>
         )

@@ -3,8 +3,11 @@ type: UI Spec
 title: Visual style
 description: The spacing scale, type scale, proportions, and emphasis levels that every screen uses.
 tags: [ui, design-tokens, spacing, typography]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-31T23:10:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T00:18:40Z" }
 sources:
+  - id: panel-first-look
+    resource: Design session with the user (2027-01-01)
+    title: User decisions on the panel's first look
   - id: login-spacing
     resource: Design session with the user (2027-01-01)
     title: User decision on login screen spacing
@@ -29,11 +32,11 @@ Padding, gaps, and corner radii use Fibonacci numbers of pixels and nothing in b
 |---|---|
 | 1 | Hairlines and borders |
 | 2 | Between lines that belong together. Inside the tab control. |
-| 3 | Between an icon and its label. Inside a badge. |
+| 3 | Between an icon and its label. |
 | 5 | Between blocks inside a row. Padding of small controls. Inset of a row from the panel edge. |
 | 8 | Padding inside rows and fields. Between items on one line. |
-| 13 | Padding at the panel edge. Between an avatar and text in a notification. |
-| 21 | Padding inside a window. Between sections. Padding at the edge of the login screen. |
+| 13 | Padding at the panel edge. Between panel sections. Between an avatar and text in a notification. |
+| 21 | Padding inside a window. Padding at the edge of the login screen. |
 | 34 | Large icons and avatars. Between sections of the login screen. |
 | 55 | Padding around an empty state |
 | 89 | Largest spacing step[^issue-7] |
@@ -47,9 +50,11 @@ The more two things differ, the wider the gap between them. Each boundary uses a
 | Boundary | Gap |
 |---|---|
 | Two lines that belong together, such as two actor lines | 2 |
-| Blocks inside a row: title with reference, actor lines, status line | 5 |
-| One row and the next | 13 |
-| One section and the next | 21 |
+| Blocks inside a row (title with reference, actor lines, status line) | 5 |
+| One row and the next | 3 between rows, plus 5 of padding above and below each row, for 13 between their contents |
+| One section and the next | 13 |
+
+Section and group headings are at least 34 tall. A section heading stays at the top as the list scrolls. It has a hairline above it and the same background as the panel. The chevron comes first on both headings (designer's call).
 
 # Login screen
 
@@ -72,8 +77,8 @@ The base size is 13px. One step multiplies the size by the cube root of the gold
 
 | Size / line height | Used for |
 |---|---|
-| 11 / 18 | Reference, time, excerpt, badges, section headings, shortcuts, the footer |
-| 13 / 21 | Titles, actor names, group keys, "Ready to merge", menu items, typed text |
+| 11 / 18 | Sequence, reference, action labels, excerpts, times, status lines, shortcuts, the footer |
+| 13 / 21 | Titles, actor names, section and group headings, counts, menu items, typed text |
 | 15 / 24 | The account name, the empty-state message |
 | 18 / 29 | Page titles in the settings window |
 | 21 / 34 | Not used in the first version |
@@ -86,34 +91,31 @@ The viewer opens the panel to learn who did what and whether a pull request can 
 
 | Level | Elements | Size | Weight | Color |
 |---|---|---|---|---|
-| 1. Read first | The title of each pull request. The "Changes requested", "Replied", and "Approved" badges. "Ready to merge". | 13, badges 11 | Semibold | Primary text, or the action or status color |
-| 2. Who and what blocks | Actor names. "Checks failed" and "Conflicts". | 13, status 11 | Medium, status semibold | Primary text, or the status color |
-| 3. Context | Excerpts. Section headings. Group counts. The detail after "Checks failed". | 11 | Regular, headings semibold | Secondary text |
-| 4. Lookup | Repository and number, "yours", times, shortcuts, "Review requested", "Waiting". | 11 | Regular | Secondary text, or blue for "Review requested" |
+| 1. Read first | Pull request title | 13 | Medium | Primary text |
+| 1. Read first | "Changes requested", "Replied", "Approved", "Ready to merge" | 11 | Semibold | Action or status color |
+| 2. Who and what blocks | Actor names | 13 | Medium | Primary text |
+| 2. Who and what blocks | Merge blockers | 11 | Semibold | Status color |
+| 3. Context | Section headings | 13 | Bold | Primary text |
+| 3. Context | Group headings | 13 | Semibold | Primary text |
+| 3. Context | Heading counts | 13 | Medium | Secondary text |
+| 3. Context | Excerpts, check names, notes | 11 | Regular | Secondary text |
+| 4. Lookup | Sequence, reference, "yours", times, shortcuts, reasons for waiting | 11 | Regular | Secondary text |
+| 4. Lookup | "Review requested" | 11 | Semibold | Blue for a direct request, secondary text for a team request |
 
-These rules follow from the table.
-
-- Rows in both tabs use the same type and colors (designer's call).
-- "Review requested" is plain colored text with no pill. Every row in "Review" carries it, and a pill on each would outweigh the titles. The other three badges keep their pill.
-- "Ready to merge" is 13px semibold on a tinted bar. "Checks failed" and "Conflicts" are 11px semibold on a tinted bar. "Waiting" is 11px regular with no bar.
-- The reference line uses secondary text. A middle dot separates the pull request number from "yours".
+Both tabs use the same type and colors (designer's call).[^panel-first-look] A middle dot separates the pull request number from "yours".
 
 # Action and status colors
 
-Each action and each merge state has one color, used for its badge or status line everywhere.
+Color is never the only signal. Every action and status has an icon and a label. The color applies to both.
 
 | Meaning | Color | Decided by |
 |---|---|---|
-| Review requested | Blue | Designer |
+| Review requested | Blue for a direct request, secondary text for a team request | Designer |
 | Changes requested | Yellow | User[^design-session] |
-| Replied | Purple | Designer. It moved off yellow when the user gave yellow to "Changes requested". |
+| Replied | Purple | Designer |
 | Approved, and ready to merge | Green | Designer |
 | Checks failed, and conflicts | Red | Designer |
-| Search matches | A yellow tint behind the text | Designer |
-
-The exact values are tokens in the Tailwind theme, one set for light appearance and one for dark. Color is never the only signal: every badge has an icon and a label.
-
-Inside a selected row the badges turn white on the accent fill, with one exception: "Changes requested" keeps its yellow fill with dark text, so it stays the first thing read.[^design-session]
+| Search matches | Amber at 34% in light mode and 22% in dark mode | Designer |
 
 # Proportions
 
@@ -147,7 +149,14 @@ The window title is 13px semibold in secondary text. It is quieter than the page
 
 # Selection and surfaces
 
-A selected element is filled with the accent color, has a 1px inner ring, and draws its text in white. The pointer moves the selection as it does in a native menu, so hovering and keyboard selection look the same. When an actor line or a status line inside a row is selected, the line takes the accent fill and its row takes a faint fill.
+The pointer and keyboard select a row, heading, actor line, status line, or banner button the same way. The selection has a pale blue fill and a 1px inner ring. Text and icons keep their colors.[^panel-first-look] When an actor or status line is selected, the rest of its row has a soft fill.
+
+| Appearance | Fill | Ring |
+|---|---|---|
+| Light | `#dce6f6` | `#0b5fd9` |
+| Dark | `#183560` | `#77adff` |
+
+Active items in settings select menus use the accent fill, white text, and a 30% white inner ring.
 
 Pressed default and ghost buttons use a 16% black fill in light appearance and a 30% white fill in dark appearance (designer's call). The default button keeps its border, and the ghost button uses the default button's text color. A pressed primary button has a 30% white inner ring.
 
@@ -155,7 +164,7 @@ The base layer paints no background, and each window root paints its own surface
 
 # Reference mock
 
-The mock the user approved is kept as [prototype.html](assets/prototype.html), one file that opens in a browser.[^design-session] It shows the panel, the settings window, the login screens, and the notifications in light and dark appearance. Take the color values and the motion timings from it.
+The mock the user approved is kept as [prototype.html](assets/prototype.html), one file that opens in a browser.[^design-session] It shows the panel, the settings window, the login screens, and the notifications in light and dark appearance. For panel colors, see [Action and status colors](#action-and-status-colors) and [Selection and surfaces](#selection-and-surfaces).
 
 Only its look is reused. Its script holds throwaway copies of rules that belong to the domain layer, and its text table is the starting point for the message catalogs in [Languages](languages.md). Where the mock and a document disagree, the document is right.
 
@@ -163,6 +172,7 @@ Only its look is reused. Its script holds throwaway copies of rules that belong 
 
 The OS draws the tray icon, the tray menu, notifications, and window title bars. Their sizes are the OS's own.
 
+[^panel-first-look]: User decisions on the panel's first look
 [^design-session]: User decisions from the design session
 [^issue-7]: Design tokens, Tailwind theme, and shadcn/ui parts
 [^login-spacing]: User decision on login screen spacing

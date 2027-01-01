@@ -56,6 +56,8 @@
   --raw-black-a88: rgba(0, 0, 0, 0.88);
   --raw-black-a68: rgba(0, 0, 0, 0.68);
   --raw-black-a55: rgba(0, 0, 0, 0.55);
+  --raw-blue-100: #dce6f6;
+  --raw-blue-900: #183560;
   --raw-blue-600: #0b5fd9;
   --raw-blue-700: #0b57c9;
   --raw-yellow-900: #5c4300;
@@ -64,16 +66,9 @@
   --raw-red-700: #b3261e;
   --raw-amber-800: #775000;
   --raw-amber-600: #c77700;
-  --raw-white-a86: rgba(255, 255, 255, 0.86);
-  --raw-white-a20: rgba(255, 255, 255, 0.2);
   --raw-white-a30: rgba(255, 255, 255, 0.3);
-  --raw-yellow-950: #3d2c00;
-  --raw-yellow-300: #ffd84d;
-  --raw-white-a60: rgba(255, 255, 255, 0.6);
   --raw-black-a18: rgba(0, 0, 0, 0.18);
   --raw-black-a35: rgba(0, 0, 0, 0.35);
-  --raw-yellow-200: #ffe27a;
-  --raw-yellow-500: #e0b83a;
   --raw-gray-900: #1e1f22;
   --raw-white-a08: rgba(255, 255, 255, 0.08);
   --raw-white-a06: rgba(255, 255, 255, 0.06);
@@ -117,26 +112,14 @@
   --primary: var(--raw-blue-600);
   --radius: var(--radius-8);
   --section: var(--surface);
-  --selected: var(--primary);
+  --selected: var(--raw-blue-100);
   --status-ready: var(--action-approved);
   --status-waiting: var(--text-secondary);
-  --on-selected: var(--raw-white);
-  --on-selected-secondary: var(--raw-white-a86);
-  --selected-fill: var(--raw-white-a20);
-  --selection-ring: var(--raw-white-a30);
-  --selected-changes: var(--raw-yellow-950);
-  --selected-changes-fill: var(--raw-yellow-300);
-  --selected-changes-ring: var(--raw-white-a60);
+  --on-primary: var(--raw-white);
+  --on-primary-ring: var(--raw-white-a30);
+  --selection-ring: var(--raw-blue-600);
   --control-shadow: 0 var(--spacing-1) var(--spacing-2) var(--raw-black-a18);
   --thumb-shadow: 0 var(--spacing-1) var(--spacing-2) var(--raw-black-a35);
-  --action-approved-fill: color-mix(in srgb, var(--action-approved) 15%, transparent);
-  --action-approved-ring: color-mix(in srgb, var(--action-approved) 34%, transparent);
-  --action-replied-fill: color-mix(in srgb, var(--action-replied) 15%, transparent);
-  --action-replied-ring: color-mix(in srgb, var(--action-replied) 34%, transparent);
-  --action-changes-requested-fill: var(--raw-yellow-200);
-  --action-changes-requested-ring: var(--raw-yellow-500);
-  --status-ready-fill: color-mix(in srgb, var(--status-ready) 12%, transparent);
-  --status-blocked-fill: color-mix(in srgb, var(--status-blocked) 12%, transparent);
   --search-highlight: color-mix(in srgb, var(--highlight) 34%, transparent);
   --slot-fill: color-mix(in srgb, var(--action-review-requested) 16%, transparent);
   --selected-pattern-fill: color-mix(in srgb, var(--primary) 22%, transparent);
@@ -167,34 +150,14 @@
     --primary: var(--raw-blue-600);
     --radius: var(--radius-8);
     --section: var(--surface);
-    --selected: var(--primary);
+    --selected: var(--raw-blue-900);
     --status-ready: var(--action-approved);
     --status-waiting: var(--text-secondary);
-    --on-selected: var(--raw-white);
-    --on-selected-secondary: var(--raw-white-a86);
-    --selected-fill: var(--raw-white-a20);
-    --selection-ring: var(--raw-white-a30);
-    --selected-changes: var(--raw-yellow-950);
-    --selected-changes-fill: var(--raw-yellow-300);
-    --selected-changes-ring: var(--raw-white-a60);
+    --on-primary: var(--raw-white);
+    --on-primary-ring: var(--raw-white-a30);
+    --selection-ring: var(--raw-blue-400);
     --control-shadow: 0 0 #0000;
     --thumb-shadow: 0 var(--spacing-1) var(--spacing-2) var(--raw-black-a35);
-    --action-approved-fill: color-mix(in srgb, var(--action-approved) 15%, transparent);
-    --action-approved-ring: color-mix(in srgb, var(--action-approved) 34%, transparent);
-    --action-replied-fill: color-mix(in srgb, var(--action-replied) 15%, transparent);
-    --action-replied-ring: color-mix(in srgb, var(--action-replied) 34%, transparent);
-    --action-changes-requested-fill: color-mix(
-      in srgb,
-      var(--action-changes-requested) 15%,
-      transparent
-    );
-    --action-changes-requested-ring: color-mix(
-      in srgb,
-      var(--action-changes-requested) 34%,
-      transparent
-    );
-    --status-ready-fill: color-mix(in srgb, var(--status-ready) 12%, transparent);
-    --status-blocked-fill: color-mix(in srgb, var(--status-blocked) 12%, transparent);
     --search-highlight: color-mix(in srgb, var(--highlight) 22%, transparent);
     --slot-fill: color-mix(in srgb, var(--action-review-requested) 16%, transparent);
     --selected-pattern-fill: color-mix(in srgb, var(--primary) 22%, transparent);
@@ -211,49 +174,19 @@
   --color-section-header-bg: var(--section);
   --color-row-soft-bg: var(--hover);
   --color-row-selected-bg: var(--selected);
-  --color-row-selected-text: var(--on-selected);
-  --color-row-selected-secondary-text: var(--on-selected-secondary);
   --color-row-selection-ring: var(--selection-ring);
   --color-row-primary-text: var(--foreground);
   --color-row-secondary-text: var(--text-secondary);
   --color-new-dot-bg: var(--new-activity);
   --color-search-highlight-bg: var(--search-highlight);
-  --color-search-selected-highlight-bg: var(--selection-ring);
   --color-action-badge-review-requested-text: var(--action-review-requested);
-  --color-action-badge-approved-bg: var(--action-approved-fill);
   --color-action-badge-approved-text: var(--action-approved);
-  --color-action-badge-approved-ring: var(--action-approved-ring);
-  --color-action-badge-replied-bg: var(--action-replied-fill);
   --color-action-badge-replied-text: var(--action-replied);
-  --color-action-badge-replied-ring: var(--action-replied-ring);
-  --color-action-badge-changes-requested-bg: var(--action-changes-requested-fill);
   --color-action-badge-changes-requested-text: var(--action-changes-requested);
-  --color-action-badge-changes-requested-ring: var(--action-changes-requested-ring);
-  --color-action-badge-selected-bg: var(--selected-fill);
-  --color-action-badge-selected-text: var(--on-selected);
-  --color-action-badge-selected-ring: var(--selection-ring);
-  --color-action-badge-selected-changes-requested-bg: var(--selected-changes-fill);
-  --color-action-badge-selected-changes-requested-text: var(--selected-changes);
-  --color-action-badge-selected-changes-requested-ring: var(--selected-changes-ring);
-  --color-status-line-ready-bg: var(--status-ready-fill);
   --color-status-line-ready-text: var(--status-ready);
-  --color-status-line-blocked-bg: var(--status-blocked-fill);
   --color-status-line-blocked-text: var(--status-blocked);
   --color-status-line-waiting-text: var(--status-waiting);
   --color-status-line-detail-text: var(--text-secondary);
-  --color-status-line-selected-bg: var(--selected-fill);
-  --color-status-line-selected-text: var(--on-selected);
-  --color-status-line-selected-ring: var(--selection-ring);
-  --color-sequence-tag-bg: var(--muted);
-  --color-sequence-tag-text: var(--text-secondary);
-  --color-sequence-tag-selected-bg: var(--selected-fill);
-  --color-sequence-tag-selected-text: var(--on-selected);
-  --color-sequence-tag-selected-ring: var(--selection-ring);
-  --color-count-pill-bg: var(--muted);
-  --color-count-pill-text: var(--text-secondary);
-  --color-count-pill-selected-bg: var(--selected-fill);
-  --color-count-pill-selected-text: var(--on-selected);
-  --color-count-pill-selected-ring: var(--selection-ring);
   --color-pattern-field-slot-bg: var(--slot-fill);
   --color-pattern-row-selected-bg: var(--selected-pattern-fill);
   --color-pattern-row-selected-bar: var(--primary);
@@ -267,7 +200,6 @@
   --color-tabs-active-bg: var(--control-active);
   --color-tabs-active-text: var(--foreground);
   --color-avatar-bg: var(--muted);
-  --color-avatar-selected-bg: color-mix(in srgb, var(--on-selected) 12%, var(--selected));
   --color-avatar-text: var(--foreground);
   --color-avatar-ring: var(--background);
   --color-alert-bg: var(--muted);
@@ -279,15 +211,15 @@
   --color-switch-bg: var(--muted);
   --color-switch-border: var(--border);
   --color-switch-checked-bg: var(--primary);
-  --color-switch-thumb-bg: var(--on-selected);
+  --color-switch-thumb-bg: var(--on-primary);
   --color-select-bg: var(--muted);
   --color-select-border: var(--border);
   --color-select-text: var(--foreground);
   --color-select-menu-bg: var(--background);
   --color-select-label-text: var(--text-secondary);
-  --color-select-item-active-bg: var(--selected);
-  --color-select-item-active-text: var(--on-selected);
-  --color-select-item-ring: var(--selection-ring);
+  --color-select-item-active-bg: var(--primary);
+  --color-select-item-active-text: var(--on-primary);
+  --color-select-item-ring: var(--on-primary-ring);
   --color-scroll-thumb-bg: var(--border);
   --color-skeleton-bg: var(--muted);
   --color-button-bg: var(--muted);
@@ -296,9 +228,9 @@
   --color-button-hover-bg: var(--control-active);
   --color-button-ghost-text: var(--text-secondary);
   --color-button-primary-bg: var(--primary);
-  --color-button-primary-text: var(--on-selected);
+  --color-button-primary-text: var(--on-primary);
   --color-button-pressed-bg: var(--pressed);
-  --color-button-pressed-ring: var(--selection-ring);
+  --color-button-pressed-ring: var(--on-primary-ring);
   --shadow-tabs-active: var(--control-shadow);
   --shadow-switch-thumb: var(--thumb-shadow);
 }
@@ -306,7 +238,7 @@
 @utility panel-surface {
   background: var(--color-panel-bg);
   & [data-slot="scroll-area-viewport"] {
-    scroll-padding-top: calc(var(--text-11--line-height) + var(--spacing-5) + 3 * var(--spacing-3));
+    scroll-padding-top: var(--spacing-34);
   }
 }
 

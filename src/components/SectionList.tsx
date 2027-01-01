@@ -95,7 +95,7 @@ export function SectionList({
   return (
     <ScrollArea className="flex min-h-0 flex-col overflow-hidden">
       {before}
-      <div className="px-5 pb-5 *:not-first:mt-8 *:not-first:border-t *:not-first:border-panel-separator *:not-first:pt-8">
+      <div className="space-y-13 px-5 pb-5">
         {sections(tree).map(({ tab, section: { key, count, muted, collapsed, entries } }) => {
           const id = sectionId(tab, key);
           return (

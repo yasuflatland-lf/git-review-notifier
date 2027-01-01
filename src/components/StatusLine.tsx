@@ -15,8 +15,8 @@ type Props = {
 };
 const icons = { ready: CircleCheck, blocked: CircleX, waiting: Clock };
 const colors = {
-  ready: "bg-status-line-ready-bg text-status-line-ready-text",
-  blocked: "bg-status-line-blocked-bg text-status-line-blocked-text",
+  ready: "text-status-line-ready-text",
+  blocked: "text-status-line-blocked-text",
   waiting: "text-status-line-waiting-text",
 };
 const waits = {
@@ -27,8 +27,7 @@ const waits = {
   unknown: "status.wait.unknown",
 } as const;
 
-const detail =
-  "font-normal text-status-line-detail-text in-data-selected:text-row-selected-secondary-text";
+const detail = "font-normal text-status-line-detail-text";
 
 function blockerText(blocker: BlockerDto, t: Translator) {
   switch (blocker.kind) {
@@ -78,12 +77,11 @@ export function StatusLine({ status: { readiness, url }, selected, onOpen, onSel
       onClick={() => onOpen(url)}
       onPointerMove={onSelect}
       className={cn(
-        "relative -mx-5 flex items-center gap-5 rounded-5 py-2 pr-8 pl-5 text-left",
+        "relative -mx-5 flex items-center gap-5 rounded-5 py-2 pr-8 pl-5 text-left text-11",
         pressed,
-        kind === "ready" ? "text-13" : "text-11",
+        colors[kind],
         kind !== "waiting" && "font-semibold",
-        selected ? selection : colors[kind],
-        "in-data-selected:bg-status-line-selected-bg in-data-selected:text-status-line-selected-text in-data-selected:inset-ring-1 in-data-selected:inset-ring-status-line-selected-ring",
+        selected && selection,
       )}
     >
       <Icon className="size-13 shrink-0" aria-hidden />
