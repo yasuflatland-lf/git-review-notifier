@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { compiler, sourceCandidates } from "../../scripts/check-classes";
 import { contrastRatio, minimumContrast, over, type Paint, parsePaint, type Rgb } from "./contrast";
+import { type DarkLevels, darkColors, lowestContrast } from "./darkAppearance";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const css = read("src/tokens/theme.css");
@@ -23,6 +24,30 @@ const theme = declarations(
 const settings = declarations(
   css.match(/:root\[data-window="settings"\]\s*\{([^}]+)\}/)?.[1] ?? "",
 );
+
+function darkVariables(levels: DarkLevels) {
+  return Object.fromEntries(
+    Object.entries(darkColors(levels)).map(([name, value]) => [`dark-${name}`, value]),
+  );
+}
+
+test("the dark defaults match the middle of both scales", () => {
+  const defaults = Object.fromEntries(
+    Object.entries(raw).filter(([name]) => name.startsWith("dark-")),
+  );
+  const expected = darkVariables({ background: 50, text: 50 });
+  expect(Object.keys(defaults).sort()).toEqual(Object.keys(expected).sort());
+  // The CSS formatter drops trailing zeros from opacity values.
+  for (const [name, value] of Object.entries(expected)) {
+    expect(parsePaint(defaults[name]), name).toEqual(parsePaint(value));
+  }
+});
+
+test("only dark meanings read dark variables", () => {
+  for (const tokens of [light, theme, settings]) {
+    for (const value of Object.values(tokens)) expect(value).not.toContain("--dark-");
+  }
+});
 
 test("spacing and type contain exactly the approved steps", () => {
   const scale = (prefix: string) =>
@@ -71,18 +96,20 @@ test("slot chips use review-requested blue at 16% in both appearances", () => {
 test("the panel surface is opaque in both appearances", () => {
   for (const [meanings, value] of [
     [light, "#f8f8fa"],
-    [dark, "#1e1f22"],
+    [dark, "#333437"],
   ] as const) {
     const surface = color("color-panel-bg", { ...raw, ...meanings, ...theme });
     expect(surface).toEqual(color("x", { x: value }));
   }
+  expect(dark.surface).toBe("var(--dark-background)");
+  expect(dark.background).toBe("var(--dark-background)");
   expect(css).not.toContain("backdrop-filter");
 });
 
 test("the settings window selects in gray and keeps each part's normal color", () => {
   expect(theme["color-pattern-row-selected-bg"]).toBe("var(--neutral-selected)");
   expect(light["neutral-selected"]).toBe("var(--raw-gray-200)");
-  expect(dark["neutral-selected"]).toBe("var(--raw-gray-700)");
+  expect(dark["neutral-selected"]).toBe("var(--dark-neutral-selected)");
   expect(settings).toEqual({
     "color-card-bg": "var(--card)",
     "color-button-pressed-bg": "var(--settings-pressed)",
@@ -113,15 +140,17 @@ test("the body paints no background", () => {
 test("pressed buttons use the appearance-specific fill", () => {
   expect(theme["color-button-pressed-bg"]).toBe("var(--pressed)");
   expect(light.pressed).toBe("var(--raw-black-a16)");
-  expect(dark.pressed).toBe("var(--raw-white-a30)");
+  expect(dark.pressed).toBe("var(--dark-pressed)");
+  expect(dark["settings-pressed"]).toBe(dark.pressed);
 });
 
 test("selection is a pale fill with a blue ring", () => {
+  expect(dark.selected).toBe("var(--dark-selected)");
   const value = (key: string, meanings: Record<string, string>) =>
     color(key, { ...raw, ...meanings, ...theme });
   for (const [meanings, fill, ring] of [
     [light, "#dce6f6", "#0b5fd9"],
-    [dark, "#183560", "#77adff"],
+    [dark, "#224375", "#77adff"],
   ] as const) {
     expect(value("color-row-selected-bg", meanings)).toEqual(color("x", { x: fill }));
     expect(value("color-row-selection-ring", meanings)).toEqual(color("x", { x: ring }));
@@ -138,16 +167,16 @@ test("dark tabs use a valid transparent shadow in the shadow list", () => {
   expect(dark["control-shadow"]).toBe("0 0 #0000");
 });
 
-test("actions and blocked status keep their mock colors", () => {
+test("actions and blocked status use the colors for each appearance", () => {
   for (const [meaning, day, night] of [
-    ["action-review-requested", "blue-700", "blue-300"],
-    ["action-changes-requested", "yellow-900", "yellow-400"],
-    ["action-replied", "purple-700", "purple-300"],
-    ["action-approved", "green-700", "green-400"],
-    ["status-blocked", "red-700", "red-400"],
+    ["action-review-requested", "blue-700", "review-requested"],
+    ["action-changes-requested", "yellow-900", "changes-requested"],
+    ["action-replied", "purple-700", "replied"],
+    ["action-approved", "green-700", "approved"],
+    ["status-blocked", "red-700", "blocked"],
   ]) {
     expect(light[meaning]).toBe(`var(--raw-${day})`);
-    expect(dark[meaning]).toBe(`var(--raw-${night})`);
+    expect(dark[meaning]).toBe(`var(--dark-${night})`);
   }
   for (const [key, value] of Object.entries(theme)) {
     const match = key.match(/^color-action-badge-(.+)-text$/);
@@ -339,4 +368,20 @@ test("selection leaves row contents in their normal colors", () => {
 
 test("settings text meets 4.5:1 in both appearances", () => {
   expect(contrastFailures(settingsSurfaces, { light, dark }, settings)).toEqual({});
+});
+
+test("the lowest ratio predicts failures across both windows", () => {
+  for (let background = 0; background <= 100; background += 10) {
+    for (let text = 0; text <= 100; text += 10) {
+      const levels = { background, text };
+      const appearances = { dark: { ...dark, ...darkVariables(levels) } };
+      const failures = {
+        ...contrastFailures(surfaces, appearances),
+        ...contrastFailures(settingsSurfaces, appearances, settings),
+      };
+      expect(Object.keys(failures).length > 0, JSON.stringify(levels)).toBe(
+        lowestContrast(levels) < minimumContrast,
+      );
+    }
+  }
 });
