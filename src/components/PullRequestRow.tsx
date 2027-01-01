@@ -50,7 +50,7 @@ export function PullRequestRow({ row, indent, selectedPart, now, onOpen, onSelec
         <div className="flex w-13 shrink-0 justify-center mr-3">
           <span
             data-slot="indent"
-            className="w-1 -my-5 bg-panel-separator in-data-selected:bg-row-selection-ring"
+            className="w-1 -my-5 bg-panel-separator on-accent:bg-row-selection-ring"
           />
         </div>
       )}

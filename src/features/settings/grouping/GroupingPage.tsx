@@ -1,12 +1,13 @@
 import { useRef } from "react";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/Button";
-import { Caption } from "@/components/Caption";
 import { Card } from "@/components/Card";
 import { PatternField } from "@/components/PatternField";
 import { PatternPreview } from "@/components/PatternPreview";
 import { RowFailure } from "@/components/RowFailure";
 import { SettingsPage } from "@/components/SettingsPage";
+import { SettingsRow } from "@/components/SettingsRow";
+import { SettingsSection } from "@/components/SettingsSection";
 import { SuccessText } from "@/components/SuccessText";
 import { useT } from "@/i18n";
 import { useIpc } from "@/ipc/IpcProvider";
@@ -42,55 +43,61 @@ export function GroupingPage({ state }: PageProps) {
   }
 
   return (
-    <SettingsPage
-      title={t("settings.page.grouping")}
-      description={t("settings.grouping.description")}
-    >
-      <PatternList
-        patterns={patterns}
-        addButton={addButton}
-        onAdd={() => thenFocusField(patterns.add)}
-      />
-      {patterns.saveFailure && <RowFailure>{t("settings.grouping.save_failed")}</RowFailure>}
+    <SettingsPage title={t("settings.page.grouping")}>
+      <SettingsSection heading={t("settings.grouping.patterns")}>
+        <PatternList
+          patterns={patterns}
+          addButton={addButton}
+          onAdd={() => thenFocusField(patterns.add)}
+        />
+        {patterns.saveFailure && <RowFailure>{t("settings.grouping.save_failed")}</RowFailure>}
+      </SettingsSection>
       {patterns.open && (
-        <div className="space-y-5">
-          <Caption as="h3" weight="medium">
-            {label}
-          </Caption>
-          <PatternField
-            ref={input}
-            label={label}
-            source={draft}
-            slots={
-              preview?.value.slots.filter(
-                ({ start, end }) => draft.slice(start, end) === preview.source.slice(start, end),
-              ) ?? []
-            }
-            errorKey={error}
-            onChange={patterns.edit}
-            onConfirm={patterns.confirm}
-          />
-          <Caption>{t("settings.grouping.hint")}</Caption>
-          <div className="flex items-center justify-end gap-8">
-            <SuccessText>{outcome && t(`settings.grouping.${outcome}`)}</SuccessText>
-            <Button disabled={!patterns.canCancel} onClick={() => thenFocusField(patterns.cancel)}>
-              {t("settings.grouping.cancel")}
-            </Button>
-            <Button
-              variant="primary"
-              disabled={!patterns.canConfirm}
-              onClick={() => thenFocusField(patterns.confirm)}
+        <SettingsSection heading={label}>
+          <Card>
+            <SettingsRow
+              label={t("settings.grouping.format")}
+              description={t("settings.grouping.hint")}
+              variant="field"
             >
-              {t(isNew ? "settings.grouping.confirm_new" : "settings.grouping.save")}
-            </Button>
-          </div>
-        </div>
+              <div className="min-w-1 flex-1">
+                <PatternField
+                  ref={input}
+                  label={label}
+                  source={draft}
+                  slots={
+                    preview?.value.slots.filter(
+                      ({ start, end }) =>
+                        draft.slice(start, end) === preview.source.slice(start, end),
+                    ) ?? []
+                  }
+                  errorKey={error}
+                  onChange={patterns.edit}
+                  onConfirm={patterns.confirm}
+                />
+              </div>
+            </SettingsRow>
+            <div className="flex items-center justify-end gap-8 px-13 py-5">
+              <SuccessText>{outcome && t(`settings.grouping.${outcome}`)}</SuccessText>
+              <Button
+                disabled={!patterns.canCancel}
+                onClick={() => thenFocusField(patterns.cancel)}
+              >
+                {t("settings.grouping.cancel")}
+              </Button>
+              <Button
+                variant="primary"
+                disabled={!patterns.canConfirm}
+                onClick={() => thenFocusField(patterns.confirm)}
+              >
+                {t(isNew ? "settings.grouping.confirm_new" : "settings.grouping.save")}
+              </Button>
+            </div>
+          </Card>
+        </SettingsSection>
       )}
       {result && patterns.open && !blankNew && (
-        <div className="space-y-5">
-          <Caption as="h3" weight="medium">
-            {t("settings.grouping.preview")}
-          </Caption>
+        <SettingsSection heading={t("settings.grouping.preview")}>
           <Card>
             <PatternPreview
               preview={result}
@@ -98,7 +105,7 @@ export function GroupingPage({ state }: PageProps) {
               onOpen={(url) => send(client.openTarget(url))}
             />
           </Card>
-        </div>
+        </SettingsSection>
       )}
     </SettingsPage>
   );

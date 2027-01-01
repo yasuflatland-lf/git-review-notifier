@@ -19,6 +19,9 @@ const [raw, light, dark, reduced] = [...css.matchAll(/:root\s*\{([^}]+)\}/g)].ma
 const theme = declarations(
   [...css.matchAll(/@theme static\s*\{([^}]+)\}/g)].map((match) => match[1]).join("\n"),
 );
+const settings = declarations(
+  css.match(/:root\[data-window="settings"\]\s*\{([^}]+)\}/)?.[1] ?? "",
+);
 
 test("spacing and type contain exactly the approved steps", () => {
   const scale = (prefix: string) =>
@@ -62,6 +65,29 @@ test("slot chips use review-requested blue at 16% in both appearances", () => {
       "color-mix(in srgb, var(--action-review-requested) 16%, transparent)",
     );
   }
+});
+
+test("the settings window selects in gray and keeps each part's normal color", () => {
+  expect(light["neutral-selected"]).toBe("var(--raw-gray-200)");
+  expect(dark["neutral-selected"]).toBe("var(--raw-gray-700)");
+  expect(settings).toEqual({
+    "color-card-bg": "var(--card)",
+    "color-row-selected-bg": "var(--neutral-selected)",
+    "color-row-selected-text": "var(--foreground)",
+    "color-row-selected-secondary-text": "var(--text-secondary)",
+    "color-row-selection-ring": "var(--separator)",
+  });
+});
+
+test("cards are white only in the light settings window", () => {
+  expect(theme["color-card-bg"]).toBe("var(--hover)");
+  expect(light.card).toBe("var(--raw-white)");
+  expect(dark.card).toBe("var(--raw-white-a06)");
+});
+
+test("an open list keeps the accent highlight", () => {
+  expect(theme["color-select-item-active-bg"]).toBe("var(--selected)");
+  expect(settings).not.toHaveProperty("selected");
 });
 
 test("the body leaves the desktop visible through translucent surfaces", () => {
@@ -292,23 +318,18 @@ const mockContrastExceptions: Record<string, string> = {
   "dark count-pill-selected panel-bg row-selected-bg count-pill-selected-bg": "3.96",
 };
 
-test("every component text color meets 4.5:1 or matches a measured mock exception", () => {
-  expect(
-    Object.keys(theme)
-      .filter((k) => k.endsWith("-text"))
-      .sort(),
-  ).toEqual(
-    Object.keys(surfaces)
-      .map((k) => `color-${k}-text`)
-      .sort(),
-  );
+/** Contrast below 4.5:1 for each text color on its stacks of backgrounds, in both appearances. */
+function contrastFailures(
+  textSurfaces: Record<string, string[][]>,
+  overrides: Record<string, string> = {},
+) {
   const desktop = { light: "#e9ebee", dark: "#0b0d0f" };
   const failures: Record<string, string> = {};
   for (const [mode, meanings] of Object.entries({ light, dark })) {
-    const tokens = { ...raw, ...meanings, ...theme };
+    const tokens = { ...raw, ...meanings, ...theme, ...overrides };
     const page = color(mode, desktop).rgb;
     const paint = (name: string) => color(`color-${name}`, tokens);
-    for (const [text, backgrounds] of Object.entries(surfaces)) {
+    for (const [text, backgrounds] of Object.entries(textSurfaces)) {
       for (const layers of backgrounds) {
         const surface = layers.map(paint).reduce(over, page);
         const a = luminance(surface);
@@ -319,5 +340,77 @@ test("every component text color meets 4.5:1 or matches a measured mock exceptio
       }
     }
   }
-  expect(failures).toEqual(mockContrastExceptions);
+  return failures;
+}
+
+test("every component text color meets 4.5:1 or matches a measured mock exception", () => {
+  expect(
+    Object.keys(theme)
+      .filter((k) => k.endsWith("-text"))
+      .sort(),
+  ).toEqual(
+    Object.keys(surfaces)
+      .map((k) => `color-${k}-text`)
+      .sort(),
+  );
+  expect(contrastFailures(surfaces)).toEqual(mockContrastExceptions);
+});
+
+test("in the settings window a gray row changes only the colors that window redefines", () => {
+  const candidates = sourceCandidates(["ts", "tsx"]);
+  const used = (variant: string) =>
+    compiler
+      .candidatesToCss(candidates.filter((name) => name.startsWith(variant)))
+      .flatMap((rule) => [...(rule ?? "").matchAll(/var\(--(color-[\w-]+)\)/g)])
+      .map(([, key]) => key);
+  expect(used("in-data-selected:").length).toBeGreaterThan(0);
+  for (const key of used("in-data-selected:")) expect(settings).toHaveProperty(key);
+  expect(used("on-accent:")).toContain("color-action-badge-selected-text");
+  const [rule] = compiler.candidatesToCss(["on-accent:bg-action-badge-selected-bg"]);
+  expect(rule).toContain(':root:not([data-window="settings"]) [data-selected]');
+});
+
+// The designer keeps the badge and status colors on gray rows.
+const grayContrastExceptions: Record<string, string> = {
+  "light action-badge-approved panel-solid-bg card-bg row-selected-bg action-badge-approved-bg":
+    "3.80",
+  "light action-badge-replied panel-solid-bg card-bg row-selected-bg action-badge-replied-bg":
+    "4.40",
+  "light status-line-ready panel-solid-bg card-bg row-selected-bg status-line-ready-bg": "3.96",
+  "light status-line-waiting panel-solid-bg card-bg row-selected-bg": "4.42",
+  "dark status-line-waiting panel-solid-bg card-bg row-selected-bg": "4.29",
+  "light status-line-blocked panel-solid-bg card-bg row-selected-bg status-line-blocked-bg": "4.10",
+  "dark action-badge-approved panel-solid-bg card-bg row-selected-bg action-badge-approved-bg":
+    "4.40",
+  "dark action-badge-replied panel-solid-bg card-bg row-selected-bg action-badge-replied-bg":
+    "3.88",
+  "dark status-line-blocked panel-solid-bg card-bg row-selected-bg status-line-blocked-bg": "3.77",
+};
+
+test("the on-gray variant reaches the selected element in the settings window only", () => {
+  const [rule] = compiler.candidatesToCss(["on-gray:text-status-line-ready-text"]);
+  expect(rule).toContain(':root[data-window="settings"] [data-selected]');
+});
+
+test("text on a gray row in the settings window meets 4.5:1 or matches a measured exception", () => {
+  const gray = ["panel-solid-bg", "card-bg", "row-selected-bg"];
+  const pill = (name: string) => [[...gray, `${name}-bg`]];
+  expect(
+    contrastFailures(
+      {
+        "row-selected": [gray, [...gray, "search-highlight-bg"]],
+        "row-selected-secondary": [gray],
+        "action-badge-review-requested": [gray],
+        "action-badge-approved": pill("action-badge-approved"),
+        "action-badge-replied": pill("action-badge-replied"),
+        "action-badge-changes-requested": pill("action-badge-changes-requested"),
+        "status-line-ready": [gray, ...pill("status-line-ready")],
+        "status-line-blocked": [gray, ...pill("status-line-blocked")],
+        "status-line-waiting": [gray],
+        "sequence-tag": pill("sequence-tag"),
+        "count-pill": pill("count-pill"),
+      },
+      settings,
+    ),
+  ).toEqual(grayContrastExceptions);
 });

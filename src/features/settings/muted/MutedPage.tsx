@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { MarkedText } from "@/components/MarkedText";
 import { SearchField, type SearchFieldHandle } from "@/components/SearchField";
 import { SettingsPage } from "@/components/SettingsPage";
+import { SettingsSection } from "@/components/SettingsSection";
 import { ToggleRow } from "@/components/ToggleRow";
 import { useT } from "@/i18n";
 import { isBlankQuery } from "@/lib/search-query";
@@ -69,7 +70,6 @@ export function MutedPage() {
   return (
     <SettingsPage
       title={t("settings.page.muted")}
-      description={t("settings.muted.description")}
       tools={
         <SearchField
           ref={field}
@@ -82,38 +82,45 @@ export function MutedPage() {
         />
       }
     >
-      {result && result.entries.length > 0 && (
-        <Card>
-          {result.entries.map(({ repository, name, openPullRequests, muted }) => (
-            <ToggleRow
-              key={`${repository.owner}/${repository.name}`}
-              icon={muted ? <BellOff /> : <BookMarked />}
-              name={
-                <span className={muted ? "text-row-secondary-text" : undefined}>
-                  <MarkedText text={name} />
-                </span>
-              }
-              secondLine={
-                openPullRequests === 0
-                  ? t("settings.muted.no_open")
-                  : t("settings.muted.open", { count: openPullRequests })
-              }
-              switchLabel={t("settings.muted.switch")}
-              value={muted}
-              onChange={(value) => setMuted(repository, value)}
-            />
-          ))}
-        </Card>
+      {result && (
+        <SettingsSection
+          heading={t("settings.muted.repositories")}
+          note={t("settings.muted.description")}
+        >
+          {result.entries.length > 0 && (
+            <Card>
+              {result.entries.map(({ repository, name, openPullRequests, muted }) => (
+                <ToggleRow
+                  key={`${repository.owner}/${repository.name}`}
+                  icon={muted ? <BellOff /> : <BookMarked />}
+                  name={
+                    <span className={muted ? "text-row-secondary-text" : undefined}>
+                      <MarkedText text={name} />
+                    </span>
+                  }
+                  secondLine={
+                    openPullRequests === 0
+                      ? t("settings.muted.no_open")
+                      : t("settings.muted.open", { count: openPullRequests })
+                  }
+                  switchLabel={t("settings.muted.switch")}
+                  value={muted}
+                  onChange={(value) => setMuted(repository, value)}
+                />
+              ))}
+            </Card>
+          )}
+          {matchCount === 0 &&
+            (isBlankQuery(query) ? (
+              <EmptyState text={t("settings.muted.empty")} />
+            ) : (
+              <EmptyState
+                text={t("settings.muted.no_match", { query })}
+                button={{ label: t("settings.muted.search.close"), onClick: close }}
+              />
+            ))}
+        </SettingsSection>
       )}
-      {matchCount === 0 &&
-        (isBlankQuery(query) ? (
-          <EmptyState text={t("settings.muted.empty")} />
-        ) : (
-          <EmptyState
-            text={t("settings.muted.no_match", { query })}
-            button={{ label: t("settings.muted.search.close"), onClick: close }}
-          />
-        ))}
     </SettingsPage>
   );
 }

@@ -31,13 +31,13 @@ const labels = {
 } as const;
 
 const selectedPill =
-  "in-data-selected:bg-action-badge-selected-bg in-data-selected:text-action-badge-selected-text in-data-selected:inset-ring-action-badge-selected-ring";
+  "on-accent:bg-action-badge-selected-bg on-accent:text-action-badge-selected-text on-accent:inset-ring-action-badge-selected-ring";
 const selectedColors = {
   approved: selectedPill,
   replied: selectedPill,
   changesRequested:
-    "in-data-selected:bg-action-badge-selected-changes-requested-bg in-data-selected:text-action-badge-selected-changes-requested-text in-data-selected:inset-ring-action-badge-selected-changes-requested-ring",
-  reviewRequested: "in-data-selected:text-action-badge-selected-text",
+    "on-accent:bg-action-badge-selected-changes-requested-bg on-accent:text-action-badge-selected-changes-requested-text on-accent:inset-ring-action-badge-selected-changes-requested-ring",
+  reviewRequested: "on-accent:text-action-badge-selected-text",
 };
 
 export function ActionBadge({ line }: Props) {

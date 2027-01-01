@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/Button";
+import { TitleBarStrip } from "@/components/TitleBarStrip";
 import { I18nProvider, useT } from "@/i18n";
 import type { SettingsStateDto } from "@/ipc/generated/SettingsStateDto";
 import { useIpc } from "@/ipc/IpcProvider";
 import { observe } from "@/ipc/observe";
+import { cn } from "@/lib/class-names";
+import { underTitleBar } from "@/lib/title-bar";
 import { PatternsProvider } from "./grouping/PatternsProvider";
 import { pages, type SettingsPageId } from "./pages";
 
@@ -22,7 +25,7 @@ export function Settings({ initialPage = "grouping" }: { initialPage?: SettingsP
     [client],
   );
 
-  if (!state) return null;
+  if (!state) return <TitleBarStrip />;
   return (
     <I18nProvider tag={state.locale}>
       <PatternsProvider
@@ -30,7 +33,10 @@ export function Settings({ initialPage = "grouping" }: { initialPage?: SettingsP
         initial={state.patterns}
       >
         <div className="flex h-screen bg-panel-solid-bg">
-          <Sidebar selected={page.id} onSelect={setPage} />
+          <div className="flex w-settings-sidebar shrink-0 flex-col border-r border-panel-separator bg-row-soft-bg">
+            <TitleBarStrip />
+            <Sidebar selected={page.id} onSelect={setPage} />
+          </div>
           <page.component state={state} />
         </div>
       </PatternsProvider>
@@ -49,7 +55,7 @@ function Sidebar({
   return (
     <nav
       aria-label={t("settings.title")}
-      className="flex w-settings-sidebar shrink-0 flex-col gap-2 border-r border-panel-separator bg-row-soft-bg px-8 py-13"
+      className={cn("flex flex-1 flex-col gap-2 px-8 pb-13", !underTitleBar() && "pt-13")}
     >
       {pages.map((page) => {
         const current = page.id === selected;

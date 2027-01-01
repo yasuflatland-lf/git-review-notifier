@@ -62,7 +62,7 @@ export function PatternField({ ref, label, source, slots, errorKey, onChange, on
         />
       </div>
       {errorKey && (
-        <div className="mt-2 whitespace-nowrap">
+        <div className="mt-2">
           <FailureText id={error} announce={false}>
             {t(errorKey)}
           </FailureText>

@@ -22,7 +22,7 @@ function countBadge() {
   return cn(
     "min-w-21 shrink-0 rounded-13 px-5 text-center text-11 font-normal tabular-nums",
     "bg-count-pill-bg text-count-pill-text",
-    "in-data-selected:bg-count-pill-selected-bg in-data-selected:text-count-pill-selected-text in-data-selected:inset-ring-1 in-data-selected:inset-ring-count-pill-selected-ring",
+    "on-accent:bg-count-pill-selected-bg on-accent:text-count-pill-selected-text on-accent:inset-ring-1 on-accent:inset-ring-count-pill-selected-ring",
   );
 }
 
