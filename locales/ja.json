@@ -31,6 +31,8 @@
   "row.yours": "あなたの PR",
   "row.muted": "通知と件数の対象外",
   "row.new_activity": "新しい動き",
+  "row.progress_merged": "{total}件中{done}件がマージ済み",
+  "row.progress_reviewed": "{total}件中{done}件をレビュー済み",
   "row.approvers": "{first}、{next}",
   "action.review_requested": "レビュー依頼",
   "action.changes_requested": "再度の修正依頼",
