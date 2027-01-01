@@ -3,8 +3,11 @@ type: UI Spec
 title: Visual style
 description: The spacing scale, type scale, proportions, and emphasis levels that every screen uses.
 tags: [ui, design-tokens, spacing, typography]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T03:43:46Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T03:49:23Z" }
 sources:
+  - id: issue-511
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/511
+    title: User decision on lighter font smoothing on macOS (2027-01-01)
   - id: group-heading
     resource: Design session with the user (2027-01-01)
     title: Progress pie and count tag on group headings
@@ -109,6 +112,8 @@ The base size is 13px. One step multiplies the size by the cube root of the gold
 | 21 / 34 | Not used in the first version |
 
 The pixel values apply at the OS default text size and scale with the OS setting, as [Shared components](components.md) requires.
+
+On macOS, text uses `antialiased` font smoothing in every window and both appearances.[^issue-511]
 
 # Emphasis follows the weight of the information
 
@@ -268,3 +273,4 @@ The OS draws the tray icon, the tray menu, notifications, and window title bars.
 [^issue-482]: Add a slider row and a warning line to the shared components, issue #482
 [^issue-495]: Row tag sizes, issue #495
 [^row-tags]: Design session with the user (2027-01-01)
+[^issue-511]: User decision on lighter font smoothing on macOS, issue #511, 2027-01-01

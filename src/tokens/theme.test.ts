@@ -137,6 +137,14 @@ test("the body paints no background", () => {
   expect(body).not.toMatch(/bg-|background/);
 });
 
+test("the body applies antialiased font smoothing on macOS", () => {
+  const body = css.match(/body\s*\{([^}]+)\}/)?.[1];
+  expect(body).toBeDefined();
+  expect(body).toMatch(/@apply\s+(?:[^;]*\s)?antialiased(?=[\s;])/);
+  const [rule] = compiler.candidatesToCss(["antialiased"]);
+  expect(rule).toContain("-webkit-font-smoothing: antialiased");
+});
+
 test("pressed buttons use the appearance-specific fill", () => {
   expect(theme["color-button-pressed-bg"]).toBe("var(--pressed)");
   expect(light.pressed).toBe("var(--raw-black-a16)");
