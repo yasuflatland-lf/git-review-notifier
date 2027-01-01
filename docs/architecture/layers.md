@@ -3,7 +3,7 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6", at: "2027-01-01T01:52:41Z" }
+generated: { by: "codex/gpt-6", at: "2027-01-01T02:53:18Z" }
 sources:
   - id: issue-484
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/484
@@ -209,7 +209,7 @@ Both windows receive the viewer's dark appearance levels. Settings also receives
 
 For a failed-checks blocker, the screen receives the names to show and the number of checks left out. The [merge readiness rule](../domain/merge-readiness.md#blockers) chooses which checks to name. The screen only formats the list.
 
-Relative times ("5m ago") change as time passes. The screen writes them itself and can refresh them without a new tree.
+Relative times ("5m" on title and actor lines, "Updated 1m ago" in the footer) change as time passes. The screen writes them itself and can refresh them without a new tree.
 
 # What the screens may load and call
 
