@@ -20,12 +20,8 @@ function bell(textContent: string) {
 for (const [locale, { demo }] of Object.entries(catalogs)) {
   test(`count demo in ${locale} leaves the hero bell alone`, (t) => {
     const icons = ["pull-request", "pull-request", "reply", "mergeable"];
-    const buttons = demo.steps.map(({ heading, message, detail }, index) => ({
+    const buttons = demo.steps.map(({ heading, message }, index) => ({
       dataset: { src: `/notifications/${icons[index]}.svg`, title: heading, body: message },
-      querySelector: (selector: string) =>
-        selector === "template"
-          ? { content: { cloneNode: (deep: boolean) => deep && detail } }
-          : null,
       attributes: new Map<string, string>(),
       setAttribute(name: string, value: string) {
         this.attributes.set(name, value);
@@ -40,12 +36,6 @@ for (const [locale, { demo }] of Object.entries(catalogs)) {
       "[data-icon]": { src: "" },
       "[data-heading]": { textContent: "" },
       "[data-message]": { textContent: "" },
-      "[data-detail]": {
-        textContent: "",
-        replaceChildren(text: string) {
-          this.textContent = text;
-        },
-      },
     };
     const hero = bell("7");
     Reflect.set(globalThis, "document", { querySelector: (key: keyof typeof hero) => hero[key] });
@@ -68,7 +58,6 @@ for (const [locale, { demo }] of Object.entries(catalogs)) {
       assert.equal(nodes["[data-icon]"].src, `/notifications/${icons[index]}.svg`);
       assert.equal(nodes["[data-heading]"].textContent, expected.heading);
       assert.equal(nodes["[data-message]"].textContent, expected.message);
-      assert.equal(nodes["[data-detail]"].textContent, expected.detail);
       assert.equal(nodes["[data-count]"].textContent, ["3", "2", "1", "1"][index]);
       assert.equal(nodes["[data-tray]"].seen, step !== 1);
       assert.equal(hero["[data-count]"].textContent, "7");

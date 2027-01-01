@@ -16,7 +16,7 @@ The demo card shows the app's notification icon for the event instead of the app
 
 Step 1 uses the blue pull request mark for an incoming review request, following the [app's icon rule](../docs/ui/notifications.md#icon). The app sends no notification for the viewer's own actions. In the demo, submitting a review in step 2 uses the same blue pull request mark, and replying in step 3 uses the blue reply arrow (designer's call).
 
-Step 4 shows the notification the app sends when the viewer's pull request becomes mergeable, with the pull request mark on green. The number next to the bell stays at 1. The text below the demo explains that the number disappears when the viewer merges the pull request on GitHub (user's decision, 2026-12-30).
+Step 4 shows the notification the app sends when the viewer's pull request becomes mergeable, with the pull request mark on green. The number next to the bell stays at 1 (user's decision, 2026-12-30). No explanatory text appears below the steps (user's decision, 2027-01-01).
 
 The drawings in `public/notifications/` are copies of the SVGs in `src-tauri/icons/notifications/`. A Node test checks that the copies match byte for byte.
 
@@ -26,21 +26,25 @@ Use the Hiragino Kaku Gothic Pro stack, normal letter spacing and 16px body text
 
 The header’s GitHub link shows only the logo, with no outline, in a round 40px click target that turns light lavender on hover (user's decision).
 
-## Grouping surfaces
+## Grouping
 
-The explanations and the example sit on a band that reaches both edges of the window (user's decision, 2026-12-31). Lavender (#e3d0f0), blue (#d3d9f5) and pink (#f3dcea) glows fade into the hero's gray (`--color-surface`, #f6f6f6). Their sizes and positions use powers of the golden ratio (user's decision, 2026-12-31). At 780px and below the band is tall, so the glows are wider and flatter to keep them from turning into vertical stripes (designer's call).
+The grouping section has two parts (user's decision, 2027-01-01). The band reaches both edges of the window (user's decision, 2026-12-31). It shows one ticket with three pull requests, each from a different repository. The white example card has 21px corners and the shadow `0 13px 34px #2312391a`. Lavender (#e3d0f0), blue (#d3d9f5) and pink (#f3dcea) glows fade into the hero's gray (#f6f6f6). The sizes and positions of the glows use powers of the golden ratio (user's decision, 2026-12-31). At 780px and below, the glows are wider and flatter so they don’t turn into vertical stripes (designer's call).
 
-The example and the selected topic are opaque white cards (user's decision, 2026-12-31) with the shadow `0 13px 34px #2312391a`. The example has 21px corners and the topics have 13px corners. A hovered topic turns half-transparent white, and key chips stay lavender in every state (designer's call).
+Below the band, the explanation uses `PhraseText`, which keeps Japanese phrases together and breaks lines after punctuation (user's decision, 2027-01-01). Three cards show the pattern, a matching PR title and the result in the panel. Lavender (#f0e2f7) marks the group key and blue (#dfe5fa) marks the sequence. In forced colors, the glows disappear. A solid outline marks the key and a dashed outline marks the sequence (designer's call).
 
-Use #222 for topic headings and body text, #41156a for the pattern heading and unselected numbers, and `rgb(75 30 120 / 17%)` for dividers, which stay visible on the lavender glow (designer's call).
+Both parts are at most 1080px wide inside the page margins. At 780px and below, the example sits below the text and the two together take up at most 520px of width.
 
-In forced colors, the glows disappear and a dashed outline marks the selected topic. While that topic has keyboard focus, the solid focus outline replaces the dashed outline.
+At 1144px and above, the section reaches its full 1080px width, so the pattern and the PR title each fit on one line even when fonts vary (designer's call).
+
+The three cards sit side by side at these widths and follow a 1 : 1.272 : 1.272 width ratio. The factor 1.272 approximates the square root of the golden ratio and keeps the pattern on one line (user's decision, 2027-01-01). Each arrow takes up only its own width. The three cards stack at 1143px and below, with a maximum width of 520px and arrows pointing down.
 
 ## Spacing
 
 The header spans the viewport (user's decision, 2026-12-31). Leave 16px on each side, 32px from 48rem and 48px from 65rem. The main content and footer keep their 1200px width limit.
 
-Keep the 60px corner radius on all primary actions. In all four download buttons, the widest label sets a common distance from the button's left edge to the icon, and each label is left aligned after its icon (user's decision, 2026-12-31). Separate the three grouping topics with two 1px rules. Leave equal space above and below each rule. Successive Fibonacci intervals approximate the golden ratio.
+Keep the 60px corner radius on all primary actions. In all four download buttons, the widest label sets a common distance from the button's left edge to the icon, and each label is left aligned after its icon (user's decision, 2026-12-31).
+
+Successive Fibonacci intervals approximate the golden ratio. For grouping, the mobile column applies at 780px and below unless the row gives a different breakpoint.
 
 | Space | Desktop | Mobile |
 | --- | ---: | ---: |
@@ -48,14 +52,20 @@ Keep the 60px corner radius on all primary actions. In all four download buttons
 | Download label to icon | 13px | 13px |
 | Download button side padding | 21px | 21px |
 | Grouping section top and bottom | 89px | 55px |
+| Grouping heading to introduction | 21px | 21px |
 | Grouping introduction to band | 34px | 21px |
 | Grouping band top and bottom padding | 55px | 34px |
-| Grouping topic and example padding | 34px above 1000px, 21px otherwise | 21px |
-| Gap between grouping columns | 55px above 1000px, 34px otherwise | 34px |
-| Grouping divider to highlight edge | 13px | 13px |
-| Grouping number to subheading | 13px | 13px |
-| Grouping subheading to body | 13px | 13px |
-| Grouping body to pattern examples | 34px | 21px |
+| Repository heading to body | 21px | 21px |
+| Repository body to note | 13px | 13px |
+| Repository text to example | 55px above 1000px, 34px otherwise | 21px |
+| Example padding | 34px above 1000px, 21px otherwise | 21px |
+| Band to pattern heading | 55px | 34px |
+| Pattern heading to explanation | 13px | 13px |
+| Explanation to cards | 34px | 34px |
+| Card to arrow | 21px above 1143px, 13px otherwise | 13px |
+| Flow card padding | 21px | 21px |
+| Flow card heading to content | 13px | 13px |
+| Cards to pattern note | 21px | 21px |
 | Download section heading to body | 21px | 13px |
 | Body to download link | 34px | 21px |
 | Download link to note | 21px | 13px |
@@ -83,7 +93,7 @@ The heading is 28px on desktop and 22px on mobile. The bell is 55px. A row turns
 
 ## Behavior
 
-The Japanese page at `/` and the English page at `/en/` share a layout and use the catalogs in `src/locales/`. A link in the header switches between languages. Both interactive examples use fixed sample data.
+The Japanese page at `/` and the English page at `/en/` share a layout and use the catalogs in `src/locales/`. A link in the header switches between languages. The static grouping example and the interactive notification demo use fixed sample data.
 
 The hero download button jumps to the installer choices. Both languages use the same GitHub release JSON file. Set `SITE_RELEASE_FILE` to an absolute path. The normalized path must lie under `site/`, the OS temporary directory or `RUNNER_TEMP` (if set) both before and after following symlinks. An allowed directory is ignored if its value is empty or relative, or if the directory does not exist (designer's call). The resolved path must end in `.json` (designer's call). The fetch script applies the same rule when it writes the file. It resolves the parent directory for a new file and rejects dangling symlinks (designer's call).
 

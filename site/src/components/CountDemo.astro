@@ -20,12 +20,12 @@ const icons = [pullRequest, pullRequest, reply, mergeable];
     <h2 id="demo-title">{demo.title}</h2>
     <p class="mt-copy text-balance"><PhraseText text={demo.intro[0]} /><br /><PhraseText text={demo.intro[1]} /></p>
   </div>
-  <div data-demo class="mt-action bg-linear-to-b from-transparent from-[100px] to-surface to-[100px]">
+  <div data-demo class="mt-action pb-14 bg-linear-to-b from-transparent from-[100px] to-surface to-[100px]">
     <div class="wrap demo-box desktop overflow-hidden">
       <MenuBar count={3} />
       <div class="notification flex items-center gap-3 sm:gap-4 rounded-2xl text-left p-4">
         <img class="size-9 sm:size-11 shrink-0" data-icon src={icons[0]} alt="" />
-        <div>
+        <div aria-live="polite" aria-atomic="true">
           <strong class="block" data-heading>{first.heading}</strong>
           <span data-message>{first.message}</span>
         </div>
@@ -44,17 +44,9 @@ const icons = [pullRequest, pullRequest, reply, mergeable];
             class="flex items-center justify-center gap-2 py-label px-2 font-bold text-sm border-b-3 border-transparent hover:bg-lavender aria-pressed:bg-lavender aria-pressed:border-brand aria-pressed:text-brand cursor-pointer"
           >
             <TopicNumber number={index + 1} />{step.action}
-            <template><PhraseText text={step.detail} /></template>
           </button>
         ))}
       </fieldset>
-    </div>
-    <div class="details grid mx-auto px-4 pt-7 pb-14">
-      {/* Size the shared grid cell to the tallest translation at the current width. */}
-      {demo.steps.map((step) => (
-        <p class="invisible" aria-hidden="true"><PhraseText text={step.detail} /></p>
-      ))}
-      <p aria-live="polite" aria-atomic="true" data-detail><PhraseText text={first.detail} /></p>
     </div>
   </div>
 </section>
@@ -92,12 +84,6 @@ const icons = [pullRequest, pullRequest, reply, mergeable];
   button[aria-pressed="true"] :global(.topic-number) {
     background: var(--color-brand);
     color: white;
-  }
-  .details {
-    max-width: 652px;
-  }
-  .details p {
-    grid-area: 1 / 1;
   }
   @media (width < 375px) {
     .notification {
