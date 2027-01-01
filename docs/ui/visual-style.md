@@ -3,8 +3,11 @@ type: UI Spec
 title: Visual style
 description: The spacing scale, type scale, proportions, and emphasis levels that every screen uses.
 tags: [ui, design-tokens, spacing, typography]
-generated: { by: "codex/gpt-6", at: "2027-01-01T02:09:30Z" }
+generated: { by: "codex/gpt-6", at: "2027-01-01T02:31:21Z" }
 sources:
+  - id: issue-495
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/495
+    title: "[2/8] Add the row tag to the shared components"
   - id: issue-485
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/485
     title: User decision on dark appearance sliders and the contrast warning (2027-01-01)
@@ -149,7 +152,7 @@ Color is never the only signal. Every action and status has an icon and a label.
 | Settings row with a text field | As tall as its content, with 8 above and below. The name and the field start at the top. | The field stays in place when a reason appears under it |
 | Control inside a settings row | 24 tall at most, and 21 for a switch | A row keeps its height whatever control it holds |
 | Settings slider | 144 wide with a hit area 21 tall. The track is 3 tall. The round thumb is 13 across and has the same shadow as the switch thumb.[^issue-482] | |
-| Corner radius | 13 for the panel and windows, 8 for rows and fields, 5 for small controls, 3 for tags | |
+| Corner radius | 13 for the panel, windows and row tags[^issue-495], 8 for rows and fields, 5 for small controls, 3 for slot chips in `PatternField` and search highlights in `MarkedText` | |
 | Motion | 89ms and 144ms. None when the OS asks for reduced motion. | The row triangle turns in 89ms. Details appear and disappear immediately.[^panel-first-look] |
 
 # Emphasis in the settings window
@@ -254,3 +257,4 @@ The OS draws the tray icon, the tray menu, notifications, and window title bars.
 [^login-spacing]: User decision on login screen spacing
 [^hig-accessibility]: Apple Human Interface Guidelines, Accessibility
 [^issue-482]: Add a slider row and a warning line to the shared components, issue #482
+[^issue-495]: Row tag sizes, issue #495

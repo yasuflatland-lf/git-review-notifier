@@ -3,8 +3,11 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6", at: "2027-01-01T02:31:02Z" }
+generated: { by: "codex/gpt-6", at: "2027-01-01T02:31:21Z" }
 sources:
+  - id: issue-495
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/495
+    title: "[2/8] Add the row tag to the shared components"
   - id: issue-494
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/494
     title: "[1/8] Add the short time format for rows"
@@ -69,6 +72,7 @@ The screens are assembled from a small set of shared components. The same look a
 | `ActionBadge` | The label for an action | An actor line or summary signal with the action kind, review request target or reply count | Inside `ActorActionLine` and `RowSummary` |
 | `BlockerMark` | One red `CircleX` after the names on a closed row. It keeps the summary icon size and never shrinks (designer's call). | Blockers and the ID for the accessible name | Inside `RowSummary` |
 | `StatusLine` | The [status line](panel.md#status-line) with merge readiness or blockers before approval | `MergeReadiness` | Inside `PullRequestRow` |
+| `Tag` | A bordered pill that frames one fact about a row or group[^issue-495] | Content, optional `iconOnly`, `shrink`, ID and class name | No page yet |
 | `SequenceTag` | The sequence in secondary text with tabular digits | `Sequence` and an optional ID | Inside `PullRequestRow` |
 | `NewDot` | The new-activity dot | An optional ID | Inside `RowSummary` and on the "Watching" tab |
 | `Button` | Wraps the shadcn/ui Button and is the only button screens may import | Label or icon, variant, size, click handler | The panel and settings |
@@ -143,7 +147,7 @@ The user chose shadcn/ui and the latest Tailwind CSS for the screens.[^design-se
 | `SearchField`, `PatternField`, `PasswordField` | Input |
 | `SegmentedControl` | Tabs |
 | `CollapsibleHeading` | Collapsible |
-| `ActionBadge`, `SequenceTag` | Badge |
+| `ActionBadge`, `SequenceTag`, `Tag` | Badge |
 | `Avatar` | Avatar |
 | `Banner` | Alert |
 | `ToggleRow` | Switch |
@@ -158,6 +162,7 @@ The user chose shadcn/ui and the latest Tailwind CSS for the screens.[^design-se
 | Component | Axis | Values |
 |---|---|---|
 | `ActionBadge` | Action | Review requested, replied, changes requested, approved |
+| `Tag` | Content | An icon and a label, a label alone, or an icon alone |
 | `CollapsibleHeading` | Kind | Section or group |
 | `SearchField` | State | Closed (a button), or open (a field) |
 | `StatusLine` | Merge readiness | Ready, blocked, waiting |
@@ -191,6 +196,10 @@ The panel uses `row-selected-bg` for the pale blue fill and `row-selection-ring`
 
 Light and dark appearance follow the OS setting. In `src/tokens/`, `darkAppearance.ts` computes the dark colors and the lowest text contrast ratio from the background and text levels in [Visual style](visual-style.md#dark-appearance). It uses `contrast.ts` to blend layers and measure contrast. The first `:root` block in `theme.css` sets the `--dark-*` defaults for two levels of 50. Only the dark meanings read those variables. Components use the same tokens in either appearance.
 
+The user chose the look of `Tag`: a hairline border, no fill, a colored icon with its own shape, and secondary text.[^issue-495] Its component tokens are `tag-border`, which maps to `border`, and `tag-text`, which maps to `text-secondary`.
+
+A `Tag` is 20 tall, also when it holds an icon alone. Its corner radius is 13, its side padding is 8, or 5 with `iconOnly`, and the icon sits 3 from the label. It is never wider than its container. It keeps its full width unless `shrink` is set. It does not cut its own text, so a label that should end in an ellipsis brings its own `truncate`.[^issue-495]
+
 # Accessibility
 
 These are acceptance criteria.
@@ -217,4 +226,5 @@ These are acceptance criteria.
 [^issue-400]: User decision to show launch at login and pattern save failures with `RowFailure`, 2026-12-31, issue #400
 [^row-summary]: Design session with the user (2027-01-01)
 [^issue-482]: Add a slider row and a warning line to the shared components, issue #482
+[^issue-495]: User decision on the look of the row tag, 2027-01-01, and its sizes, issue #495
 [^issue-494]: Add the short time format for rows, issue #494
