@@ -383,6 +383,44 @@ test("every component text, icon and progress pie color meets 4.5:1 on the defau
   expect(contrastFailures(surfaces, { light, dark })).toEqual({});
 });
 
+const [faded] = compiler.candidatesToCss(["row-faded"]);
+// Only top-level closing braces start at the left margin.
+const fadedBlocks = faded
+  ?.trim()
+  .split(/(?<=^\})\n/m)
+  .map((part) => part.replace(/\s+/g, " "));
+
+test("faded rows style only the two appearances and change only opacity in dark", () => {
+  expect(fadedBlocks).toEqual([
+    expect.stringMatching(/^@media \(prefers-color-scheme: light\) \{ \.row-faded \{/),
+    "@media (prefers-color-scheme: dark) { .row-faded { opacity: 50%; } }",
+  ]);
+});
+
+test("light faded rows use faint text and icons with 4.5:1 contrast on the panel", () => {
+  const block = fadedBlocks?.[0] ?? "";
+  const overrides = declarations(block);
+  const names = [
+    "row-primary",
+    "row-secondary",
+    "tag",
+    "action-badge-review-requested-icon",
+    "action-badge-approved-icon",
+    "action-badge-replied-icon",
+    "action-badge-changes-requested-icon",
+    "status-line-ready-icon",
+    "status-line-blocked-icon",
+    "status-line-waiting-icon",
+  ];
+  for (const name of names) {
+    expect(overrides[`color-${foregroundToken(name)}`], name).toBe("var(--text-faint)");
+  }
+  expect(block).toContain("color: var(--color-row-primary-text);");
+  expect(overrides["font-weight-medium"]).toBe("var(--font-weight-normal)");
+  const backgrounds = Object.fromEntries(names.map((name) => [name, [panel]]));
+  expect(contrastFailures(backgrounds, { light }, overrides)).toEqual({});
+});
+
 test("selection leaves row contents in their normal colors", () => {
   const candidates = sourceCandidates(["ts", "tsx"]);
   expect(candidates.filter((name) => name.startsWith("in-data-selected:"))).toEqual([]);
