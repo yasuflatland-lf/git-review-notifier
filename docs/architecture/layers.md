@@ -3,7 +3,7 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6", at: "2026-12-31T20:44:56Z" }
+generated: { by: "codex/gpt-6", at: "2027-01-01T01:52:41Z" }
 sources:
   - id: issue-419
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/419
@@ -122,7 +122,7 @@ src/                 presentation layer (TypeScript side)
   ipc/               typed wrappers for calls to and events from the Rust side
     generated/       TypeScript transfer types
   testing/           sample rows and generators used only by tests
-  tokens/            design tokens (the Tailwind theme)
+  tokens/            design tokens, the Tailwind theme and the functions that compute dark colors
 locales/             shared message catalogs and language index
 docs/                specification
 ```

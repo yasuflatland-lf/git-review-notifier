@@ -3,7 +3,7 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T01:45:47Z" }
+generated: { by: "codex/gpt-6", at: "2027-01-01T01:52:41Z" }
 sources:
   - id: issue-482
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/482
@@ -182,7 +182,7 @@ The meaning tier defines at least these.
 
 The panel uses `row-selected-bg` for the pale blue fill and `row-selection-ring` for the blue ring.[^panel-first-look] The settings window overrides these tokens with opaque gray and the separator color.[^macos-settings] The contents of a selected row keep their colors. Counts and sequences use `row-secondary-text`. Search matches use `search-highlight-bg` even inside a selection.
 
-Light and dark appearance follow the OS setting. The difference is absorbed where raw values map to meanings, so the component tier does not know which appearance is active. [Visual style](visual-style.md) defines the colors.
+Light and dark appearance follow the OS setting. In `src/tokens/`, `darkAppearance.ts` computes the dark colors and the lowest text contrast ratio from the background and text levels in [Visual style](visual-style.md#dark-appearance). It uses `contrast.ts` to blend layers and measure contrast. The first `:root` block in `theme.css` sets the `--dark-*` defaults for two levels of 50. Only the dark meanings read those variables. Components use the same tokens in either appearance.
 
 # Accessibility
 

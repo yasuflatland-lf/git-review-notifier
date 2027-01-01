@@ -3,8 +3,11 @@ type: UI Spec
 title: Visual style
 description: The spacing scale, type scale, proportions, and emphasis levels that every screen uses.
 tags: [ui, design-tokens, spacing, typography]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T01:45:47Z" }
+generated: { by: "codex/gpt-6", at: "2027-01-01T01:52:41Z" }
 sources:
+  - id: issue-483
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/483
+    title: User decisions on dark appearance and the two level scales (2027-01-01)
   - id: issue-482
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/482
     title: "[3/7] Add a slider row and a warning line to the shared components"
@@ -124,7 +127,7 @@ Color is never the only signal. Every action and status has an icon and a label.
 | Replied | Purple | Designer |
 | Approved, and ready to merge | Green | Designer |
 | Checks failed, and conflicts | Red | Designer |
-| Search matches | Amber at 34% in light mode and 21% in dark mode (designer's call) | Designer |
+| Search matches | Amber at 34% in light mode and at the opacity set by the background level in dark mode[^issue-483] | Designer |
 
 # Proportions
 
@@ -165,19 +168,68 @@ In the panel, the pointer and keyboard select a row, heading, reference, actor l
 | Appearance | Fill | Ring |
 |---|---|---|
 | Light | `#dce6f6` | `#0b5fd9` |
-| Dark | `#183560` | `#77adff` |
+| Dark | `selected` from the background level[^issue-483] | `#77adff` |
 
 Settings text must reach a contrast ratio of at least 4.5 to 1 against its background in both light and dark mode.[^settings-contrast]
 
-Like macOS settings screens, the settings window uses gray for selection. The current sidebar item, the selected pattern, and the result row or status line under the pointer have an opaque fill of `#dfdfe1` in light mode and `#3b3c3f` in dark mode. Row rings use the separator color. Cards are white in light mode. Outside select menus, the settings window reserves blue for switches, the filled part of a slider, primary buttons, links, and focus rings.[^macos-settings][^issue-482]
+Like macOS settings screens, the settings window uses gray for selection. The current sidebar item, the selected pattern, and the result row or status line under the pointer have an opaque fill of `#dfdfe1` in light mode and `neutral-selected` in dark mode.[^issue-483] Row rings use the separator color. Cards are white in light mode. Outside select menus, the settings window reserves blue for switches, the filled part of a slider, primary buttons, links, and focus rings.[^macos-settings][^issue-482]
 
 In both windows, text, icons, avatars, sequences, counts and search highlights keep their colors. Actions and statuses have plain labels without pills or tinted bars.[^panel-first-look][^macos-settings]
 
 The highlighted option in a select menu uses the accent fill, white text and a 30% white inner ring. Primary buttons keep the accent fill.
 
-Pressed default and ghost buttons use a 16% black fill in light mode. In dark mode, the fill is 27% white in settings and 30% white elsewhere (designer's call). The default button keeps its border, and the ghost button uses the default button's text color. A pressed primary button has a 30% white inner ring.
+Pressed default and ghost buttons look the same in both windows. They use black at 16% in light mode and the `pressed` fill in dark mode.[^issue-483] The default button keeps its border, and the ghost button uses the default button's text color. A pressed primary button has a 30% white inner ring.
 
-The base layer paints no background, and each window root paints its own surface. The panel and login screen share an opaque background that follows the OS appearance. It is `#f8f8fa` in light mode and `#1e1f22` in dark mode. Secondary text uses black at 68% opacity in light mode and white at 72% in dark mode.
+The base layer paints no background, and each window root paints its own surface. The panel and login screen share an opaque background that follows the OS appearance. In light mode the background is `#f8f8fa` and secondary text is black at 68% opacity.
+
+# Dark appearance
+
+The user chose a softer default and separate controls for the background and text. Each level is a whole number from 0 to 100. Both default to 50, which gives a `#333437` background and white primary text at 91% opacity.[^issue-483]
+
+## Background level
+
+The background level `b` sets a position on the scale below. For `b ≤ 50`, the position is `b / 50 * 51`. Above 50 it is `51 + (b - 50) / 50 * 105`. The default position is 51. Between adjacent positions, interpolate each RGB channel or opacity linearly.[^issue-483]
+
+| Dark color | 0 | 30 | 72 | 156 | Dark meanings |
+|---|---|---|---|---|---|
+| `background` | `#000000` | `#1e1f22` | `#48494c` | `#9c9da0` | `--surface`, `--background` |
+| `selected` | `#102748` | `#183560` | `#2c5089` | `#3a66ab` | `--selected` |
+| `neutral-selected` | `#202124` | `#3b3c3f` | `#5c5d60` | `#b4b5b8` | `--neutral-selected` |
+| `review-requested` | `#82b4ff` | `#82b4ff` | `#aaccff` | `#d9e8ff` | `--action-review-requested` |
+| `changes-requested` | `#f5cd47` | `#f5cd47` | `#f5cd47` | `#ffeaa8` | `--action-changes-requested` |
+| `replied` | `#b9a2ff` | `#b9a2ff` | `#d1c2ff` | `#ebe4ff` | `--action-replied` |
+| `approved` | `#5ad487` | `#5ad487` | `#7edda1` | `#d0f5dd` | `--action-approved` |
+| `blocked` | `#ff8078` | `#ff8078` | `#ffb8b3` | `#ffe3e1` | `--status-blocked` |
+| `placeholder`, white at | 0.56 | 0.56 | 0.77 | 1 | `--text-faint` |
+| `control-active`, white at | 0.17 | 0.17 | 0.10 | 0.10 | `--control-active` |
+| `pressed`, white at | 0.22 | 0.22 | 0.12 | 0.12 | `--pressed`, `--settings-pressed` |
+| `failure-fill`, `blocked` at | 0.12 | 0.12 | 0.06 | 0.06 | `--failure-fill` |
+| `search-highlight`, `#f2c14e` at | 0.16 | 0.16 | 0.08 | 0.08 | `--search-highlight` |
+
+## Text level
+
+The text level `t` sets the opacity of white text. Calculate both opacities before rounding.[^issue-483]
+
+| Dark color | Opacity | Dark meaning |
+|---|---|---|
+| `text-primary` | `0.46 + 0.45 * t / 50` through 50, then `0.91 + 0.09 * (t - 50) / 50` | `--foreground` |
+| `text-secondary` | `0.88` times the unrounded primary opacity | `--text-secondary` |
+
+Round RGB channels to whole numbers and opacity to three decimal places. Write opaque colors as `#rrggbb` and translucent colors as `rgba(r, g, b, a)`.
+
+## Lowest contrast
+
+At the default levels, all text in both windows must reach 4.5 to 1. The lowest ratio across the pairs below is 4.73 to 1. Start each stack on `background` and add layers from left to right. Both `hover` and `card` are white at 6%, `muted` is white at 8%, and `slot` is `review-requested` at 16%.[^issue-483]
+
+| Text | Layers above the background |
+|---|---|
+| `text-primary` and `text-secondary` | None, `hover`, `selected`, `card`, and `card + neutral-selected`. Check each with and without `search-highlight`. Also check `muted` alone. |
+| `text-primary` only | `hover + muted`, `selected + muted`, `hover + neutral-selected`, `card + muted`, `muted + slot`, `card + muted + slot`, and `muted + control-active` |
+| `text-primary` on buttons | Add `muted` or `pressed` to each of the following bases. Use no layer, `card`, `failure-fill`, `hover`, and `card + neutral-selected`. Also check `control-active` on the first three bases. |
+| `placeholder` | `muted` |
+| All four action colors and `blocked` | None, `hover`, and `selected` |
+| `blocked` | Also `failure-fill` and `card` |
+| `approved` | Also `card` |
 
 # Reference mock
 
@@ -189,6 +241,7 @@ Only its look is reused. Its script holds throwaway copies of rules that belong 
 
 The OS draws the tray icon, the tray menu, notifications, and window title bars. Their sizes are the OS's own. The settings window on macOS has no visible title bar. The OS draws only its window buttons, and the sidebar reaches the top of the window.[^macos-settings]
 
+[^issue-483]: User decisions on dark appearance and the two level scales, issue #483, 2027-01-01
 [^settings-contrast]: User request for text contrast in the settings window
 [^panel-first-look]: User decisions on the panel's first look
 [^design-session]: User decisions from the design session
