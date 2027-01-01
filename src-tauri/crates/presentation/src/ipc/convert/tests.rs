@@ -754,3 +754,25 @@ proptest! {
         prop_assert_eq!(SearchQuery::parse(&PanelStateDto::from(&state).query), state.query);
     }
 }
+
+#[test]
+fn a_pattern_save_error_says_whether_the_patterns_were_rejected_or_not_saved() {
+    use grn_application::{errors::StoreError, update_patterns::SavePatternsError};
+    use grn_domain::grouping::{PatternKind, PatternRule};
+
+    let rejected = PatternList::new(vec![
+        PatternRule::new(PatternKind::FillInTemplate, "PLA-{id}".into(), true),
+        PatternRule::new(PatternKind::FillInTemplate, "PLA-".into(), true),
+    ])
+    .unwrap_err();
+    assert_eq!(
+        json!(PatternErrorDto::from(SavePatternsError::from(rejected))),
+        json!({"kind":"rejected","index":1,"error":{"kind":"missingId"}})
+    );
+    assert_eq!(
+        json!(PatternErrorDto::from(SavePatternsError::from(
+            StoreError::Failed("full".into())
+        ))),
+        json!({"kind":"notSaved"})
+    );
+}
