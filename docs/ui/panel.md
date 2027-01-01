@@ -3,8 +3,11 @@ type: UI Spec
 title: Panel
 description: The list that opens from the tray icon, with its two tabs, row layout, interactions, and states.
 tags: [ui, panel, interaction]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T03:43:46Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T04:45:17Z" }
 sources:
+  - id: updating-text
+    resource: Design session with the user (2027-01-01)
+    title: User decision on the updating text in the footer
   - id: group-heading
     resource: Design session with the user (2027-01-01)
     title: Progress pie and count tag on group headings
@@ -298,8 +301,8 @@ The keys work even if a button has focus. On the login screen, only Esc applies 
 | "Watching" is empty | "Nothing to watch right now" and the time of the last update, only after the first successful sync (designer's call). |
 | The query matches nothing in either tab | "No pull request matches" followed by the query, and a "Close search" button |
 | First sync in progress | Three placeholder rows |
-| Later sync in progress | The list stays. A progress mark appears next to the update time in the footer. |
-| Fetch failing | A banner at the top gives the reason and the fix in one line. The previous list stays, labeled "Last updated 12:04". |
+| Later sync in progress | The list stays. The footer shows a progress mark and "Updating..." in place of the update time, also after a failed fetch.[^updating-text] |
+| Fetch failing | A banner at the top gives the reason and the fix in one line. The previous list stays, labeled "Last updated 12:04" except during a sync. |
 | A newer version exists | A notice shows the version. "Download" opens the release page in the browser. The banner has no close button.[^issue-337] |
 | A screen failed while drawing | A failure banner reads "This window couldn't be shown." with a "Reload" button, which loads the window again. The settings window shows the same banner (designer's call). |
 | Not logged in | The [login screen](onboarding.md) replaces the list |
@@ -319,6 +322,7 @@ The panel shows at most one banner between the header and the list.[^issue-337] 
 
 A row gets the dot when an event arrived after the panel was last closed. The dots stay visible while the panel is open and clear when it closes. Clearing them on open would remove them before the viewer has seen which rows are new.
 
+[^updating-text]: Design session with the user (2027-01-01)
 [^group-heading]: Design session with the user (2027-01-01)
 [^design-session]: User decisions from the design session
 [^issue-321]: Blockers before approval, issue #321

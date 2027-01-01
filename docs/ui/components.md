@@ -3,8 +3,11 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T03:43:46Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T04:45:17Z" }
 sources:
+  - id: updating-text
+    resource: Design session with the user (2027-01-01)
+    title: User decision on the updating text in the footer
   - id: group-heading
     resource: Design session with the user (2027-01-01)
     title: Progress pie and count tag on group headings
@@ -93,7 +96,7 @@ The screens are assembled from a small set of shared components. The same look a
 | `Banner` | A message with an optional button | Kind, text, button | Notice for available updates in the panel[^issue-337], failure in the panel and on the [login screen](onboarding.md) |
 | `ErrorBoundary` | Shows a failure banner with "Reload" in place of a screen that failed while drawing | The screen | Around the panel and the settings window |
 | `UndoToast` | Offers "Undo" for a fixed time | Text, undo handler | Settings |
-| `PanelFooter` | Update time, then Refresh and Settings with their shortcuts | Time of last update, sync progress, locale on failure and shortcuts | The panel |
+| `PanelFooter` | Update time, or "Updating..." during a sync, then Refresh and Settings with their shortcuts | Time of last update, sync progress, locale on failure and shortcuts | The panel |
 | `EmptyState` | What is shown when a list is empty | Text, optional detail, icon and button | The panel and each list in settings |
 | `PatternField` | An input field that shows slots as chips | Label, pattern text, validation result, change and confirm handlers | Settings |
 | `PatternPreview` | The preview result | The result | Settings |
@@ -127,7 +130,7 @@ The shared controls follow these rules in the panel and settings.[^issue-27]
 - In the [panel](panel.md#search) and settings, pressing Esc in the search field closes it and clears the query, just like the close button. In settings, focus returns to the search button. In the panel, the input stays mounted when only the button is visible. Closing search or clicking a panel control focuses the input so an input method can start composing there (designer's call).
 - `UndoToast` hides itself when the user chooses "Undo" or the timer expires (designer's call). When the timer expires, the toast tells the screen whether "Undo" had focus (designer's call). The screen shows the next message in a new toast (designer's call).
 - A disabled `Button` is drawn at 45% opacity, as a dimmed preview is (designer's call).
-- `PanelFooter` reads "Updated just now" for the first minute after an update (designer's call). While fetching fails, it reads "Last updated 12:04" instead, using a 24-hour clock in the viewer's locale (designer's call).
+- `PanelFooter` reads "Updated just now" for the first minute after an update (designer's call). While fetching fails, it reads "Last updated 12:04" instead, using a 24-hour clock in the viewer's locale (designer's call). During a sync after the first, a progress mark and "Updating..." replace the time.[^updating-text] Screen readers get the text only as the name of the progress mark (designer's call).
 - A row without a summary in `PatternPreview` keeps the title on one line even with a pattern highlight (designer's call). It shows its reference on the second line and has no triangle. Clicking the row opens the pull request.
 - A rejected pattern preview carries no result. [Settings](settings.md) keeps the last valid result visible but dimmed. The screen passes that result to `PatternPreview` with `dimmed` set to true (designer's call).
 
@@ -225,6 +228,7 @@ These are acceptance criteria.
 - With the OS "reduce motion" setting on, nothing animates.
 - Text size follows the OS setting. The full title and detail lines can wrap in an open row. A highlighted panel title also wraps in a closed row (designer's call).[^row-summary] The tags stay on one line. The time stays at the right end of the first title line.[^row-tags]
 
+[^updating-text]: Design session with the user (2027-01-01)
 [^group-heading]: Design session with the user (2027-01-01)
 [^issue-485]: User decision on dark appearance sliders and the contrast warning, issue #485, 2027-01-01
 [^panel-first-look]: User decisions on the panel's first look
