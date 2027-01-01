@@ -3,8 +3,14 @@ type: Domain Rule
 title: Grouping
 description: Rules that group pull requests by a title pattern and order them by sequence number.
 tags: [domain, grouping, pattern]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-29T16:04:55Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T02:30:00Z" }
 sources:
+  - id: series-progress
+    resource: Design session with the user (2027-01-01)
+    title: User decisions on what series progress counts and when a length is required
+  - id: issue-496
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/496
+    title: "[3/8] Compute series progress in the domain"
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -73,6 +79,29 @@ Inside a group, rows are ordered by sequence number, largest first.[^design-sess
 
 A group's position in its section comes from the most recent activity among its members. During search, only matching rows determine the group's position. Groups and ungrouped rows are sorted together, most recent first. The [panel](../ui/panel.md) follows this order in both tabs and both views.
 
+# Series progress
+
+Series progress measures how much of the viewer's work is done. On the viewer's series it counts pull requests that are no longer open. On someone else's series it counts pull requests the viewer has reviewed.[^series-progress]
+
+A series includes every pull request in the snapshot whose title gives the same group key, even across repositories (designer's call). Drafts, pull requests in muted repositories and pull requests by bots count like any other.[^issue-496]
+
+## The viewer's pull requests
+
+Without a length in the titles, the viewer's series has no progress.[^series-progress] To infer how many positions are done, the app requires all four conditions (designer's call).
+
+1. No one else's pull request has the key.
+2. Every pull request with the key has a sequence with a length.
+3. All lengths agree.
+4. Each position appears at most once.
+
+The common length is the total. Subtracting the number of open pull requests from it gives the number done. For example, if only `3/5`, `4/5` and `5/5` are open, 2 of 5 are done. The snapshot holds only open pull requests, so a pull request closed without merging also counts as done (designer's call).
+
+## Other people's pull requests
+
+A personal review request counts as requested, even if the viewer reviewed the pull request before. Without a personal request, a pull request counts as reviewed if the snapshot records the viewer's latest review. A team request alone counts toward neither number.[^issue-496]
+
+The total is requested plus reviewed. The reviewed count is the number done. If the total is zero, the key has no reviewing progress.[^issue-496]
+
 # Later extension
 
 Regular-expression patterns are not built in the first version.[^design-session] A saved pattern has a kind field so that they can be added later. The only kind in the first version is the fill-in template. [Value objects](value-objects.md) gives the stored form.
@@ -84,3 +113,5 @@ The settings screen shows what the pattern being typed does to the current snaps
 The preview lists every key that matched, including keys with a single member (designer's call). Keys appear in the order they first occur in the snapshot. Within each key, the preview orders members by sequence number, largest first. Members without a sequence go last. They keep their input order, as do members with the same position (designer's call, since the preview has no activity time).
 
 [^design-session]: User decisions from the design session
+[^series-progress]: User decisions on series progress, 2027-01-01
+[^issue-496]: Compute series progress in the domain, issue #496
