@@ -68,6 +68,7 @@ The "To do" tab shows pull requests that count toward the tray number, and "Watc
 - Each row shows a title and a one-line summary. Click the row to open the review that requested changes, the unanswered comment, or the failed check. Otherwise, the pull request opens in your browser.
 - Click the triangle or press Right to show details below the row. You can click the repository and pull request number, each person's line, or the merge status.
 - Start typing to search both tabs. When search is closed, press Tab or Shift+Tab to switch between "To do" and "Watching". Choose "For you" or "By repository" under "Panel sections" in General settings.
+- Rows with no activity for 30 days are drawn faintly. Change the number of days, or turn this off, under General in the settings.
 - Notifications say who did what and where the pull request stands now, for example "mika approved" and "Ready to merge". Several events on one pull request arrive as one notification.
 - You get a notification when another person or a bot merges your pull request or when someone else closes it without merging. Merge notifications also cover other people's pull requests in "Review" or "Replies to your review". Merged pull requests have no row. Your own merges and closes are silent, even when GitHub merges the PR for you after you turn on auto-merge.
 - To group stacked pull requests, add a pattern under Grouping in the settings. `PLA-{id} {n}/{total}` puts `PLA-482 1/3`, `PLA-482 2/3`, and `PLA-482 3/3` under one heading.
