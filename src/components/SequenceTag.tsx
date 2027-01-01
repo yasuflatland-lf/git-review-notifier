@@ -8,7 +8,7 @@ export function SequenceTag({
   sequence: SequenceDto;
 }) {
   return (
-    <Badge id={id} className="shrink-0">
+    <Badge id={id} className="h-21 shrink-0">
       {position}
       {length !== null && `/${length}`}
     </Badge>
