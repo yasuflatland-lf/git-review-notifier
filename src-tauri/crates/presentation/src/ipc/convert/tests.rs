@@ -87,9 +87,7 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
     )
     .unwrap();
     let status = StatusLine::new(
-        MergeReadiness::Ready {
-            non_required_check_failed: true,
-        },
+        MergeReadiness::Blocked(Blockers::new(vec![Blocker::Conflict]).unwrap()),
         target(),
     );
     let row = Row::new(
@@ -110,6 +108,7 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
         json!(RowDto::from(&reply))["summary"],
         json!({
             "signal": {"kind": "replied", "unansweredComments": 2},
+            "blockers": [],
             "lead": {"text": "ken", "ranges": []},
             "others": 0, "time": 1234567890123_i64, "url": url
         })
@@ -147,14 +146,17 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
                     "time": 1234567890123_i64,
                     "url": url
                 }],
+                "showReference": false,
                 "detailsMatched": false,
                 "summary": {
-                    "signal": {"kind": "status", "readiness": {"kind": "ready", "nonRequiredCheckFailed": true}},
-                    "lead": null, "others": 0, "time": 42, "url": url
+                    "signal": {"kind": "replied", "unansweredComments": 2},
+                    "blockers": [{"kind":"conflict"}],
+                    "lead": {"text": "ken", "ranges": []},
+                    "others": 0, "time": 1234567890123_i64, "url": url
                 },
                 "statusLine": {
                     "url": url,
-                    "readiness": {"kind": "ready", "nonRequiredCheckFailed": true}
+                    "readiness": {"kind":"blocked", "blockers":[{"kind":"conflict"}]}
                 }
             }
         })

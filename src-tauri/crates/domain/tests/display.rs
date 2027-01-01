@@ -283,13 +283,13 @@ fn change_and_reply() -> PullRequestSnapshot {
 }
 
 #[test]
-fn summary_puts_a_change_request_before_a_newer_reply() {
+fn summary_keeps_the_change_request_but_dates_the_newer_reply() {
     let result = tree(&[item(&change_and_reply(), Respond, true)], ForYou, "");
     let summary = first(&result).summary().unwrap();
     assert_eq!(summary.signal(), &RowSignal::ChangesRequested);
     assert_eq!(summary.lead().unwrap().0, actor("zoe"));
     assert_eq!(summary.others(), 1);
-    assert_eq!(summary.time(), Timestamp::new(2));
+    assert_eq!(summary.time(), Timestamp::new(9));
     assert_eq!(summary.target(), &target("zoe"));
 }
 
@@ -343,16 +343,21 @@ fn summary_of_an_approved_row_is_its_status() {
                 )
             }],
             ForYou,
-            "ann",
+            "ben",
         );
         let row = first(&result);
         let summary = row.summary().unwrap();
+        let ready = readiness == READY;
+        assert!(summary.blockers().is_empty());
         assert_eq!(summary.signal(), &RowSignal::Status(readiness));
-        assert_eq!(summary.lead().unwrap().0, actor("ben"));
-        assert_eq!(summary.others(), 2);
-        assert_eq!(summary.time(), Timestamp::new(9));
+        assert_eq!(
+            summary.lead().map(|a| a.0.clone()),
+            ready.then(|| actor("ben"))
+        );
+        assert_eq!(summary.others(), if ready { 2 } else { 0 });
+        assert_eq!(summary.time(), Timestamp::new(if ready { 9 } else { 100 }));
         assert_eq!(summary.target(), row.status_line().unwrap().target());
-        assert!(row.details_matched());
+        assert_eq!(row.details_matched(), !ready);
     }
 }
 
@@ -571,7 +576,8 @@ fn request_lines_and_reference_highlights() {
             );
             let row = first(&result);
             assert!(!row.viewer_authored() && !row.new_activity());
-            assert!(row.status_line().is_none() && row.sequence().is_none());
+            assert_eq!(row.status_line().unwrap().readiness(), &READY);
+            assert!(row.sequence().is_none());
             assert_eq!(row.reference().text(), text);
             assert_eq!(row.reference().ranges(), ranges);
             let [line] = row.actor_lines() else { panic!() };
@@ -1022,7 +1028,17 @@ fn early_blockers_show_without_actors_and_open_the_check() {
     assert_eq!(status.target(), &target("lint"));
     let pr = pr.with_comments(vec![], vec![comment("c", "ann", 5, "reply")]);
     let result = tree(&[item(&pr, Respond, true)], ForYou, "ann");
-    assert!(first(&result).status_line().is_none());
+    let shown = first(&result);
+    assert_eq!(shown.status_line().unwrap().target(), &target("lint"));
+    assert_eq!(
+        shown.summary().unwrap().blockers(),
+        &[Blocker::FailedChecks(check_failure())]
+    );
+    assert_eq!(shown.summary().unwrap().target(), &target("c"));
+    assert!(matches!(
+        shown.summary().unwrap().signal(),
+        RowSignal::Replied { .. }
+    ));
 }
 
 #[test]
@@ -1118,5 +1134,103 @@ fn watching_orders_follow_up_by_category_and_replies_by_latest_time() {
         );
         assert_eq!(line.target(), &target(id));
         assert_eq!(line.time(), Timestamp::new(time));
+    }
+}
+
+#[test]
+fn duplicate_shown_titles_make_reference_matches_visible_only_in_scope() {
+    let a = pull_request("api", 11, "lee", "P-1 1/2 Fix tokens", 1);
+    let b = pull_request("api", 12, "lee", "P-1 2/2 Other", 2);
+    let c = change_and_reply();
+    let items = [
+        item(&a, Review, true),
+        item(&b, Review, true),
+        item(&c, Respond, true),
+    ];
+    for view in [ForYou, ByRepository] {
+        let result = tree(&items, view, "api");
+        for row in result
+            .to_do()
+            .iter()
+            .flat_map(|s| s.entries())
+            .flat_map(rows)
+        {
+            assert_eq!(row.show_reference(), row.title().text() == "Fix tokens");
+            if view == ForYou {
+                assert_eq!(row.details_matched(), row.title().text() == "Other");
+            }
+        }
+        assert!(!first(&tree(&items, view, "#1")).details_matched());
+        assert!(first(&tree(&items, view, "#1412")).details_matched());
+    }
+    let other = pull_request("web", 11, "ann", "Fix tokens", 1);
+    let across = [item(&other, Review, true), item(&c, Respond, true)];
+    assert!(!first(&tree(&across, ForYou, "#1 ann")).details_matched());
+    assert!(first(&tree(&across, ByRepository, "#1")).details_matched());
+    let tabs = [item(&other, TeamRequest, false), item(&c, Respond, true)];
+    assert!(first(&tree(&tabs, ForYou, "#1")).details_matched());
+}
+
+#[test]
+fn standing_approval_limits_activity_status_to_evaluated_blockers() {
+    use grn_domain::pull_request::{CheckRollup, MergeState};
+    let pr = with_checks(
+        "sora",
+        false,
+        MergeState::Unstable,
+        CheckRollup::Failing(check_failure()),
+    )
+    .with_reviews(
+        vec![],
+        vec![opinion("pat", "pat", 2, ReviewVerdict::Approved)],
+    )
+    .with_comments(vec![], vec![comment("c", "ann", 5, "reply")]);
+    for readiness in [
+        blocked(vec![Blocker::BehindBase]),
+        READY,
+        waiting(vec![WaitReason::ChecksRunning]),
+    ] {
+        let result = tree(
+            &[DisplayItem {
+                readiness: &readiness,
+                ..item(&pr, Respond, true)
+            }],
+            ForYou,
+            "",
+        );
+        let row = first(&result);
+        assert_eq!(
+            row.status_line().map(|s| s.readiness()),
+            matches!(readiness, MergeReadiness::Blocked(_)).then_some(&readiness)
+        );
+        assert_eq!(row.summary().unwrap().target(), &target("c"));
+    }
+}
+
+#[test]
+fn review_requests_keep_the_author_and_target_for_every_readiness() {
+    let pr = pull_request("api", 11, "lee", "Fix", 1);
+    for category in [Review, TeamRequest] {
+        for readiness in [
+            blocked(vec![Blocker::FailedChecks(check_failure())]),
+            READY,
+            waiting(vec![WaitReason::Draft]),
+        ] {
+            let result = tree(
+                &[DisplayItem {
+                    readiness: &readiness,
+                    ..item(&pr, category, category == Review)
+                }],
+                ForYou,
+                "",
+            );
+            let row = first(&result);
+            assert_eq!(row.status_line().unwrap().readiness(), &readiness);
+            let summary = row.summary().unwrap();
+            assert!(matches!(summary.signal(), RowSignal::ReviewRequested(_)));
+            assert_eq!(summary.target(), pr.target());
+            assert!(summary.blockers().is_empty());
+            assert_eq!(summary.lead().unwrap().0, actor("lee"));
+        }
     }
 }

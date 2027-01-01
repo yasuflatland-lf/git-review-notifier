@@ -39,8 +39,16 @@ export function PullRequestRow({
   const { summary } = row;
   const expanded = open && !!summary;
   const reference = referenceId(id);
+  const showReference = row.showReference && !expanded;
   const label = summary
-    ? [titleId, `${titleId}-action`, summary.lead && `${titleId}-actor`, `${titleId}-time`]
+    ? [
+        titleId,
+        `${titleId}-action`,
+        summary.lead && `${titleId}-actor`,
+        !expanded && summary.blockers.length > 0 && `${titleId}-blockers`,
+        `${titleId}-time`,
+        row.showReference && `${titleId}-reference`,
+      ]
         .filter(Boolean)
         .join(" ")
     : undefined;
@@ -123,10 +131,14 @@ export function PullRequestRow({
                 </button>
               )}
             </div>
-            {summary ? (
-              <RowSummary row={row} now={now} id={titleId} />
-            ) : (
-              <div className="flex gap-3 text-11 text-row-secondary-text">{refText}</div>
+            {summary && <RowSummary row={row} now={now} id={titleId} expanded={expanded} />}
+            {(!summary || showReference) && (
+              <div
+                id={`${titleId}-reference`}
+                className="flex gap-3 text-11 text-row-secondary-text"
+              >
+                {refText}
+              </div>
             )}
           </div>
         </div>
@@ -135,6 +147,7 @@ export function PullRequestRow({
         <div className={cn("flex flex-col gap-2 pt-2 pr-3 pb-8 pl-21", indent && "ml-21")}>
           <button
             type="button"
+            id={`${titleId}-reference`}
             data-selected={selectedPart === reference || undefined}
             onPointerMove={() => onSelect?.(reference)}
             onClick={() => onOpen(row.url)}

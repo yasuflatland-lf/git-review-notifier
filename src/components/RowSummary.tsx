@@ -5,9 +5,19 @@ import { MarkedText } from "./MarkedText";
 import { MutedMark } from "./MutedMark";
 import { messageSlots } from "./messageSlots";
 import { NewDot } from "./NewDot";
-import { StatusLabel } from "./StatusLine";
+import { BlockerMark, StatusLabel } from "./StatusLine";
 
-export function RowSummary({ row, now, id }: { row: RowDto; now: number; id: string }) {
+export function RowSummary({
+  row,
+  now,
+  id,
+  expanded = false,
+}: {
+  expanded?: boolean;
+  row: RowDto;
+  now: number;
+  id: string;
+}) {
   const t = useT();
   if (!row.summary) return null;
   const { signal, lead, others, time } = row.summary;
@@ -26,6 +36,7 @@ export function RowSummary({ row, now, id }: { row: RowDto; now: number; id: str
             : name}
         </span>
       )}
+      {!expanded && <BlockerMark blockers={row.summary.blockers} id={`${id}-blockers`} />}
       {row.muted && <MutedMark />}
       <span id={`${id}-time`} className="ml-auto shrink-0 whitespace-nowrap tabular-nums">
         {formatRelativeTime(time, now, t)}

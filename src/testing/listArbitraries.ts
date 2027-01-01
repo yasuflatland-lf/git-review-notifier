@@ -33,11 +33,12 @@ const actorLine = fc.oneof(
 );
 const row = fc.record({
   newActivity: fc.boolean(),
+  showReference: fc.boolean(),
   actorLines: fc.uniqueArray(actorLine, {
     maxLength: 3,
     selector: ({ activity }) => (activity.kind === "approved" ? null : activity.by.login),
   }),
-  statusLine: fc.constantFrom(null, ready.statusLine),
+  statusLine: fc.constantFrom(null, ready.statusLine, blocked.statusLine, wire.statusLine),
 });
 const categories = ["respond", "review", "approved", "reviewFollowUp", "teamRequest"] as const;
 const categoryKeys = categories.map<SectionKeyDto>((category) => ({ kind: "category", category }));
@@ -83,7 +84,9 @@ export function displayTree(): fc.Arbitrary<DisplayTreeDto> {
             const id =
               key.kind === "category" ? key.category : `${repository.owner}/${repository.name}`;
             const start = number;
-            function makeRow(fields: Pick<RowDto, "actorLines" | "statusLine" | "newActivity">) {
+            function makeRow(
+              fields: Pick<RowDto, "actorLines" | "statusLine" | "newActivity" | "showReference">,
+            ) {
               number += 1;
               if (isWatching && fields.newActivity) watchingHasNewActivity = true;
               return {

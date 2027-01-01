@@ -3,8 +3,11 @@ type: Glossary
 title: Glossary
 description: Terms shared by the screens, this specification, and the code.
 tags: [product, ubiquitous-language]
-generated: { by: "claude-code/claude-sonnet-5-6", at: "2026-12-31T09:21:12Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T01:15:56Z" }
 sources:
+  - id: row-summary
+    resource: Design session with the user (2027-01-01)
+    title: Pull request summaries and details
   - id: issue-370
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/370
     title: Keep the viewer's answer when someone else rewrites their commits
@@ -78,7 +81,7 @@ Screen copy, specification text, and code names all use the terms in these table
 | Viewer's latest push | The latest commit time among the viewer's own commits that count as an answer on their pull request. [Attention rules](../domain/attention.md#the-viewers-latest-push) define which commits count.[^issue-361] It never moves back while the app keeps the pull request.[^issue-370] | `latest_viewer_push` |
 | Review thread | A discussion on a pull request that starts with a review comment and includes its replies.[^issue-318] | `ReviewThread` |
 | Personal request | A review request addressed to the viewer by name | `ReviewRequestTarget::Me` |
-| Merge readiness | Whether an approved pull request can be merged now: ready, blocked, or waiting | `MergeReadiness` |
+| Merge readiness | Whether a pull request can be merged now: ready, blocked, or waiting | `MergeReadiness` |
 | Blocker | A reason the pull request is blocked that the viewer can fix: a conflict, failed checks, or a branch behind its base | `Blocker` |
 | Blocker before approval | A conflict or any failed check on a non-draft pull request without a standing approval.[^issue-321] | `early_blockers` |
 | Wait reason | A reason the pull request cannot be merged that the viewer cannot fix: missing approvals, running checks, and so on | `WaitReason` |
@@ -130,6 +133,10 @@ Screen copy, specification text, and code names all use the terms in these table
 | Section key | The category or repository that identifies a section | `SectionKey` |
 | Entry | A single row or a group in a section | `Entry` |
 | Row | One pull request in the panel | `Row` |
+| Row summary | The action or status below the title, with a time, names when relevant and a target for the row.[^row-summary] | `RowSummary` |
+| Row signal | The action or status that supplies the summary label (designer's call). | `RowSignal` |
+| Details | The reference, actor lines and any status line below the summary of an open row.[^row-summary] | The reference, actor lines and status line of `Row` |
+| Blocker mark | One red icon beside the names when unanswered activity and blockers share a closed row (designer's call). | The blockers of `RowSummary` |
 | Actor line | An actor and their action on a pull request | `ActorLine` |
 | Status line | Merge readiness or blockers before approval, with the target of a click | `StatusLine` |
 | Marked text | Text with the ranges matched by the search query | `MarkedText` |
@@ -143,3 +150,5 @@ Screen copy, specification text, and code names all use the terms in these table
 [^review-summaries]: User decisions on review summaries, change requests and the viewer's latest push, 2026-12-31
 [^issue-361]: Count only the viewer's own commits as their latest push, issue #361
 [^issue-370]: Keep the viewer's answer when someone else rewrites their commits, issue #370
+
+[^row-summary]: Design session with the user (2027-01-01)

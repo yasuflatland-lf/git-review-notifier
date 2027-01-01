@@ -10,7 +10,7 @@ use crate::{
     section::SectionKey,
     time::Timestamp,
 };
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum DisplayError {
@@ -85,8 +85,50 @@ pub struct DisplayTree {
     match_count: Option<u32>,
 }
 
+// Compare the titles left after grouping and search, separately for each tab.
+fn mark_duplicate_titles(sections: &mut [Section]) {
+    use std::collections::btree_map;
+    let mut seen = BTreeMap::new();
+    for section in sections {
+        let scope = match &section.key {
+            SectionKey::Repository(repo) => Some(repo),
+            SectionKey::Category(_) => None,
+        };
+        for entry in &mut section.entries {
+            let rows = match entry {
+                Entry::Row(row) => std::slice::from_mut(row.as_mut()),
+                Entry::Group(group) => group.rows.as_mut_slice(),
+            };
+            for row in rows {
+                match seen.entry((scope, row.title.text())) {
+                    btree_map::Entry::Vacant(slot) => {
+                        row.show_reference = ReferenceVisibility::DetailsOnly;
+                        slot.insert(&mut row.show_reference);
+                    }
+                    btree_map::Entry::Occupied(slot) => {
+                        **slot.into_mut() = ReferenceVisibility::Always;
+                        row.show_reference = ReferenceVisibility::Always;
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ReferenceVisibility {
+    DetailsOnly,
+    Always,
+}
+
 impl DisplayTree {
-    pub fn new(to_do: Vec<Section>, watching: Vec<Section>, match_count: Option<u32>) -> Self {
+    pub fn new(
+        mut to_do: Vec<Section>,
+        mut watching: Vec<Section>,
+        match_count: Option<u32>,
+    ) -> Self {
+        mark_duplicate_titles(&mut to_do);
+        mark_duplicate_titles(&mut watching);
         Self {
             to_do,
             watching,
@@ -250,6 +292,7 @@ pub struct Row {
     actor_lines: Vec<ActorLine>,
     status_line: Option<StatusLine>,
     summary: Option<RowSummary>,
+    show_reference: ReferenceVisibility,
 }
 
 impl Row {
@@ -273,6 +316,7 @@ impl Row {
             actor_lines: Default::default(),
             status_line: Default::default(),
             summary: None,
+            show_reference: ReferenceVisibility::DetailsOnly,
         }
     }
 
@@ -313,11 +357,16 @@ impl Row {
         self.summary.as_ref()
     }
 
+    pub fn show_reference(&self) -> bool {
+        self.show_reference == ReferenceVisibility::Always
+    }
+
     pub fn details_matched(&self) -> bool {
         let Some(summary) = self.summary() else {
             return false;
         };
         if !self.title.ranges().is_empty()
+            || (self.show_reference() && !self.reference.ranges().is_empty())
             || summary
                 .lead()
                 .is_some_and(|(_, name)| !name.ranges().is_empty())

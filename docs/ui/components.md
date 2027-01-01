@@ -3,7 +3,7 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T00:55:09Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T01:15:56Z" }
 sources:
   - id: panel-first-look
     resource: Design session with the user (2027-01-01)
@@ -53,11 +53,12 @@ The screens are assembled from a small set of shared components. The same look a
 | `CollapsibleHeading` | A heading that collapses the content under it, with a leading chevron, a label, and a plain count[^issue-133] | Variant (section or group), label, count, collapsed or not, selected or not | `SectionHeader` and `GroupHeader` |
 | `SectionHeader` | A section heading with a name, a count, and collapse | Name, count, collapsed or not | Category headings and repository headings |
 | `GroupHeader` | A group heading with the group key, a count, and the repository name when all members share one | `GroupKey`, count, repository name when shared, collapsed or not | The panel, and the result area in settings |
-| `PullRequestRow` | A title with an optional sequence, a summary and a triangle. The open row adds the reference, actor lines and status line.[^row-summary] | Row data, open state, selection and handlers | The panel and the result area in settings |
-| `RowSummary` | The action or status, name and count of other people, muted mark, time and new-activity dot | Row data, current time and the ID for the accessible name | Inside `PullRequestRow` |
+| `PullRequestRow` | A title with an optional sequence, a summary and a triangle. A flagged reference wraps below the closed summary. An open row shows the reference once in the details, followed by actor lines and any status line (designer's call).[^row-summary] | Row data, open state, selection and handlers | The panel and the result area in settings |
+| `RowSummary` | The action or status, optional name and count of other people, blocker mark, muted mark, time and new-activity dot | Row data, current time and the ID for the accessible name | Inside `PullRequestRow` |
 | `ActorActionLine` | An actor line with avatar, name, action badge, excerpt, and time | `Actor`, `Action`, count, excerpt, time | Inside `PullRequestRow` |
 | `ActionBadge` | The label for an action | An actor line or summary signal with the action kind, review request target or reply count | Inside `ActorActionLine` and `RowSummary` |
-| `StatusLine` | The merge readiness line | `MergeReadiness` | Inside `PullRequestRow` |
+| `BlockerMark` | One red `CircleX` after the names on a closed row. It keeps the summary icon size and never shrinks (designer's call). | Blockers and the ID for the accessible name | Inside `RowSummary` |
+| `StatusLine` | The [status line](panel.md#status-line) with merge readiness or blockers before approval | `MergeReadiness` | Inside `PullRequestRow` |
 | `SequenceTag` | The sequence in secondary text with tabular digits | `Sequence` | Inside `PullRequestRow` |
 | `NewDot` | The new-activity dot | Nothing | Inside `RowSummary` and on the "Watching" tab |
 | `Button` | Wraps the shadcn/ui Button and is the only button screens may import | Label or icon, variant, size, click handler | The panel and settings |
@@ -181,7 +182,7 @@ These are acceptance criteria.
 
 - Every action can be done with the keyboard alone. [Panel](panel.md) lists the keys.
 - The selected element is recognizable by something other than hue: a filled background with an inner ring.
-- A screen reader reads the title, action or status, name when present, then time on each panel row. On rows with a summary, both the title button and the triangle report whether the details are open. The triangle has its own name. Its target is 26px wide and spans the height of the title and summary.
+- A screen reader reads the title, action or status, name when present, blocker mark when shown, then time. A flagged row adds its reference and "yours" when applicable. The mark has the image role and uses the short blocker labels joined with `status.join` (designer's call).[^row-summary] On rows with a summary, both the title button and the triangle report whether the details are open. The triangle has its own name. Its target is 26px wide and spans the height of the closed row.
 - A screen reader reads actor, action, title, then time on each actor line. Example: "mika, changes requested, Fix token refresh race, 5m ago" (designer's call: the time is the short one the screen shows).
 - Text must reach 4.5:1 against its background. See [Open questions](../product/open-questions.md) for the measured settings exception.
 - With the OS "reduce motion" setting on, nothing animates.

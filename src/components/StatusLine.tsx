@@ -29,25 +29,46 @@ const waits = {
 
 const detail = "font-normal text-status-line-detail-text";
 
-function blockerText(blocker: BlockerDto, t: Translator, short: boolean) {
+function shortBlocker(blocker: BlockerDto, t: Translator) {
   switch (blocker.kind) {
     case "conflict":
       return t("status.blocker.conflict");
     case "behindBase":
       return t("status.blocker.behind_base");
-    case "failedChecks": {
-      if (short) return t("status.blocker.failed_checks_short");
-      const names =
-        joinWith(blocker.names, (first, next) => t("status.check_names", { first, next })) ?? "";
-      return messageSlots(t("status.blocker.failed_checks"), {
-        "{names}": (
-          <span key="names" className={detail}>
-            {blocker.more > 0 ? t("status.more_checks", { names, count: blocker.more }) : names}
-          </span>
-        ),
-      });
-    }
+    case "failedChecks":
+      return t("status.blocker.failed_checks_short");
   }
+}
+
+export function BlockerMark({ blockers, id }: { blockers: BlockerDto[]; id: string }) {
+  const t = useT();
+  const label = joinWith(
+    blockers.map((b) => shortBlocker(b, t)),
+    (first, next) => t("status.join", { first, next }),
+  );
+  return (
+    label && (
+      <CircleX
+        id={id}
+        role="img"
+        aria-label={label}
+        className={cn("size-badge-icon shrink-0", colors.blocked)}
+      />
+    )
+  );
+}
+
+function blockerText(blocker: BlockerDto, t: Translator, short: boolean) {
+  if (short || blocker.kind !== "failedChecks") return shortBlocker(blocker, t);
+  const names =
+    joinWith(blocker.names, (first, next) => t("status.check_names", { first, next })) ?? "";
+  return messageSlots(t("status.blocker.failed_checks"), {
+    "{names}": (
+      <span key="names" className={detail}>
+        {blocker.more > 0 ? t("status.more_checks", { names, count: blocker.more }) : names}
+      </span>
+    ),
+  });
 }
 export function StatusLabel({
   readiness,

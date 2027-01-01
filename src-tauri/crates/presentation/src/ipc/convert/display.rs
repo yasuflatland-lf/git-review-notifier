@@ -71,6 +71,7 @@ impl From<&Row> for RowDto {
             actor_lines: value.actor_lines().iter().map(Into::into).collect(),
             status_line: value.status_line().map(Into::into),
             summary: value.summary().map(Into::into),
+            show_reference: value.show_reference(),
             details_matched: value.details_matched(),
         }
     }
@@ -94,6 +95,7 @@ impl From<&RowSummary> for RowSummaryDto {
                 }
                 RowSignal::Approved => RowSignalDto::Approved,
             },
+            blockers: value.blockers().iter().map(Into::into).collect(),
             lead: value.lead().map(|(_, name)| name.into()),
             others: value.others(),
             time: value.time().millis(),

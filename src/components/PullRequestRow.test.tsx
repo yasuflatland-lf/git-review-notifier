@@ -251,3 +251,29 @@ test("opens the shared approvers line at its own URL", () => {
   fireEvent.click(screen.getByRole("button", { name: /mika, ken Approved/ }));
   expect(onOpen.mock.calls).toEqual([[line.url]]);
 });
+
+test("a flagged reference wraps below the summary and appears once when open", () => {
+  const row = { ...listFixtures().fix, showReference: true };
+  const props = { row, indent: false, selectedPart: null, now, onOpen: vi.fn() };
+  const { rerender } = render(<PullRequestRow {...props} />);
+  expect(screen.getByText(row.reference.text).closest(".wrap-anywhere")).toBeTruthy();
+  expect(screen.getByRole("button", { name: /^Fix token.*acme\/api #1412 yours/ })).toBeTruthy();
+  rerender(<PullRequestRow {...props} open />);
+  expect(screen.getAllByText(row.reference.text)).toHaveLength(1);
+  expect(screen.getByRole("button", { name: "acme/api #1412 yours" })).toBeTruthy();
+});
+
+test("one blocker mark names all blockers without check names", () => {
+  const { fix } = listFixtures();
+  if (!fix.summary) throw Error("Missing summary");
+  fix.summary.blockers = [{ kind: "conflict" }, { kind: "failedChecks", names: ["lint"], more: 0 }];
+  render(
+    <PullRequestRow row={fix} indent={false} selectedPart={null} now={now} onOpen={vi.fn()} />,
+  );
+  const icon = screen.getByRole("img", { name: "Conflicts · Checks failed" });
+  expect(icon.classList.contains("shrink-0")).toBe(true);
+  expect(icon.classList.contains("size-badge-icon")).toBe(true);
+  expect(
+    screen.getByRole("button", { name: /mika and 1 more Conflicts · Checks failed 5m ago/ }),
+  ).toBeTruthy();
+});

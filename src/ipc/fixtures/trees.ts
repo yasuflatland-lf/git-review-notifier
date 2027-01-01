@@ -30,6 +30,7 @@ function row(repository: RepositoryNameDto, number: number, title: string): RowD
     actorLines: [],
     statusLine: null,
     summary: null,
+    showReference: false,
     detailsMatched: false,
   };
 }
@@ -87,6 +88,7 @@ export function createTrees(now: number) {
     }),
   ];
   fix.summary = {
+    blockers: [],
     signal: { kind: "changesRequested" },
     lead: marked("mika"),
     others: 1,
@@ -103,6 +105,7 @@ export function createTrees(now: number) {
     },
   };
   failing.summary = {
+    blockers: [],
     signal: { kind: "status", readiness: failing.statusLine.readiness },
     lead: null,
     others: 0,
@@ -121,7 +124,12 @@ export function createTrees(now: number) {
     pr.actorLines = [
       line(pr.url, minutes, { kind: "reviewRequested", by: actor(login), from: "me" }),
     ];
+    pr.statusLine = {
+      url: pr.url,
+      readiness: { kind: "waiting", reasons: [{ kind: "moreApprovalsNeeded" }] },
+    };
     pr.summary = {
+      blockers: [],
       signal: { kind: "reviewRequested", from: "me" },
       lead: marked(login),
       others: 0,
@@ -148,6 +156,7 @@ export function createTrees(now: number) {
     readiness: { kind: "ready", nonRequiredCheckFailed: false },
   };
   ready.summary = {
+    blockers: [],
     signal: { kind: "status", readiness: ready.statusLine.readiness },
     lead: marked("mika"),
     others: 1,
@@ -165,10 +174,11 @@ export function createTrees(now: number) {
     },
   };
   blocked.summary = {
+    blockers: [],
     signal: { kind: "status", readiness: blocked.statusLine.readiness },
-    lead: marked("sora"),
+    lead: null,
     others: 0,
-    time: blocked.actorLines[0].time,
+    time: now - 20 * 60000,
     url: blocked.statusLine.url,
   };
 
@@ -179,10 +189,11 @@ export function createTrees(now: number) {
     readiness: { kind: "waiting", reasons: [{ kind: "moreApprovalsNeeded" }] },
   };
   waiting.summary = {
+    blockers: [],
     signal: { kind: "status", readiness: waiting.statusLine.readiness },
-    lead: marked("mika"),
+    lead: null,
     others: 0,
-    time: waiting.actorLines[0].time,
+    time: now - 8 * 60000,
     url: waiting.statusLine.url,
   };
 
@@ -197,6 +208,7 @@ export function createTrees(now: number) {
     }),
   ];
   followUp.summary = {
+    blockers: [],
     signal: { kind: "replied", unansweredComments: 1 },
     lead: marked("ken"),
     others: 0,
@@ -209,7 +221,9 @@ export function createTrees(now: number) {
   team.actorLines = [
     line(team.url, 200, { kind: "reviewRequested", by: actor("yuto"), from: "team" }),
   ];
+  team.statusLine = { url: team.url, readiness: { kind: "ready", nonRequiredCheckFailed: false } };
   team.summary = {
+    blockers: [],
     signal: { kind: "reviewRequested", from: "team" },
     lead: marked("yuto"),
     others: 0,
@@ -276,7 +290,7 @@ export function createTrees(now: number) {
       watching: [repo(api, 1, false, single(short(teamHit)))],
     },
   };
-  const preview = { actorLines: [], summary: null };
+  const preview = { actorLines: [], statusLine: null, summary: null };
   return {
     trees,
     retry,

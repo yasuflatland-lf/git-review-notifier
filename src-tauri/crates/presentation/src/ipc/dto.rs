@@ -195,6 +195,7 @@ pub struct RowDto {
     pub actor_lines: Vec<ActorLineDto>,
     pub status_line: Option<StatusLineDto>,
     pub summary: Option<RowSummaryDto>,
+    pub show_reference: bool,
     pub details_matched: bool,
 }
 
@@ -203,6 +204,7 @@ pub struct RowDto {
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct RowSummaryDto {
     pub signal: RowSignalDto,
+    pub blockers: Vec<BlockerDto>,
     pub lead: Option<MarkedTextDto>,
     pub others: usize,
     pub time: i64,
