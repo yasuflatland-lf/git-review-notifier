@@ -3,8 +3,11 @@ type: Glossary
 title: Glossary
 description: Terms shared by the screens, this specification, and the code.
 tags: [product, ubiquitous-language]
-generated: { by: "codex/gpt-6", at: "2027-01-01T03:34:28Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T05:13:43Z" }
 sources:
+  - id: fading
+    resource: Design session with the user (2027-01-01)
+    title: User decisions on fading of old rows
   - id: row-tags
     resource: Design session with the user (2027-01-01)
     title: User decisions on row tags and the short time
@@ -135,6 +138,8 @@ Screen copy, specification text, and code names all use the terms in these table
 | View | How the panel divides each tab into sections, either "For you" or "By repository" | `View` |
 | Dark appearance | How light the background and the text are in dark appearance.[^issue-481] | `DarkAppearance` |
 | Appearance level | A whole number from 0 to 100 for either the background or the text.[^issue-481] | `AppearanceLevel` |
+| Fading | Whether old rows fade, and after how many days without activity.[^fading] | `Fading` |
+| Fade days | The number of days without activity after which a row fades.[^fading] | `FadeDays` |
 | Shortcut | The global key combination that opens or closes the panel | `Shortcut` |
 | Collapse key | Identifies a section or a group within a section | `CollapseKey` |
 | Collapse state | The sections and groups the viewer has collapsed | `CollapseState` |
@@ -164,3 +169,4 @@ Screen copy, specification text, and code names all use the terms in these table
 [^row-summary]: Design session with the user (2027-01-01)
 [^issue-481]: Store the dark appearance levels per account, issue #481
 [^row-tags]: Design session with the user (2027-01-01)
+[^fading]: User decisions on fading of old rows, 2027-01-01

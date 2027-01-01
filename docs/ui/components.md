@@ -3,11 +3,17 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T05:12:58Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T05:51:23Z" }
 sources:
   - id: faded-rows
     resource: Design session with the user (2027-01-01)
     title: User decisions on faded rows and contrast in dark appearance
+  - id: number-toggle
+    resource: Design session with the user (2027-01-01)
+    title: User decision to pair a typed number with a switch
+  - id: issue-520
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/520
+    title: "[3/6] Add a number field with a switch to the shared components"
   - id: updating-text
     resource: Design session with the user (2027-01-01)
     title: User decision on the updating text in the footer
@@ -92,6 +98,7 @@ The screens are assembled from a small set of shared components. The same look a
 | `SequenceTag` | The sequence in secondary text with tabular digits | `Sequence` and an optional ID | Inside `PullRequestRow` |
 | `NewDot` | The new-activity dot | An optional ID | Inside `PullRequestRow` and on the "Watching" tab |
 | `Button` | Wraps the shadcn/ui Button and is the only button screens may import | Label or icon, variant, size, click handler | The panel and settings |
+| `NumberField` | A text field for a whole number[^issue-520] | Value, minimum, maximum, commit handler, disabled state, label IDs and optional description ID | `NumberToggleRow` |
 | `PasswordField` | A labeled field that masks typed text | Label, value, read-only state, change handler | Token login |
 | `ProgressMark` | A spinner with an accessible name | Label | Device login and `PanelFooter` |
 | `SearchField` | The search button, and the field it opens into with a match count and a close button | Query text, match count, open or closed | The panel and the muted repositories page |
@@ -103,7 +110,7 @@ The screens are assembled from a small set of shared components. The same look a
 | `EmptyState` | What is shown when a list is empty | Text, optional detail, icon and button | The panel and each list in settings |
 | `PatternField` | An input field that shows slots as chips | Label, pattern text, validation result, change and confirm handlers | Settings |
 | `PatternPreview` | The preview result | The result | Settings |
-| `SettingsRow` | A settings row with a name, an optional second line, an optional icon, and a control[^issue-131] | Name, second line, icon, control, variant | `ToggleRow`, `SelectRow`, `SliderRow`, the shortcut row, and the account page |
+| `SettingsRow` | A settings row with a name, an optional second line, an optional icon, and a control[^issue-131] | Name, second line, icon, control, variant | `ToggleRow`, `NumberToggleRow`, `SelectRow`, `SliderRow`, the shortcut row, and the account page |
 | `FailureText` | A line of failure text under a control. It is announced as an alert unless the control already describes itself with it | Text, id, whether to announce | `RowFailure`, token login and `PatternField` |
 | `SuccessText` | A line beside a button that says a save succeeded, with a check mark. Screen readers announce it when it appears. | Text, or nothing | Settings |
 | `WarningText` | A warning in primary text with a triangle icon. Screen readers announce it when it appears.[^issue-482] | Text, or nothing | General settings[^issue-485] |
@@ -111,6 +118,7 @@ The screens are assembled from a small set of shared components. The same look a
 | `Card` | A bordered group of rows with a divider between them | Rows | Every settings page |
 | `Caption` | Explanatory text at 11 in secondary text | Text, element, weight | Settings, the login screen, and the panel |
 | `ToggleRow` | A name, an optional second line, and a switch | Name, second line, value, optional switch label | Settings |
+| `NumberToggleRow` | A settings row where the viewer types a number and uses a switch.[^number-toggle] The right side holds a `NumberField`, the unit in a `Caption` and the switch, in that order.[^issue-520] | Name, optional second line and icon, unit, value, minimum, maximum, switch state, commit and toggle handlers | No page yet |
 | `Avatar` | An account image or the uppercase first letter of the login if the image is missing or fails to load[^issue-387] | Image URL, login, size | The account page and `ActorActionLine` |
 | `SelectRow` | A name, an optional second line, and a list to choose from | Name, second line, options, value | Language and Panel sections in General |
 | `SliderRow` | A settings row with a slider between two captions on the right. The row name labels the slider.[^issue-482] | Name, start and end labels, whole number from 0 to 100, change and commit handlers, optional icon | General settings[^issue-485] |
@@ -127,6 +135,11 @@ The panel passes the selected tab's sections to `SectionList`, or both lists whi
 
 The shared controls follow these rules in the panel and settings.[^issue-27]
 
+- `NumberField` requests a numeric keyboard. It is 55 wide and 21 tall, with a corner radius of 5 and right-aligned tabular digits at 13 (designer's call).[^issue-520]
+- Typing or pasting edits the draft without committing it. `NumberField` converts full-width digits to ASCII and ignores changes that leave a non-digit or more digits than the maximum has. A new `value` leaves the draft intact (designer's call).[^issue-520]
+- While an input method is composing, `NumberField` leaves the text alone and ignores Enter. When composition ends, it applies the same digit rules and restores the previous text if the result is invalid. A composition that ends without changing the text leaves the field as it was (designer's call).[^issue-520]
+- Enter or loss of focus commits a number once if it falls within the bounds, including either endpoint, and differs from `value`. The field then shows the current `value` again. Empty or out-of-range input also returns to `value` without a commit (designer's call).[^issue-520]
+- In `NumberToggleRow`, the row name followed by the unit labels the field. The row name alone labels the switch. The second line, when present, describes both controls. Switching off disables the field, which discards any draft and shows `value` at 45% opacity (designer's call).[^issue-520]
 - `SliderRow` reports every value change. It commits the value when the viewer releases the pointer after a change or presses a key that moves the thumb.[^issue-482]
 - `SuccessText` and `WarningText` use `AnnouncedText` to keep the same status region mounted even when it is empty.[^issue-482]
 - `SearchField` shows the match count once the query contains a character other than a space (designer's call).
@@ -160,13 +173,14 @@ The user chose shadcn/ui and the latest Tailwind CSS for the screens.[^design-se
 
 | Shared component | shadcn/ui part |
 |---|---|
-| `SearchField`, `PatternField`, `PasswordField` | Input |
+| `SearchField`, `PatternField`, `PasswordField`, `NumberField` | Input |
 | `SegmentedControl` | Tabs |
 | `CollapsibleHeading` | Collapsible |
 | `ActionBadge`, `SequenceTag`, `Tag` | Badge |
 | `Avatar` | Avatar |
 | `Banner` | Alert |
 | `ToggleRow` | Switch |
+| `NumberToggleRow` | Input through `NumberField`, Switch |
 | `SelectRow` | Select |
 | `SliderRow` | Slider |
 | `SectionList` | Scroll Area |
@@ -253,3 +267,5 @@ These are acceptance criteria.
 [^row-tags]: Design session with the user (2027-01-01)
 [^issue-497]: User request for a series progress pie, 2027-01-01, issue #497
 [^faded-rows]: Design session with the user (2027-01-01)
+[^number-toggle]: User decision to pair a typed number with a switch, 2027-01-01
+[^issue-520]: Number field and switch in a settings row, issue #520

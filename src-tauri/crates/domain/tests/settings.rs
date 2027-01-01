@@ -2,6 +2,7 @@ use crate::fixtures::*;
 use grn_domain::{
     appearance::{AppearanceError, AppearanceLevel, DarkAppearance},
     attention::MutedRepositories,
+    fading::{FadeDays, Fading, FadingError},
     grouping::{PatternKind, PatternRule},
     identity::KnownBots,
     language::LanguagePreference,
@@ -32,10 +33,22 @@ fn appearance_levels_accept_zero_through_one_hundred() {
 }
 
 #[test]
+fn fade_days_accept_one_through_365() {
+    for value in [1, 30, 365] {
+        assert_eq!(FadeDays::new(value).unwrap().value(), value);
+    }
+    for value in [0, 366] {
+        assert_eq!(FadeDays::new(value), Err(FadingError::DaysOutOfRange));
+    }
+}
+
+#[test]
 fn default_settings_match_the_specification() {
     let settings = Settings::default_for(account("sora"));
     assert_eq!(settings.dark_appearance().background().value(), 50);
     assert_eq!(settings.dark_appearance().text().value(), 50);
+    assert!(settings.fading().is_on());
+    assert_eq!(settings.fading().days().value(), 30);
     assert!(settings.patterns().is_empty());
     assert!(settings.launch_at_login());
     assert!(settings.shortcut().is_none());
@@ -111,6 +124,7 @@ fn restore_keeps_patterns_as_saved() {
         known_bots: KnownBots::default(),
         language: LanguagePreference::MatchSystem,
         dark_appearance: DarkAppearance::default(),
+        fading: Fading::default(),
         view: View::ForYou,
         collapse_state: CollapseState::default(),
         launch_at_login: true,
