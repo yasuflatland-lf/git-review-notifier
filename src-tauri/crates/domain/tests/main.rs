@@ -5,6 +5,7 @@ mod activity;
 mod attention;
 mod departure;
 mod display;
+mod fading;
 mod grouping;
 mod language;
 mod merge_readiness;

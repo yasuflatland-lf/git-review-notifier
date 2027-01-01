@@ -5,6 +5,7 @@ use grn_domain::{
     appearance::{AppearanceLevel, DarkAppearance},
     attention::{AttentionCategory, MutedRepositories},
     error::ValueError,
+    fading::{FadeDays, Fading},
     grouping::{GroupKey, PatternKind, PatternRule},
     identity::{Account, Host, KnownBots, Login, RepositoryName},
     language::{LanguagePreference, Locale, ShippedLocales},
@@ -200,12 +201,32 @@ impl StoredDarkAppearance {
 }
 
 #[derive(Serialize, Deserialize)]
+struct StoredFading {
+    on: bool,
+    days: i64,
+}
+
+impl StoredFading {
+    fn restore(self) -> Fading {
+        let days = u16::try_from(self.days)
+            .ok()
+            .and_then(|days| FadeDays::new(days).ok())
+            .unwrap_or_else(|| {
+                tracing::warn!(days = self.days, "Ignoring out-of-range fade days");
+                Fading::default().days()
+            });
+        Fading::new(self.on, days)
+    }
+}
+
+#[derive(Serialize, Deserialize)]
 struct Preferences {
     patterns: Vec<Pattern>,
     muted_repositories: Vec<(String, Repository)>,
     known_bots: Vec<(String, bool)>,
     language: Option<String>,
     dark_appearance: Option<StoredDarkAppearance>,
+    fading: Option<StoredFading>,
     view: StoredView,
     collapse_state: Vec<Collapsed>,
     launch_at_login: bool,
@@ -243,6 +264,10 @@ impl From<&Settings> for Preferences {
             dark_appearance: Some(StoredDarkAppearance {
                 background: s.dark_appearance().background().value().into(),
                 text: s.dark_appearance().text().value().into(),
+            }),
+            fading: Some(StoredFading {
+                on: s.fading().is_on(),
+                days: s.fading().days().value().into(),
             }),
             view: (&s.view()).into(),
             collapse_state: s.collapse_state().keys().iter().map(Into::into).collect(),
@@ -311,6 +336,7 @@ impl Preferences {
                 .dark_appearance
                 .map(StoredDarkAppearance::restore)
                 .unwrap_or_default(),
+            fading: file.fading.map(StoredFading::restore).unwrap_or_default(),
             view: file.view.into(),
             collapse_state,
             launch_at_login: file.launch_at_login,
