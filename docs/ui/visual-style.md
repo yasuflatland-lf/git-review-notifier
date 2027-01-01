@@ -3,8 +3,11 @@ type: UI Spec
 title: Visual style
 description: The spacing scale, type scale, proportions, and emphasis levels that every screen uses.
 tags: [ui, design-tokens, spacing, typography]
-generated: { by: "codex/gpt-6", at: "2027-01-01T02:50:01Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T03:43:46Z" }
 sources:
+  - id: group-heading
+    resource: Design session with the user (2027-01-01)
+    title: Progress pie and count tag on group headings
   - id: row-tags
     resource: Design session with the user (2027-01-01)
     title: User decisions on row tags and the short time
@@ -76,7 +79,7 @@ The more two things differ, the more separates them. Use no gap or a small Fibon
 | One row and the next | Rows touch. Each closed row has 8 of padding above and below. A hairline separates neighbors unless either row is selected or open. |
 | One section and the next | 13 |
 
-Section and group headings are at least 34 tall. A section heading stays at the top as the list scrolls. It has a hairline above it and the same background as the panel. The chevron comes first on both headings (designer's call).
+Section and group headings are at least 34 tall. The parts of a group heading are 5 apart.[^group-heading] A section heading stays at the top as the list scrolls. It has a hairline above it and the same background as the panel. The chevron comes first on both headings (designer's call).
 
 # Login screen
 
@@ -99,8 +102,8 @@ The base size is 13px. One step multiplies the size by the cube root of the gold
 
 | Size / line height | Used for |
 |---|---|
-| 11 / 18 | Sequence, reference, action labels, excerpts, times, status lines, shortcuts, the footer |
-| 13 / 21 | Titles, actor names, section and group headings, counts, menu items, typed text |
+| 11 / 18 | Group count tags, names in tags, sequence, reference, action labels, excerpts, times, status lines, shortcuts, the footer |
+| 13 / 21 | Titles, actor names in the details, section and group headings, section counts, menu items, typed text |
 | 15 / 24 | Page titles in the settings window, the account name, the empty-state message |
 | 18 / 29 | Not used in the first version |
 | 21 / 34 | Not used in the first version |
@@ -118,7 +121,8 @@ The viewer opens the panel to learn who did what and whether a pull request can 
 | 2. Who and what blocks | Actor names in the details | 13 | Medium | Primary text |
 | 3. Context | Section headings | 13 | Bold | Primary text |
 | 3. Context | Group headings | 13 | Semibold | Primary text |
-| 3. Context | Heading counts | 13 | Medium | Secondary text |
+| 3. Context | Section counts (plain text) | 13 | Medium | Secondary text |
+| 3. Context | Group counts (tags)[^group-heading] | 11 | Regular | Secondary text |
 | 3. Context | Names in tags, excerpts, check names, notes | 11 | Regular | Secondary text |
 | 4. Lookup | Sequence, reference, "yours", times, shortcuts, reasons for waiting | 11 | Regular | Secondary text |
 
@@ -134,6 +138,8 @@ Color is never the only signal. Every action and status has an icon and a label.
 | Changes requested | Yellow | User[^design-session] |
 | Replied | Purple | Designer |
 | Approved, and ready to merge | Green | Designer |
+| Merged progress | Green | User[^group-heading] |
+| Reviewed progress | Blue | User[^group-heading] |
 | Checks failed, and conflicts | Red | Designer |
 | Search matches | Amber at 34% in light mode and at the opacity set by the background level in dark mode[^issue-483] | Designer |
 
@@ -154,7 +160,7 @@ Color is never the only signal. Every action and status has an icon and a label.
 | Settings row with a text field | As tall as its content, with 8 above and below. The name and the field start at the top. | The field stays in place when a reason appears under it |
 | Control inside a settings row | 24 tall at most, and 21 for a switch | A row keeps its height whatever control it holds |
 | Settings slider | 144 wide with a hit area 21 tall. The track is 3 tall. The round thumb is 13 across and has the same shadow as the switch thumb.[^issue-482] | |
-| Corner radius | 13 for the panel, windows and row tags[^issue-495], 8 for rows and fields, 5 for small controls, 3 for slot chips in `PatternField` and search highlights in `MarkedText` | |
+| Corner radius | 13 for the panel, windows and tags[^issue-495], 8 for rows and fields, 5 for small controls, 3 for slot chips in `PatternField` and search highlights in `MarkedText` | |
 | Motion | 89ms and 144ms. None when the OS asks for reduced motion. | The row triangle turns in 89ms. Details appear and disappear immediately.[^panel-first-look] |
 
 # Emphasis in the settings window
@@ -178,7 +184,7 @@ In the panel, the pointer and keyboard select a row, heading, reference, actor l
 | Light | `#dce6f6` | `#0b5fd9` |
 | Dark | `selected` from the background level[^issue-483] | `#77adff` |
 
-Settings text must reach a contrast ratio of at least 4.5:1 against its background in light appearance and at the default dark levels.[^settings-contrast][^issue-485] Other dark levels can give less contrast. [General settings](settings.md#general) warns the viewer when any text falls below 4.5:1.[^issue-485]
+Settings text must reach a contrast ratio of at least 4.5:1 against its background in light appearance and at the default dark levels.[^settings-contrast][^issue-485] Other dark levels can give less contrast. [General settings](settings.md#general) warns the viewer when the contrast ratio for any text, icon or progress pie falls below 4.5:1.[^issue-485]
 
 Like macOS settings screens, the settings window uses gray for selection. The current sidebar item, the selected pattern, and the result row or status line under the pointer have an opaque fill of `#dfdfe1` in light mode and `neutral-selected` in dark mode.[^issue-483] Row rings use the separator color. Cards are white in light mode. Outside select menus, the settings window reserves blue for switches, the filled part of a slider, primary buttons, links, and focus rings.[^macos-settings][^issue-482]
 
@@ -227,9 +233,9 @@ Round RGB channels to whole numbers and opacity to three decimal places. Write o
 
 ## Lowest contrast
 
-At the default levels, all text in both windows must reach 4.5 to 1. The lowest ratio across the pairs below is 4.73 to 1. Start each stack on `background` and add layers from left to right. Both `hover` and `card` are white at 6%, `muted` is white at 8%, and `slot` is `review-requested` at 16%.[^issue-483]
+At the default levels, text, icons and progress pies in both windows must reach 4.5 to 1. The lowest ratio across the pairs below is 4.73 to 1. Start each stack on `background` and add layers from left to right. Both `hover` and `card` are white at 6%, `muted` is white at 8%, and `slot` is `review-requested` at 16%.[^issue-483]
 
-| Text or icon color | Layers above the background |
+| Text, icon or progress pie color | Layers above the background |
 |---|---|
 | `text-primary` and `text-secondary` | None, `hover`, `selected`, `card`, and `card + neutral-selected`. Check each with and without `search-highlight`. Also check `muted` alone. |
 | `text-primary` only | `hover + muted`, `selected + muted`, `hover + neutral-selected`, `card + muted`, `muted + slot`, `card + muted + slot`, and `muted + control-active` |
@@ -249,6 +255,7 @@ Only its look is reused. Its script holds throwaway copies of rules that belong 
 
 The OS draws the tray icon, the tray menu, notifications, and window title bars. Their sizes are the OS's own. The settings window on macOS has no visible title bar. The OS draws only its window buttons, and the sidebar reaches the top of the window.[^macos-settings]
 
+[^group-heading]: Design session with the user (2027-01-01)
 [^issue-485]: User decision on dark appearance sliders and the contrast warning, issue #485, 2027-01-01
 [^issue-483]: User decisions on dark appearance and the two level scales, issue #483, 2027-01-01
 [^settings-contrast]: User request for text contrast in the settings window

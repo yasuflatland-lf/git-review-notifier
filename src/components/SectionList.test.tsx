@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import * as fc from "fast-check";
 import { expect, test, vi } from "vitest";
 import { createTranslator } from "@/i18n";
@@ -103,7 +103,9 @@ test("skips collapsed children and toggles by key, even with a different display
   );
   expect(screen.getAllByRole("button")).toHaveLength(3);
   fireEvent.click(screen.getByRole("button", { name: "Review 2" }));
-  fireEvent.click(screen.getByRole("button", { name: "PLA 2 acme/platform" }));
+  const group = screen.getByRole("button", { name: "0 of 3 reviewed PLA 2 PRs acme/platform" });
+  within(group).getByRole("img", { name: "0 of 3 reviewed" });
+  fireEvent.click(group);
   const section = tree.toDo[0].key;
   expect(onToggle.mock.calls).toEqual([
     [{ kind: "section", section }],
@@ -244,7 +246,9 @@ test("highlights the selected section, group, row, actor or status in the tree",
   const button = (name: string | RegExp) => screen.getByRole("button", { name });
   expect(button("Review 2").hasAttribute("data-selected")).toBe(true);
   rerender(<SectionList {...props} selectedId={group} />);
-  expect(button("PLA-482 2 acme/platform").hasAttribute("data-selected")).toBe(true);
+  expect(button("0 of 3 reviewed PLA-482 2 PRs acme/platform").hasAttribute("data-selected")).toBe(
+    true,
+  );
   rerender(<SectionList {...props} selectedId={row} />);
   expect(
     button(/^3\/3 Wire retry into webhook sender Review requested sora 1h/).closest(

@@ -3,8 +3,11 @@ type: UI Spec
 title: Panel
 description: The list that opens from the tray icon, with its two tabs, row layout, interactions, and states.
 tags: [ui, panel, interaction]
-generated: { by: "codex/gpt-6", at: "2027-01-01T02:53:18Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T03:43:46Z" }
 sources:
+  - id: group-heading
+    resource: Design session with the user (2027-01-01)
+    title: Progress pie and count tag on group headings
   - id: row-tags
     resource: Design session with the user (2027-01-01)
     title: User decisions on row tags and the short time
@@ -55,7 +58,7 @@ The panel is a small list that opens when the viewer clicks the [Tray icon](tray
 |    Checks failed: lint                   |  status line
 +------------------------------------------+
 | v Review                               3 |
-|  v PLA-482 3               acme/platform |  group heading
+|  v (pie) PLA-482 (3 PRs)   acme/platform |  group heading
 |    > 3/3 Add retry policy             1h |
 |      (Review requested) (sora)           |
 |      acme/platform #903                  |  same title
@@ -75,7 +78,7 @@ The panel is a small list that opens when the viewer clicks the [Tray icon](tray
 |    (MK)(KN) mika, ken  Approved       2h |
 |    Ready to merge                        |  status line
 +------------------------------------------+
-| Updated 1m ago     Refresh ^R  Settings ^, |  footer
+| Updated 1m ago   Refresh ^R  Settings ^, |  footer
 +------------------------------------------+
 ```
 
@@ -107,7 +110,9 @@ The viewer chooses "For you" or "By repository" under "Panel sections" in [Gener
 
 A section with no pull requests is not shown. Clicking a section heading collapses the section, and the collapsed state is saved. Sections with the same key share that state across tabs. Groups share it when both the section key and group key match.
 
-Rows inside a section are ordered by most recent activity, newest at the top. The rule is the same in every section and in both views.[^design-session] Merge readiness does not change the order. Groups follow [Grouping](../domain/grouping.md). In the "For you" view a group can hold pull requests from several repositories. Its heading shows a repository name only when all members share one, and each row shows its own repository name either way.
+Rows inside a section are ordered by most recent activity, newest at the top. The rule is the same in every section and in both views.[^design-session] Merge readiness does not change the order.
+
+A group heading shows the chevron, the progress pie when available, the group key and a count tag such as "3 PRs". The pie is green for merged pull requests and blue for reviewed pull requests.[^group-heading] [Series progress](../domain/grouping.md#series-progress) defines when the pie appears and what it counts. The pie belongs to the heading button and has no separate click target or keyboard stop. The repository name appears at the right end of the heading only when all members share one. In the "For you" view a group can span repositories, and each row shows its own repository name either way.
 
 A row's activity time is the latest time on its actor lines. If the row has no actor lines, use the pull request's last update (designer's call).
 
@@ -314,6 +319,7 @@ The panel shows at most one banner between the header and the list.[^issue-337] 
 
 A row gets the dot when an event arrived after the panel was last closed. The dots stay visible while the panel is open and clear when it closes. Clearing them on open would remove them before the viewer has seen which rows are new.
 
+[^group-heading]: Design session with the user (2027-01-01)
 [^design-session]: User decisions from the design session
 [^issue-321]: Blockers before approval, issue #321
 [^panel-tabs]: User decisions on panel tabs and the count

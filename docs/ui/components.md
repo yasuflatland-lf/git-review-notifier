@@ -3,8 +3,11 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6", at: "2027-01-01T03:34:56Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T03:43:46Z" }
 sources:
+  - id: group-heading
+    resource: Design session with the user (2027-01-01)
+    title: Progress pie and count tag on group headings
   - id: row-tags
     resource: Design session with the user (2027-01-01)
     title: User decisions on row tags and the short time
@@ -68,10 +71,10 @@ The screens are assembled from a small set of shared components. The same look a
 | Component | Role | Receives | Used in |
 |---|---|---|---|
 | `SectionList` | Draws a tree of sections, groups, and rows | The display tree and the current time (designer's call) | Both views of the [Panel](panel.md) |
-| `CollapsibleHeading` | A heading that collapses the content under it, with a leading chevron, a label, and a plain count[^issue-133] | Variant (section or group), label, count, collapsed or not, selected or not | `SectionHeader` and `GroupHeader` |
+| `CollapsibleHeading` | A button with a leading chevron that expands or collapses the content below it[^issue-133] | Variant (section or group), label, optional plain count, optional content before the label (`beforeLabel`) and on either side of the count, collapsed and selected states | `SectionHeader` and `GroupHeader` |
 | `SectionHeader` | A section heading with a name, a count, and collapse | Name, count, collapsed or not | Category headings and repository headings |
-| `GroupHeader` | A group heading with the group key, a count, and the repository name when all members share one | `GroupKey`, count, repository name when shared, collapsed or not | The panel, and the result area in settings |
-| `ProgressPie` | A pie showing the share of a series that is done[^issue-497] | Kind (merged or reviewed), number done, total and an optional ID | No screen uses it |
+| `GroupHeader` | A group key with an optional progress pie before it, an optional count tag after it and the shared repository at the right[^group-heading] | `GroupKey`, optional `SeriesProgress` and count, repository name when shared, collapsed and selected states | The panel and the Grouping preview in settings, which omits the pie and tag |
+| `ProgressPie` | A pie showing the share of a series that is done[^issue-497] | Kind (merged or reviewed), number done, total and an optional ID | Inside `GroupHeader` in the panel |
 | `PullRequestRow` | A title with an optional sequence. Panel rows add a triangle, a short time at the right and a summary below.[^row-tags] The new-activity dot comes before the time (designer's call). A flagged reference wraps below the closed summary. An open row shows the reference once in the details, followed by actor lines and any status line (designer's call).[^row-summary] | Row data, current time, open state, selection and handlers | The panel and the result area in settings |
 | `RowSummary` | One line of tags for the optional blocker, the action or status and any people, followed by the muted mark when present[^row-tags] | Row data, open state and the ID for the accessible name | Inside `PullRequestRow` |
 | `ActorActionLine` | An actor line with avatar, name, action badge, excerpt, and time | `Actor`, `Action`, count, excerpt, time | Inside `PullRequestRow` |
@@ -79,7 +82,7 @@ The screens are assembled from a small set of shared components. The same look a
 | `ActionBadge` | A colored action icon and a regular label in secondary text | An actor line or summary signal with the action kind, review request target or reply count | Inside `ActorActionLine` and `RowSummary` |
 | `BlockerMark` | A red `CircleX` alone in the first tag of a closed row with unanswered activity and blockers.[^row-tags] It keeps the summary icon size and never shrinks (designer's call). | Blockers and the ID for the accessible name | Inside `RowSummary` |
 | `StatusLine` | The [status line](panel.md#status-line) with merge readiness or blockers before approval. Its `StatusLabel` also draws the short status in the summary. | Status data, selection and handlers | Inside `PullRequestRow` |
-| `Tag` | A bordered pill that frames one fact about a row or group[^issue-495] | Content, optional `iconOnly`, `shrink`, ID and class name | Inside `RowSummary` |
+| `Tag` | A bordered pill that frames one fact about a row or group[^issue-495] | Content, optional `iconOnly`, `shrink`, ID and class name | Inside `RowSummary` and `GroupHeader` in the panel |
 | `SequenceTag` | The sequence in secondary text with tabular digits | `Sequence` and an optional ID | Inside `PullRequestRow` |
 | `NewDot` | The new-activity dot | An optional ID | Inside `PullRequestRow` and on the "Watching" tab |
 | `Button` | Wraps the shadcn/ui Button and is the only button screens may import | Label or icon, variant, size, click handler | The panel and settings |
@@ -201,7 +204,7 @@ The meaning tier defines at least these.
 
 The component token `progress-pie-merged` maps to `action-approved`, and `progress-pie-reviewed` maps to `action-review-requested`.[^issue-497]
 
-The panel uses `row-selected-bg` for the pale blue fill and `row-selection-ring` for the blue ring.[^panel-first-look] The settings window overrides these tokens with opaque gray and the separator color.[^macos-settings] The contents of a selected row keep their colors. Counts and sequences use `row-secondary-text`. Search matches use `search-highlight-bg` even inside a selection.
+The panel uses `row-selected-bg` for the pale blue fill and `row-selection-ring` for the blue ring.[^panel-first-look] The settings window overrides these tokens with opaque gray and the separator color.[^macos-settings] The contents of a selected row keep their colors. Group counts use `tag-text`. Section counts and sequences use `row-secondary-text`. Search matches use `search-highlight-bg` even inside a selection.
 
 Light and dark appearance follow the OS setting. In `src/tokens/`, `darkAppearance.ts` computes the dark colors and the lowest contrast ratio for text, icons and progress pies from the background and text levels in [Visual style](visual-style.md#dark-appearance). It uses `contrast.ts` to blend layers and measure contrast. The first `:root` block in `theme.css` sets the `--dark-*` defaults for two levels of 50. Only the dark meanings read those variables. Components use the same tokens in either appearance.
 
@@ -215,12 +218,14 @@ These are acceptance criteria.
 
 - Every action can be done with the keyboard alone. [Panel](panel.md) lists the keys.
 - The selected element is recognizable by something other than hue: a filled background with an inner ring.
+- The group heading button reads the pie label, group key, count tag and repository name in that order, with a space between parts. It skips absent parts (designer's call).
 - The panel title button includes the sequence and the blocker, muted and new-activity marks in its accessible name.[^row-summary] It uses `aria-labelledby` to read the parts present in this order (designer's call). The sequence comes first, followed by the title, action or status, name, blocker mark, muted mark, time and new-activity mark. A row flagged to show its reference adds it last, including "yours" when applicable. The blocker mark has the image role and uses the short blocker labels joined with `status.join` (designer's call).[^row-summary] On rows with a summary, both the title button and the triangle report whether the details are open. The triangle has its own name. Its target is 26px wide and spans the height of the closed row.
 - A screen reader reads actor, action, title, then time on each actor line. For example, it reads "mika, changes requested, Fix token refresh race, 5m" (designer's call).
 - Text, icons and progress pies must reach a contrast ratio of at least 4.5:1 in light appearance and at the default dark levels. Other dark levels can fall below that threshold. When they do, [General settings](settings.md#general) warns the viewer.[^issue-485]
 - With the OS "reduce motion" setting on, nothing animates.
 - Text size follows the OS setting. The full title and detail lines can wrap in an open row. A highlighted panel title also wraps in a closed row (designer's call).[^row-summary] The tags stay on one line. The time stays at the right end of the first title line.[^row-tags]
 
+[^group-heading]: Design session with the user (2027-01-01)
 [^issue-485]: User decision on dark appearance sliders and the contrast warning, issue #485, 2027-01-01
 [^panel-first-look]: User decisions on the panel's first look
 [^macos-settings]: User decision on the macOS look of the settings window

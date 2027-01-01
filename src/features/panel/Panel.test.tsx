@@ -760,7 +760,9 @@ test("search distinguishes repeated headings and shares collapse keys across tab
   const client = await setup(state);
   vi.spyOn(client, "setSearchQuery").mockResolvedValue();
   fireEvent.click(button("Search"));
-  const headings = screen.getAllByRole("button", { name: /^(Review [23]|PLA-482)/ });
+  const headings = screen.getAllByRole("button", {
+    name: /^(Review [23]|[01] of 3 reviewed PLA-482)/,
+  });
   expect(headings).toHaveLength(4);
   const ids = new Set<string>();
   for (const heading of headings) {

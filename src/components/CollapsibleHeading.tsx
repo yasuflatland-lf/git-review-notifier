@@ -6,6 +6,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "./ui/collap
 
 type Props = {
   variant: "section" | "group";
+  beforeLabel?: ReactNode;
   label: ReactNode;
   count?: number;
   beforeCount?: ReactNode;
@@ -19,6 +20,7 @@ type Props = {
 
 export function CollapsibleHeading({
   variant,
+  beforeLabel,
   label,
   count,
   beforeCount,
@@ -46,6 +48,8 @@ export function CollapsibleHeading({
           )}
         >
           <Chevron aria-hidden className="size-13 shrink-0" />
+          {beforeLabel}
+          {beforeLabel != null && " "}
           <span className={section ? "flex-1 truncate" : "truncate tabular-nums"}>{label}</span>{" "}
           {beforeCount}
           {beforeCount != null && " "}

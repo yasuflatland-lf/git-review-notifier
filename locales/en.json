@@ -33,6 +33,10 @@
   "row.yours": "yours",
   "row.muted": "Muted (no notifications, not counted)",
   "row.new_activity": "New activity",
+  "row.group_count": {
+    "one": "{count} PR",
+    "other": "{count} PRs"
+  },
   "row.progress_merged": "{done} of {total} merged",
   "row.progress_reviewed": "{done} of {total} reviewed",
   "row.approvers": "{first}, {next}",

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { expect, test, vi } from "vitest";
 import type { PatternPreviewDto } from "@/ipc/generated/PatternPreviewDto";
@@ -46,6 +46,8 @@ test("groups show labels, tinted title ranges and an unmatched count", () => {
     <PatternPreview onOpen={onOpen} preview={preview} dimmed={false} />,
   );
   const header = screen.getByRole("button", { name: "2 pull requests group under OPS org/repo" });
+  expect(within(header).queryByRole("img")).toBeNull();
+  expect(header.querySelector('[data-slot="tag"]')).toBeNull();
   const match = screen.getByText("OPS-1");
   expect(match.tagName).toBe("MARK");
   expect(match.parentElement?.textContent).toBe("OPS-1 Fix tests");
