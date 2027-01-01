@@ -134,7 +134,7 @@ export function PatternList({ patterns, addButton, onAdd }: Props) {
           );
         })}
       </Card>
-      <div className="flex items-start gap-13">
+      <div className="flex items-center gap-13">
         <Caption className="min-w-1 flex-1">{t("settings.grouping.description")}</Caption>
         <Button ref={addButton} size="sm" onClick={onAdd}>
           <Plus aria-hidden />

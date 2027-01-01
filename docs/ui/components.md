@@ -73,6 +73,7 @@ The screens are assembled from a small set of shared components. The same look a
 | `SelectRow` | A name, an optional second line, and a list to choose from | Name, second line, options, value | Language and Panel sections in General |
 | `SettingsPage` | The frame of a settings page: a title row with optional tools, and a body that scrolls | Title, tools | Every settings page |
 | `SettingsSection` | A headed part of a settings page, with an optional note under the heading | Heading, note, content | Every settings page |
+| `TitleBarStrip` | Room for the macOS window buttons. It drags the window, and draws nothing on other systems or in the panel | Nothing | The settings sidebar, and `ErrorBoundary` |
 | `MutedMark` | The mark for a muted repository | Nothing | Inside `PullRequestRow` and `SectionHeader` |
 
 The type names in the "Receives" column are fields of the display tree. They are transfer types generated from the Rust definitions and named after the value objects they carry. The value objects themselves never reach the screen.

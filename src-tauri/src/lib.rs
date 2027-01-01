@@ -76,4 +76,22 @@ mod tests {
             ])
         );
     }
+
+    #[test]
+    fn only_the_macos_settings_window_may_drag_and_zoom() {
+        let capability: Value =
+            serde_json::from_str(include_str!("../capabilities/settings-macos.json")).unwrap();
+        assert_eq!(capability["platforms"], json!(["macOS"]));
+        assert_eq!(
+            capability["windows"],
+            json!([grn_shell::settings_window::LABEL])
+        );
+        assert_eq!(
+            capability["permissions"],
+            json!([
+                "core:window:allow-start-dragging",
+                "core:window:allow-internal-toggle-maximize"
+            ])
+        );
+    }
 }

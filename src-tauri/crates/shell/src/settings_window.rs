@@ -30,7 +30,7 @@ pub(crate) async fn open_settings<R: Runtime>(app: &AppHandle<R>) -> tauri::Resu
         window.show()?;
         return window.set_focus();
     }
-    WebviewWindowBuilder::new(
+    let builder = WebviewWindowBuilder::new(
         app,
         LABEL,
         tauri::WebviewUrl::App("index.html?window=settings".into()),
@@ -38,7 +38,12 @@ pub(crate) async fn open_settings<R: Runtime>(app: &AppHandle<R>) -> tauri::Resu
     .title(title.as_str())
     .inner_size(754., 466.)
     .decorations(true)
-    .skip_taskbar(true)
-    .build()?
-    .set_focus()
+    .skip_taskbar(true);
+    // The page is drawn under the title bar and centers its first row on the window buttons.
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .title_bar_style(tauri::TitleBarStyle::Overlay)
+        .hidden_title(true)
+        .traffic_light_position(tauri::LogicalPosition::new(13., 32.));
+    builder.build()?.set_focus()
 }

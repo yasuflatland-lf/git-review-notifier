@@ -123,12 +123,13 @@ Inside a selected row in the panel the badges turn white on the accent fill, wit
 | Subject | Size | Ratio |
 |---|---|---|
 | Panel | 377 wide, up to 610 tall | 1 to the golden ratio |
-| Settings window | 754 by 466, with a sidebar of 144 | The golden ratio to 1 |
+| Settings window | 754 by 466, with a sidebar of 144. On macOS the height includes the top strip. | The golden ratio to 1 |
 | Avatar | 21, and 34 on the account page | |
 | Icon | 13, and 11 inside a badge | |
 | Search button | 34 square with a 21 icon | Each size is the one before it times the golden ratio: 13, 21, 34 |
 | Header row | 34 tall, with 13 above and 8 below | The search field opens inside it, so the list does not move |
-| Settings sidebar item | 34 tall, the first one 13 below the title bar | It shares a center line with the page title |
+| Settings top strip on macOS | 47 tall: 13 above a 34 title row. The window buttons start 13 from the left. | The window buttons share a center line with the page title |
+| Settings sidebar item | 34 tall. The first one is under the top strip on macOS, and 13 below the title bar elsewhere. | Outside macOS it shares a center line with the page title |
 | Settings title row | 34 tall, with 13 above | The search field opens inside it, so the list does not move |
 | Settings row | 34 with one line of text, 55 with two | 1 to the golden ratio |
 | Control inside a settings row | 24 tall at most, and 21 for a switch | A row keeps its height whatever control it holds |
@@ -146,8 +147,6 @@ The settings window follows the same rule with its own levels. The body starts 1
 | 3. What a section holds | Section headings | 13 | Semibold | Primary text |
 | 4. What can be changed | Row names. Sidebar items. | 13 | Medium, and semibold for the selected sidebar item | Primary text. A muted repository's name is in secondary text. |
 | 5. Explanation | The note under a section heading. The second line of a row. Labels on buttons and lists. | 11 | Regular, and medium for labels | Secondary text |
-
-The window title is 13px semibold in secondary text. It is quieter than the page title because the sidebar already shows where the viewer is.
 
 # Selection and surfaces
 
@@ -167,7 +166,7 @@ Only its look is reused. Its script holds throwaway copies of rules that belong 
 
 # What the scales do not cover
 
-The OS draws the tray icon, the tray menu, notifications, and window title bars. Their sizes are the OS's own.
+The OS draws the tray icon, the tray menu, notifications, and window title bars. Their sizes are the OS's own. The settings window on macOS has no visible title bar. The OS draws only its window buttons, and the sidebar reaches the top of the window.[^macos-settings]
 
 [^design-session]: User decisions from the design session
 [^issue-7]: Design tokens, Tailwind theme, and shadcn/ui parts

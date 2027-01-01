@@ -37,6 +37,8 @@ The app saves settings in a separate JSON file for each account and records the 
 
 Every page has the same frame: a title row and a body that scrolls beneath it. [Visual style](visual-style.md) gives the sizes.
 
+On macOS the page is drawn under a transparent title bar, so the sidebar holds the window buttons.[^macos-settings] Dragging the top of the sidebar or the title row moves the window, and a double-click there zooms it. Controls in the title row keep working as controls. The top of the window also drags while settings load and when the screen fails to draw (designer's call). Windows and Linux keep the OS title bar.
+
 # Pages
 
 Each page is built from sections. A section has a heading, a note where that helps, and its rows in a card.[^macos-settings]

@@ -5,6 +5,7 @@ import { createTranslator, languages } from "@/i18n";
 import type { ShortcutDto } from "@/ipc/generated/ShortcutDto";
 import { IpcProvider } from "@/ipc/IpcProvider";
 import { MockClient } from "@/ipc/mockClient";
+import { dragRegions, showWindow } from "@/testing/title-bar";
 import type { SettingsPageId } from "./pages";
 import { Settings } from "./Settings";
 
@@ -400,4 +401,36 @@ test("no known bots shows the empty state", async () => {
   mount("bots", client);
   await screen.findByText(t("settings.bots.empty"));
   expect(screen.queryByRole("switch")).toBeNull();
+});
+
+test("on macOS the sidebar strip and the page header drag the window, and search stays a control", async () => {
+  showWindow("settings", "macos");
+  mount("muted");
+  const search = await screen.findByRole("button", { name: t("settings.muted.search.button") });
+  const regions = dragRegions();
+  expect(regions).toHaveLength(2);
+  expect(regions.some((region) => region.tagName === "HEADER" && region.contains(search))).toBe(
+    true,
+  );
+  expect(search.hasAttribute("data-tauri-drag-region")).toBe(false);
+});
+
+test("on Windows nothing in the page drags the window", async () => {
+  showWindow("settings", "windows");
+  mount("muted");
+  await screen.findByRole("button", { name: t("settings.muted.search.button") });
+  expect(dragRegions()).toHaveLength(0);
+});
+
+test("on macOS the window can be dragged while settings cannot be read", async ({
+  onTestFinished,
+}) => {
+  showWindow("settings", "macos");
+  const client = new MockClient();
+  vi.spyOn(client, "settingsState").mockRejectedValue({ kind: "loggedOut" });
+  const report = vi.spyOn(console, "error").mockImplementation(() => {});
+  onTestFinished(() => report.mockRestore());
+  mount("general", client);
+  await vi.waitFor(() => expect(report).toHaveBeenCalled());
+  expect(dragRegions()).toHaveLength(1);
 });
