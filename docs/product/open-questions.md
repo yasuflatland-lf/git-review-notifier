@@ -3,14 +3,8 @@ type: Open Questions
 title: Open questions
 description: Facts to confirm at the start of implementation and decisions not yet made.
 tags: [product, risk]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T00:55:09Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T01:24:42Z" }
 sources:
-  - id: panel-first-look
-    resource: Design session with the user (2027-01-01)
-    title: User decisions on the panel's first look
-  - id: macos-settings
-    resource: Design session with the user (2027-01-01)
-    title: User decision on the macOS look of the settings window
   - id: gh-oauth-authorizing
     resource: https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps
     title: GitHub Docs, Authorizing OAuth apps
@@ -73,10 +67,7 @@ This document lists what the specification states without confirmation and what 
 | The OAuth app registered on GitHub | The user registers it and passes its client ID as build-time configuration. The device flow must be enabled in the app's settings. |
 | How a security fix reaches a package that appears only in a lock file | Renovate proposes none. See [Dependency updates](../engineering/dependency-updates.md). |
 | How a disabled control other than a button looks | The parts show only a not-allowed cursor. [Shared components](../ui/components.md#behavior-of-the-controls) covers buttons. |
-| Text contrast | Which colors should settings use to meet the [4.5 to 1 minimum](../ui/components.md#accessibility)? The panel passes with its pale blue selection.[^panel-first-look] In dark settings, secondary text on a search highlight over a gray result row measures 4.496390 to 1 in `src/tokens/theme.test.ts`.[^macos-settings] Check the earlier reports about slot chips on selected patterns in both appearances and about chips and preview matches on light cards against the current design. |
 
-[^panel-first-look]: User decisions on the panel's first look
-[^macos-settings]: User decision on the macOS look of the settings window
 [^gh-oauth-authorizing]: GitHub Docs, Authorizing OAuth apps
 [^gh-app-refresh]: GitHub Docs, Refreshing user access tokens
 [^sonar-project-analysis]: Pull request quality gate results and organization plan

@@ -3,7 +3,7 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T01:21:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T01:24:42Z" }
 sources:
   - id: panel-first-look
     resource: Design session with the user (2027-01-01)
@@ -184,7 +184,7 @@ These are acceptance criteria.
 - The selected element is recognizable by something other than hue: a filled background with an inner ring.
 - The panel title button includes the sequence and the blocker, muted and new-activity marks in its accessible name.[^row-summary] It uses `aria-labelledby` to read the parts present in this order (designer's call). The sequence comes first, followed by the title, action or status, name, blocker mark, muted mark, time and new-activity mark. A row flagged to show its reference adds it last, including "yours" when applicable. The blocker mark has the image role and uses the short blocker labels joined with `status.join` (designer's call).[^row-summary] On rows with a summary, both the title button and the triangle report whether the details are open. The triangle has its own name. Its target is 26px wide and spans the height of the closed row.
 - A screen reader reads actor, action, title, then time on each actor line. Example: "mika, changes requested, Fix token refresh race, 5m ago" (designer's call: the time is the short one the screen shows).
-- Text must reach 4.5:1 against its background. See [Open questions](../product/open-questions.md) for the measured settings exception.
+- Text must reach 4.5:1 against its background.
 - With the OS "reduce motion" setting on, nothing animates.
 - Text size follows the OS setting. The full title and detail lines can wrap in an open row. A highlighted panel title also wraps in a closed row (designer's call).[^row-summary] The summary stays on one line and keeps the time visible.
 

@@ -84,6 +84,7 @@ test("the settings window selects in gray and keeps each part's normal color", (
   expect(dark["neutral-selected"]).toBe("var(--raw-gray-700)");
   expect(settings).toEqual({
     "color-card-bg": "var(--card)",
+    "color-button-pressed-bg": "var(--settings-pressed)",
     "color-row-selected-bg": "var(--neutral-selected)",
     "color-row-selection-ring": "var(--separator)",
   });
@@ -325,20 +326,39 @@ test("selection leaves row contents in their normal colors", () => {
   expect(candidates.filter((name) => name.startsWith("in-data-selected:"))).toEqual([]);
 });
 
-test("settings text meets 4.5:1 or matches a measured exception", () => {
+test("settings text meets 4.5:1 in both appearances", () => {
   const card = [...solid, "card-bg"];
   const gray = [...card, "row-selected-bg"];
   const pattern = [...card, "pattern-row-selected-bg"];
+  const sidebar = [...solid, "row-soft-bg"];
+  const search = [...solid, "input-bg"];
+  const field = [...card, "input-bg"];
+  const banner = [...solid, "alert-failure-bg"];
+  const preview = [card, gray, [...card, "search-highlight-bg"], [...gray, "search-highlight-bg"]];
+  const defaultButtons = [solid, card, banner];
+  // Sidebar and pattern buttons use the default fill on hover.
+  const buttonBases = [...defaultButtons, sidebar, pattern];
   expect(
     contrastFailures(
       {
-        ...rowSurfaces([card, gray], [pattern]),
-        input: [[...card, "input-bg", "pattern-field-slot-bg"]],
-        failure: [card],
+        "row-primary": [solid, sidebar, [...sidebar, "row-selected-bg"], pattern, ...preview],
+        "row-secondary": [solid, search, ...preview],
+        avatar: [[...card, "avatar-bg"]],
+        input: [search, field, [...field, "pattern-field-slot-bg"]],
+        "input-placeholder": [search],
+        failure: [solid, card],
+        "alert-failure": [banner],
+        success: [card],
+        button: [
+          ...buttonBases.map((base) => [...base, "button-bg"]),
+          ...defaultButtons.map((base) => [...base, "button-hover-bg"]),
+          ...buttonBases.map((base) => [...base, "button-pressed-bg"]),
+        ],
+        "button-primary": [[...card, "button-primary-bg"]],
+        select: [[...card, "select-bg"], ["select-menu-bg"]],
+        "select-item-active": [["select-menu-bg", "select-item-active-bg"]],
       },
       settings,
     ),
-  ).toEqual({
-    "dark row-secondary panel-solid-bg card-bg row-selected-bg search-highlight-bg": "4.496390",
-  });
+  ).toEqual({});
 });

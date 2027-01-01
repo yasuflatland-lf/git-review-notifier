@@ -66,6 +66,7 @@
   --raw-red-700: #b3261e;
   --raw-amber-800: #775000;
   --raw-amber-600: #c77700;
+  --raw-white-a27: rgba(255, 255, 255, 0.27);
   --raw-white-a30: rgba(255, 255, 255, 0.3);
   --raw-black-a18: rgba(0, 0, 0, 0.18);
   --raw-black-a35: rgba(0, 0, 0, 0.35);
@@ -98,6 +99,7 @@
   --hover: var(--raw-black-a05);
   --card: var(--raw-white);
   --pressed: var(--raw-black-a16);
+  --settings-pressed: var(--pressed);
   --control-active: var(--raw-white);
   --separator: var(--raw-black-a09);
   --border: var(--raw-black-a16);
@@ -137,6 +139,7 @@
     --hover: var(--raw-white-a06);
     --card: var(--raw-white-a06);
     --pressed: var(--raw-white-a30);
+    --settings-pressed: var(--raw-white-a27);
     --control-active: var(--raw-white-a17);
     --separator: var(--raw-white-a09);
     --border: var(--raw-white-a15);
@@ -163,7 +166,7 @@
     --selection-ring: var(--raw-blue-400);
     --control-shadow: 0 0 #0000;
     --thumb-shadow: 0 var(--spacing-1) var(--spacing-2) var(--raw-black-a35);
-    --search-highlight: color-mix(in srgb, var(--highlight) 22%, transparent);
+    --search-highlight: color-mix(in srgb, var(--highlight) 21%, transparent);
     --slot-fill: color-mix(in srgb, var(--action-review-requested) 16%, transparent);
     --failure-fill: color-mix(in srgb, var(--status-blocked) 16%, transparent);
   }
@@ -242,6 +245,7 @@
 /* The settings window selects in gray, so each part keeps its normal color. */
 :root[data-window="settings"] {
   --color-card-bg: var(--card);
+  --color-button-pressed-bg: var(--settings-pressed);
   --color-row-selected-bg: var(--neutral-selected);
   --color-row-selection-ring: var(--separator);
 }

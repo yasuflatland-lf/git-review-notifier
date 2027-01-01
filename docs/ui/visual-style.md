@@ -3,8 +3,11 @@ type: UI Spec
 title: Visual style
 description: The spacing scale, type scale, proportions, and emphasis levels that every screen uses.
 tags: [ui, design-tokens, spacing, typography]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T00:55:09Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T01:24:42Z" }
 sources:
+  - id: settings-contrast
+    resource: Design session with the user (2027-01-01)
+    title: User request for text contrast in the settings window
   - id: panel-first-look
     resource: Design session with the user (2027-01-01)
     title: User decisions on the panel's first look
@@ -118,7 +121,7 @@ Color is never the only signal. Every action and status has an icon and a label.
 | Replied | Purple | Designer |
 | Approved, and ready to merge | Green | Designer |
 | Checks failed, and conflicts | Red | Designer |
-| Search matches | Amber at 34% in light mode and 22% in dark mode | Designer |
+| Search matches | Amber at 34% in light mode and 21% in dark mode (designer's call) | Designer |
 
 # Proportions
 
@@ -160,13 +163,15 @@ In the panel, the pointer and keyboard select a row, heading, reference, actor l
 | Light | `#dce6f6` | `#0b5fd9` |
 | Dark | `#183560` | `#77adff` |
 
+Settings text must reach a contrast ratio of at least 4.5 to 1 against its background in both light and dark mode.[^settings-contrast]
+
 Like macOS settings screens, the settings window uses gray for selection. The current sidebar item, the selected pattern, and the result row or status line under the pointer have an opaque fill of `#dfdfe1` in light mode and `#3b3c3f` in dark mode. Row rings use the separator color. Cards are white in light mode. Outside select menus, the settings window reserves blue for switches, primary buttons, links, and focus rings.[^macos-settings]
 
 In both windows, text, icons, avatars, sequences, counts and search highlights keep their colors. Actions and statuses have plain labels without pills or tinted bars.[^panel-first-look][^macos-settings]
 
 The highlighted option in a select menu uses the accent fill, white text and a 30% white inner ring. Primary buttons keep the accent fill.
 
-Pressed default and ghost buttons use a 16% black fill in light appearance and a 30% white fill in dark appearance (designer's call). The default button keeps its border, and the ghost button uses the default button's text color. A pressed primary button has a 30% white inner ring.
+Pressed default and ghost buttons use a 16% black fill in light mode. In dark mode, the fill is 27% white in settings and 30% white elsewhere (designer's call). The default button keeps its border, and the ghost button uses the default button's text color. A pressed primary button has a 30% white inner ring.
 
 The base layer paints no background, and each window root paints its own surface. The panel and login screen share an opaque background that follows the OS appearance. It is `#f8f8fa` in light mode and `#1e1f22` in dark mode. Secondary text uses black at 68% opacity in light mode and white at 72% in dark mode.
 
@@ -180,6 +185,7 @@ Only its look is reused. Its script holds throwaway copies of rules that belong 
 
 The OS draws the tray icon, the tray menu, notifications, and window title bars. Their sizes are the OS's own. The settings window on macOS has no visible title bar. The OS draws only its window buttons, and the sidebar reaches the top of the window.[^macos-settings]
 
+[^settings-contrast]: User request for text contrast in the settings window
 [^panel-first-look]: User decisions on the panel's first look
 [^design-session]: User decisions from the design session
 [^issue-7]: Design tokens, Tailwind theme, and shadcn/ui parts
