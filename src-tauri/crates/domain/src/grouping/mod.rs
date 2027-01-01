@@ -1,7 +1,9 @@
 mod preview;
+mod progress;
 mod template;
 
 pub use preview::{PatternPreview, PreviewGroup, PreviewMember, preview};
+pub use progress::{ProgressKind, SeriesProgress, SeriesProgressIndex, series_progress};
 pub use template::{PatternTemplate, Slot, TemplateError, TitleMatch};
 
 use std::{
@@ -19,6 +21,10 @@ pub enum GroupingError {
     ZeroPosition,
     #[error("sequence position exceeds length")]
     PositionPastLength,
+    #[error("series total must be positive")]
+    EmptySeries,
+    #[error("done count exceeds series total")]
+    DonePastTotal,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
