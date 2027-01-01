@@ -2,6 +2,7 @@ use crate::account_file::{self, Invalid, Unreadable};
 use async_trait::async_trait;
 use grn_application::{errors::StoreError, ports::SettingsStore};
 use grn_domain::{
+    appearance::{AppearanceLevel, DarkAppearance},
     attention::{AttentionCategory, MutedRepositories},
     error::ValueError,
     grouping::{GroupKey, PatternKind, PatternRule},
@@ -176,11 +177,35 @@ struct StoredShortcut {
 }
 
 #[derive(Serialize, Deserialize)]
+struct StoredDarkAppearance {
+    background: i64,
+    text: i64,
+}
+
+impl StoredDarkAppearance {
+    fn restore(self) -> DarkAppearance {
+        let level = |value| AppearanceLevel::new(u8::try_from(value).ok()?).ok();
+        match (level(self.background), level(self.text)) {
+            (Some(background), Some(text)) => DarkAppearance::new(background, text),
+            _ => {
+                tracing::warn!(
+                    background = self.background,
+                    text = self.text,
+                    "Ignoring out-of-range dark appearance levels"
+                );
+                DarkAppearance::default()
+            }
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
 struct Preferences {
     patterns: Vec<Pattern>,
     muted_repositories: Vec<(String, Repository)>,
     known_bots: Vec<(String, bool)>,
     language: Option<String>,
+    dark_appearance: Option<StoredDarkAppearance>,
     view: StoredView,
     collapse_state: Vec<Collapsed>,
     launch_at_login: bool,
@@ -215,6 +240,10 @@ impl From<&Settings> for Preferences {
                 LanguagePreference::MatchSystem => None,
                 LanguagePreference::Explicit(locale) => Some(locale.tag().into()),
             },
+            dark_appearance: Some(StoredDarkAppearance {
+                background: s.dark_appearance().background().value().into(),
+                text: s.dark_appearance().text().value().into(),
+            }),
             view: (&s.view()).into(),
             collapse_state: s.collapse_state().keys().iter().map(Into::into).collect(),
             launch_at_login: s.launch_at_login(),
@@ -278,6 +307,10 @@ impl Preferences {
             muted_repositories,
             known_bots,
             language,
+            dark_appearance: file
+                .dark_appearance
+                .map(StoredDarkAppearance::restore)
+                .unwrap_or_default(),
             view: file.view.into(),
             collapse_state,
             launch_at_login: file.launch_at_login,
