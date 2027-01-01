@@ -1,5 +1,7 @@
 @import "tailwindcss" source("../");
 
+@custom-variant light (@media (prefers-color-scheme: light));
+
 @theme static {
   --*: initial;
   --spacing-1: 1px;
@@ -325,27 +327,23 @@
 }
 
 @utility row-faded {
-  @media (prefers-color-scheme: light) {
-    & {
-      --color-row-primary-text: var(--text-faint);
-      --color-row-secondary-text: var(--text-faint);
-      --color-tag-text: var(--text-faint);
-      --color-action-badge-review-requested-icon: var(--text-faint);
-      --color-action-badge-approved-icon: var(--text-faint);
-      --color-action-badge-replied-icon: var(--text-faint);
-      --color-action-badge-changes-requested-icon: var(--text-faint);
-      --color-status-line-ready-icon: var(--text-faint);
-      --color-status-line-blocked-icon: var(--text-faint);
-      --color-status-line-waiting-icon: var(--text-faint);
-      --font-weight-medium: var(--font-weight-normal);
-      color: var(--color-row-primary-text);
-    }
+  @variant light {
+    --color-row-primary-text: var(--text-faint);
+    --color-row-secondary-text: var(--text-faint);
+    --color-tag-text: var(--text-faint);
+    --color-action-badge-review-requested-icon: var(--text-faint);
+    --color-action-badge-approved-icon: var(--text-faint);
+    --color-action-badge-replied-icon: var(--text-faint);
+    --color-action-badge-changes-requested-icon: var(--text-faint);
+    --color-status-line-ready-icon: var(--text-faint);
+    --color-status-line-blocked-icon: var(--text-faint);
+    --color-status-line-waiting-icon: var(--text-faint);
+    --font-weight-medium: var(--font-weight-normal);
+    color: var(--color-row-primary-text);
   }
 
-  @media (prefers-color-scheme: dark) {
-    & {
-      opacity: 50%;
-    }
+  @variant dark {
+    opacity: 50%;
   }
 }
 
