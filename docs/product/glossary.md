@@ -3,7 +3,7 @@ type: Glossary
 title: Glossary
 description: Terms shared by the screens, this specification, and the code.
 tags: [product, ubiquitous-language]
-generated: { by: "codex/gpt-6", at: "2027-01-01T02:50:01Z" }
+generated: { by: "codex/gpt-6", at: "2027-01-01T03:34:28Z" }
 sources:
   - id: row-tags
     resource: Design session with the user (2027-01-01)
@@ -121,6 +121,8 @@ Screen copy, specification text, and code names all use the terms in these table
 | Group key | The name of a group, taken from the title by a pattern. Example: `PLA-482` | `GroupKey` |
 | Sequence | The `2` and `3` in `2/3`. Used for ordering. | `Sequence` |
 | Group | The pull requests in one section of one tab that share a group key | `Group` |
+| Series progress | How many pull requests are done out of the total for the viewer's work on a [series](../domain/grouping.md#series-progress) | `SeriesProgress` |
+| Progress kind | What counts as done for the viewer's own pull requests (no longer open) or for other people's (reviewed by the viewer) | `ProgressKind` |
 
 # Panel and settings
 

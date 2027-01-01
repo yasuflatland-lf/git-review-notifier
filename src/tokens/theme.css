@@ -194,6 +194,8 @@
   --color-action-badge-approved-icon: var(--action-approved);
   --color-action-badge-replied-icon: var(--action-replied);
   --color-action-badge-changes-requested-icon: var(--action-changes-requested);
+  --color-progress-pie-merged: var(--action-approved);
+  --color-progress-pie-reviewed: var(--action-review-requested);
   --color-status-line-ready-icon: var(--status-ready);
   --color-status-line-blocked-icon: var(--status-blocked);
   --color-status-line-waiting-icon: var(--status-waiting);

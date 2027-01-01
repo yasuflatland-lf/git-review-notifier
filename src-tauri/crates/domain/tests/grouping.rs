@@ -1,7 +1,11 @@
 use crate::fixtures::*;
 use crate::strategies;
 
-use grn_domain::{grouping::*, pull_request::Snapshot, time::Timestamp};
+use grn_domain::{
+    grouping::*,
+    pull_request::{PullRequestSnapshot, ReviewRequestTarget, Snapshot},
+    time::Timestamp,
+};
 use proptest::prelude::*;
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -32,6 +36,129 @@ fn group_keys_hold_only_matching_titles() {
     assert_eq!(
         group_keys(&rules, &snapshot),
         BTreeMap::from([(reference("platform", 1), key("PLA-482"))])
+    );
+}
+
+fn progress(requests: Vec<PullRequestSnapshot>) -> SeriesProgressIndex {
+    let rules = ["PLA-{id} {n}/{total}", "PLA-{id} {n}", "PLA-{id}"]
+        .map(|text| PatternRule::new(PatternKind::FillInTemplate, text.into(), true));
+    let snapshot = Snapshot::new(Timestamp::new(10), viewer("sora"), requests).unwrap();
+    series_progress(&rules, &snapshot)
+}
+
+#[test]
+fn authored_progress_counts_positions_no_longer_open() {
+    for (first, done) in [(3, 2), (1, 0)] {
+        let requests = (first..=5)
+            .map(|n| pull_request("api", n, "sora", &format!("PLA-1 {n}/5"), 1))
+            .collect();
+        let result = progress(requests).authored(&key("PLA-1")).unwrap();
+        assert_eq!(result.kind(), ProgressKind::Merged);
+        assert_eq!(result.done(), done);
+        assert_eq!(result.total(), 5);
+    }
+}
+
+#[test]
+fn authored_progress_requires_distinct_positions_and_a_common_length() {
+    for (first, second, repo) in [
+        ("PLA-1 3/5", "PLA-1 4", "api"),
+        ("PLA-1 3/5", "PLA-1", "api"),
+        ("PLA-1 3/5", "PLA-1 6/5", "api"),
+        ("PLA-1 3/5", "PLA-1 4/6", "api"),
+        ("PLA-1 2/3", "PLA-1 2/3", "api"),
+        ("PLA-1 2/3", "PLA-1 2/3", "web"),
+    ] {
+        let index = progress(vec![
+            pull_request("api", 1, "sora", first, 1),
+            pull_request(repo, 2, "sora", second, 1),
+        ]);
+        assert_eq!(
+            index.authored(&key("PLA-1")),
+            None,
+            "{first}, {second} in {repo}"
+        );
+    }
+}
+
+#[test]
+fn mixed_authors_leave_only_reviewing_progress() {
+    let index = progress(vec![
+        pull_request("api", 1, "sora", "PLA-1 1/5", 1),
+        pull_request("api", 2, "sora", "PLA-1 2/5", 1),
+        pull_request("web", 1, "kai", "PLA-1 3/5", 1)
+            .with_reviews(vec![ReviewRequestTarget::Me], vec![]),
+    ]);
+    assert_eq!(index.authored(&key("PLA-1")), None);
+    assert_eq!(
+        index.reviewing(&key("PLA-1")),
+        Some(SeriesProgress::new(ProgressKind::Reviewed, 0, 1).unwrap())
+    );
+}
+
+#[test]
+fn reviewing_progress_counts_personal_requests_and_reviews_across_repositories() {
+    use ReviewRequestTarget::{Me, Team};
+    let index = progress(vec![
+        pull_request("api", 1, "kai", "PLA-1", 1).with_reviews(vec![Me], vec![]),
+        pull_request("api", 2, "ci[bot]", "PLA-1", 1).with_reviews(vec![Team, Me], vec![]),
+        pull_request("web", 1, "kai", "PLA-1", 1)
+            .with_viewer_latest_review(Some(Timestamp::new(1))),
+        pull_request("web", 2, "kai", "PLA-1", 1).with_reviews(vec![Team], vec![]),
+        pull_request("web", 3, "kai", "PLA-2", 1).with_reviews(vec![Team], vec![]),
+    ]);
+    assert_eq!(
+        index.reviewing(&key("PLA-1")),
+        Some(SeriesProgress::new(ProgressKind::Reviewed, 1, 3).unwrap())
+    );
+    assert_eq!(index.reviewing(&key("PLA-2")), None);
+}
+
+#[test]
+fn a_new_personal_request_takes_precedence_over_an_earlier_review() {
+    let index = progress(vec![
+        pull_request("api", 1, "kai", "PLA-1", 2)
+            .with_viewer_latest_review(Some(Timestamp::new(1)))
+            .with_reviews(vec![ReviewRequestTarget::Me], vec![]),
+    ]);
+    assert_eq!(
+        index.reviewing(&key("PLA-1")),
+        Some(SeriesProgress::new(ProgressKind::Reviewed, 0, 1).unwrap())
+    );
+}
+
+#[test]
+fn a_disabled_pattern_gives_no_progress() {
+    let rules = [PatternRule::new(
+        PatternKind::FillInTemplate,
+        "PLA-{id} {n}/{total}".into(),
+        false,
+    )];
+    let snapshot = Snapshot::new(
+        Timestamp::new(10),
+        viewer("sora"),
+        vec![
+            pull_request("api", 1, "sora", "PLA-1 1/2", 1),
+            pull_request("api", 2, "kai", "PLA-2 1/2", 1)
+                .with_reviews(vec![ReviewRequestTarget::Me], vec![]),
+        ],
+    )
+    .unwrap();
+    assert_eq!(
+        series_progress(&rules, &snapshot),
+        SeriesProgressIndex::default()
+    );
+}
+
+#[test]
+fn series_progress_rejects_invalid_counts() {
+    assert_eq!(
+        SeriesProgress::new(ProgressKind::Merged, 0, 0),
+        Err(GroupingError::EmptySeries)
+    );
+    assert_eq!(
+        SeriesProgress::new(ProgressKind::Reviewed, 2, 1),
+        Err(GroupingError::DonePastTotal)
     );
 }
 

@@ -11,6 +11,9 @@ sources:
   - id: issue-495
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/495
     title: "[2/8] Add the row tag to the shared components"
+  - id: issue-485
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/485
+    title: User decision on dark appearance sliders and the contrast warning (2027-01-01)
   - id: issue-483
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/483
     title: User decisions on dark appearance and the two level scales (2027-01-01)
@@ -175,7 +178,7 @@ In the panel, the pointer and keyboard select a row, heading, reference, actor l
 | Light | `#dce6f6` | `#0b5fd9` |
 | Dark | `selected` from the background level[^issue-483] | `#77adff` |
 
-Settings text must reach a contrast ratio of at least 4.5 to 1 against its background in both light and dark mode.[^settings-contrast]
+Settings text must reach a contrast ratio of at least 4.5:1 against its background in light appearance and at the default dark levels.[^settings-contrast][^issue-485] Other dark levels can give less contrast. [General settings](settings.md#general) warns the viewer when any text falls below 4.5:1.[^issue-485]
 
 Like macOS settings screens, the settings window uses gray for selection. The current sidebar item, the selected pattern, and the result row or status line under the pointer have an opaque fill of `#dfdfe1` in light mode and `neutral-selected` in dark mode.[^issue-483] Row rings use the separator color. Cards are white in light mode. Outside select menus, the settings window reserves blue for switches, the filled part of a slider, primary buttons, links, and focus rings.[^macos-settings][^issue-482]
 
@@ -246,6 +249,7 @@ Only its look is reused. Its script holds throwaway copies of rules that belong 
 
 The OS draws the tray icon, the tray menu, notifications, and window title bars. Their sizes are the OS's own. The settings window on macOS has no visible title bar. The OS draws only its window buttons, and the sidebar reaches the top of the window.[^macos-settings]
 
+[^issue-485]: User decision on dark appearance sliders and the contrast warning, issue #485, 2027-01-01
 [^issue-483]: User decisions on dark appearance and the two level scales, issue #483, 2027-01-01
 [^settings-contrast]: User request for text contrast in the settings window
 [^panel-first-look]: User decisions on the panel's first look

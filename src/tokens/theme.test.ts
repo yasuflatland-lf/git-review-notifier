@@ -182,6 +182,8 @@ test("actions and blocked status use the colors for each appearance", () => {
     const match = key.match(/^color-action-badge-(.+)-icon$/);
     if (match) expect(value, key).toBe(`var(--action-${match[1]})`);
   }
+  expect(theme["color-progress-pie-merged"]).toBe("var(--action-approved)");
+  expect(theme["color-progress-pie-reviewed"]).toBe("var(--action-review-requested)");
 });
 
 test("reduced motion disables animations and transitions", () => {
@@ -261,6 +263,8 @@ function rowSurfaces(rows: string[][], extra: string[][] = []) {
     "action-badge-approved-icon": rows,
     "action-badge-replied-icon": rows,
     "action-badge-changes-requested-icon": rows,
+    "progress-pie-merged": rows,
+    "progress-pie-reviewed": rows,
     "status-line-ready-icon": rows,
     "status-line-blocked-icon": rows,
     "status-line-detail": rows,
@@ -327,7 +331,7 @@ const settingsSurfaces: Record<string, string[][]> = {
 };
 
 function foregroundToken(name: string) {
-  return name.endsWith("-icon") ? name : `${name}-text`;
+  return name.endsWith("-icon") || name.startsWith("progress-pie-") ? name : `${name}-text`;
 }
 
 function contrastFailures(
@@ -353,10 +357,15 @@ function contrastFailures(
   return failures;
 }
 
-test("every component text and icon color meets 4.5:1 on the default surfaces", () => {
+test("every component text, icon and progress pie color meets 4.5:1 on the default surfaces", () => {
   expect(
     Object.keys(theme)
-      .filter((k) => k.endsWith("-text") || (k.startsWith("color-") && k.endsWith("-icon")))
+      .filter(
+        (k) =>
+          k.endsWith("-text") ||
+          (k.startsWith("color-") && k.endsWith("-icon")) ||
+          k.startsWith("color-progress-pie-"),
+      )
       .sort(),
   ).toEqual(
     Object.keys(surfaces)
