@@ -90,15 +90,18 @@ test.each([false, true])(
 
 test("rejecting an older save keeps the newer preview", async () => {
   const { user, save, background } = await setup();
-  const older = Promise.withResolvers<void>();
-  save.mockReturnValueOnce(older.promise).mockResolvedValueOnce(undefined);
+  let rejectOlderSave: (error: Error) => void;
+  const older = new Promise<void>((_, reject) => {
+    rejectOlderSave = reject;
+  });
+  save.mockReturnValueOnce(older).mockResolvedValueOnce(undefined);
   vi.spyOn(console, "error").mockImplementation(() => {});
 
   await user.keyboard("{End}{Home}");
   expect(save.mock.calls).toEqual([[{ background: 100, text: 50 }], [{ background: 0, text: 50 }]]);
   expect(color()).toBe("#000000");
 
-  await act(async () => older.reject(new Error("Save failed")));
+  await act(async () => rejectOlderSave(new Error("Save failed")));
   expect(background.getAttribute("aria-valuenow")).toBe("0");
   expect(color()).toBe("#000000");
 });
