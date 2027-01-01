@@ -216,6 +216,10 @@
   --color-alert-failure-text: var(--status-blocked);
   --color-failure-text: var(--status-blocked);
   --color-success-text: var(--action-approved);
+  --color-slider-bg: var(--muted);
+  --color-slider-border: var(--border);
+  --color-slider-range-bg: var(--primary);
+  --color-slider-thumb-bg: var(--on-primary);
   --color-switch-bg: var(--muted);
   --color-switch-border: var(--border);
   --color-switch-checked-bg: var(--primary);
@@ -273,6 +277,10 @@
   to {
     transform: rotate(360deg);
   }
+}
+
+@utility w-slider {
+  width: 144px;
 }
 
 @utility w-settings-sidebar {
