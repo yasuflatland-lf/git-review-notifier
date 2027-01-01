@@ -159,7 +159,7 @@ The second line under "Panel sections" reads "Sections follow what you need to d
 
 Dragging either slider previews both levels in Settings without saving. The warning below the sliders changes as the thumb moves. It reads "Some text is hard to read with this combination." whenever the [lowest text contrast](visual-style.md#dark-appearance) falls below 4.5:1.[^issue-485]
 
-Releasing the thumb saves both levels. Arrow keys move the thumb by one step. Home and End move it to the minimum and maximum. Each key that moves the thumb saves both levels. "Reset to default" saves both defaults and is disabled when both levels are already at their defaults.[^issue-485]
+Releasing the thumb saves both levels. A drag that ends where it started saves nothing. Arrow keys move the thumb by one step. Home and End move it to the minimum and maximum. Each key that moves the thumb saves both levels. "Reset to default" saves both defaults and is disabled when both levels are already at their defaults.[^issue-485]
 
 Settings keeps the preview until the saved levels match it. An earlier save arriving during a new edit leaves the preview in place. If the latest save fails, the sliders and colors return to the saved levels. Leaving General also ends the preview. The panel closes when Settings takes focus and uses the saved colors the next time it opens.[^issue-485]
 

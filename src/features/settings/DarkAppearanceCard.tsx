@@ -24,7 +24,8 @@ export function DarkAppearanceCard({
   const client = useIpc();
   const t = useT();
   const [pending, setPending] = useState<DarkAppearanceDto>();
-  const shown = pending ?? saved;
+  const [dragged, setDragged] = useState<DarkAppearanceDto>();
+  const shown = dragged ?? pending ?? saved;
 
   // Only a push can confirm an edit, even when it returns to the starting levels.
   useLayoutEffect(() => {
@@ -35,10 +36,11 @@ export function DarkAppearanceCard({
 
   // Apply the preview after the parent's layout effect sets the saved colors.
   useEffect(() => {
-    applyDarkAppearance(pending ?? saved);
-  }, [pending, saved]);
+    applyDarkAppearance(dragged ?? pending ?? saved);
+  }, [dragged, pending, saved]);
 
   function save(next: DarkAppearanceDto) {
+    setDragged(undefined);
     setPending(next);
     void client.setDarkAppearance(next).catch((error) => {
       setPending((current) => (current === next ? undefined : current));
@@ -54,7 +56,8 @@ export function DarkAppearanceCard({
         startLabel={t("settings.general.darker")}
         endLabel={t("settings.general.lighter")}
         value={shown.background}
-        onChange={(background) => setPending({ ...shown, background })}
+        onChange={(background) => setDragged({ ...shown, background })}
+        onDragEnd={() => setDragged(undefined)}
         onCommit={(background) => save({ ...shown, background })}
       />
       <SliderRow
@@ -63,7 +66,8 @@ export function DarkAppearanceCard({
         startLabel={t("settings.general.softer")}
         endLabel={t("settings.general.sharper")}
         value={shown.text}
-        onChange={(text) => setPending({ ...shown, text })}
+        onChange={(text) => setDragged({ ...shown, text })}
+        onDragEnd={() => setDragged(undefined)}
         onCommit={(text) => save({ ...shown, text })}
       />
       <div className="flex items-center justify-between gap-8 px-13 py-5">

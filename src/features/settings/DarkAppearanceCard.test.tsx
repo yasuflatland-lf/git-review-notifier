@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
 import { IpcProvider } from "@/ipc/IpcProvider";
@@ -44,15 +44,63 @@ test("each arrow press saves both levels and an older push leaves the newer prev
   expect(color()).toBe("#000000");
 });
 
-test("a drag previews across settings pushes and saves only on release", async () => {
-  const { user, client, save, background } = await setup();
+function sliderRoot(background: HTMLElement) {
   const target = background.closest<HTMLElement>('[data-slot="slider"]');
   if (!target) throw new Error("Missing slider root");
   const captured = new Set<number>();
   target.setPointerCapture = (id) => captured.add(id);
   target.hasPointerCapture = (id) => captured.has(id);
-  target.releasePointerCapture = (id) => captured.delete(id);
+  target.releasePointerCapture = (id) => {
+    if (captured.delete(id)) {
+      queueMicrotask(() => fireEvent.lostPointerCapture(target, { pointerId: id }));
+    }
+  };
   target.getBoundingClientRect = () => new DOMRect(0, 0, 144, 21);
+  return target;
+}
+
+async function dragBack(user: ReturnType<typeof userEvent.setup>, background: HTMLElement) {
+  const target = sliderRoot(background);
+  const start = Number(background.getAttribute("aria-valuenow"));
+  await user.pointer({ target, keys: "[MouseLeft>]", coords: { clientX: 36 } });
+  expect(background.getAttribute("aria-valuenow")).toBe("25");
+  await user.pointer({ target, coords: { clientX: (144 * start) / 100 } });
+  await user.pointer("[/MouseLeft]");
+}
+
+test("a drag back to the start saves nothing and leaves later pushes visible", async () => {
+  const { user, save, background, push } = await setup();
+  await dragBack(user, background);
+  expect(save).not.toHaveBeenCalled();
+  await act(() => push({ background: 0, text: 50 }));
+  expect(background.getAttribute("aria-valuenow")).toBe("0");
+  expect(color()).toBe("#000000");
+});
+
+test("a drag back to the start still lets a failed save restore the saved levels", async () => {
+  const { user, save, background } = await setup();
+  const original = color();
+  let rejectSave: (error: Error) => void;
+  save.mockReturnValueOnce(
+    new Promise((_, reject) => {
+      rejectSave = reject;
+    }),
+  );
+  vi.spyOn(console, "error").mockImplementation(() => {});
+
+  await user.keyboard("{Home}");
+  await dragBack(user, background);
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(background.getAttribute("aria-valuenow")).toBe("0");
+  expect(color()).toBe("#000000");
+  await act(async () => rejectSave(new Error("Save failed")));
+  expect(background.getAttribute("aria-valuenow")).toBe("50");
+  expect(color()).toBe(original);
+});
+
+test("a drag previews across settings pushes and saves only on release", async () => {
+  const { user, client, save, background } = await setup();
+  const target = sliderRoot(background);
   const original = color();
   await user.pointer({ target, keys: "[MouseLeft>]", coords: { clientX: 36 } });
   await user.pointer({ target, coords: { clientX: 108 } });
