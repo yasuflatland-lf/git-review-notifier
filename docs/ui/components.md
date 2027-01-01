@@ -3,7 +3,7 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T00:30:09Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T00:50:50Z" }
 sources:
   - id: row-summary
     resource: Design session with the user (2027-01-01)
@@ -174,7 +174,7 @@ These are acceptance criteria.
 
 - Every action can be done with the keyboard alone. [Panel](panel.md) lists the keys.
 - The selected element is recognizable by something other than hue: a filled background with an inner ring.
-- A screen reader reads the title, action or status, name when present, then time on each panel row. The triangle has its own name and reports whether the details are open. Its target is 26px wide and spans the height of the title and summary.
+- A screen reader reads the title, action or status, name when present, then time on each panel row. On rows with a summary, both the title button and the triangle report whether the details are open. The triangle has its own name. Its target is 26px wide and spans the height of the title and summary.
 - A screen reader reads actor, action, title, then time on each actor line. Example: "mika, changes requested, Fix token refresh race, 5m ago" (designer's call: the time is the short one the screen shows).
 - Text has a contrast ratio of at least 4.5:1 against its background.
 - With the OS "reduce motion" setting on, nothing animates.

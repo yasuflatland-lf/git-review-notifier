@@ -317,12 +317,19 @@ impl Row {
         let Some(summary) = self.summary() else {
             return false;
         };
+        if !self.title.ranges().is_empty()
+            || summary
+                .lead()
+                .is_some_and(|(_, name)| !name.ranges().is_empty())
+        {
+            return false;
+        }
         !self.reference.ranges().is_empty()
             || self
                 .actor_lines
                 .iter()
                 .flat_map(ActorLine::actors)
-                .any(|actor| !actor.1.ranges().is_empty() && Some(actor) != summary.lead())
+                .any(|(_, name)| !name.ranges().is_empty())
     }
 
     pub fn pull_request(&self) -> &PullRequestRef {

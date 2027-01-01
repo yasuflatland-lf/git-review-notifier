@@ -88,6 +88,7 @@ export function PullRequestRow({
               <button
                 type="button"
                 aria-labelledby={label}
+                aria-expanded={summary ? expanded : undefined}
                 onPointerMove={point}
                 onClick={() => onOpen(summary?.url ?? row.url)}
                 className="min-w-0 cursor-pointer text-left font-medium"

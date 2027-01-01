@@ -928,6 +928,23 @@ function expanded() {
   return screen.queryAllByRole("button", { name: /^Details of /, expanded: true });
 }
 
+test("Right reveals the whole open card, then only the selected detail", async () => {
+  await setup();
+  key("ArrowRight");
+  expect(scroll.mock.contexts.at(-1)).toBe(triangle(title).closest("[data-open]"));
+  key("ArrowRight");
+  expect(scroll.mock.contexts.at(-1)).toBe(button("acme/api #1412 yours"));
+});
+
+test("Down and Up reveal the whole card they open", async () => {
+  await setup();
+  key("ArrowRight");
+  key("ArrowDown");
+  expect(scroll.mock.contexts.at(-1)).toBe(triangle(failingTitle).closest("[data-open]"));
+  key("ArrowUp");
+  expect(scroll.mock.contexts.at(-1)).toBe(triangle(title).closest("[data-open]"));
+});
+
 test("Right opens a row, then enters its details, and Left goes back out", async () => {
   await setup();
   const row = selected();
@@ -976,6 +993,7 @@ test("moving the pointer opens and closes nothing", async () => {
   }
   fireEvent.click(pair[0]);
   expect(expanded()).toEqual([pair[1]]);
+  expect(scroll).not.toHaveBeenCalled();
 });
 
 test("the pointer keeps the row the keyboard opened", async () => {
@@ -985,6 +1003,21 @@ test("the pointer keeps the row the keyboard opened", async () => {
   expect(expanded()).toEqual([triangle(title)]);
   key("ArrowDown");
   expect(expanded()).toEqual([triangle(title)]);
+});
+
+test("the active title reports disclosure and Enter opens the row target", async () => {
+  const open = vi.spyOn(await setup(), "openTarget");
+  const active = document.getElementById(input().getAttribute("aria-activedescendant") ?? "");
+  expect(active).toBe(button(/^Fix token refresh race /));
+  expect(active?.getAttribute("aria-expanded")).toBe("false");
+  key("ArrowRight");
+  expect(active?.getAttribute("aria-expanded")).toBe("true");
+  key("ArrowLeft");
+  expect(active?.getAttribute("aria-expanded")).toBe("false");
+  await act(async () => {
+    key("Enter");
+  });
+  expect(open).toHaveBeenCalledExactlyOnceWith(`${url}#pullrequestreview-2201`);
 });
 
 test("Enter opens the selected detail", async () => {
@@ -1027,6 +1060,64 @@ test("focus closes every row", async () => {
   expect(expanded()).toEqual([triangle(title)]);
   fireEvent.focus(window);
   expect(expanded()).toEqual([]);
+});
+
+test("search arrows open, enter, leave and close a row at the query boundaries", async () => {
+  await setup();
+  key("f", { ctrlKey: true });
+  type("retry");
+  const row = selected();
+  input().setSelectionRange(5, 5);
+  expect(key("ArrowRight")).toBe(false);
+  expect(expanded()).toHaveLength(1);
+  expect(selected()).toBe(row);
+  expect(key("ArrowRight")).toBe(false);
+  expect(selected()).toBe(button("acme/platform #903"));
+  expect(key("ArrowRight")).toBe(true);
+  expect(key("ArrowLeft")).toBe(true);
+  input().setSelectionRange(0, 0);
+  expect(key("ArrowLeft")).toBe(false);
+  expect(selected()).toBe(row);
+  expect(key("ArrowLeft")).toBe(false);
+  expect(expanded()).toHaveLength(0);
+});
+
+test("search leaves caret movement and text selection to the input", async () => {
+  await setup();
+  key("f", { ctrlKey: true });
+  type("retry");
+  for (const arrow of ["ArrowLeft", "ArrowRight"]) {
+    input().setSelectionRange(2, 2);
+    expect(key(arrow)).toBe(true);
+    input().setSelectionRange(0, 5);
+    expect(key(arrow)).toBe(true);
+    const edge = arrow === "ArrowRight" ? 5 : 0;
+    input().setSelectionRange(edge, edge);
+    for (const modifier of ["shiftKey", "altKey", "ctrlKey", "metaKey"]) {
+      expect(key(arrow, { [modifier]: true })).toBe(true);
+    }
+  }
+  expect(expanded()).toHaveLength(0);
+  key("ArrowUp");
+  expect(selected()).toBe(button(/PLA-482/));
+  expect(key("ArrowRight")).toBe(true);
+  input().setSelectionRange(0, 0);
+  expect(key("ArrowLeft")).toBe(true);
+});
+
+test("Left preserves a manually opened row while search holds it open", async () => {
+  const client = await setup();
+  fireEvent.click(triangle(title));
+  key("f", { ctrlKey: true });
+  const tree = structuredClone(fixtures.panel.tree);
+  const fix = tree.toDo[0].entries[0];
+  if (fix.kind !== "row") throw Error("Expected a row");
+  fix.row.detailsMatched = true;
+  act(() => client.pushPanelState({ ...fixtures.panel, tree, query: "ken" }));
+  input().setSelectionRange(0, 0);
+  expect(key("ArrowLeft")).toBe(false);
+  act(() => client.pushPanelState({ ...fixtures.panel, query: "fix" }));
+  expect(expanded()).toEqual([triangle(title)]);
 });
 
 test("search holds a row open while its details match", async () => {

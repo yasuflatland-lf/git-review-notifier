@@ -26,6 +26,7 @@ export function useSelection(
   if (bannerId) ids.unshift(bannerId);
   const [selected, select] = useState(() => currentSelection(ids, null));
   const selectedId = currentSelection(ids, selected);
+  const selectedRow = selectedId ? rows.get(selectedId) : undefined;
   if (selected !== selectedId) select(selectedId);
 
   const reveal = useRef(false);
@@ -49,7 +50,8 @@ export function useSelection(
       } else input.current.removeAttribute("aria-activedescendant");
     }
     if (reveal.current) {
-      target?.scrollIntoView?.({ block: "nearest" });
+      const card = selectedRow && target?.closest("[data-open]");
+      (card ?? target)?.scrollIntoView?.({ block: "nearest" });
       reveal.current = false;
     }
   });
@@ -95,17 +97,20 @@ export function useSelection(
   function left() {
     const parent = detailRow();
     if (parent) return revealSelection(rowId(parent));
-    if (selectedId && rows.has(selectedId)) setState(closeRow(state, selectedId));
-    else expand(false);
+    if (!selectedRow) return expand(false);
+    if (!selectedRow.detailsMatched) setState(closeRow(state, rowId(selectedRow)));
   }
 
   function right() {
-    const row = selectedId && rows.get(selectedId);
+    const row = selectedRow;
     if (!row) return expand(true);
     const [first] = detailIds(row);
     if (!first) return;
     if (isOpen(row)) revealSelection(first);
-    else setState(openRow(state, rowId(row)));
+    else {
+      reveal.current = true;
+      setState(openRow(state, rowId(row)));
+    }
   }
 
   function reset() {
@@ -149,6 +154,7 @@ export function useSelection(
     reset,
     scrollToTop,
     activate,
+    canNavigateDetails: (right: boolean) => !!selectedRow || (!right && !!detailRow()),
     left,
     right,
     isOpen,

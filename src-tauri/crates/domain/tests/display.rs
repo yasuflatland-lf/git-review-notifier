@@ -406,6 +406,8 @@ fn details_matched_only_for_text_the_closed_row_hides() {
         (ForYou, "ann", true),
         (ForYou, "zoe", false),
         (ForYou, "tokens", false),
+        (ForYou, "i", false),
+        (ForYou, "zoe 1412", false),
         (ForYou, "", false),
         (ByRepository, "acme", false),
     ] {

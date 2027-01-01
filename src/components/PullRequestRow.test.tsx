@@ -77,7 +77,7 @@ test("a preview row opens the pull request and has no disclosure", () => {
       onOpen={onOpen}
     />,
   );
-  expect(screen.queryByRole("button", { expanded: false })).toBeNull();
+  expect(screen.getByRole("button").hasAttribute("aria-expanded")).toBe(false);
   expect(screen.getByText(wire.reference.text)).toBeTruthy();
   fireEvent.click(screen.getByRole("button"));
   expect(onOpen.mock.calls).toEqual([[wire.url]]);

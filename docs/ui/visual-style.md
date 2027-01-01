@@ -3,7 +3,7 @@ type: UI Spec
 title: Visual style
 description: The spacing scale, type scale, proportions, and emphasis levels that every screen uses.
 tags: [ui, design-tokens, spacing, typography]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T00:33:33Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T00:50:50Z" }
 sources:
   - id: panel-first-look
     resource: Design session with the user (2027-01-01)
@@ -31,10 +31,10 @@ Padding, gaps, and corner radii use Fibonacci numbers of pixels and nothing in b
 | Value | Typical use |
 |---|---|
 | 1 | Hairlines and borders |
-| 2 | Between lines that belong together. Inside the tab control. |
+| 2 | Between details in an open row. Inside the tab control. |
 | 3 | Between an icon and its label. |
-| 5 | Between blocks inside a row. Padding of small controls. Inset of a row from the panel edge. |
-| 8 | Padding inside rows and fields. Between items on one line. |
+| 5 | Between the triangle and the title. Padding of small controls. Inset of a row from the panel edge. |
+| 8 | Padding above and below the title and summary as a pair. Padding inside fields. Between items on one line. |
 | 13 | Padding at the panel edge. Between panel sections. Between an avatar and text in a notification. |
 | 21 | Padding inside a window. Padding at the edge of the login screen. |
 | 34 | Large icons and avatars. Between sections of the login screen. |
@@ -45,13 +45,13 @@ A size that centers one element inside another, such as half the difference of t
 
 # Gaps follow the boundary
 
-The more two things differ, the wider the gap between them. Each boundary uses a larger Fibonacci number than the one inside it.
+The more two things differ, the more separates them. Use no gap or a small Fibonacci gap within a row, padding and a hairline between closed, unselected rows, and a wider gap between sections.
 
 | Boundary | Gap |
 |---|---|
-| Two lines that belong together, such as two actor lines | 2 |
-| Blocks inside a row (title with reference, actor lines, status line) | 5 |
-| One row and the next | 3 between rows, plus 5 of padding above and below each row, for 13 between their contents |
+| Title and summary | No gap |
+| Consecutive details in an open row | 2 |
+| One row and the next | Rows touch. Each closed row has 8 of padding above and below. A hairline separates neighbors unless either row is selected or open. |
 | One section and the next | 13 |
 
 Section and group headings are at least 34 tall. A section heading stays at the top as the list scrolls. It has a hairline above it and the same background as the panel. The chevron comes first on both headings (designer's call).
@@ -149,7 +149,7 @@ The window title is 13px semibold in secondary text. It is quieter than the page
 
 # Selection and surfaces
 
-The pointer and keyboard select a row, heading, actor line, status line, or banner button the same way. The selection has a pale blue fill and a 1px inner ring. Text and icons keep their colors.[^panel-first-look] When an actor or status line is selected, the rest of its row has a soft fill.
+The pointer and keyboard select a row, heading, reference, actor line, status line, or banner button the same way. The selection has a pale blue fill and a 1px inner ring. Text and icons keep their colors.[^panel-first-look] When a reference, actor line or status line is selected, the rest of its row has a soft fill.
 
 | Appearance | Fill | Ring |
 |---|---|---|

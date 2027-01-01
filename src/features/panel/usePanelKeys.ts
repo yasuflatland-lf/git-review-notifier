@@ -55,15 +55,29 @@ export function usePanelKeys(close: () => void, controls?: Controls) {
           if (!searchOpen) controls.switchTab();
           break;
         case "ArrowLeft":
-        case "ArrowRight":
+        case "ArrowRight": {
+          const right = key === "ArrowRight";
           if (searchOpen) {
-            input.current?.focus();
-            event.stopPropagation();
-            return;
+            const field = input.current;
+            field?.focus();
+            if (
+              !field ||
+              event.shiftKey ||
+              event.altKey ||
+              event.ctrlKey ||
+              event.metaKey ||
+              field.selectionStart !== field.selectionEnd ||
+              field.selectionStart !== (right ? field.value.length : 0) ||
+              !selection.canNavigateDetails(right)
+            ) {
+              event.stopPropagation();
+              return;
+            }
           }
-          if (key === "ArrowRight") selection.right();
+          if (right) selection.right();
           else selection.left();
           break;
+        }
         default:
           if (Array.from(key).length !== 1 || (searchOpen && event.target === input.current))
             return;

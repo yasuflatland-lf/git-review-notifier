@@ -3,7 +3,7 @@ type: UI Spec
 title: Panel
 description: The list that opens from the tray icon, with its two tabs, row layout, interactions, and states.
 tags: [ui, panel, interaction]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T00:34:08Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T00:51:00Z" }
 sources:
   - id: row-summary
     resource: Design session with the user (2027-01-01)
@@ -120,7 +120,7 @@ A query matches like this.
 - A pull request matches when every word of the query appears in its full title, its repository name, its number written as `#1412`, or a login on one of its actor lines (designer's call). Case is ignored. A group key is part of the title, so `PLA-482` finds the group.
 - Search works in both views. Sections and groups with no match are hidden, and a section heading counts the matches.
 - Collapsed sections and groups are shown expanded while the field holds a query. Clicking a heading during a search leaves it expanded and preserves its saved state (designer's call).
-- When the domain flags a match in the details, the panel holds that row open. Its triangle has no effect while the match lasts. When the query changes or search closes, rows that lose the match return to their previous state (designer's call).
+- Search holds a row open only when the details match and the closed row shows no match. While search holds it open, the triangle and Left leave its previous state intact. The row returns to that state when the match no longer requires it to stay open or search closes (designer's call).
 - The matched text is highlighted in the title, the reference, and the actor name.
 - The panel highlights every occurrence of every query word. Highlights that overlap or touch join into one (designer's call).
 - The query leaves the tray count and the "To do" badge unchanged.
@@ -164,7 +164,7 @@ The domain builds a summary for each panel row.[^row-summary] Rows in the settin
 
 A change request takes priority over a newer reply (designer's call). For the same action, the summary uses the newest line. When several people are involved, it names the person on that line or the latest approver and counts everyone else, as in "mika and 1 more". A failed non-required check leaves the "Ready to merge" label unchanged.
 
-The domain flags a match in the details when the query highlights part of the row's reference or a name other than the one in the summary (designer's call). In "By repository", the reference contains only the pull request number.
+The domain flags a match in the details only if the reference or an actor name has a highlight and neither the title nor the name in the summary has one (designer's call). In "By repository", the reference contains only the pull request number.
 
 # Actor lines
 
@@ -232,12 +232,14 @@ The panel ignores repeated Enter events and further attempts to open a target wh
 | Right on a row | Opens the row. If it is already open, selects the reference. |
 | Left in the details or on an open row | Returns to the row from its details. On the row itself, closes it. |
 | Left, Right on a heading | Collapses or expands the selected section or group. |
-| Left, Right while search is open | Moves the caret regardless of the selection. |
+| Right at the end of the query | With a row selected, opens it or selects its reference if already open (designer's call). |
+| Left at the start of the query | Returns from a detail to its row. On a row, closes it unless search holds it open (designer's call). |
+| Left, Right while search is open | The two actions above apply only with no modifier and no text selected. In all other cases, including on headings, the field handles the arrow key (designer's call). |
 | Ctrl or Command with R | Refresh |
 | Ctrl or Command with comma | Opens settings |
 | Esc | Closes the search field when it is open. Otherwise closes the panel. |
 
-When the panel opens, the search field is closed and the first row is selected. Up and Down move the selection whether the field is open or closed. The panel scrolls the selected item into view when Up or Down moves the selection (designer's call).
+When the panel opens, the search field is closed and the first row is selected. Up and Down move the selection whether the field is open or closed. Keyboard navigation scrolls the selected item into view. For an open row, this includes the whole card, even when Right has just opened it. Selecting a detail reveals only that detail. Pointer selection never scrolls the list (designer's call).
 
 The pointer and keys move the same selection. A state update or tab change keeps the selection if the item is still visible. Otherwise the panel selects the first visible pull request row as soon as one is available. Each time the window gains focus, selection starts again on that first row (designer's call).
 
