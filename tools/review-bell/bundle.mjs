@@ -19,13 +19,18 @@ try {
     stdio: "pipe",
   });
 
-  for (const path of ["icons/icon.svg", ...bundle.icon]) {
-    const expected = readFileSync(join(temp, basename(path)));
-    const output = join(tauri, path);
+  const outputs = [
+    ["site/public/review-bell.svg", svg],
+    ["src-tauri/icons/icon.svg", svg],
+    ...bundle.icon.map((path) => [`src-tauri/${path}`, join(temp, basename(path))]),
+  ];
+  for (const [path, input] of outputs) {
+    const expected = readFileSync(input);
+    const output = join(root, path);
     if (!check) {
       writeFileSync(output, expected);
     } else if (!existsSync(output) || !readFileSync(output).equals(expected)) {
-      console.error(`Missing or stale: src-tauri/${path}`);
+      console.error(`Missing or stale: ${path}`);
       process.exitCode = 1;
     }
   }

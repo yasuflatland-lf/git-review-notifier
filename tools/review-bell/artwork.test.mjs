@@ -12,9 +12,14 @@ test("app preserves the approved source byte for byte", () => {
   assert.equal(reviewBellSvg(source, "app"), source);
 });
 
+test("the square and pull request mark use the Download button purple", () => {
+  assert.match(source, /<rect [^>]*fill="#4b1e78"/);
+  assert.match(source, /<g fill="#4b1e78">[\s\S]*?stroke="#4b1e78"/);
+});
+
 test("mac is a black bell with the mark cut out and no square", () => {
   const svg = reviewBellSvg(source, "mac");
-  assert.doesNotMatch(svg, /<rect|#101010|#efefef/);
+  assert.doesNotMatch(svg, /<rect|(?:fill|stroke)="#/);
   assert.match(svg, /viewBox="2\.42 5\.07 118\.36 118\.36"/);
   const [, mask] = svg.match(/<mask id="mark"[^>]*>([\s\S]*?)<\/mask>/);
   assert.equal(mask.match(/<circle /g).length, 2);
@@ -30,7 +35,7 @@ test("mac keeps the outlines of the source", () => {
 });
 
 test("mac rejects a drawing whose parts it cannot find", () => {
-  for (const part of ["<rect ", '<g fill="#101010">', '<path d="M64 21', 'viewBox="0 0 128 128"'])
+  for (const part of ["<rect ", '<g fill="', '<path d="M64 21', 'viewBox="0 0 128 128"'])
     assert.throws(
       () => reviewBellSvg(source.replace(part, "<x "), "mac"),
       /review-bell\.svg/,
