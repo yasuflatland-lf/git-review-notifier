@@ -3,7 +3,7 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T02:59:12Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T03:43:46Z" }
 sources:
   - id: group-heading
     resource: Design session with the user (2027-01-01)
@@ -20,6 +20,9 @@ sources:
   - id: issue-497
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/497
     title: "[4/8] Add the progress pie to the shared components"
+  - id: issue-485
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/485
+    title: User decision on dark appearance sliders and the contrast warning (2027-01-01)
   - id: issue-482
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/482
     title: "[3/7] Add a slider row and a warning line to the shared components"
@@ -68,7 +71,7 @@ The screens are assembled from a small set of shared components. The same look a
 | Component | Role | Receives | Used in |
 |---|---|---|---|
 | `SectionList` | Draws a tree of sections, groups, and rows | The display tree and the current time (designer's call) | Both views of the [Panel](panel.md) |
-| `CollapsibleHeading` | A button with a leading chevron that expands or collapses the content below it[^issue-133] | Variant (section or group), label, optional plain count, optional content before the label and on either side of the count, collapsed and selected states | `SectionHeader` and `GroupHeader` |
+| `CollapsibleHeading` | A button with a leading chevron that expands or collapses the content below it[^issue-133] | Variant (section or group), label, optional plain count, optional content before the label (`beforeLabel`) and on either side of the count, collapsed and selected states | `SectionHeader` and `GroupHeader` |
 | `SectionHeader` | A section heading with a name, a count, and collapse | Name, count, collapsed or not | Category headings and repository headings |
 | `GroupHeader` | A group key with an optional progress pie before it, an optional count tag after it and the shared repository at the right[^group-heading] | `GroupKey`, optional `SeriesProgress` and count, repository name when shared, collapsed and selected states | The panel and the Grouping preview in settings, which omits the pie and tag |
 | `ProgressPie` | A pie showing the share of a series that is done[^issue-497] | Kind (merged or reviewed), number done, total and an optional ID | Inside `GroupHeader` in the panel |
@@ -79,7 +82,7 @@ The screens are assembled from a small set of shared components. The same look a
 | `ActionBadge` | A colored action icon and a regular label in secondary text | An actor line or summary signal with the action kind, review request target or reply count | Inside `ActorActionLine` and `RowSummary` |
 | `BlockerMark` | A red `CircleX` alone in the first tag of a closed row with unanswered activity and blockers.[^row-tags] It keeps the summary icon size and never shrinks (designer's call). | Blockers and the ID for the accessible name | Inside `RowSummary` |
 | `StatusLine` | The [status line](panel.md#status-line) with merge readiness or blockers before approval. Its `StatusLabel` also draws the short status in the summary. | Status data, selection and handlers | Inside `PullRequestRow` |
-| `Tag` | A bordered pill that frames one fact about a row or group[^issue-495] | Content, optional `iconOnly`, `shrink`, ID and class name | Inside `GroupHeader` in the panel and `RowSummary` |
+| `Tag` | A bordered pill that frames one fact about a row or group[^issue-495] | Content, optional `iconOnly`, `shrink`, ID and class name | Inside `RowSummary` and `GroupHeader` in the panel |
 | `SequenceTag` | The sequence in secondary text with tabular digits | `Sequence` and an optional ID | Inside `PullRequestRow` |
 | `NewDot` | The new-activity dot | An optional ID | Inside `PullRequestRow` and on the "Watching" tab |
 | `Button` | Wraps the shadcn/ui Button and is the only button screens may import | Label or icon, variant, size, click handler | The panel and settings |
@@ -97,14 +100,14 @@ The screens are assembled from a small set of shared components. The same look a
 | `SettingsRow` | A settings row with a name, an optional second line, an optional icon, and a control[^issue-131] | Name, second line, icon, control, variant | `ToggleRow`, `SelectRow`, `SliderRow`, the shortcut row, and the account page |
 | `FailureText` | A line of failure text under a control. It is announced as an alert unless the control already describes itself with it | Text, id, whether to announce | `RowFailure`, token login and `PatternField` |
 | `SuccessText` | A line beside a button that says a save succeeded, with a check mark. Screen readers announce it when it appears. | Text, or nothing | Settings |
-| `WarningText` | A warning in primary text with a triangle icon. Screen readers announce it when it appears.[^issue-482] | Text, or nothing | No page yet |
+| `WarningText` | A warning in primary text with a triangle icon. Screen readers announce it when it appears.[^issue-482] | Text, or nothing | General settings[^issue-485] |
 | `RowFailure` | Places a `FailureText` under a settings row to explain why its control had no effect[^issue-175] | Text | The shortcut row, the launch at login row, the pattern list, and the account page[^issue-400] |
 | `Card` | A bordered group of rows with a divider between them | Rows | Every settings page |
 | `Caption` | Explanatory text at 11 in secondary text | Text, element, weight | Settings, the login screen, and the panel |
 | `ToggleRow` | A name, an optional second line, and a switch | Name, second line, value, optional switch label | Settings |
 | `Avatar` | An account image or the uppercase first letter of the login if the image is missing or fails to load[^issue-387] | Image URL, login, size | The account page and `ActorActionLine` |
 | `SelectRow` | A name, an optional second line, and a list to choose from | Name, second line, options, value | Language and Panel sections in General |
-| `SliderRow` | A settings row with a slider between two captions on the right. The row name labels the slider.[^issue-482] | Name, start and end labels, whole number from 0 to 100, change and commit handlers, optional icon | No page yet |
+| `SliderRow` | A settings row with a slider between two captions on the right. The row name labels the slider.[^issue-482] | Name, start and end labels, whole number from 0 to 100, change and commit handlers, optional icon | General settings[^issue-485] |
 | `SettingsPage` | The frame of a settings page: a title row with optional tools, and a body that scrolls | Title, tools | Every settings page |
 | `SettingsSection` | A headed part of a settings page, with an optional note under the heading | Heading, note, content | Every settings page |
 | `TitleBarStrip` | Room for the macOS window buttons. It drags the window, and draws nothing on other systems or in the panel | Nothing | The settings sidebar, settings while they load, and `ErrorBoundary` |
@@ -203,7 +206,7 @@ The component token `progress-pie-merged` maps to `action-approved`, and `progre
 
 The panel uses `row-selected-bg` for the pale blue fill and `row-selection-ring` for the blue ring.[^panel-first-look] The settings window overrides these tokens with opaque gray and the separator color.[^macos-settings] The contents of a selected row keep their colors. Group counts use `tag-text`. Section counts and sequences use `row-secondary-text`. Search matches use `search-highlight-bg` even inside a selection.
 
-Light and dark appearance follow the OS setting. In `src/tokens/`, `darkAppearance.ts` computes the dark colors and the lowest text contrast ratio from the background and text levels in [Visual style](visual-style.md#dark-appearance). It uses `contrast.ts` to blend layers and measure contrast. The first `:root` block in `theme.css` sets the `--dark-*` defaults for two levels of 50. Only the dark meanings read those variables. Components use the same tokens in either appearance.
+Light and dark appearance follow the OS setting. In `src/tokens/`, `darkAppearance.ts` computes the dark colors and the lowest contrast ratio for text, icons and progress pies from the background and text levels in [Visual style](visual-style.md#dark-appearance). It uses `contrast.ts` to blend layers and measure contrast. The first `:root` block in `theme.css` sets the `--dark-*` defaults for two levels of 50. Only the dark meanings read those variables. Components use the same tokens in either appearance.
 
 The user chose the look of `Tag`: a hairline border, no fill, a colored icon with its own shape, and secondary text.[^issue-495] Its component tokens are `tag-border`, which maps to `border`, and `tag-text`, which maps to `text-secondary`.
 
@@ -218,11 +221,12 @@ These are acceptance criteria.
 - The group heading button reads the pie label, group key, count tag and repository name in that order, with a space between parts. It skips absent parts (designer's call).
 - The panel title button includes the sequence and the blocker, muted and new-activity marks in its accessible name.[^row-summary] It uses `aria-labelledby` to read the parts present in this order (designer's call). The sequence comes first, followed by the title, action or status, name, blocker mark, muted mark, time and new-activity mark. A row flagged to show its reference adds it last, including "yours" when applicable. The blocker mark has the image role and uses the short blocker labels joined with `status.join` (designer's call).[^row-summary] On rows with a summary, both the title button and the triangle report whether the details are open. The triangle has its own name. Its target is 26px wide and spans the height of the closed row.
 - A screen reader reads actor, action, title, then time on each actor line. For example, it reads "mika, changes requested, Fix token refresh race, 5m" (designer's call).
-- Text must reach 4.5:1 against its background.
+- Text, icons and progress pies must reach a contrast ratio of at least 4.5:1 in light appearance and at the default dark levels. Other dark levels can fall below that threshold. When they do, [General settings](settings.md#general) warns the viewer.[^issue-485]
 - With the OS "reduce motion" setting on, nothing animates.
 - Text size follows the OS setting. The full title and detail lines can wrap in an open row. A highlighted panel title also wraps in a closed row (designer's call).[^row-summary] The tags stay on one line. The time stays at the right end of the first title line.[^row-tags]
 
 [^group-heading]: Design session with the user (2027-01-01)
+[^issue-485]: User decision on dark appearance sliders and the contrast warning, issue #485, 2027-01-01
 [^panel-first-look]: User decisions on the panel's first look
 [^macos-settings]: User decision on the macOS look of the settings window
 [^design-session]: User decisions from the design session
@@ -238,5 +242,5 @@ These are acceptance criteria.
 [^issue-482]: Add a slider row and a warning line to the shared components, issue #482
 [^issue-494]: Add the short time format for rows, issue #494
 [^issue-495]: User decision on the look of the row tag, 2027-01-01, and its sizes, issue #495
-[^issue-497]: User request for a series progress pie, 2027-01-01, issue #497
 [^row-tags]: Design session with the user (2027-01-01)
+[^issue-497]: User request for a series progress pie, 2027-01-01, issue #497

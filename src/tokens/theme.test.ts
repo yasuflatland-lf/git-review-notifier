@@ -331,7 +331,7 @@ const settingsSurfaces: Record<string, string[][]> = {
 };
 
 function foregroundToken(name: string) {
-  return name.startsWith("progress-pie-") || name.endsWith("-icon") ? name : `${name}-text`;
+  return name.endsWith("-icon") || name.startsWith("progress-pie-") ? name : `${name}-text`;
 }
 
 function contrastFailures(

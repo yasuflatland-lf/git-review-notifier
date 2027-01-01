@@ -3,7 +3,7 @@ type: UI Spec
 title: Visual style
 description: The spacing scale, type scale, proportions, and emphasis levels that every screen uses.
 tags: [ui, design-tokens, spacing, typography]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T02:59:12Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T03:43:46Z" }
 sources:
   - id: group-heading
     resource: Design session with the user (2027-01-01)
@@ -14,6 +14,9 @@ sources:
   - id: issue-495
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/495
     title: "[2/8] Add the row tag to the shared components"
+  - id: issue-485
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/485
+    title: User decision on dark appearance sliders and the contrast warning (2027-01-01)
   - id: issue-483
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/483
     title: User decisions on dark appearance and the two level scales (2027-01-01)
@@ -100,7 +103,7 @@ The base size is 13px. One step multiplies the size by the cube root of the gold
 | Size / line height | Used for |
 |---|---|
 | 11 / 18 | Group count tags, names in tags, sequence, reference, action labels, excerpts, times, status lines, shortcuts, the footer |
-| 13 / 21 | Titles, names on actor lines, section and group headings, section counts, menu items, typed text |
+| 13 / 21 | Titles, actor names in the details, section and group headings, section counts, menu items, typed text |
 | 15 / 24 | Page titles in the settings window, the account name, the empty-state message |
 | 18 / 29 | Not used in the first version |
 | 21 / 34 | Not used in the first version |
@@ -181,7 +184,7 @@ In the panel, the pointer and keyboard select a row, heading, reference, actor l
 | Light | `#dce6f6` | `#0b5fd9` |
 | Dark | `selected` from the background level[^issue-483] | `#77adff` |
 
-Settings text must reach a contrast ratio of at least 4.5 to 1 against its background in both light and dark mode.[^settings-contrast]
+Settings text must reach a contrast ratio of at least 4.5:1 against its background in light appearance and at the default dark levels.[^settings-contrast][^issue-485] Other dark levels can give less contrast. [General settings](settings.md#general) warns the viewer when the contrast ratio for any text, icon or progress pie falls below 4.5:1.[^issue-485]
 
 Like macOS settings screens, the settings window uses gray for selection. The current sidebar item, the selected pattern, and the result row or status line under the pointer have an opaque fill of `#dfdfe1` in light mode and `neutral-selected` in dark mode.[^issue-483] Row rings use the separator color. Cards are white in light mode. Outside select menus, the settings window reserves blue for switches, the filled part of a slider, primary buttons, links, and focus rings.[^macos-settings][^issue-482]
 
@@ -230,9 +233,9 @@ Round RGB channels to whole numbers and opacity to three decimal places. Write o
 
 ## Lowest contrast
 
-At the default levels, all text in both windows must reach 4.5 to 1. The lowest ratio across the pairs below is 4.73 to 1. Start each stack on `background` and add layers from left to right. Both `hover` and `card` are white at 6%, `muted` is white at 8%, and `slot` is `review-requested` at 16%.[^issue-483]
+At the default levels, text, icons and progress pies in both windows must reach 4.5 to 1. The lowest ratio across the pairs below is 4.73 to 1. Start each stack on `background` and add layers from left to right. Both `hover` and `card` are white at 6%, `muted` is white at 8%, and `slot` is `review-requested` at 16%.[^issue-483]
 
-| Text or icon color | Layers above the background |
+| Text, icon or progress pie color | Layers above the background |
 |---|---|
 | `text-primary` and `text-secondary` | None, `hover`, `selected`, `card`, and `card + neutral-selected`. Check each with and without `search-highlight`. Also check `muted` alone. |
 | `text-primary` only | `hover + muted`, `selected + muted`, `hover + neutral-selected`, `card + muted`, `muted + slot`, `card + muted + slot`, and `muted + control-active` |
@@ -253,6 +256,7 @@ Only its look is reused. Its script holds throwaway copies of rules that belong 
 The OS draws the tray icon, the tray menu, notifications, and window title bars. Their sizes are the OS's own. The settings window on macOS has no visible title bar. The OS draws only its window buttons, and the sidebar reaches the top of the window.[^macos-settings]
 
 [^group-heading]: Design session with the user (2027-01-01)
+[^issue-485]: User decision on dark appearance sliders and the contrast warning, issue #485, 2027-01-01
 [^issue-483]: User decisions on dark appearance and the two level scales, issue #483, 2027-01-01
 [^settings-contrast]: User request for text contrast in the settings window
 [^panel-first-look]: User decisions on the panel's first look

@@ -1202,3 +1202,14 @@ test("closing search resumes opening rows across headings", async () => {
   key("ArrowDown");
   expect(expanded()).toEqual([triangle("Wire retry into webhook sender")]);
 });
+
+test("the panel applies the dark appearance from a state push", async () => {
+  const client = await setup();
+  await act(async () =>
+    client.pushPanelState({
+      ...fixtures.panel,
+      darkAppearance: { background: 0, text: 50 },
+    }),
+  );
+  expect(document.documentElement.style.getPropertyValue("--dark-background")).toBe("#000000");
+});

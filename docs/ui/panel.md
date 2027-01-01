@@ -3,7 +3,7 @@ type: UI Spec
 title: Panel
 description: The list that opens from the tray icon, with its two tabs, row layout, interactions, and states.
 tags: [ui, panel, interaction]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T02:59:12Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T03:43:46Z" }
 sources:
   - id: group-heading
     resource: Design session with the user (2027-01-01)
@@ -78,7 +78,7 @@ The panel is a small list that opens when the viewer clicks the [Tray icon](tray
 |    (MK)(KN) mika, ken  Approved       2h |
 |    Ready to merge                        |  status line
 +------------------------------------------+
-| Updated 1m ago     Refresh ^R  Settings ^, |  footer
+| Updated 1m ago   Refresh ^R  Settings ^, |  footer
 +------------------------------------------+
 ```
 

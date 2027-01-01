@@ -3,7 +3,7 @@ type: Glossary
 title: Glossary
 description: Terms shared by the screens, this specification, and the code.
 tags: [product, ubiquitous-language]
-generated: { by: "codex/gpt-6", at: "2027-01-01T02:50:01Z" }
+generated: { by: "codex/gpt-6", at: "2027-01-01T03:34:28Z" }
 sources:
   - id: row-tags
     resource: Design session with the user (2027-01-01)
