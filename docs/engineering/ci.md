@@ -114,7 +114,7 @@ SonarQube Cloud checks code quality and imports coverage for TypeScript and Rust
 
 Under Administration > Analysis Method in SonarQube Cloud, turn off Automatic Analysis and enable secretless analysis for GitHub Actions.[^sonar-auth] Automatic Analysis cannot import coverage and blocks CI scans.[^sonar-automatic-analysis]
 
-Only the `sonarqube` job has `id-token: write`. The authentication action exchanges the GitHub OIDC token for a short-lived project token and passes it to the scan step as `SONAR_TOKEN`.[^sonar-auth] The workflow needs no stored SonarQube secret. It skips the scan and its artifacts on fork pull requests (designer's call).
+In the Check workflow, only the `sonarqube` job has `id-token: write`. The authentication action exchanges the GitHub OIDC token for a short-lived project token and passes it to the scan step as `SONAR_TOKEN`.[^sonar-auth] The workflow needs no stored SonarQube secret. It skips the scan and its artifacts on fork pull requests (designer's call).
 
 The test jobs save the same reports they send to Codecov. The Rust job makes source paths relative to the repository so they resolve on the scan runner (designer's call). [Scanner settings](../../sonar-project.properties) point the TypeScript analyzer to `coverage/lcov.info` and the Rust analyzer to `src-tauri/lcov.info`.[^sonar-lcov]
 

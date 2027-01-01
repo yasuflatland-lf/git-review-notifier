@@ -50,7 +50,7 @@ const { draft, release, upload } = workflows.release.jobs as Record<
 >;
 const archive = step(release.steps, "archive");
 
-test("only release draft, release upload and Pages deploy have write permissions", () => {
+test("only the SonarQube scan, Pages deploy and release publishers have write permissions", () => {
   const writers: string[] = [];
   for (const [name, workflow] of Object.entries(workflows)) {
     expect(workflow.permissions, name).toEqual({ contents: "read" });
@@ -63,13 +63,32 @@ test("only release draft, release upload and Pages deploy have write permissions
       }
     }
   }
-  expect(writers.sort()).toEqual(["pages/deploy", "release/draft", "release/upload"]);
+  expect(writers.sort()).toEqual([
+    "check/sonarqube",
+    "pages/deploy",
+    "release/draft",
+    "release/upload",
+  ]);
+  expect(workflows.check.jobs.sonarqube.permissions).toEqual({
+    contents: "read",
+    "id-token": "write",
+  });
   expect(workflows.release.jobs.draft.permissions).toEqual({ contents: "write" });
   expect(workflows.release.jobs.upload.permissions).toEqual({ contents: "write" });
   expect(workflows.pages.jobs.deploy.permissions).toEqual({
     pages: "write",
     "id-token": "write",
   });
+});
+
+test("only the scanner receives the short-lived SonarQube token", () => {
+  const steps = workflows.check.jobs.sonarqube.steps ?? [];
+  const auth = step(steps, "SonarSource/sonarqube-auth-action");
+  const scan = step(steps, "SonarSource/sonarqube-scan-action");
+  expect(auth.with?.["export-env"]).toBe(false);
+  expect(scan.env?.SONAR_TOKEN).toBe("${{ steps.sonar.outputs.sonar-token }}");
+  expect(auth.id).toBe("sonar");
+  expect(steps.filter((s) => s.env?.SONAR_TOKEN)).toEqual([scan]);
 });
 
 test("release builds receive no GitHub token", () => {
