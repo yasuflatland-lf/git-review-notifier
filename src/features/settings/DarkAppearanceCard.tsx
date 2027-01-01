@@ -7,6 +7,7 @@ import { WarningText } from "@/components/WarningText";
 import { useT } from "@/i18n";
 import type { DarkAppearanceDto } from "@/ipc/generated/DarkAppearanceDto";
 import { useIpc } from "@/ipc/IpcProvider";
+import { usePendingEdit } from "@/lib/usePendingEdit";
 import { minimumContrast } from "@/tokens/contrast";
 import { applyDarkAppearance, lowestContrast } from "@/tokens/darkAppearance";
 
@@ -23,29 +24,25 @@ export function DarkAppearanceCard({
 }): JSX.Element {
   const client = useIpc();
   const t = useT();
-  const [pending, setPending] = useState<DarkAppearanceDto>();
+  const { shown: levels, commit } = usePendingEdit(saved, equal, (next) =>
+    client.setDarkAppearance(next),
+  );
   const [dragged, setDragged] = useState<DarkAppearanceDto>();
-  const shown = dragged ?? pending ?? saved;
+  const shown = dragged ?? levels;
 
-  // Only a push can confirm an edit, even when it returns to the starting levels.
   useLayoutEffect(() => {
-    setPending((current) => (current && equal(current, saved) ? undefined : current));
     // Leaving General ends the preview even if the command is still in flight.
     return () => applyDarkAppearance(saved);
   }, [saved]);
 
-  // Apply the preview after the parent's layout effect sets the saved colors.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Reapply the preview after the parent sets the saved colors.
   useEffect(() => {
-    applyDarkAppearance(dragged ?? pending ?? saved);
-  }, [dragged, pending, saved]);
+    applyDarkAppearance(shown);
+  }, [shown, saved]);
 
   function save(next: DarkAppearanceDto) {
     setDragged(undefined);
-    setPending(next);
-    void client.setDarkAppearance(next).catch((error) => {
-      setPending((current) => (current === next ? undefined : current));
-      console.error(error);
-    });
+    commit(next);
   }
 
   return (
