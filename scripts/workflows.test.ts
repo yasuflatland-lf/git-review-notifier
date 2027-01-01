@@ -30,6 +30,9 @@ type Workflow = {
   jobs: Record<
     string,
     {
+      needs?: string[];
+      outputs?: Record<string, string>;
+      strategy?: { matrix: { include: Record<string, string>[] } };
       permissions?: string | Record<string, string>;
       uses?: string;
       steps?: Step[];
@@ -50,7 +53,7 @@ const { draft, release, upload } = workflows.release.jobs as Record<
 >;
 const archive = step(release.steps, "archive");
 
-test("only the SonarQube scan, Pages deploy and release publishers have write permissions", () => {
+test("only coverage uploads, Pages deploy and release publishers have write permissions", () => {
   const writers: string[] = [];
   for (const [name, workflow] of Object.entries(workflows)) {
     expect(workflow.permissions, name).toEqual({ contents: "read" });
@@ -64,20 +67,54 @@ test("only the SonarQube scan, Pages deploy and release publishers have write pe
     }
   }
   expect(writers.sort()).toEqual([
+    "check/codecov",
     "check/sonarqube",
     "pages/deploy",
     "release/draft",
     "release/upload",
   ]);
-  expect(workflows.check.jobs.sonarqube.permissions).toEqual({
-    contents: "read",
-    "id-token": "write",
-  });
+  for (const job of ["codecov", "sonarqube"]) {
+    expect(workflows.check.jobs[job].permissions).toEqual({
+      contents: "read",
+      "id-token": "write",
+    });
+  }
   expect(workflows.release.jobs.draft.permissions).toEqual({ contents: "write" });
   expect(workflows.release.jobs.upload.permissions).toEqual({ contents: "write" });
   expect(workflows.pages.jobs.deploy.permissions).toEqual({
     pages: "write",
     "id-token": "write",
+  });
+});
+
+test("Codecov uses OIDC on main and same-repository pull requests without a stored token", () => {
+  const { typescript, codecov } = workflows.check.jobs;
+  expect(typescript.outputs?.use_oidc).toBe(
+    "${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}",
+  );
+  const upload = step(codecov.steps ?? [], "codecov/codecov-action");
+  expect(upload.if).toBeUndefined();
+  expect(upload.with?.use_oidc).toBe("${{ needs.typescript.outputs.use_oidc }}");
+  expect(JSON.stringify(workflows.check)).not.toContain("CODECOV_TOKEN");
+  expect(upload.with).not.toHaveProperty("token");
+});
+
+test("Codecov uploads each LCOV artifact with its own flag", () => {
+  const { codecov } = workflows.check.jobs;
+  expect(codecov.needs).toEqual(["typescript", "rust"]);
+  expect(codecov.strategy?.matrix.include).toEqual([
+    { artifact: "typescript-lcov", flag: "frontend" },
+    { artifact: "rust-lcov", flag: "rust" },
+  ]);
+  const steps = codecov.steps ?? [];
+  expect(step(steps, "actions/download-artifact").with).toEqual({
+    name: "${{ matrix.artifact }}",
+    path: "coverage",
+  });
+  expect(step(steps, "codecov/codecov-action").with).toMatchObject({
+    files: "coverage/lcov.info",
+    flags: "${{ matrix.flag }}",
+    disable_search: true,
   });
 });
 

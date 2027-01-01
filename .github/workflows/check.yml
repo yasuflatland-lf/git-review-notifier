@@ -12,15 +12,11 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  HAS_CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN != '' }}
-  SONAR_ENABLED: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
-
 jobs:
   typescript:
     runs-on: ubuntu-24.04
     outputs:
-      sonar_enabled: ${{ env.SONAR_ENABLED }}
+      use_oidc: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,18 +36,10 @@ jobs:
       - run: pnpm test:coverage
       - run: pnpm test:tools
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: env.SONAR_ENABLED == 'true'
         with:
           name: typescript-lcov
           path: coverage/lcov.info
           if-no-files-found: error
-      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
-        if: env.HAS_CODECOV_TOKEN == 'true' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: coverage/lcov.info
-          flags: frontend
-          disable_search: true
 
       - name: Check the product pages
         working-directory: site
@@ -108,27 +96,47 @@ jobs:
             echo "::error::Run cargo test in src-tauri and commit the regenerated types."
             exit 1
           fi
-      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
-        if: env.HAS_CODECOV_TOKEN == 'true' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository)
-        with:
-          token: ${{ secrets.CODECOV_TOKEN }}
-          files: src-tauri/lcov.info
-          flags: rust
-          disable_search: true
-
       - name: Make Rust coverage paths relative to the repository
-        if: env.SONAR_ENABLED == 'true'
         run: sed -i "s|^SF:$GITHUB_WORKSPACE/|SF:|" lcov.info
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: env.SONAR_ENABLED == 'true'
         with:
           name: rust-lcov
           path: src-tauri/lcov.info
           if-no-files-found: error
 
+  codecov:
+    needs: [typescript, rust]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - artifact: typescript-lcov
+            flag: frontend
+          - artifact: rust-lcov
+            flag: rust
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: coverage
+      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
+        with:
+          use_oidc: ${{ needs.typescript.outputs.use_oidc }}
+          files: coverage/lcov.info
+          flags: ${{ matrix.flag }}
+          disable_search: true
+          fail_ci_if_error: true
+
   sonarqube:
     needs: [typescript, rust]
-    if: needs.typescript.outputs.sonar_enabled == 'true'
+    if: needs.typescript.outputs.use_oidc == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
