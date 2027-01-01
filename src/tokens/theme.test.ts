@@ -2,6 +2,8 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { compiler, sourceCandidates } from "../../scripts/check-classes";
+import { contrastRatio, minimumContrast, over, type Paint, parsePaint, type Rgb } from "./contrast";
+import { type DarkLevels, darkColors, lowestContrast } from "./darkAppearance";
 
 const read = (path: string) => readFileSync(path, "utf8");
 const css = read("src/tokens/theme.css");
@@ -22,6 +24,30 @@ const theme = declarations(
 const settings = declarations(
   css.match(/:root\[data-window="settings"\]\s*\{([^}]+)\}/)?.[1] ?? "",
 );
+
+function darkVariables(levels: DarkLevels) {
+  return Object.fromEntries(
+    Object.entries(darkColors(levels)).map(([name, value]) => [`dark-${name}`, value]),
+  );
+}
+
+test("the dark defaults match the middle of both scales", () => {
+  const defaults = Object.fromEntries(
+    Object.entries(raw).filter(([name]) => name.startsWith("dark-")),
+  );
+  const expected = darkVariables({ background: 50, text: 50 });
+  expect(Object.keys(defaults).sort()).toEqual(Object.keys(expected).sort());
+  // The CSS formatter drops trailing zeros from opacity values.
+  for (const [name, value] of Object.entries(expected)) {
+    expect(parsePaint(defaults[name]), name).toEqual(parsePaint(value));
+  }
+});
+
+test("only dark meanings read dark variables", () => {
+  for (const tokens of [light, theme, settings]) {
+    for (const value of Object.values(tokens)) expect(value).not.toContain("--dark-");
+  }
+});
 
 test("spacing and type contain exactly the approved steps", () => {
   const scale = (prefix: string) =>
@@ -70,18 +96,20 @@ test("slot chips use review-requested blue at 16% in both appearances", () => {
 test("the panel surface is opaque in both appearances", () => {
   for (const [meanings, value] of [
     [light, "#f8f8fa"],
-    [dark, "#1e1f22"],
+    [dark, "#333437"],
   ] as const) {
     const surface = color("color-panel-bg", { ...raw, ...meanings, ...theme });
     expect(surface).toEqual(color("x", { x: value }));
   }
+  expect(dark.surface).toBe("var(--dark-background)");
+  expect(dark.background).toBe("var(--dark-background)");
   expect(css).not.toContain("backdrop-filter");
 });
 
 test("the settings window selects in gray and keeps each part's normal color", () => {
   expect(theme["color-pattern-row-selected-bg"]).toBe("var(--neutral-selected)");
   expect(light["neutral-selected"]).toBe("var(--raw-gray-200)");
-  expect(dark["neutral-selected"]).toBe("var(--raw-gray-700)");
+  expect(dark["neutral-selected"]).toBe("var(--dark-neutral-selected)");
   expect(settings).toEqual({
     "color-card-bg": "var(--card)",
     "color-button-pressed-bg": "var(--settings-pressed)",
@@ -112,15 +140,17 @@ test("the body paints no background", () => {
 test("pressed buttons use the appearance-specific fill", () => {
   expect(theme["color-button-pressed-bg"]).toBe("var(--pressed)");
   expect(light.pressed).toBe("var(--raw-black-a16)");
-  expect(dark.pressed).toBe("var(--raw-white-a30)");
+  expect(dark.pressed).toBe("var(--dark-pressed)");
+  expect(dark["settings-pressed"]).toBe(dark.pressed);
 });
 
 test("selection is a pale fill with a blue ring", () => {
+  expect(dark.selected).toBe("var(--dark-selected)");
   const value = (key: string, meanings: Record<string, string>) =>
     color(key, { ...raw, ...meanings, ...theme });
   for (const [meanings, fill, ring] of [
     [light, "#dce6f6", "#0b5fd9"],
-    [dark, "#183560", "#77adff"],
+    [dark, "#224375", "#77adff"],
   ] as const) {
     expect(value("color-row-selected-bg", meanings)).toEqual(color("x", { x: fill }));
     expect(value("color-row-selection-ring", meanings)).toEqual(color("x", { x: ring }));
@@ -137,16 +167,16 @@ test("dark tabs use a valid transparent shadow in the shadow list", () => {
   expect(dark["control-shadow"]).toBe("0 0 #0000");
 });
 
-test("actions and blocked status keep their mock colors", () => {
+test("actions and blocked status use the colors for each appearance", () => {
   for (const [meaning, day, night] of [
-    ["action-review-requested", "blue-700", "blue-300"],
-    ["action-changes-requested", "yellow-900", "yellow-400"],
-    ["action-replied", "purple-700", "purple-300"],
-    ["action-approved", "green-700", "green-400"],
-    ["status-blocked", "red-700", "red-400"],
+    ["action-review-requested", "blue-700", "review-requested"],
+    ["action-changes-requested", "yellow-900", "changes-requested"],
+    ["action-replied", "purple-700", "replied"],
+    ["action-approved", "green-700", "approved"],
+    ["status-blocked", "red-700", "blocked"],
   ]) {
     expect(light[meaning]).toBe(`var(--raw-${day})`);
-    expect(dark[meaning]).toBe(`var(--raw-${night})`);
+    expect(dark[meaning]).toBe(`var(--dark-${night})`);
   }
   for (const [key, value] of Object.entries(theme)) {
     const match = key.match(/^color-action-badge-(.+)-text$/);
@@ -206,34 +236,14 @@ test("every component color is used by a utility or by the theme", () => {
   }
 });
 
-type Color = { rgb: number[]; alpha: number };
-function color(key: string, tokens: Record<string, string>): Color {
+function color(key: string, tokens: Record<string, string>): Paint {
   const value = tokens[key];
   if (!value) throw new Error(`Unknown color ${key}`);
-  if (value.startsWith("#")) {
-    const hex = (value.length === 4 ? value.replace(/\w/g, "$&$&") : value).slice(1);
-    return { rgb: [0, 2, 4].map((i) => Number.parseInt(hex.slice(i, i + 2), 16)), alpha: 1 };
-  }
-  if (value.startsWith("rgba(")) {
-    const [r, g, b, alpha] = value.slice(5, -1).split(",").map(Number);
-    return { rgb: [r, g, b], alpha };
-  }
   const reference = value.match(/var\(--([\w-]+)\)/);
-  if (!reference) throw new Error(value);
+  if (!reference) return parsePaint(value);
   const base = color(reference[1], tokens);
   const tint = value.match(/(\d+)%/);
   return tint ? { rgb: base.rgb, alpha: (base.alpha * Number(tint[1])) / 100 } : base;
-}
-
-function over(background: number[], { rgb, alpha }: Color) {
-  return rgb.map((channel, i) => channel * alpha + background[i] * (1 - alpha));
-}
-
-function luminance(rgb: number[]) {
-  const [r, g, b] = rgb
-    .map((channel) => channel / 255)
-    .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
 const panel = ["panel-bg"];
@@ -285,23 +295,53 @@ const surfaces: Record<string, string[][]> = {
   "button-primary": [[...panel, "button-primary-bg"]],
 };
 
-/** Contrast below 4.5:1 for each text color on its stacks of backgrounds, in both appearances. */
+const card = [...solid, "card-bg"];
+const gray = [...card, "row-selected-bg"];
+const pattern = [...card, "pattern-row-selected-bg"];
+const sidebar = [...solid, "row-soft-bg"];
+const search = [...solid, "input-bg"];
+const field = [...card, "input-bg"];
+const banner = [...solid, "alert-failure-bg"];
+const preview = [card, gray, [...card, "search-highlight-bg"], [...gray, "search-highlight-bg"]];
+const defaultButtons = [solid, card, banner];
+// Sidebar and pattern buttons use the default fill on hover.
+const buttonBases = [...defaultButtons, sidebar, pattern];
+const settingsSurfaces: Record<string, string[][]> = {
+  "row-primary": [solid, sidebar, [...sidebar, "row-selected-bg"], pattern, ...preview],
+  "row-secondary": [solid, search, ...preview],
+  avatar: [[...card, "avatar-bg"]],
+  input: [search, field, [...field, "pattern-field-slot-bg"]],
+  "input-placeholder": [search],
+  failure: [solid, card],
+  "alert-failure": [banner],
+  success: [card],
+  button: [
+    ...buttonBases.map((base) => [...base, "button-bg"]),
+    ...defaultButtons.map((base) => [...base, "button-hover-bg"]),
+    ...buttonBases.map((base) => [...base, "button-pressed-bg"]),
+  ],
+  "button-primary": [[...card, "button-primary-bg"]],
+  select: [[...card, "select-bg"], ["select-menu-bg"]],
+  "select-item-active": [["select-menu-bg", "select-item-active-bg"]],
+};
+
 function contrastFailures(
   textSurfaces: Record<string, string[][]>,
+  appearances: Record<string, Record<string, string>>,
   overrides: Record<string, string> = {},
 ) {
   const failures: Record<string, string> = {};
-  for (const [mode, meanings] of Object.entries({ light, dark })) {
+  for (const [mode, meanings] of Object.entries(appearances)) {
     const tokens = { ...raw, ...meanings, ...theme, ...overrides };
     const paint = (name: string) => color(`color-${name}`, tokens);
     for (const [text, backgrounds] of Object.entries(textSurfaces)) {
       for (const layers of backgrounds) {
-        const surface = layers.map(paint).reduce(over, [0, 0, 0]);
-        const a = luminance(surface);
-        const b = luminance(over(surface, paint(`${text}-text`)));
-        const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        const surface = layers.map(paint).reduce<Rgb>(over, [0, 0, 0]);
+        const ratio = contrastRatio(surface, over(surface, paint(`${text}-text`)));
         expect(Number.isFinite(ratio)).toBe(true);
-        if (ratio < 4.5) failures[`${mode} ${text} ${layers.join(" ")}`] = ratio.toFixed(6);
+        if (ratio < minimumContrast) {
+          failures[`${mode} ${text} ${layers.join(" ")}`] = ratio.toFixed(6);
+        }
       }
     }
   }
@@ -318,7 +358,7 @@ test("every component text color meets 4.5:1 on the default surfaces", () => {
       .map((k) => `color-${k}-text`)
       .sort(),
   );
-  expect(contrastFailures(surfaces)).toEqual({});
+  expect(contrastFailures(surfaces, { light, dark })).toEqual({});
 });
 
 test("selection leaves row contents in their normal colors", () => {
@@ -327,38 +367,21 @@ test("selection leaves row contents in their normal colors", () => {
 });
 
 test("settings text meets 4.5:1 in both appearances", () => {
-  const card = [...solid, "card-bg"];
-  const gray = [...card, "row-selected-bg"];
-  const pattern = [...card, "pattern-row-selected-bg"];
-  const sidebar = [...solid, "row-soft-bg"];
-  const search = [...solid, "input-bg"];
-  const field = [...card, "input-bg"];
-  const banner = [...solid, "alert-failure-bg"];
-  const preview = [card, gray, [...card, "search-highlight-bg"], [...gray, "search-highlight-bg"]];
-  const defaultButtons = [solid, card, banner];
-  // Sidebar and pattern buttons use the default fill on hover.
-  const buttonBases = [...defaultButtons, sidebar, pattern];
-  expect(
-    contrastFailures(
-      {
-        "row-primary": [solid, sidebar, [...sidebar, "row-selected-bg"], pattern, ...preview],
-        "row-secondary": [solid, search, ...preview],
-        avatar: [[...card, "avatar-bg"]],
-        input: [search, field, [...field, "pattern-field-slot-bg"]],
-        "input-placeholder": [search],
-        failure: [solid, card],
-        "alert-failure": [banner],
-        success: [card],
-        button: [
-          ...buttonBases.map((base) => [...base, "button-bg"]),
-          ...defaultButtons.map((base) => [...base, "button-hover-bg"]),
-          ...buttonBases.map((base) => [...base, "button-pressed-bg"]),
-        ],
-        "button-primary": [[...card, "button-primary-bg"]],
-        select: [[...card, "select-bg"], ["select-menu-bg"]],
-        "select-item-active": [["select-menu-bg", "select-item-active-bg"]],
-      },
-      settings,
-    ),
-  ).toEqual({});
+  expect(contrastFailures(settingsSurfaces, { light, dark }, settings)).toEqual({});
+});
+
+test("the lowest ratio predicts failures across both windows", () => {
+  for (let background = 0; background <= 100; background += 10) {
+    for (let text = 0; text <= 100; text += 10) {
+      const levels = { background, text };
+      const appearances = { dark: { ...dark, ...darkVariables(levels) } };
+      const failures = {
+        ...contrastFailures(surfaces, appearances),
+        ...contrastFailures(settingsSurfaces, appearances, settings),
+      };
+      expect(Object.keys(failures).length > 0, JSON.stringify(levels)).toBe(
+        lowestContrast(levels) < minimumContrast,
+      );
+    }
+  }
 });

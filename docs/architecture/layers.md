@@ -3,11 +3,14 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6", at: "2027-01-01T01:52:09Z" }
+generated: { by: "codex/gpt-6", at: "2027-01-01T01:52:41Z" }
 sources:
   - id: issue-484
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/484
     title: "[5/7] Send the dark appearance levels to both windows"
+  - id: issue-483
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/483
+    title: User decisions on dark appearance and the two level scales (2027-01-01)
   - id: issue-419
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/419
     title: Split the GitHub adapter by responsibility
@@ -125,12 +128,13 @@ src/                 presentation layer (TypeScript side)
   ipc/               typed wrappers for calls to and events from the Rust side
     generated/       TypeScript transfer types
   testing/           sample rows and generators used only by tests
-  tokens/            design tokens (the Tailwind theme)
+  tokens/            design tokens, the Tailwind theme and the functions that compute dark colors
 locales/             shared message catalogs and language index
 docs/                specification
 ```
 
 [Shared components](../ui/components.md) defines what goes in `components/`.
+[Dark appearance](../ui/visual-style.md#dark-appearance) defines the background and text scales that `tokens/` uses.[^issue-483]
 
 # Functional cohesion
 
@@ -269,4 +273,5 @@ In any layer, a test can state a property that a rule or pure function must sati
 [^issue-416]: Move the Rust presentation code that needs Tauri to its own crate, issue #416
 [^issue-418]: Route every command through one `AppState` path, issue #418
 [^issue-419]: Split the GitHub adapter by responsibility, issue #419
+[^issue-483]: User decisions on dark appearance and the two level scales, issue #483, 2027-01-01
 [^issue-484]: Send the dark appearance levels to both windows, issue #484
