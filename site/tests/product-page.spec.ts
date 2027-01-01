@@ -222,10 +222,20 @@ for (const lang of ["ja", "en"] as const) {
       expect(await response.body()).toEqual(readFileSync(icon));
     });
 
-    test("grouping link opens on a white card", async ({ page }) => {
-      await page.goto(`${path}#group-settings`);
-      const card = page.locator("#group-settings");
-      await expect(card).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    test("one ticket shows PRs from three repositories", async ({ page }) => {
+      await page.goto(path);
+      const grouping = page.locator("#grouping");
+      await expect(grouping.locator(".group-list li span b")).toHaveText([
+        "acme/web",
+        "acme/api",
+        "acme/platform",
+      ]);
+      await expect(grouping.locator("a, button, details")).toHaveCount(0);
+      await expect(grouping.locator("h4")).toHaveText([
+        copy.grouping.pattern.patternLabel,
+        copy.grouping.pattern.titleLabel,
+        copy.grouping.pattern.panelLabel,
+      ]);
     });
 
     test("static installer links and initial notification", async ({ page }) => {
@@ -237,32 +247,28 @@ for (const lang of ["ja", "en"] as const) {
 
   test(`${lang} grouping highlights and pattern keys`, async ({ page }) => {
     await page.goto(path);
-    const card = page.locator("#group-settings");
-    const key = card.locator("b").first();
     const band = page.locator(".group-band");
-    await expect(band).toHaveCSS("background-image", /radial-gradient/);
-    await expect(page.locator(".group-copy")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    const glowsAt = async (width: number) => {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(band).toHaveCSS("background-image", /radial-gradient/);
+      return band.evaluate((element) => getComputedStyle(element).backgroundImage);
+    };
+    expect(await glowsAt(375)).not.toBe(await glowsAt(1280));
     await expect(page.locator(".group-list")).toHaveCSS("background-color", "rgb(255, 255, 255)");
-    await card.hover();
-    await expect(card).toHaveCSS("background-color", "rgba(255, 255, 255, 0.5)");
-    await expect(key).toHaveCSS("background-color", "rgb(240, 226, 247)");
-    await card.click();
-    await card.hover();
-    await expect(card).toHaveCSS("background-color", "rgb(255, 255, 255)");
-    await expect(key).toHaveCSS("background-color", "rgb(240, 226, 247)");
+    const cards = page.locator("#grouping .step");
+    await expect(cards.locator(".key")).toHaveText(["PLA-{id}", "PLA-482", "PLA-482"]);
+    await expect(cards.locator(".sequence")).toHaveText(["{n}/{total}", "2/3", "2/3"]);
+    for (const card of await cards.all()) {
+      await expect(card.locator(".key")).toHaveCSS("background-color", "rgb(240, 226, 247)");
+      await expect(card.locator(".sequence")).toHaveCSS("background-color", "rgb(223, 229, 250)");
+    }
     await page.emulateMedia({ forcedColors: "active" });
     for (const width of [375, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       await expect(band).toHaveCSS("background-image", "none");
     }
-    await expect(card).toHaveCSS("outline-style", "dashed");
-    await page.keyboard.press("Enter");
-    await expect(card).toHaveCSS("outline-style", "solid");
-    await page.emulateMedia({ forcedColors: "none" });
-    await page.goto("about:blank");
-    await page.goto(`${path}#group-settings`);
-    await expect(card).toHaveAttribute("aria-current", "location");
-    await expect(card).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await expect(cards.first().locator(".key")).toHaveCSS("outline-style", "solid");
+    await expect(cards.first().locator(".sequence")).toHaveCSS("outline-style", "dashed");
   });
 
   test(`${lang} grouping band spans the viewport`, async ({ page }) => {
@@ -271,9 +277,9 @@ for (const lang of ["ja", "en"] as const) {
     const columns = page.locator(".group-inner");
     const example = page.locator(".group-list");
     for (const [width, bandPadding, cardPadding, gap] of [
-      [320, "34px", "21px", "34px"],
-      [375, "34px", "21px", "34px"],
-      [780, "34px", "21px", "34px"],
+      [320, "34px", "21px", "21px"],
+      [375, "34px", "21px", "21px"],
+      [780, "34px", "21px", "21px"],
       [781, "55px", "21px", "34px"],
       [1000, "55px", "21px", "34px"],
       [1001, "55px", "34px", "55px"],
@@ -289,50 +295,66 @@ for (const lang of ["ja", "en"] as const) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       await expect(band).toHaveCSS("padding-top", bandPadding);
       await expect(band).toHaveCSS("padding-bottom", bandPadding);
-      await expect(page.locator("#for-you")).toHaveCSS("padding", cardPadding);
       await expect(example).toHaveCSS("padding", cardPadding);
-      await expect(columns).toHaveCSS("column-gap", gap);
+      await expect(columns).toHaveCSS(width <= 780 ? "row-gap" : "column-gap", gap);
     }
   });
 
-  test(`${lang} grouping band grows with the example`, async ({ page }) => {
-    // One column, so the example alone decides how much the band grows.
-    await page.setViewportSize({ width: 375, height: 900 });
+  test(`${lang} grouping flow and explanation follow the viewport`, async ({ page }) => {
     await page.goto(path);
-    const measure = async () => {
-      const band = await page.locator(".group-band").boundingBox();
-      const example = await page.locator(".group-list").boundingBox();
-      if (!band || !example) throw new Error("Missing grouping band");
-      const below = band.y + band.height - example.y - example.height;
-      return { height: band.height, below: Math.round(below) };
-    };
-    const closed = await measure();
-    await page.locator(".group-row summary").last().click();
-    const open = await measure();
-    expect(open.height).toBeGreaterThan(closed.height);
-    expect([closed.below, open.below]).toEqual([34, 34]);
-  });
+    const explanation = page.locator("#grouping .pattern > p:first-of-type");
+    await expect(explanation).toHaveText(copy.grouping.pattern.body);
+    const cards = page.locator("#grouping .step");
+    await expect(cards).toHaveCount(3);
+    for (const width of [375, 1143, 1144, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      if (lang === "ja") {
+        const question = explanation.getByText(/つけていますか？$/);
+        const answer = explanation.getByText(/^その書き方/);
+        const bottom = await question.evaluate((element) => element.getBoundingClientRect().bottom);
+        const top = await answer.evaluate((element) => element.getBoundingClientRect().top);
+        expect(top).toBeGreaterThanOrEqual(bottom);
+      }
+      const boxes = await cards.evaluateAll((elements) =>
+        elements.map((element) => element.getBoundingClientRect().toJSON()),
+      );
+      if (width === 1280) {
+        const [first, second, third] = boxes;
+        expect(Math.abs(second.width - third.width)).toBeLessThanOrEqual(1);
+        for (const card of [second, third]) {
+          expect(Math.abs(card.width - first.width * 1.272)).toBeLessThanOrEqual(1);
+        }
+      }
+      if (width >= 1144) {
+        const tops = await cards
+          .locator("code mark")
+          .evaluateAll((parts) => parts.map((part) => part.getBoundingClientRect().top));
+        expect(tops).toHaveLength(2);
+        expect(tops[1], `Pattern at ${width}px`).toBe(tops[0]);
 
-  test(`${lang} keyboard grouping and reduced motion`, async ({ page }) => {
-    await page.goto(path);
-    const pulse = () =>
-      page
-        .locator(".topic-link .topic-number")
-        .evaluateAll((numbers) =>
-          numbers.map((number) => getComputedStyle(number, "::after").animationName),
-        );
-    for (const animation of await pulse()) expect(animation).toContain("topic-pulse");
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    expect(await pulse()).toEqual(["none", "none", "none"]);
-    for (const id of ["for-you", "by-repository", "group-settings"]) {
-      const card = page.locator(`#${id}`);
-      const marker = page.locator(`#example-${id}`);
-      await card.press("Enter");
-      await expect(marker).toBeFocused();
-      await expect(marker).toHaveAttribute("aria-current", "location");
-      await page.keyboard.press("Enter");
-      await expect(card).toBeFocused();
-      await expect(card).toHaveAttribute("aria-current", "location");
+        const titleFits = await cards.nth(1).evaluate((card) => {
+          const heading = card.querySelector("h4");
+          if (!heading) throw new Error("Missing PR title heading");
+          const range = document.createRange();
+          range.selectNodeContents(card);
+          range.setStartAfter(heading);
+          const rects = Array.from(range.getClientRects()).filter((rect) => rect.width > 0);
+          const top = Math.max(...rects.map((rect) => rect.top));
+          const bottom = Math.min(...rects.map((rect) => rect.bottom));
+          return rects.length > 0 && top < bottom;
+        });
+        expect(titleFits, `PR title at ${width}px`).toBe(true);
+      }
+      for (const [left, right] of [boxes.slice(0, 2), boxes.slice(1)]) {
+        if (width >= 1144) {
+          expect(right.top).toBe(left.top);
+          expect(right.left).toBeGreaterThan(left.right);
+        } else {
+          expect(right.left).toBe(left.left);
+          expect(right.top).toBeGreaterThan(left.bottom);
+        }
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
     }
   });
 
@@ -349,7 +371,6 @@ for (const lang of ["ja", "en"] as const) {
       await checkNotificationIcon(page, icons[index]);
       await expect(demo.locator("[data-heading]")).toHaveText(step.heading);
       await expect(demo.locator("[data-message]")).toHaveText(step.message);
-      await expect(demo.locator("[data-detail]")).toHaveText(step.detail);
     }
   });
 }

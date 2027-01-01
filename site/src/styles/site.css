@@ -30,8 +30,7 @@
     text-wrap: balance;
   }
   h3,
-  h4,
-  summary {
+  h4 {
     font-weight: 700;
   }
   a {

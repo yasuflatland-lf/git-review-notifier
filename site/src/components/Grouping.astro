@@ -1,107 +1,93 @@
 ---
 import type { Copy } from "../locales";
-import TopicNumber from "./TopicNumber.astro";
+import PhraseText from "./PhraseText.astro";
 
 interface Props {
   grouping: Copy["grouping"];
 }
 const { grouping } = Astro.props;
-const forYou = { ...grouping.forYou, id: "for-you", number: 1 };
-const byRepository = { ...grouping.byRepository, id: "by-repository", number: 2 };
-const settings = { ...grouping.settings, id: "group-settings", number: 3 };
+const { repositories, example, pattern } = grouping;
+const [sequence, title] = example.items[1];
 ---
-<section class="grouping" id="grouping" aria-labelledby="group-title">
-  <div class="wrap">
-    <h2 id="group-title" class="text-center">{grouping.title}</h2>
-    <p class="mx-auto mt-copy max-w-[1080px] text-center text-balance">
-      {grouping.intro[0]}<br />{grouping.intro[1]}
-    </p>
+<section id="grouping" aria-labelledby="group-title">
+  <div class="head text-center">
+    <h2 id="group-title">{grouping.title}</h2>
+    <p class="mt-copy text-balance">{grouping.intro[0]}<br />{grouping.intro[1]}</p>
   </div>
   <div class="group-band">
-    <div class="wrap group-inner">
-      <div class="group-copy">
-        {[forYou, byRepository, settings].map(({ id, number, title, body }) => (
-          <div class="topic">
-            <a class="topic-card" id={id} href={`#example-${id}`} aria-labelledby={`${id}-title`}>
-              <h3 id={`${id}-title`} class="flex items-start gap-label">
-                <TopicNumber number={number} /><span class="text-balance">{title}</span>
-              </h3>
-              <p>{body}</p>
-              {id === settings.id && (
-                <div class="patterns">
-                  <h4>{grouping.pattern}</h4>
-                  {grouping.examples.map(({ pattern, key }) => (
-                    <code><span class="text-balance">{pattern}</span> <span aria-hidden="true">→</span> <b class="bg-lavender">{key}</b></code>
-                  ))}
-                </div>
-              )}
-            </a>
-          </div>
-        ))}
+    <div class="wrap group-inner grid items-center text-[#222]">
+      <div class="text-pretty">
+        <h3>{repositories.title}</h3>
+        <p class="mt-copy">{repositories.body}</p>
+        <p class="mt-label text-[14px] text-[#555]">{repositories.note}</p>
       </div>
-      <div class="group-list">
-        <h3>
-          <a class="topic-link" id={`example-${forYou.id}`} href={`#${forYou.id}`} aria-label={`${forYou.number} ${grouping.label} · ${forYou.title}`}>
-            <TopicNumber number={forYou.number} />{grouping.label}
-          </a>
-        </h3>
-        {grouping.examples.map(({ key, items, repo }, index) => (
-          <div class="group-row">
-            <details open={index === 0}>
-              <summary>{key}<span>{items.length}</span>{repo && <small>{repo}</small>}</summary>
-              <ul>
-                {items.map(([sequence, title, reference]) => (
-                  <li>{sequence && <b>{sequence}</b>}<div>{title}<small class="block">{reference}</small></div></li>
-                ))}
-              </ul>
-            </details>
-            {repo && (
-              <a class="topic-link" id={`example-${byRepository.id}`} href={`#${byRepository.id}`} aria-label={`${byRepository.number} ${byRepository.title}`}>
-                <TopicNumber number={byRepository.number} />
-              </a>
-            )}
-          </div>
-        ))}
-        <a class="topic-link text-brand" id={`example-${settings.id}`} href={`#${settings.id}`} aria-label={`${settings.number} ${settings.title}`}>
-          <TopicNumber number={settings.number} />{settings.title}
-        </a>
-        <p>{grouping.hint}</p>
+      <div class="group-list bg-white">
+        <div class="flex justify-between border-b border-[#e4e1e7] pb-label text-[14px] text-[#555]">
+          <b>{example.label}</b><span>{example.count}</span>
+        </div>
+        <div class="flex items-center gap-2 pt-copy">
+          <span aria-hidden="true" class="mr-[5px] size-2 -translate-y-[2px] rotate-45 border-r-2 border-b-2"></span>
+          <span aria-hidden="true" class="size-label rounded-full border-2 border-[#2464c8]"></span>
+          <b>{example.key}</b><span class="tag">{example.tag}</span>
+        </div>
+        <ul class="grid gap-label pt-label pl-copy text-[14px]">
+          {example.items.map(([order, name, repository, number]) => (
+            <li class="grid grid-cols-[auto_1fr] items-baseline gap-x-label">
+              <b class="text-brand">{order}</b>
+              <div>{name}<span class="block text-[13px] text-[#555]"><b class="text-[#222]">{repository}</b> {number}</span></div>
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   </div>
+  <div class="wrap pattern text-center">
+    <h3>{pattern.title}</h3>
+    <p class="mx-auto mt-label max-w-[652px]"><PhraseText text={pattern.body} /></p>
+    <ol class="flow mt-action grid gap-copy text-left">
+      <li>
+        <div class="step">
+          <h4>{pattern.patternLabel}</h4>
+          <code><mark class="key">{pattern.key}</mark> <mark class="sequence">{pattern.sequence}</mark></code>
+        </div>
+      </li>
+      <li>
+        <span class="arrow" aria-hidden="true">{pattern.arrow}</span>
+        <div class="step">
+          <h4>{pattern.titleLabel}</h4>
+          <mark class="key">{example.key}</mark> <mark class="sequence">{sequence}</mark> {title}
+        </div>
+      </li>
+      <li>
+        <span class="arrow" aria-hidden="true">{pattern.arrow}</span>
+        <div class="step">
+          <h4>{pattern.panelLabel}</h4>
+          <div class="grid gap-2 text-[15px]">
+            <div><mark class="key">{example.key}</mark> <span class="tag">{example.tag}</span></div>
+            <div class="pl-copy"><mark class="sequence">{sequence}</mark> {title}</div>
+          </div>
+        </div>
+      </li>
+    </ol>
+    <p class="mx-auto mt-copy max-w-[652px] text-[14px] text-balance text-[#555]">{pattern.note}</p>
+  </div>
 </section>
-<script>
-  const links = document.querySelectorAll<HTMLAnchorElement>("#grouping .topic-card, #grouping .topic-link");
-
-  function markCurrentTopic(): void {
-    for (const link of links) {
-      const selected = link.hash === location.hash || link.id === location.hash.slice(1);
-      if (selected) link.setAttribute("aria-current", "location");
-      else link.removeAttribute("aria-current");
-    }
-  }
-
-  for (const link of links) {
-    link.addEventListener("click", () => {
-      // Keep both columns in place when the matching link is already visible.
-      const topic = document.getElementById(link.hash.slice(1));
-      if (!topic) return;
-      const { top, bottom } = topic.getBoundingClientRect();
-      topic.style.scrollMarginTop = top >= 0 && bottom <= innerHeight ? `${top}px` : "";
-    });
-  }
-  markCurrentTopic();
-  window.addEventListener("hashchange", markCurrentTopic);
-</script>
 
 <style>
-  .grouping {
-    --topic-gap: var(--spacing-action);
-    --card-shadow: 0 13px 34px #2312391a;
-    padding-block: 89px;
+  .head {
+    padding: 89px 21px 0;
+  }
+  h2 {
+    font-size: 28px;
+  }
+  h3 {
+    font-size: 22px;
+    line-height: 1.5;
+    text-wrap: balance;
+    color: #222;
   }
   .group-band {
-    margin-top: var(--topic-gap);
+    margin-top: var(--spacing-action);
     padding-block: 55px;
     background:
       radial-gradient(38.2% 61.8% at 14.6% 23.6%, #e3d0f0, transparent),
@@ -109,224 +95,113 @@ const settings = { ...grouping.settings, id: "group-settings", number: 3 };
       radial-gradient(23.6% 61.8% at 61.8% 9%, #f3dcea, transparent),
       var(--color-surface);
   }
-  .group-inner {
+  .wrap {
+    width: calc(100% - 64px);
     max-width: 1080px;
-    margin-inline: auto;
-    display: grid;
+  }
+  .group-inner {
     grid-template-columns: 1fr 1fr;
     gap: 55px;
-    align-items: center;
-  }
-  .group-copy {
-    color: #222;
-  }
-  .group-copy h3 {
-    font-size: 18px;
-    line-height: 1.5;
-  }
-  .topic + .topic {
-    margin-top: var(--spacing-label);
-    border-top: 1px solid rgb(75 30 120 / 17%);
-    padding-top: var(--spacing-label);
-  }
-  .topic-card,
-  .topic-link {
-    scroll-margin-top: var(--spacing-action);
-  }
-  .topic-card {
-    display: block;
-    padding: var(--spacing-action);
-    border-radius: var(--spacing-label);
-    text-decoration: none;
-  }
-  @media (hover: hover) {
-    .topic-card:hover {
-      background: rgb(255 255 255 / 50%);
-    }
-  }
-  .topic-card:is(:target, [aria-current]) {
-    background: white;
-    box-shadow: var(--card-shadow);
-    outline-offset: 0;
-  }
-  @media (forced-colors: active) {
-    .topic-card:is(:target, [aria-current]):not(:focus-visible) {
-      outline: 2px dashed Highlight;
-    }
-  }
-  .topic :global(.topic-number),
-  .patterns h4 {
-    color: #41156a;
-  }
-  .topic :global(.topic-number) {
-    margin-top: 2.5px;
-  }
-  .group-list :global(.topic-number) {
-    position: relative;
-    width: 28px;
-    height: 28px;
-    background: white;
-    text-decoration: none;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .topic-link:not(:hover, :focus-visible, [aria-current]) :global(.topic-number)::after {
-      content: "";
-      position: absolute;
-      inset: -1px;
-      border-radius: inherit;
-      pointer-events: none;
-      box-shadow:
-        0 0 0 8px rgb(75 30 120 / 17%),
-        0 0 18px 3px rgb(75 30 120 / 32%);
-      animation: topic-pulse 4s ease-in-out infinite;
-    }
-  }
-  @keyframes topic-pulse {
-    0%,
-    100% {
-      opacity: 0;
-    }
-    50% {
-      opacity: 1;
-    }
-  }
-  .topic-card:is(:target, [aria-current]) :global(.topic-number),
-  .topic-link:is(:hover, :focus-visible, [aria-current]) :global(.topic-number) {
-    background: var(--color-brand);
-    color: white;
-  }
-  .group-copy p {
-    margin-top: var(--spacing-label);
-    text-wrap: pretty;
-  }
-  .patterns {
-    margin-top: var(--topic-gap);
-    font-size: 14px;
-    display: grid;
-    gap: var(--spacing-label);
-  }
-  .patterns code {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-label);
-    font-size: 14px;
-  }
-  .patterns b {
-    white-space: nowrap;
-    color: var(--color-brand);
-    padding: 2px 8px;
-    border-radius: 4px;
   }
   .group-list {
-    --row-pad: var(--spacing-copy);
     padding: var(--spacing-action);
     border-radius: 21px;
+    box-shadow: 0 13px 34px #2312391a;
+  }
+  .tag {
+    border: 1px solid #ccc8d0;
+    border-radius: 99px;
+    padding: 0 8px;
+    font-size: 12px;
+    color: #555;
+  }
+  .pattern {
+    padding-block: 55px 89px;
+  }
+  .flow {
+    grid-template-columns: 1fr auto 1.272fr auto 1.272fr;
+  }
+  .flow li {
+    display: grid;
+    grid-template-columns: subgrid;
+  }
+  .flow li + li {
+    grid-column: span 2;
+  }
+  .step {
+    border: 1px solid #e4e1e7;
+    border-radius: 13px;
+    padding: var(--spacing-copy);
     background: white;
-    box-shadow: var(--card-shadow);
   }
-  .group-list h3 {
-    font-size: 14px;
-    color: #555;
+  h4 {
+    font-size: 13px;
+    line-height: 1.5;
+    color: #41156a;
     margin-bottom: var(--spacing-label);
   }
-  .group-row {
-    position: relative;
-    border-top: 1px solid #e4e1e7;
+  .arrow {
+    align-self: center;
+    color: var(--color-brand);
+    font-size: 21px;
+    line-height: 1;
   }
-  .group-row > a {
-    position: absolute;
-    top: var(--row-pad);
-    right: 0;
+  code {
+    font: 15px/1.75 ui-monospace, Menlo, monospace;
   }
-  .group-row:where(:has(> a)) summary {
-    padding-right: calc(28px + var(--spacing-label));
-  }
-  .topic-link {
-    display: inline-flex;
-    gap: var(--spacing-label);
-    align-items: center;
-    font-size: 14px;
+  mark {
+    border-radius: 4px;
+    padding: 2px 5px;
     font-weight: 700;
+    white-space: nowrap;
   }
-  .group-list summary {
-    display: flex;
-    align-items: center;
-    gap: var(--spacing-label);
-    cursor: pointer;
-    list-style: none;
-    color: #333;
-    padding-block: var(--row-pad);
-  }
-  .group-list summary::-webkit-details-marker {
-    display: none;
-  }
-  .group-list summary:before {
-    content: "";
-    flex: none;
-    width: 7px;
-    height: 7px;
-    border: solid currentColor;
-    border-width: 0 2px 2px 0;
-    transform: rotate(-45deg);
-  }
-  .group-list details[open] summary:before {
-    transform: rotate(45deg);
-  }
-  .group-list summary:hover {
+  .key {
+    background: var(--color-lavender);
     color: var(--color-brand);
   }
-  .group-list summary span {
-    color: #555;
-    font-size: 13px;
-    font-weight: 400;
-  }
-  .group-list small {
-    margin-left: auto;
-    color: #555;
-    font-weight: 400;
-  }
-  .group-list ul {
-    margin: 0;
-    padding: 0 0 12px 18px;
-    list-style: none;
-  }
-  .group-list li {
-    display: flex;
-    align-items: baseline;
-    gap: var(--spacing-label);
-    margin-bottom: var(--spacing-label);
-    font-size: 14px;
-  }
-  .group-list li b {
-    color: var(--color-brand);
-  }
-  .group-list p {
-    font-size: 13px;
-    color: #555;
-    margin-top: var(--spacing-label);
+  .sequence {
+    background: #dfe5fa;
+    color: #1f3f86;
   }
   @media (max-width: 1000px) {
     .group-inner {
       gap: var(--spacing-action);
     }
-    .patterns code {
-      gap: 8px;
-      font-size: 13px;
-    }
-    .topic-card,
     .group-list {
       padding: var(--spacing-copy);
     }
-    .group-list ul {
-      padding-left: 0;
+  }
+  @media (max-width: 1143px) {
+    .flow {
+      grid-template-columns: 1fr;
+      gap: var(--spacing-label);
+      max-width: 520px;
+      margin-inline: auto;
+    }
+    .flow li + li {
+      grid-column: auto;
+      row-gap: var(--spacing-label);
+    }
+    .arrow {
+      justify-self: center;
+      transform: rotate(90deg);
     }
   }
   @media (max-width: 780px) {
-    .grouping {
-      --topic-gap: var(--spacing-copy);
-      padding-block: 55px;
+    .head {
+      padding: 55px 16px 0;
+    }
+    h2 {
+      font-size: 22px;
+    }
+    h3 {
+      font-size: 19px;
+    }
+    .wrap {
+      width: calc(100% - 32px);
     }
     .group-band {
+      margin-top: var(--spacing-copy);
       padding-block: var(--spacing-action);
       background-image:
         radial-gradient(123.6% 38.2% at 0% 9%, #e3d0f0, transparent),
@@ -335,27 +210,22 @@ const settings = { ...grouping.settings, id: "group-settings", number: 3 };
     }
     .group-inner {
       grid-template-columns: 1fr;
+      gap: var(--spacing-copy);
       max-width: 520px;
     }
-    .group-list {
-      --row-pad: var(--spacing-label);
-    }
-    .group-list small {
-      font-size: 11px;
-    }
-    .group-list summary {
-      gap: 8px;
-    }
-  }
-  @media (max-width: 360px) {
-    .patterns code {
-      gap: 5px;
-      font-size: 12px;
+    .pattern {
+      padding-block: var(--spacing-action) 55px;
     }
   }
   @media (forced-colors: active) {
     .group-band {
       background-image: none;
+    }
+    mark {
+      outline: 1px solid CanvasText;
+    }
+    .sequence {
+      outline-style: dashed;
     }
   }
 </style>

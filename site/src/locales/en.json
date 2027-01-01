@@ -9,8 +9,8 @@
     "repo": "View the GitHub repository"
   },
   "hero": {
-    "headline": ["Get PR notifications", "by project."],
-    "intro": "Bring pull requests from different GitHub repositories together in one place, grouped by project.",
+    "headline": ["PR notifications by task,", "not by repository."],
+    "intro": "This GitHub notification app works across repositories and groups notifications by project.",
     "how": "How it works",
     "panel": "The macOS panel shows 7 PRs in To do. Dots mark new activity on Watching and the first row. Each title line ends with a time like 5m. Below each title is an action or status tag, sometimes with a people tag like “mika +1”. In Reply or fix, the open row shows acme/api #1412, then mika's change request and ken's replies on separate lines. The next PR and one in Approved failed checks. In Review, the collapsed PLA-482 heading has a “3 PRs” tag and an empty progress ring showing that none have been reviewed yet."
   },
@@ -32,71 +32,58 @@
       {
         "action": "Get a request",
         "heading": "New review request",
-        "message": "From sora · acme/platform #903",
-        "detail": "The 3 next to the bell means there are three pull requests in “To do”. Your non-draft PRs with failed checks or conflicts count too, even before approval."
+        "message": "From sora · acme/platform #903"
       },
       {
         "action": "Review",
         "heading": "Review submitted",
-        "message": "One reply and one merge left.",
-        "detail": "After your review, two PRs remain in “To do”. If someone replies to your review comment, you get a notification. The reply appears in “Watching” and doesn’t change the count."
+        "message": "One reply and one merge left."
       },
       {
         "action": "Reply",
         "heading": "Reply sent",
-        "message": "One PR is ready to merge.",
-        "detail": "You’ve replied to the last comment on your PR. The count drops to 1."
+        "message": "One PR is ready to merge."
       },
       {
         "action": "Merge",
         "heading": "Ready to merge",
-        "message": "Fix token refresh race",
-        "detail": "Your PR is ready to merge. Merge it on GitHub and the number disappears. You get a notification if another person or a bot merges it or if someone else closes it without merging. Your own merges and closes are silent, even when GitHub merges the PR for you after you turn on auto-merge."
+        "message": "Fix token refresh race"
       }
     ]
   },
   "grouping": {
     "title": "Group PRs by project",
     "intro": [
-      "A single ticket in a tool like Linear can involve work across several repositories.",
-      "Group the related pull requests so you can track them together."
+      "Do you use a project management tool like Linear?",
+      "Does your work span several GitHub repositories?"
     ],
-    "forYou": {
-      "title": "For you",
-      "body": "With “For you”, the default under “Panel sections” in General settings, review requests with the same ticket ID appear together across repositories. Each section has its own groups."
+    "repositories": {
+      "title": "See PRs from different repositories in one place",
+      "body": "Do you lose track of PRs and reviews when you work across several GitHub repositories? PRs for the same ticket appear in one group, and each PR shows its repository.",
+      "note": "You can also switch to a view by repository in Settings."
     },
-    "byRepository": {
-      "title": "See each repository within a project",
-      "body": "Choose “By repository” in the same setting to separate PRs by repository on both tabs, even when they share a ticket ID."
+    "example": {
+      "label": "Review",
+      "count": "3",
+      "key": "PLA-482",
+      "tag": "3 PRs",
+      "items": [
+        ["3/3", "Add a resend button", "acme/web", "#134"],
+        ["2/3", "Add a resend API", "acme/api", "#813"],
+        ["1/3", "Share the resend logic", "acme/platform", "#901"]
+      ]
     },
-    "settings": {
-      "title": "Set up grouping",
-      "body": "Open Grouping in Settings and add a pattern for your PR titles. You can use any prefix before the ticket number."
-    },
-    "pattern": "Example patterns",
-    "label": "Review",
-    "hint": "Select a number to highlight its explanation. Select a group name to show or hide its pull requests.",
-    "examples": [
-      {
-        "key": "PLA-482",
-        "pattern": "PLA-{id} {n}/{total}",
-        "repo": "",
-        "items": [
-          ["3/3", "Add a resend button", "acme/web #134"],
-          ["2/3", "Add a resend API", "acme/api #813"],
-          ["1/3", "Share the resend logic", "acme/platform #901"]
-        ]
-      },
-      {
-        "key": "OPS-17",
-        "pattern": "OPS-{id}",
-        "repo": "acme/web",
-        "items": [
-          ["", "Rotate the signing key", "acme/web #77"],
-          ["", "Add key management", "acme/web #76"]
-        ]
-      }
-    ]
+    "pattern": {
+      "title": "Choose how your PRs are grouped",
+      "body": "Do your PR titles include a prefix such as an issue number? Add that format as a pattern, and PRs with the same number are grouped together.",
+      "patternLabel": "Your pattern",
+      "titleLabel": "PR title",
+      "panelLabel": "In the panel",
+      "key": "PLA-{id}",
+      "sequence": "{n}/{total}",
+      "arrow": "→",
+      "note": "Text up to {id} is the group name, and {n} sets the order."
+    }
   },
   "install": {
     "title": "Get started with {name}",
