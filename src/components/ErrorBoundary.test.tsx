@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { I18nProvider } from "@/i18n";
+import { dragRegions, showWindow } from "@/testing/title-bar";
 import en from "../../locales/en.json";
 import ja from "../../locales/ja.json";
 import { ErrorBoundary } from "./ErrorBoundary";
@@ -33,6 +34,21 @@ test.each([
   expect(alert.textContent).toContain(messages["banner.screen_failed"]);
   fireEvent.click(within(alert).getByRole("button", { name: messages["banner.reload"] }));
   expect(reload).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  ["settings", 1],
+  ["panel", 0],
+] as const)("the failed %s screen on macOS has %i drag strip", (window, count) => {
+  showWindow(window, "macos");
+  render(
+    <ErrorBoundary>
+      <BrokenScreen />
+    </ErrorBoundary>,
+    { onCaughtError: vi.fn() },
+  );
+  screen.getByRole("alert");
+  expect(dragRegions()).toHaveLength(count);
 });
 
 test("renders a working screen unchanged", () => {

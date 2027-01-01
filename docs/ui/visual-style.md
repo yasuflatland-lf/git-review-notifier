@@ -3,11 +3,14 @@ type: UI Spec
 title: Visual style
 description: The spacing scale, type scale, proportions, and emphasis levels that every screen uses.
 tags: [ui, design-tokens, spacing, typography]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T00:50:50Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T00:55:09Z" }
 sources:
   - id: panel-first-look
     resource: Design session with the user (2027-01-01)
     title: User decisions on the panel's first look
+  - id: macos-settings
+    resource: Design session with the user (2027-01-01)
+    title: User decision on the macOS look of the settings window
   - id: login-spacing
     resource: Design session with the user (2027-01-01)
     title: User decision on login screen spacing
@@ -43,7 +46,7 @@ Padding, gaps, and corner radii use Fibonacci numbers of pixels and nothing in b
 
 A size that centers one element inside another, such as half the difference of two values on the scale, is allowed.
 
-# Gaps follow the boundary
+# Gaps in the panel
 
 The more two things differ, the more separates them. Use no gap or a small Fibonacci gap within a row, padding and a hairline between closed, unselected rows, and a wider gap between sections.
 
@@ -79,8 +82,8 @@ The base size is 13px. One step multiplies the size by the cube root of the gold
 |---|---|
 | 11 / 18 | Sequence, reference, action labels, excerpts, times, status lines, shortcuts, the footer |
 | 13 / 21 | Titles, actor names, section and group headings, counts, menu items, typed text |
-| 15 / 24 | The account name, the empty-state message |
-| 18 / 29 | Page titles in the settings window |
+| 15 / 24 | Page titles in the settings window, the account name, the empty-state message |
+| 18 / 29 | Not used in the first version |
 | 21 / 34 | Not used in the first version |
 
 The pixel values apply at the OS default text size and scale with the OS setting, as [Shared components](components.md) requires.
@@ -122,41 +125,46 @@ Color is never the only signal. Every action and status has an icon and a label.
 | Subject | Size | Ratio |
 |---|---|---|
 | Panel | 377 wide, up to 610 tall | 1 to the golden ratio |
-| Settings window | 754 by 466, with a sidebar of 144 | The golden ratio to 1 |
+| Settings window | 754 by 466, with a sidebar of 144. On macOS the height includes the top strip. | The golden ratio to 1 |
 | Avatar | 21, and 34 on the account page | |
 | Icon | 13, and 11 inside a badge | |
 | Search button | 34 square with a 21 icon | Each size is the one before it times the golden ratio: 13, 21, 34 |
 | Header row | 34 tall, with 13 above and 8 below | The search field opens inside it, so the list does not move |
-| Settings sidebar item | 34 tall, the first one 13 below the title bar | It shares a center line with the page title |
+| Settings top strip on macOS | 47 tall: 13 above a 34 title row. The window buttons start 13 from the left. | The window buttons share a center line with the page title |
+| Settings sidebar item | 34 tall. The first one is under the top strip on macOS, and 13 below the title bar elsewhere. | Outside macOS it shares a center line with the page title |
 | Settings title row | 34 tall, with 13 above | The search field opens inside it, so the list does not move |
 | Settings row | 34 with one line of text, 55 with two | 1 to the golden ratio |
+| Settings row with a text field | As tall as its content, with 8 above and below. The name and the field start at the top. | The field stays in place when a reason appears under it |
 | Control inside a settings row | 24 tall at most, and 21 for a switch | A row keeps its height whatever control it holds |
 | Corner radius | 13 for the panel and windows, 8 for rows and fields, 5 for small controls, 3 for tags | |
 | Motion | 89ms and 144ms. None when the OS asks for reduced motion. | The row triangle turns in 89ms. Details appear and disappear immediately.[^panel-first-look] |
 
 # Emphasis in the settings window
 
-The settings window follows the same rule with its own levels. The page description sits 2 under the title row, the body starts 13 under that, and two cards are 21 apart.
+The settings window follows the same rule with its own levels. The body starts 13 under the title row. A note sits 2 under its section heading, the card 5 under that, and two sections are 21 apart.
 
 | Level | Elements | Size | Weight | Color |
 |---|---|---|---|---|
-| 1. Where the viewer is | The page title | 18 | Semibold | Primary text |
+| 1. Where the viewer is | The page title | 15 | Semibold | Primary text |
 | 2. Who is logged in | The account name | 15 | Semibold | Primary text |
-| 3. What can be changed | Row names. Sidebar items. | 13 | Medium, and semibold for the selected sidebar item | Primary text. A muted repository's name is in secondary text. |
-| 4. Explanation | The page description. The second line of a row. Labels on buttons and lists. | 11 | Regular, and medium for labels | Secondary text |
-
-The window title is 13px semibold in secondary text. It is quieter than the page title because the sidebar already shows where the viewer is.
+| 3. What a section holds | Section headings | 13 | Semibold | Primary text |
+| 4. What can be changed | Row names. Sidebar items. | 13 | Medium, and semibold for the selected sidebar item | Primary text. A muted repository's name is in secondary text. |
+| 5. Explanation | The note under a section heading. The second line of a row. Labels on buttons and lists. | 11 | Regular, and medium for labels | Secondary text |
 
 # Selection and surfaces
 
-The pointer and keyboard select a row, heading, reference, actor line, status line, or banner button the same way. The selection has a pale blue fill and a 1px inner ring. Text and icons keep their colors.[^panel-first-look] When a reference, actor line or status line is selected, the rest of its row has a soft fill.
+In the panel, the pointer and keyboard select a row, heading, reference, actor line, status line, or banner button the same way. The selection has a pale blue fill and a 1px blue inner ring.[^panel-first-look] When a reference, actor line or status line is selected, the rest of its row has a soft fill.
 
 | Appearance | Fill | Ring |
 |---|---|---|
 | Light | `#dce6f6` | `#0b5fd9` |
 | Dark | `#183560` | `#77adff` |
 
-Active items in settings select menus use the accent fill, white text, and a 30% white inner ring.
+Like macOS settings screens, the settings window uses gray for selection. The current sidebar item, the selected pattern, and the result row or status line under the pointer have an opaque fill of `#dfdfe1` in light mode and `#3b3c3f` in dark mode. Row rings use the separator color. Cards are white in light mode. Outside select menus, the settings window reserves blue for switches, primary buttons, links, and focus rings.[^macos-settings]
+
+In both windows, text, icons, avatars, sequences, counts and search highlights keep their colors. Actions and statuses have plain labels without pills or tinted bars.[^panel-first-look][^macos-settings]
+
+The highlighted option in a select menu uses the accent fill, white text and a 30% white inner ring. Primary buttons keep the accent fill.
 
 Pressed default and ghost buttons use a 16% black fill in light appearance and a 30% white fill in dark appearance (designer's call). The default button keeps its border, and the ghost button uses the default button's text color. A pressed primary button has a 30% white inner ring.
 
@@ -164,16 +172,17 @@ The base layer paints no background, and each window root paints its own surface
 
 # Reference mock
 
-The mock the user approved is kept as [prototype.html](assets/prototype.html), one file that opens in a browser.[^design-session] It shows the panel, the settings window, the login screens, and the notifications in light and dark appearance. For panel colors, see [Action and status colors](#action-and-status-colors) and [Selection and surfaces](#selection-and-surfaces).
+Use the [reference mock](assets/prototype.html) for notifications.[^design-session] It predates the current panel and settings window and has no login screen. Use this document for their sizes and colors.[^panel-first-look][^macos-settings]
 
 Only its look is reused. Its script holds throwaway copies of rules that belong to the domain layer, and its text table is the starting point for the message catalogs in [Languages](languages.md). Where the mock and a document disagree, the document is right.
 
 # What the scales do not cover
 
-The OS draws the tray icon, the tray menu, notifications, and window title bars. Their sizes are the OS's own.
+The OS draws the tray icon, the tray menu, notifications, and window title bars. Their sizes are the OS's own. The settings window on macOS has no visible title bar. The OS draws only its window buttons, and the sidebar reaches the top of the window.[^macos-settings]
 
 [^panel-first-look]: User decisions on the panel's first look
 [^design-session]: User decisions from the design session
 [^issue-7]: Design tokens, Tailwind theme, and shadcn/ui parts
+[^macos-settings]: User decision on the macOS look of the settings window
 [^login-spacing]: User decision on login screen spacing
 [^hig-accessibility]: Apple Human Interface Guidelines, Accessibility

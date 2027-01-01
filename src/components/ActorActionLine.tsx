@@ -40,7 +40,7 @@ export function ActorActionLine({ line, selected, titleId, now, onOpen, onSelect
     >
       <span
         aria-hidden="true"
-        className="flex -space-x-8 *:not-first:ring-2 *:not-first:ring-avatar-ring in-data-selected:*:not-first:ring-row-selected-bg"
+        className="flex -space-x-8 *:not-first:ring-2 *:not-first:ring-avatar-ring"
       >
         {actors.map((actor) => (
           <Avatar key={actor.login} url={actor.avatarUrl} login={actor.login} />

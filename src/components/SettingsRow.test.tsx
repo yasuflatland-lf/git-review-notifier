@@ -28,3 +28,13 @@ test("draws the parts in order and gives the name and second line their ids", ()
     control,
   ]);
 });
+
+test("a field row aligns to the top, so a reason under the field does not move it", () => {
+  render(
+    <SettingsRow label="Name" variant="field">
+      <input />
+    </SettingsRow>,
+  );
+  const classes = screen.getByRole("textbox").parentElement?.classList;
+  expect(classes).toContain("data-[variant=field]:items-start");
+});

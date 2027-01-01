@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { Button } from "@/components/Button";
+import { Caption } from "@/components/Caption";
 import { Card } from "@/components/Card";
 import { EmptyState } from "@/components/EmptyState";
 import { ToggleRow } from "@/components/ToggleRow";
@@ -72,7 +73,7 @@ export function PatternList({ patterns, addButton, onAdd }: Props) {
               key={row.id}
               data-pattern-index={index}
               aria-current={active || undefined}
-              className="min-w-0 border-l-2 border-l-transparent aria-[current=true]:border-l-pattern-row-selected-bar aria-[current=true]:bg-pattern-row-selected-bg"
+              className="min-w-0 aria-[current=true]:bg-pattern-row-selected-bg"
               onKeyDown={(event) => {
                 if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
                 event.preventDefault();
@@ -133,10 +134,13 @@ export function PatternList({ patterns, addButton, onAdd }: Props) {
           );
         })}
       </Card>
-      <Button ref={addButton} size="sm" onClick={onAdd}>
-        <Plus aria-hidden />
-        {t("settings.grouping.add")}
-      </Button>
+      <div className="flex items-center gap-13">
+        <Caption className="min-w-1 flex-1">{t("settings.grouping.description")}</Caption>
+        <Button ref={addButton} size="sm" onClick={onAdd}>
+          <Plus aria-hidden />
+          {t("settings.grouping.add")}
+        </Button>
+      </div>
       {deleted && (
         <div className="fixed bottom-13 z-10">
           <UndoToast

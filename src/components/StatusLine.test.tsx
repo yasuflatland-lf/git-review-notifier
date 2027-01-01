@@ -139,3 +139,17 @@ describe.each(["en", "ja"])("StatusLine in %s", (tag) => {
     );
   });
 });
+
+test.each(["ready", "blocked", "waiting"] as const)(
+  "a %s line under the pointer keeps its text color where selection is gray",
+  (kind) => {
+    const { statusLine } = listFixtures()[kind];
+    if (!statusLine) throw new Error(`no status line in the ${kind} fixture`);
+    render(
+      <I18nProvider tag="en">
+        <StatusLine status={statusLine} selected onOpen={vi.fn()} />
+      </I18nProvider>,
+    );
+    expect(screen.getByRole("button").classList).toContain(`text-status-line-${kind}-text`);
+  },
+);

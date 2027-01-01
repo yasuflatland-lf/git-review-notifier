@@ -21,7 +21,7 @@ const buttonVariants = cva(
           "bg-button-bg text-button-text inset-ring-1 inset-ring-button-border not-disabled:hover:bg-button-hover-bg not-disabled:active:bg-button-pressed-bg",
         ghost,
         primary,
-        nav: "min-h-34 justify-start gap-8 rounded-8 px-8 py-3 text-13 [&>svg]:size-13",
+        nav: "min-h-34 justify-start gap-8 rounded-8 px-8 py-3 text-13 [&>svg]:size-13 [&>svg]:text-row-secondary-text",
         row: `w-full justify-start -outline-offset-2 font-mono text-13 text-row-primary-text [&>svg]:size-13 ${ghostStates}`,
         handle: `${ghost} size-21 touch-none cursor-grab not-disabled:active:cursor-grabbing [&>svg]:size-13`,
         link: `${ghost} self-start px-1 py-3 underline [&>svg]:size-13`,
@@ -56,8 +56,8 @@ function Button({
         buttonVariants({ variant, size: fixedSize ? null : size }),
         variant === "nav" &&
           (props["aria-current"] === "page"
-            ? `${primary} font-semibold inset-ring-1 inset-ring-button-pressed-ring`
-            : `${ghostStates} text-row-primary-text [&>svg]:text-row-secondary-text`),
+            ? "bg-row-selected-bg font-semibold text-row-primary-text"
+            : `${ghostStates} text-row-primary-text`),
         className,
       )}
       {...props}

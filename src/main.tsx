@@ -7,9 +7,10 @@ import "./tokens/theme.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root element");
-const params = new URLSearchParams(location.search);
+const inSettings = new URLSearchParams(location.search).get("window") === "settings";
+if (inSettings) document.documentElement.dataset.window = "settings";
 createRoot(root).render(
   <IpcProvider>
-    <ErrorBoundary>{params.get("window") === "settings" ? <Settings /> : <Panel />}</ErrorBoundary>
+    <ErrorBoundary>{inSettings ? <Settings /> : <Panel />}</ErrorBoundary>
   </IpcProvider>,
 );

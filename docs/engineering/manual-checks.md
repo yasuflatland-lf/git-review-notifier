@@ -4,8 +4,14 @@ title: Manual checks
 description: How to check the app by hand on macOS, Windows, and Linux and record the results.
 tags: [engineering, testing, platform]
 status: draft
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T00:37:40Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T00:55:09Z" }
 sources:
+  - id: panel-first-look
+    resource: Design session with the user (2027-01-01)
+    title: User decisions on the panel's first look
+  - id: macos-settings
+    resource: Design session with the user (2027-01-01)
+    title: User decision on the macOS look of the settings window
   - id: issue-326
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/326
     title: "[9/9] Refresh the README, the screenshots and the product site"
@@ -50,7 +56,7 @@ Start with empty cells for each run. Enter the outcome and OS version in each ce
 | Launch at login works | | | |
 | The whole panel can be used with the keyboard and a screen reader | | | |
 | "Reduce motion" stops every animation, and a larger text size cuts nothing off | | | |
-| Light and dark appearance match the reference mock | | | |
+| Light and dark appearance match the visual specification | | | |
 | The screens work under the content security policy | | | |
 | The update notification appears once and the banner appears on each start | | | |
 
@@ -126,7 +132,13 @@ Enable the OS "Reduce motion" setting. Open and close search, switch tabs, expan
 
 ## 10. Appearance
 
-Restore normal text size. Open the [reference mock](../ui/assets/prototype.html) in a browser and select the matching OS. Set both the OS and mock to light, then dark. Check the panel, selection, badges and search highlights against [Visual style](../ui/visual-style.md). Compare settings and notifications with the mock. The mock has no login screen. Check the login screens against the sizes and colors in [Visual style](../ui/visual-style.md) (designer's call).
+Restore normal text size. Run these checks in light and dark mode. Compare notifications with the [reference mock](../ui/assets/prototype.html) for the same OS. Check the login screens, panel and settings against [Visual style](../ui/visual-style.md).
+
+In the panel, move the pointer and use the arrow keys. Check for a pale blue fill and blue inner ring on the opaque panel. Open a row and check its summary and details. Actions, statuses and counts should have plain labels.[^panel-first-look]
+
+In Settings, check the 15px page titles, section headings and white cards in light mode. Select a sidebar item and a pattern, then point at a result row. Each should have a gray fill. In both windows, check that selection leaves text, icons, avatars, counts, sequences and highlights unchanged. Open a select menu and check for an accent fill, white text and a white inner ring on the highlighted option. Primary buttons should keep the accent fill.[^macos-settings]
+
+On macOS, check that the sidebar reaches the top of the window and that the window buttons are level with the page title. Drag the window by the top of the sidebar, then by the page title. Double-click each and expect the window to zoom. Under Muted, type in the search field and select its text with the pointer. Expect the window to stay still. Enter and leave full screen and check that the window buttons return to their place. Put another window in front, then drag Settings from behind it and record whether it moves. On Windows and Linux, check that the OS title bar is there and that the sidebar starts below it.
 
 ## 11. Screen restrictions
 
@@ -165,7 +177,7 @@ Record OS limitations in [Platform constraints](../architecture/platform-constra
 | 7. Launch at login | [Settings](../ui/settings.md#general) | None |
 | 8. Keyboard and screen reader | [Panel](../ui/panel.md#keyboard) | None |
 | 9. Motion and text size | [Shared components](../ui/components.md#accessibility) | None |
-| 10. Appearance | [Visual style](../ui/visual-style.md#reference-mock) | None |
+| 10. Appearance | [Visual style](../ui/visual-style.md#selection-and-surfaces) | Moving the macOS settings window while it is in the background; The OS title bar of the settings window on Windows and Linux |
 | 11. Screen restrictions | [Layers](../architecture/layers.md#what-the-screens-may-load-and-call) | The app's own origin; The `ipc:` scheme in WebKitGTK; GitHub avatar host |
 | 12. Update notice | [Update check](../architecture/update-check.md) | None |
 | Wake and network return | [Sync strategy](../architecture/sync-strategy.md#triggers) | Wake and network return |
@@ -181,7 +193,7 @@ Use the running app with sample data for the README and product site.[^issue-326
 3. In DevTools, emulate the table's `prefers-color-scheme` and block requests to `github.com` so the panel shows initials instead of real avatars.
 4. In a separate tab, open [mock settings](http://localhost:1420/?window=settings). Under General, choose the language and set "Panel sections" to "For you".
 5. Reload the panel. Select "To do" and collapse PLA-482. Select the first row and press Right to open its details. For the Japanese image, use DevTools to replace the English sample titles and reply excerpt with Japanese text before capture.
-6. Capture the viewport at 754 x 1220 pixels. Keep the site's menu bar count equal to the "To do" count and check that the README and site alt text describe the images.
+6. Start at the top of the viewport and capture only the height of `.panel-surface`. Leave no transparent strip below the panel. The current images are 754 x 1130 pixels. The panel image's `height` attribute in `site/src/components/ProductPage.astro` must match the image height in pixels. Keep the site's menu bar count equal to the "To do" count and check that the README and site alt text describe the images.
 
 | File | Appearance | Language |
 |---|---|---|
@@ -192,6 +204,8 @@ Use the running app with sample data for the README and product site.[^issue-326
 
 `docs/screenshots/notifications.png` illustrates OS notifications. Do not capture it from the browser. A person at a Mac takes any capture that needs the native window or an OS notification. List those captures in the pull request.
 
+[^panel-first-look]: User decisions on the panel's first look
+[^macos-settings]: User decision on the macOS look of the settings window
 [^issue-326]: Refresh the README, the screenshots and the product site, issue #326
 [^issue-37]: Manual checks on three operating systems, issue #37
 [^optional-checks]: User decision that a release does not need the manual checks

@@ -3,8 +3,14 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T00:50:50Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T00:55:09Z" }
 sources:
+  - id: panel-first-look
+    resource: Design session with the user (2027-01-01)
+    title: User decisions on the panel's first look
+  - id: macos-settings
+    resource: Design session with the user (2027-01-01)
+    title: User decision on the macOS look of the settings window
   - id: row-summary
     resource: Design session with the user (2027-01-01)
     title: Pull request summaries and details
@@ -75,7 +81,9 @@ The screens are assembled from a small set of shared components. The same look a
 | `ToggleRow` | A name, an optional second line, and a switch | Name, second line, value, optional switch label | Settings |
 | `Avatar` | An account image or the uppercase first letter of the login if the image is missing or fails to load[^issue-387] | Image URL, login, size | The account page and `ActorActionLine` |
 | `SelectRow` | A name, an optional second line, and a list to choose from | Name, second line, options, value | Language and Panel sections in General |
-| `SettingsPage` | The frame of a settings page: a title row, an optional description, and a body that scrolls | Title, description | Every settings page |
+| `SettingsPage` | The frame of a settings page: a title row with optional tools, and a body that scrolls | Title, tools | Every settings page |
+| `SettingsSection` | A headed part of a settings page, with an optional note under the heading | Heading, note, content | Every settings page |
+| `TitleBarStrip` | Room for the macOS window buttons. It drags the window, and draws nothing on other systems or in the panel | Nothing | The settings sidebar, settings while they load, and `ErrorBoundary` |
 | `MutedMark` | The mark for a muted repository | Nothing | Inside `RowSummary` and `SectionHeader` |
 
 The type names in the "Receives" column are fields of the display tree. They are transfer types generated from the Rust definitions and named after the value objects they carry. The value objects themselves never reach the screen.
@@ -102,7 +110,6 @@ The shared controls follow these rules in the panel and settings.[^issue-27]
 - `StatusLine` uses `status.join` to append the note about a failed non-required check to "Ready to merge" and to separate multiple blockers or reasons for waiting (designer's call).
 - The tokens below map actions and merge readiness to colors in one place. No component contains a color value.
 - A clickable element has two looks: selected and pressed. Hovering selects, as [Visual style](visual-style.md) describes.
-- An element inside a selected element reads the selection from that ancestor's `data-selected` attribute. No component takes a prop that says an ancestor is selected (designer's call).
 - Screens import shared components only. Biome rejects imports and re-exports from `src/components/ui/` in `src/features/`.[^issue-7]
 - A component holds no screen text. Every string comes from a message catalog, as [Languages](languages.md) describes.
 
@@ -141,7 +148,7 @@ The user chose shadcn/ui and the latest Tailwind CSS for the screens.[^design-se
 | `PullRequestRow` | Details | Closed, open or absent in the settings preview |
 | `PullRequestRow` | Indent | None, or inside a group |
 | `Banner` | Kind | Notice, failure |
-| `SettingsRow` | Variant | Default, or account (the name at 15 semibold) |
+| `SettingsRow` | Variant | Default, account (the name at 15 semibold), or field (aligned to the top, so a reason under the field does not move it) |
 | `Caption` | Weight | Regular, medium |
 
 # Design tokens
@@ -164,9 +171,9 @@ The meaning tier defines at least these.
 | Text | Primary, secondary, faint for input placeholders |
 | Marks | New-activity dot, selection ring, search highlight |
 
-Panel selection uses `row-selected-bg` and `row-selection-ring`. Counts and sequences use `row-secondary-text`. Search matches use `search-highlight-bg` even inside a selection.
+The panel uses `row-selected-bg` for the pale blue fill and `row-selection-ring` for the blue ring.[^panel-first-look] The settings window overrides these tokens with opaque gray and the separator color.[^macos-settings] The contents of a selected row keep their colors. Counts and sequences use `row-secondary-text`. Search matches use `search-highlight-bg` even inside a selection.
 
-Light and dark appearance follow the OS setting. The difference is absorbed where raw values map to meanings, so the component tier does not know which appearance is active. The color values come from the reference mock described in [Visual style](visual-style.md).
+Light and dark appearance follow the OS setting. The difference is absorbed where raw values map to meanings, so the component tier does not know which appearance is active. [Visual style](visual-style.md) defines the colors.
 
 # Accessibility
 
@@ -176,10 +183,12 @@ These are acceptance criteria.
 - The selected element is recognizable by something other than hue: a filled background with an inner ring.
 - A screen reader reads the title, action or status, name when present, then time on each panel row. On rows with a summary, both the title button and the triangle report whether the details are open. The triangle has its own name. Its target is 26px wide and spans the height of the title and summary.
 - A screen reader reads actor, action, title, then time on each actor line. Example: "mika, changes requested, Fix token refresh race, 5m ago" (designer's call: the time is the short one the screen shows).
-- Text has a contrast ratio of at least 4.5:1 against its background.
+- Text must reach 4.5:1 against its background. See [Open questions](../product/open-questions.md) for the measured settings exception.
 - With the OS "reduce motion" setting on, nothing animates.
 - Text size follows the OS setting. The full title and detail lines can wrap in an open row. The summary stays on one line and keeps the time visible.
 
+[^panel-first-look]: User decisions on the panel's first look
+[^macos-settings]: User decision on the macOS look of the settings window
 [^design-session]: User decisions from the design session
 [^issue-27]: Shared controls, issue #27
 [^issue-7]: Design tokens, Tailwind theme, and shadcn/ui parts

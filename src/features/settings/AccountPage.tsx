@@ -5,6 +5,7 @@ import { Card } from "@/components/Card";
 import { RowFailure } from "@/components/RowFailure";
 import { SettingsPage } from "@/components/SettingsPage";
 import { SettingsRow } from "@/components/SettingsRow";
+import { SettingsSection } from "@/components/SettingsSection";
 import { useT } from "@/i18n";
 import { useCommandFailure } from "@/ipc/commandFailure";
 import { useIpc } from "@/ipc/IpcProvider";
@@ -38,27 +39,31 @@ export function AccountPage({ state }: PageProps) {
 
   return (
     <SettingsPage title={t("settings.page.account")}>
-      <Card>
-        <div>
+      <SettingsSection heading={t("settings.account.heading")}>
+        <Card>
+          <div>
+            <SettingsRow
+              variant="account"
+              before={<Avatar url={avatarUrl} login={login} size="lg" />}
+              label={login}
+              description={host}
+            >
+              <Button onClick={() => run(client.logOut())}>{t("settings.account.log_out")}</Button>
+            </SettingsRow>
+            {failure && <RowFailure>{t("settings.account.log_out_failed")}</RowFailure>}
+          </div>
           <SettingsRow
-            variant="account"
-            before={<Avatar url={avatarUrl} login={login} size="lg" />}
-            label={login}
-            description={host}
+            label={t("settings.account.permission")}
+            description={t(
+              privateIncluded ? "settings.account.private" : "settings.account.public",
+            )}
           >
-            <Button onClick={() => run(client.logOut())}>{t("settings.account.log_out")}</Button>
+            <Button onClick={() => send(client.startLogin(state.otherScope))}>
+              {t("settings.account.log_in_again")}
+            </Button>
           </SettingsRow>
-          {failure && <RowFailure>{t("settings.account.log_out_failed")}</RowFailure>}
-        </div>
-        <SettingsRow
-          label={t("settings.account.permission")}
-          description={t(privateIncluded ? "settings.account.private" : "settings.account.public")}
-        >
-          <Button onClick={() => send(client.startLogin(state.otherScope))}>
-            {t("settings.account.log_in_again")}
-          </Button>
-        </SettingsRow>
-      </Card>
+        </Card>
+      </SettingsSection>
     </SettingsPage>
   );
 }

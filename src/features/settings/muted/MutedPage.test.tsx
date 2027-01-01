@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { createTranslator } from "@/i18n";
@@ -27,7 +27,7 @@ async function mount(client = new MockClient()) {
 
 test("opening search in the title row preserves the title and repository rows", async () => {
   const user = await mount();
-  const title = screen.getByRole("heading");
+  const title = screen.getByRole("heading", { level: 2 });
   const rows = await screen.findAllByRole("switch");
   expect(rows).toHaveLength(4);
   screen.getByRole("switch", {
@@ -43,10 +43,21 @@ test("opening search in the title row preserves the title and repository rows", 
   await user.click(search());
   expect(document.activeElement).toBe(input());
   expect(input().closest("header")).toBe(title.closest("header"));
-  expect(screen.getByRole("heading")).toBe(title);
+  expect(screen.getByRole("heading", { level: 2 })).toBe(title);
   const after = screen.getAllByRole("switch");
   expect(after).toHaveLength(rows.length);
   for (const [index, row] of rows.entries()) expect(after[index]).toBe(row);
+});
+
+test("the section keeps its heading and note when no repository matches", async () => {
+  const user = await mount();
+  await screen.findAllByRole("switch");
+  await user.keyboard("missing");
+  await screen.findByText(t("settings.muted.no_match", { query: "missing" }));
+  const section = within(screen.getByRole("region", { name: t("settings.muted.repositories") }));
+  section.getByText(t("settings.muted.description"));
+  await user.click(section.getByText(t("settings.muted.search.close")));
+  expect(await screen.findAllByRole("switch")).toHaveLength(4);
 });
 
 test.each(["ctrlKey", "metaKey"])(

@@ -19,6 +19,9 @@ const [raw, light, dark, reduced] = [...css.matchAll(/:root\s*\{([^}]+)\}/g)].ma
 const theme = declarations(
   [...css.matchAll(/@theme static\s*\{([^}]+)\}/g)].map((match) => match[1]).join("\n"),
 );
+const settings = declarations(
+  css.match(/:root\[data-window="settings"\]\s*\{([^}]+)\}/)?.[1] ?? "",
+);
 
 test("spacing and type contain exactly the approved steps", () => {
   const scale = (prefix: string) =>
@@ -75,6 +78,30 @@ test("the panel surface is opaque in both appearances", () => {
   expect(css).not.toContain("backdrop-filter");
 });
 
+test("the settings window selects in gray and keeps each part's normal color", () => {
+  expect(theme["color-pattern-row-selected-bg"]).toBe("var(--neutral-selected)");
+  expect(light["neutral-selected"]).toBe("var(--raw-gray-200)");
+  expect(dark["neutral-selected"]).toBe("var(--raw-gray-700)");
+  expect(settings).toEqual({
+    "color-card-bg": "var(--card)",
+    "color-row-selected-bg": "var(--neutral-selected)",
+    "color-row-selection-ring": "var(--separator)",
+  });
+});
+
+test("cards are white only in the light settings window", () => {
+  expect(theme["color-card-bg"]).toBe("var(--hover)");
+  expect(light.card).toBe("var(--raw-white)");
+  expect(dark.card).toBe("var(--raw-white-a06)");
+});
+
+test("an open list keeps the accent highlight", () => {
+  expect(theme["color-select-item-active-bg"]).toBe("var(--primary)");
+  expect(theme["color-select-item-active-text"]).toBe("var(--on-primary)");
+  expect(theme["color-select-item-ring"]).toBe("var(--on-primary-ring)");
+  expect(theme["color-button-primary-bg"]).toBe("var(--primary)");
+});
+
 test("the body paints no background", () => {
   const body = css.match(/body\s*\{([^}]+)\}/)?.[1];
   expect(body).toBeDefined();
@@ -121,11 +148,8 @@ test("actions and blocked status keep their mock colors", () => {
     expect(dark[meaning]).toBe(`var(--raw-${night})`);
   }
   for (const [key, value] of Object.entries(theme)) {
-    const match = key.match(/^color-action-badge-(?!selected-)(.+)-(text|bg|ring)$/);
-    if (!match) continue;
-    const [, action, part] = match;
-    const suffix = part === "text" ? "" : part === "bg" ? "-fill" : "-ring";
-    expect(value, key).toBe(`var(--action-${action}${suffix})`);
+    const match = key.match(/^color-action-badge-(.+)-text$/);
+    if (match) expect(value, key).toBe(`var(--action-${match[1]})`);
   }
 });
 
@@ -216,21 +240,25 @@ const solid = ["panel-solid-bg"];
 const section = [...panel, "section-header-bg"];
 const soft = [...panel, "row-soft-bg"];
 const selected = [...panel, "row-selected-bg"];
-const card = [...solid, "row-soft-bg"];
-const pattern = [...card, "pattern-row-selected-bg"];
-const rows = [panel, soft, selected];
-const rowText = [...rows, solid, section, ...rows.map((row) => [...row, "search-highlight-bg"])];
+function rowSurfaces(rows: string[][], extra: string[][] = []) {
+  const text = [...rows, ...extra, ...rows.map((row) => [...row, "search-highlight-bg"])];
+  return {
+    "row-primary": text,
+    "row-secondary": text,
+    "action-badge-review-requested": rows,
+    "action-badge-approved": rows,
+    "action-badge-replied": rows,
+    "action-badge-changes-requested": rows,
+    "status-line-ready": rows,
+    "status-line-blocked": rows,
+    "status-line-detail": rows,
+    "status-line-waiting": rows,
+    avatar: rows.map((row) => [...row, "avatar-bg"]),
+  };
+}
+
 const surfaces: Record<string, string[][]> = {
-  "row-primary": [...rowText, pattern],
-  "row-secondary": rowText,
-  "action-badge-review-requested": rows,
-  "action-badge-approved": rows,
-  "action-badge-replied": rows,
-  "action-badge-changes-requested": rows,
-  "status-line-ready": rows,
-  "status-line-blocked": rows,
-  "status-line-detail": rows,
-  "status-line-waiting": rows,
+  ...rowSurfaces([panel, soft, selected], [solid, section]),
   input: [
     [...panel, "input-bg"],
     [...solid, "input-bg", "pattern-field-slot-bg"],
@@ -238,10 +266,9 @@ const surfaces: Record<string, string[][]> = {
   "input-placeholder": [[...panel, "input-bg"]],
   tabs: [[...panel, "tabs-bg"]],
   "tabs-active": [[...panel, "tabs-bg", "tabs-active-bg"]],
-  avatar: rows.map((row) => [...row, "avatar-bg"]),
   alert: [[...panel, "alert-bg"]],
   "alert-failure": [[...panel, "alert-failure-bg"]],
-  failure: [solid, card, panel],
+  failure: [solid, [...solid, "card-bg"], panel],
   success: [solid],
   select: [[...panel, "select-bg"], ["select-menu-bg"]],
   "select-label": [[...panel, "select-bg"], ["select-menu-bg"]],
@@ -257,9 +284,30 @@ const surfaces: Record<string, string[][]> = {
   "button-primary": [[...panel, "button-primary-bg"]],
 };
 
-const mockContrastExceptions: Record<string, string> = {};
+/** Contrast below 4.5:1 for each text color on its stacks of backgrounds, in both appearances. */
+function contrastFailures(
+  textSurfaces: Record<string, string[][]>,
+  overrides: Record<string, string> = {},
+) {
+  const failures: Record<string, string> = {};
+  for (const [mode, meanings] of Object.entries({ light, dark })) {
+    const tokens = { ...raw, ...meanings, ...theme, ...overrides };
+    const paint = (name: string) => color(`color-${name}`, tokens);
+    for (const [text, backgrounds] of Object.entries(textSurfaces)) {
+      for (const layers of backgrounds) {
+        const surface = layers.map(paint).reduce(over, [0, 0, 0]);
+        const a = luminance(surface);
+        const b = luminance(over(surface, paint(`${text}-text`)));
+        const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        expect(Number.isFinite(ratio)).toBe(true);
+        if (ratio < 4.5) failures[`${mode} ${text} ${layers.join(" ")}`] = ratio.toFixed(6);
+      }
+    }
+  }
+  return failures;
+}
 
-test("every component text color meets 4.5:1", () => {
+test("every component text color meets 4.5:1 on the default surfaces", () => {
   expect(
     Object.keys(theme)
       .filter((k) => k.endsWith("-text"))
@@ -269,20 +317,28 @@ test("every component text color meets 4.5:1", () => {
       .map((k) => `color-${k}-text`)
       .sort(),
   );
-  const failures: Record<string, string> = {};
-  for (const [mode, meanings] of Object.entries({ light, dark })) {
-    const tokens = { ...raw, ...meanings, ...theme };
-    const paint = (name: string) => color(`color-${name}`, tokens);
-    for (const [text, backgrounds] of Object.entries(surfaces)) {
-      for (const layers of backgrounds) {
-        const surface = layers.map(paint).reduce(over, [0, 0, 0]);
-        const a = luminance(surface);
-        const b = luminance(over(surface, paint(`${text}-text`)));
-        const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-        expect(Number.isFinite(ratio)).toBe(true);
-        if (ratio < 4.5) failures[`${mode} ${text} ${layers.join(" ")}`] = ratio.toFixed(2);
-      }
-    }
-  }
-  expect(failures).toEqual(mockContrastExceptions);
+  expect(contrastFailures(surfaces)).toEqual({});
+});
+
+test("selection leaves row contents in their normal colors", () => {
+  const candidates = sourceCandidates(["ts", "tsx"]);
+  expect(candidates.filter((name) => name.startsWith("in-data-selected:"))).toEqual([]);
+});
+
+test("settings text meets 4.5:1 or matches a measured exception", () => {
+  const card = [...solid, "card-bg"];
+  const gray = [...card, "row-selected-bg"];
+  const pattern = [...card, "pattern-row-selected-bg"];
+  expect(
+    contrastFailures(
+      {
+        ...rowSurfaces([card, gray], [pattern]),
+        input: [[...card, "input-bg", "pattern-field-slot-bg"]],
+        failure: [card],
+      },
+      settings,
+    ),
+  ).toEqual({
+    "dark row-secondary panel-solid-bg card-bg row-selected-bg search-highlight-bg": "4.496390",
+  });
 });

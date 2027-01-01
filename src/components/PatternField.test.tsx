@@ -81,3 +81,18 @@ test("Enter confirms unless an input method is composing", () => {
   fireEvent.keyDown(input, { key: "Enter" });
   expect(onConfirm).toHaveBeenCalledOnce();
 });
+test("a rejection reason can wrap in a narrow field", () => {
+  const { container } = render(
+    <PatternField
+      label="Selected pattern"
+      source="{n}"
+      slots={[]}
+      errorKey="pattern.missing_id"
+      onChange={vi.fn()}
+    />,
+  );
+  const reason = screen.getByText("The group key cannot be determined.");
+  for (let node: Element | null = reason; node && node !== container; node = node.parentElement) {
+    expect([...node.classList]).not.toContain("whitespace-nowrap");
+  }
+});
