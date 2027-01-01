@@ -38,15 +38,19 @@ export function PullRequestRow({
   const selected = selectedPart === id;
   const { summary } = row;
   const expanded = open && !!summary;
+  const wrapTitle = summary && (expanded || row.title.ranges.length > 0);
   const reference = referenceId(id);
   const showReference = row.showReference && !expanded;
   const label = summary
     ? [
+        row.sequence && `${titleId}-sequence`,
         titleId,
         `${titleId}-action`,
         summary.lead && `${titleId}-actor`,
         !expanded && summary.blockers.length > 0 && `${titleId}-blockers`,
+        row.muted && `${titleId}-muted`,
         `${titleId}-time`,
+        row.newActivity && `${titleId}-new`,
         row.showReference && `${titleId}-reference`,
       ]
         .filter(Boolean)
@@ -92,7 +96,12 @@ export function PullRequestRow({
           {summary && <span className="w-13 shrink-0" />}
           <div className="min-w-0 flex-1">
             <div className="flex items-start gap-5">
-              {row.sequence && <SequenceTag sequence={row.sequence} />}
+              {row.sequence && (
+                <SequenceTag
+                  id={summary ? `${titleId}-sequence` : undefined}
+                  sequence={row.sequence}
+                />
+              )}
               <button
                 type="button"
                 aria-labelledby={label}
@@ -102,7 +111,7 @@ export function PullRequestRow({
                 className="min-w-0 cursor-pointer text-left font-medium"
               >
                 <span aria-hidden="true" className={cn("row-target", pressed)} />
-                <span id={titleId} className={cn("wrap-anywhere", !expanded && "line-clamp-1")}>
+                <span id={titleId} className={cn("wrap-anywhere", !wrapTitle && "line-clamp-1")}>
                   <MarkedText text={row.title} />
                 </span>
               </button>

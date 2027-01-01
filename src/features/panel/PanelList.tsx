@@ -64,7 +64,13 @@ export function PanelList({ state, now }: { state: PanelStateDto; now: number })
   }
 
   const banner = panelBanner(sync, update, locale);
-  const selection = useSelection(visible, input, toggle, banner?.button ? banner.id : undefined);
+  const selection = useSelection(
+    visible,
+    input,
+    toggle,
+    searchOpen,
+    banner?.button ? banner.id : undefined,
+  );
   function changeTab(next: PanelTab) {
     selection.scrollToTop();
     setTab(next);

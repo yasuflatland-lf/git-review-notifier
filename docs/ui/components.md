@@ -3,7 +3,7 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T01:15:56Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T01:21:00Z" }
 sources:
   - id: panel-first-look
     resource: Design session with the user (2027-01-01)
@@ -59,8 +59,8 @@ The screens are assembled from a small set of shared components. The same look a
 | `ActionBadge` | The label for an action | An actor line or summary signal with the action kind, review request target or reply count | Inside `ActorActionLine` and `RowSummary` |
 | `BlockerMark` | One red `CircleX` after the names on a closed row. It keeps the summary icon size and never shrinks (designer's call). | Blockers and the ID for the accessible name | Inside `RowSummary` |
 | `StatusLine` | The [status line](panel.md#status-line) with merge readiness or blockers before approval | `MergeReadiness` | Inside `PullRequestRow` |
-| `SequenceTag` | The sequence in secondary text with tabular digits | `Sequence` | Inside `PullRequestRow` |
-| `NewDot` | The new-activity dot | Nothing | Inside `RowSummary` and on the "Watching" tab |
+| `SequenceTag` | The sequence in secondary text with tabular digits | `Sequence` and an optional ID | Inside `PullRequestRow` |
+| `NewDot` | The new-activity dot | An optional ID | Inside `RowSummary` and on the "Watching" tab |
 | `Button` | Wraps the shadcn/ui Button and is the only button screens may import | Label or icon, variant, size, click handler | The panel and settings |
 | `PasswordField` | A labeled field that masks typed text | Label, value, read-only state, change handler | Token login |
 | `ProgressMark` | A spinner with an accessible name | Label | Device login and `PanelFooter` |
@@ -85,7 +85,7 @@ The screens are assembled from a small set of shared components. The same look a
 | `SettingsPage` | The frame of a settings page: a title row with optional tools, and a body that scrolls | Title, tools | Every settings page |
 | `SettingsSection` | A headed part of a settings page, with an optional note under the heading | Heading, note, content | Every settings page |
 | `TitleBarStrip` | Room for the macOS window buttons. It drags the window, and draws nothing on other systems or in the panel | Nothing | The settings sidebar, settings while they load, and `ErrorBoundary` |
-| `MutedMark` | The mark for a muted repository | Nothing | Inside `RowSummary` and `SectionHeader` |
+| `MutedMark` | The mark for a muted repository | An optional ID | Inside `RowSummary` and `SectionHeader` |
 
 The type names in the "Receives" column are fields of the display tree. They are transfer types generated from the Rust definitions and named after the value objects they carry. The value objects themselves never reach the screen.
 
@@ -100,7 +100,7 @@ The shared controls follow these rules in the panel and settings.[^issue-27]
 - `UndoToast` hides itself when the user chooses "Undo" or the timer expires (designer's call). When the timer expires, the toast tells the screen whether "Undo" had focus (designer's call). The screen shows the next message in a new toast (designer's call).
 - A disabled `Button` is drawn at 45% opacity, as a dimmed preview is (designer's call).
 - `PanelFooter` reads "Updated just now" for the first minute after an update (designer's call). While fetching fails, it reads "Last updated 12:04" instead, using a 24-hour clock in the viewer's locale (designer's call).
-- A row without a summary in `PatternPreview` shows its reference on the second line and has no triangle. Clicking the row opens the pull request.
+- A row without a summary in `PatternPreview` keeps the title on one line even with a pattern highlight (designer's call). It shows its reference on the second line and has no triangle. Clicking the row opens the pull request.
 - A rejected pattern preview carries no result. [Settings](settings.md) keeps the last valid result visible but dimmed. The screen passes that result to `PatternPreview` with `dimmed` set to true (designer's call).
 
 # Rules for components
@@ -182,11 +182,11 @@ These are acceptance criteria.
 
 - Every action can be done with the keyboard alone. [Panel](panel.md) lists the keys.
 - The selected element is recognizable by something other than hue: a filled background with an inner ring.
-- A screen reader reads the title, action or status, name when present, blocker mark when shown, then time. A flagged row adds its reference and "yours" when applicable. The mark has the image role and uses the short blocker labels joined with `status.join` (designer's call).[^row-summary] On rows with a summary, both the title button and the triangle report whether the details are open. The triangle has its own name. Its target is 26px wide and spans the height of the closed row.
+- The panel title button includes the sequence and the blocker, muted and new-activity marks in its accessible name.[^row-summary] It uses `aria-labelledby` to read the parts present in this order (designer's call). The sequence comes first, followed by the title, action or status, name, blocker mark, muted mark, time and new-activity mark. A row flagged to show its reference adds it last, including "yours" when applicable. The blocker mark has the image role and uses the short blocker labels joined with `status.join` (designer's call).[^row-summary] On rows with a summary, both the title button and the triangle report whether the details are open. The triangle has its own name. Its target is 26px wide and spans the height of the closed row.
 - A screen reader reads actor, action, title, then time on each actor line. Example: "mika, changes requested, Fix token refresh race, 5m ago" (designer's call: the time is the short one the screen shows).
 - Text must reach 4.5:1 against its background. See [Open questions](../product/open-questions.md) for the measured settings exception.
 - With the OS "reduce motion" setting on, nothing animates.
-- Text size follows the OS setting. The full title and detail lines can wrap in an open row. The summary stays on one line and keeps the time visible.
+- Text size follows the OS setting. The full title and detail lines can wrap in an open row. A highlighted panel title also wraps in a closed row (designer's call).[^row-summary] The summary stays on one line and keeps the time visible.
 
 [^panel-first-look]: User decisions on the panel's first look
 [^macos-settings]: User decision on the macOS look of the settings window

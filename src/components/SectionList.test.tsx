@@ -246,7 +246,7 @@ test("highlights the selected section, group, row, actor or status in the tree",
   rerender(<SectionList {...props} selectedId={group} />);
   expect(button("PLA-482 2 acme/platform").hasAttribute("data-selected")).toBe(true);
   rerender(<SectionList {...props} selectedId={row} />);
-  expect(button(/^Wire retry into webhook sender/).closest("[data-selected]")).not.toBeNull();
+  expect(button(/^3\/3 Wire retry into webhook sender/).closest("[data-selected]")).not.toBeNull();
   rerender(<SectionList {...props} selectedId={reference} />);
   expect(button(listFixtures().wire.reference.text).hasAttribute("data-selected")).toBe(true);
   rerender(<SectionList {...props} selectedId={actor} />);

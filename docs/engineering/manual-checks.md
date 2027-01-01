@@ -4,7 +4,7 @@ title: Manual checks
 description: How to check the app by hand on macOS, Windows, and Linux and record the results.
 tags: [engineering, testing, platform]
 status: draft
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T00:55:09Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T01:21:00Z" }
 sources:
   - id: panel-first-look
     resource: Design session with the user (2027-01-01)
@@ -123,6 +123,10 @@ Turn on "Launch at login" in [Settings under General](../ui/settings.md#general)
 ## 8. Keyboard and screen reader
 
 Enable the screen reader and use only the [panel keys](../ui/panel.md#keyboard). Switch between "To do" and "Watching" with Tab and Shift+Tab. Search for text that appears in both tabs. Check that "To do" matches come first and Tab keeps focus in search. Close search, switch to "Watching" and reopen the panel. Check that it starts on "To do". Repeat with "By repository" selected in General settings. Move with Up and Down, collapse and expand sections and groups with Left and Right, and use Enter on rows, actor lines, status lines and any banner button. Hold Command on macOS or Ctrl elsewhere. Try F for search, R for Refresh and comma for Settings. Use Esc to close search, then the panel.
+
+Open one row, then start a search. Close that row and open another. Change the query and check that the rows keep those choices. Select a detail in the second row and close search. Check that the first row opens again and the second closes with its title selected (designer's call).[^panel-first-look]
+
+Search for a word near the end of a long title. Check that the closed row shows the entire title and the triangle lines up with the first line. Listen for the [parts of the title button's name](../ui/components.md#accessibility), including the sequence and any marks (designer's call).[^panel-first-look]
 
 Check that the selection stays visible with a fill and inner ring. Listen for [actor, action, title and time](../ui/components.md#accessibility) in that order on each actor line.
 

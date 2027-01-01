@@ -3,7 +3,7 @@ type: UI Spec
 title: Panel
 description: The list that opens from the tray icon, with its two tabs, row layout, interactions, and states.
 tags: [ui, panel, interaction]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T01:15:33Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T01:21:09Z" }
 sources:
   - id: row-summary
     resource: Design session with the user (2027-01-01)
@@ -121,6 +121,8 @@ The field opens and closes like this.
 - While the field is open, the list shows "To do" sections followed by "Watching" sections, even before the viewer types. The match count covers both tabs. Closing search restores the selected tab (designer's call).
 - The field also closes when the panel closes. A query left behind would hide pull requests the next time the panel opens.
 
+When search opens, it remembers which rows are open. Closing search by any means restores each row to its earlier state.[^row-summary] If Up and Down opened each row as the viewer moved before search, they do so again after search closes. Changing or clearing the query leaves the viewer's choices in search intact (designer's call).
+
 The field shows each edit immediately, even if an earlier query is still in flight. When an input method starts composing, the same input opens and keeps focus. The input method handles the keys until it commits the text. Only then does the panel send the query (designer's call).
 
 A query matches like this.
@@ -128,7 +130,7 @@ A query matches like this.
 - A pull request matches when every word of the query appears in its full title, its repository name, its number written as `#1412`, or a login on one of its actor lines (designer's call). Case is ignored. A group key is part of the title, so `PLA-482` finds the group.
 - Search works in both views. Sections and groups with no match are hidden, and a section heading counts the matches.
 - Collapsed sections and groups are shown expanded while the field holds a query. Clicking a heading during a search leaves it expanded and preserves its saved state (designer's call).
-- Search holds a row open only when the details match and the closed row shows no match. While search holds it open, the triangle and Left leave its previous state intact. The row returns to that state when the match no longer requires it to stay open or search closes (designer's call).
+- Search holds a row open only when the details match and the closed row shows no match. While search holds it open, the triangle and Left leave its previous state intact. The panel remembers only the viewer's choices. When the match goes away, the row returns to the state the viewer chose during search (designer's call).
 - The matched text is highlighted in the title, the reference, and the actor name.
 - The panel highlights every occurrence of every query word. Highlights that overlap or touch join into one (designer's call).
 - The query leaves the tray count and the "To do" badge unchanged.
@@ -139,11 +141,11 @@ The match rule lives in the domain layer. The screen sends the query and receive
 
 # Row
 
-A row is one pull request.[^design-session] A closed row shows the title on one line and the summary below it. An ellipsis marks a title that does not fit. The summary keeps the time visible and shortens the label and name as needed.[^row-summary]
+A row is one pull request.[^design-session] A closed row shows the full title if it contains a search highlight.[^row-summary] The title wraps as needed. Otherwise it stays on one line with an ellipsis if it does not fit (designer's call). The summary sits below the title. The summary keeps the time visible and shortens the label and name as needed.[^row-summary]
 
 When two or more rows show the same title, each closed row shows its reference below the summary. The reference wraps as needed.[^row-summary] Compare the exact title text after removing the group pattern, without the sequence. Use the rows left after search, including rows under collapsed headings. Compare within each tab in "For you" and within each repository section of that tab in "By repository" (designer's call).
 
-The triangle sits to the left of the title. An open row shows the full title. Its reference, actor lines and status line follow the summary, aligned with the title on the same soft background.[^row-summary]
+The triangle sits to the left of the first line of the title (designer's call). An open row shows the full title. Its reference, actor lines and status line follow the summary, aligned with the title on the same soft background.[^row-summary]
 
 A closed row is at least 55px tall. A hairline starts 26px from the left edge between adjacent rows. It disappears when either row is selected or open.
 
@@ -260,7 +262,7 @@ The panel ignores repeated Enter events and further attempts to open a target wh
 
 When the panel opens, the search field is closed and the first row is selected. Up and Down move the selection whether the field is open or closed. Keyboard navigation scrolls the selected item into view. For an open row, this includes the whole card, even when Right has just opened it. Selecting a detail reveals only that detail. Pointer selection never scrolls the list (designer's call).
 
-The pointer and keys move the same selection. A state update or tab change keeps the selection if the item is still visible. Otherwise the panel selects the first visible pull request row as soon as one is available. Each time the window gains focus, selection starts again on that first row (designer's call).
+The pointer and keys move the same selection. A state update or tab change keeps the selection if the item is still visible. If closing search hides the selected detail, the panel selects its row when that row is visible. In other cases where the selection disappears, the panel selects the first visible pull request row as soon as one is available. Each time the window gains focus, selection starts again on that first row (designer's call).
 
 The focused search input points to the selected item so a screen reader can follow the selection. If the viewer presses a key again before the app responds, the key acts on the last request (designer's call).
 

@@ -12,7 +12,7 @@ test("a closed row shows its summary and opens the summary's target", () => {
   expect(screen.queryByText("ken")).toBeNull();
   fireEvent.click(
     screen.getByRole("button", {
-      name: "Fix token refresh race Changes requested mika and 1 more 5m ago",
+      name: "Fix token refresh race Changes requested mika and 1 more 5m ago New activity",
     }),
   );
   expect(onOpen.mock.calls).toEqual([[fix.summary?.url]]);
@@ -276,4 +276,35 @@ test("one blocker mark names all blockers without check names", () => {
   expect(
     screen.getByRole("button", { name: /mika and 1 more Conflicts · Checks failed 5m ago/ }),
   ).toBeTruthy();
+});
+
+test("only a panel title wraps when highlighted on a closed row", () => {
+  const { fix } = listFixtures();
+  const row = { ...fix, title: { ...fix.title, ranges: [{ start: 10, end: 17 }] } };
+  const props = { indent: false, selectedPart: null, now, onOpen: vi.fn() };
+  const { rerender } = render(<PullRequestRow {...props} row={row} />);
+  const title = screen.getByText("refresh").closest(".wrap-anywhere");
+  expect(title?.classList.contains("line-clamp-1")).toBe(false);
+  rerender(<PullRequestRow {...props} row={{ ...row, summary: null }} />);
+  expect(screen.getByText("refresh").closest(".line-clamp-1")).toBeTruthy();
+});
+
+test("the title names the sequence and all marks in reading order", () => {
+  const { fix } = listFixtures();
+  if (!fix.summary) throw Error("Missing summary");
+  const row = {
+    ...fix,
+    sequence: { position: 2, length: 3 },
+    muted: true,
+    newActivity: true,
+    showReference: true,
+    summary: { ...fix.summary, blockers: [{ kind: "conflict" as const }] },
+  };
+  const props = { row, indent: false, selectedPart: null, now, onOpen: vi.fn() };
+  const { rerender } = render(<PullRequestRow {...props} />);
+  const name =
+    "2/3 Fix token refresh race Changes requested mika and 1 more Conflicts Muted (no notifications, not counted) 5m ago New activity acme/api #1412 yours";
+  expect(screen.getByRole("button", { name })).toBeTruthy();
+  rerender(<PullRequestRow {...props} row={{ ...row, summary: null }} />);
+  expect(screen.getByRole("button", { name: fix.title.text })).toBeTruthy();
 });

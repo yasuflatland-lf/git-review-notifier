@@ -193,7 +193,7 @@ test("heading clicks and arrows toggle only the requested section or group", asy
 test("selection follows the pointer and keys, survives a new tree and resets on focus or removal", async () => {
   const client = await setup();
   expect(selected()?.textContent).toContain(title);
-  fireEvent.pointerMove(button(/^Add retry policy type /));
+  fireEvent.pointerMove(button(/^2\/3 Add retry policy type /));
   act(() => client.pushPanelState(fixtures.panel));
   expect(selected()?.textContent).toContain("Add retry policy type");
   act(() =>
@@ -612,7 +612,7 @@ test("the focused input identifies the selected button across navigation and tre
   key("ArrowUp");
   active(within(screen.getByRole("alert")).getByRole("button"));
   fireEvent.click(triangle("Bump retry default to 3"));
-  for (const name of [/PLA-482/, "Ready to merge", /^Add retry policy type /]) {
+  for (const name of [/PLA-482/, "Ready to merge", /^2\/3 Add retry policy type /]) {
     fireEvent.pointerMove(button(name));
     active(button(name));
   }
@@ -622,7 +622,7 @@ test("the focused input identifies the selected button across navigation and tre
       tree: fixtures.trees.byRepository,
     }),
   );
-  active(button(/^Add retry policy type /));
+  active(button(/^2\/3 Add retry policy type /));
   act(() => client.pushPanelState(fixtures.empty));
   expect(field.hasAttribute("aria-activedescendant")).toBe(false);
 });
@@ -705,7 +705,7 @@ test("switching tabs keeps the banner button selected", async () => {
   key("ArrowUp");
   expect(selected()).toBe(login);
   key("Tab");
-  button(/^Rotate signing keys /);
+  button(/^2 Rotate signing keys /);
   expect(selected()).toBe(login);
   key("Tab");
   button(/^Fix token refresh race /);
@@ -717,7 +717,7 @@ test("search includes both tabs in order and keeps the current tab", async () =>
   key("Tab");
   fireEvent.click(button("Search"));
   type("retry");
-  const hits = screen.getAllByRole("button", { name: /^(Wire retry|Update retry)/ });
+  const hits = screen.getAllByRole("button", { name: /^(3\/3 Wire retry|Update retry)/ });
   expect(hits.map((hit) => hit.textContent)).toEqual([
     "Wire retry into webhook sender",
     "Update retry pipeline",
@@ -782,9 +782,9 @@ test("search distinguishes repeated headings and shares collapse keys across tab
   key("ArrowRight");
   fireEvent.pointerMove(button(/PLA-482/));
   key("ArrowRight");
-  button(/^Rotate signing keys /);
+  button(/^2 Rotate signing keys /);
   key("Tab");
-  button(/^Add retry policy type /);
+  button(/^2\/3 Add retry policy type /);
 });
 
 test("pending collapses are independent and arrows act on the last request", async () => {
@@ -1151,4 +1151,52 @@ test("search leaves the rows the viewer opened alone", async () => {
   expect(selected()?.textContent).toContain("integration");
   key("Escape");
   expect(expanded()).toEqual([triangle(failingTitle)]);
+});
+
+test.each(["Escape", "field", "no match", "blur"])(
+  "%s restores rows opened and closed during search",
+  async (route) => {
+    await setup();
+    fireEvent.click(triangle(title));
+    key("f", { ctrlKey: true });
+    fireEvent.click(triangle(title));
+    fireEvent.click(triangle(failingTitle));
+    type("retry");
+    type("");
+    expect(expanded()).toEqual([triangle(failingTitle)]);
+    if (route === "field") fireEvent.click(button("Close search"));
+    else if (route === "no match") {
+      type("x");
+      fireEvent.click(screen.getAllByRole("button", { name: "Close search" })[1]);
+    } else if (route === "blur") fireEvent.blur(window);
+    else key("Escape");
+    expect(expanded()).toEqual([triangle(title)]);
+    fireEvent.focus(window);
+    expect(expanded()).toEqual([]);
+  },
+);
+
+test("closing search selects the second row when its selected detail disappears", async () => {
+  await setup();
+  key("ArrowDown");
+  const second = selected();
+  key("f", { ctrlKey: true });
+  key("ArrowRight");
+  key("ArrowRight");
+  expect(selected()).not.toBe(second);
+  key("Escape");
+  expect(selected()).toBe(second);
+});
+
+test("closing search resumes opening rows across headings", async () => {
+  await setup();
+  key("ArrowRight");
+  key("ArrowDown");
+  key("ArrowDown");
+  key("f", { ctrlKey: true });
+  key("ArrowDown");
+  key("Escape");
+  expect(selected()).toBe(button(/PLA-482/));
+  key("ArrowDown");
+  expect(expanded()).toEqual([triangle("Wire retry into webhook sender")]);
 });

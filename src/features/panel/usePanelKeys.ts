@@ -43,10 +43,10 @@ export function usePanelKeys(close: () => void, controls?: Controls) {
       const { selection, input, searchOpen } = controls;
       switch (key) {
         case "ArrowDown":
-          selection.move(1, searchOpen);
+          selection.move(1);
           break;
         case "ArrowUp":
-          selection.move(-1, searchOpen);
+          selection.move(-1);
           break;
         case "Enter":
           if (!event.repeat) selection.activate();

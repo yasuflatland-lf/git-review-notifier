@@ -37,13 +37,13 @@ export function RowSummary({
         </span>
       )}
       {!expanded && <BlockerMark blockers={row.summary.blockers} id={`${id}-blockers`} />}
-      {row.muted && <MutedMark />}
+      {row.muted && <MutedMark id={`${id}-muted`} />}
       <span id={`${id}-time`} className="ml-auto shrink-0 whitespace-nowrap tabular-nums">
         {formatRelativeTime(time, now, t)}
       </span>
       {row.newActivity && (
         <span className="flex shrink-0">
-          <NewDot />
+          <NewDot id={`${id}-new`} />
         </span>
       )}
     </div>
