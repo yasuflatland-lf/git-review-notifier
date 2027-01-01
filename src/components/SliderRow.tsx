@@ -10,10 +10,20 @@ type Props = {
   value: number;
   onChange: (value: number) => void;
   onCommit: (value: number) => void;
+  onDragEnd?: () => void;
   icon?: ReactNode;
 };
 
-export function SliderRow({ name, startLabel, endLabel, value, onChange, onCommit, icon }: Props) {
+export function SliderRow({
+  name,
+  startLabel,
+  endLabel,
+  value,
+  onChange,
+  onCommit,
+  onDragEnd,
+  icon,
+}: Props) {
   const label = useId();
   return (
     <SettingsRow label={name} labelId={label} icon={icon}>
@@ -25,6 +35,7 @@ export function SliderRow({ name, startLabel, endLabel, value, onChange, onCommi
         max={100}
         step={1}
         value={[value]}
+        onLostPointerCapture={onDragEnd}
         onValueChange={([next]) => onChange(next)}
         onValueCommit={([next]) => onCommit(next)}
       />

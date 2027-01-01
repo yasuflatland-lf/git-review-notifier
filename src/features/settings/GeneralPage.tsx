@@ -10,6 +10,7 @@ import { hasKind, useCommandFailure } from "@/ipc/commandFailure";
 import type { CommandErrorDto } from "@/ipc/generated/CommandErrorDto";
 import { useIpc } from "@/ipc/IpcProvider";
 import { send } from "@/ipc/send";
+import { DarkAppearanceCard } from "./DarkAppearanceCard";
 import type { PageProps } from "./pages";
 import { ShortcutRow } from "./ShortcutRow";
 
@@ -65,6 +66,7 @@ export function GeneralPage({ state }: PageProps) {
             }}
           />
         </Card>
+        <DarkAppearanceCard saved={state.darkAppearance} initial={state.defaultDarkAppearance} />
       </SettingsSection>
       <SettingsSection heading={t("settings.general.startup")}>
         <Card>

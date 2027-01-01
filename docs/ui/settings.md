@@ -1,10 +1,13 @@
 ---
 type: UI Spec
 title: Settings
-description: The settings window for grouping, muted repositories, bots, language, panel sections, startup, and the shortcut.
+description: The settings window for grouping, muted repositories, bots, language, panel sections, dark appearance, startup, and the shortcut.
 tags: [ui, settings, grouping]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-31T23:53:45Z" }
+generated: { by: "codex/gpt-6", at: "2027-01-01T02:09:30Z" }
 sources:
+  - id: issue-485
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/485
+    title: User decision on dark appearance sliders and the contrast warning (2027-01-01)
   - id: macos-settings
     resource: Design session with the user (2027-01-01)
     title: User decision on the macOS look of the settings window
@@ -31,7 +34,7 @@ sources:
     title: User decisions from the design session
 ---
 
-Settings is a normal window opened from the footer of the [Panel](panel.md) or from the [Tray icon](tray-icon.md) menu. A list of pages is on the left and the selected page on the right. Changes are saved as they are made. The one exception is the text of a grouping pattern, which is saved when the viewer confirms it.[^pattern-confirm] A settings window opened during a sync shows the settings right away (designer's call).
+Settings is a normal window opened from the footer of the [Panel](panel.md) or from the [Tray icon](tray-icon.md) menu. A list of pages is on the left and the selected page on the right. The app saves most changes immediately. It saves a grouping pattern when the viewer confirms it[^pattern-confirm] and a slider drag when the viewer releases the thumb.[^issue-485] A settings window opened during a sync shows the settings right away (designer's call).
 
 The app saves settings in a separate JSON file for each account and records the current account in `current-account.json`. Both use format version 1. If the app cannot read or validate a file or does not recognize its version, it logs a warning and treats that file as missing (designer's call). Before treating an unreadable settings file as missing, the app appends `.unreadable` to its name, replacing any earlier file with that name (designer's call).
 
@@ -48,7 +51,7 @@ Each page is built from sections. A section has a heading, a note where that hel
 | Grouping | Register, reorder, and preview patterns |
 | Muted | The repositories whose notifications are switched off |
 | Bots | The bots seen so far, and whether each is treated like a human |
-| General | Language, panel sections, launch at login, and the shortcut |
+| General | Language, panel sections, dark appearance, launch at login, and the shortcut |
 | Account | The logged-in account, its permission, and log out |
 
 # Grouping
@@ -141,16 +144,26 @@ The section "Bots found so far" lists the bots found during syncs, each with a s
 
 # General
 
-"Display" holds the language and the panel sections. "Startup and controls" holds the other two settings.[^macos-settings]
+"Display" holds the language and panel sections in one card and the dark appearance sliders in a second card below it.[^issue-485] "Startup and controls" holds the other two settings.[^macos-settings]
 
 | Setting | Default | Notes |
 |---|---|---|
 | Language | Match system | A list with "Match system" first, then each language under its own name.[^design-session] Under "Match system", a second line names the language in use. [Languages](languages.md) defines the rest. |
 | Panel sections | For you | Choose "For you" or "By repository". Changing the view updates the sections in both panel tabs.[^issue-319] |
+| Dark mode background | 50 | From 0 (Darker) to 100 (Lighter).[^issue-485] |
+| Dark mode text | 50 | From 0 (Softer) to 100 (Sharper).[^issue-485] |
 | Launch at login | On | Registers the app with the OS login items |
 | Shortcut to open the panel | Not set | Pressing the button on this row starts recording (designer's call). |
 
 The second line under "Panel sections" reads "Sections follow what you need to do" for "For you" and "Sections follow repositories" for "By repository" (designer's call).[^issue-319]
+
+Dragging either slider previews both levels in Settings without saving. The warning below the sliders changes as the thumb moves. It reads "Some text is hard to read with this combination." whenever the [lowest text contrast](visual-style.md#dark-appearance) falls below 4.5:1.[^issue-485]
+
+Releasing the thumb saves both levels. A drag that ends where it started saves nothing. Arrow keys move the thumb by one step. Home and End move it to the minimum and maximum. Each key that moves the thumb saves both levels. "Reset to default" saves both defaults and is disabled when both levels are already at their defaults.[^issue-485]
+
+Settings keeps the preview until the saved levels match it. An earlier save arriving during a new edit leaves the preview in place. If the latest save fails, the sliders and colors return to the saved levels. Leaving General also ends the preview. The panel closes when Settings takes focus and uses the saved colors the next time it opens.[^issue-485]
+
+Both sliders work in light appearance. The light colors stay the same. The chosen levels take effect when the OS switches to dark appearance.[^issue-485]
 
 If the system cannot change "Launch at login", a line under the row says so and the switch keeps its previous value. The line disappears when the viewer tries again or leaves the page.[^issue-400]
 
@@ -174,6 +187,7 @@ If the system does not delete the login tokens, log out fails and the viewer sta
 
 The first version handles one account. There is no action to add another.[^design-session]
 
+[^issue-485]: User decision on dark appearance sliders and the contrast warning, issue #485, 2027-01-01
 [^macos-settings]: User decision on the macOS look of the settings window
 [^design-session]: User decisions from the design session
 [^pattern-confirm]: User decision on confirming a pattern
