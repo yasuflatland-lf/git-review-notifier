@@ -5,6 +5,7 @@
 
 pub mod access_token;
 pub mod build_display;
+pub mod change_dark_appearance;
 pub mod change_language;
 pub mod collapse;
 pub mod credentials;

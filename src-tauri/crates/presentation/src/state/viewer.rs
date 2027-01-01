@@ -1,6 +1,6 @@
 use super::AppState;
 use grn_application::{
-    build_display, change_language, collapse,
+    build_display, change_dark_appearance, change_language, collapse,
     credentials::PermissionChoice,
     errors::{ShortcutError, SystemError},
     list_repositories::{self, RepositoryEntry},
@@ -13,6 +13,7 @@ use grn_application::{
     view_state::{PanelState, SettingsState},
 };
 use grn_domain::{
+    appearance::DarkAppearance,
     grouping::PatternRule,
     identity::{Login, RepositoryName},
     language::LanguagePreference,
@@ -75,6 +76,11 @@ impl AppState {
     pub async fn set_bot_trusted(&self, login: Login, trusted: bool) {
         let mut session = self.session.lock().await;
         settings::set_bot_trusted(&self.ports, &mut session, login, trusted).await;
+    }
+
+    pub async fn set_dark_appearance(&self, appearance: DarkAppearance) {
+        let mut session = self.session.lock().await;
+        change_dark_appearance::set_dark_appearance(&self.ports, &mut session, appearance).await;
     }
 
     pub async fn set_language(&self, preference: LanguagePreference) {

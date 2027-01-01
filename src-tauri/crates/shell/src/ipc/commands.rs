@@ -25,6 +25,7 @@ pub fn register<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder
         repositories,
         set_repository_muted,
         set_bot_trusted,
+        set_dark_appearance,
         set_language,
         set_launch_at_login,
         set_shortcut,
@@ -204,6 +205,15 @@ async fn set_bot_trusted(
 ) -> Result<(), CommandErrorDto> {
     let login = Login::new(&login).map_err(ValueError::from)?;
     state.set_bot_trusted(login, trusted).await;
+    Ok(())
+}
+
+#[tauri::command]
+async fn set_dark_appearance(
+    state: State<'_, Arc<AppState>>,
+    appearance: DarkAppearanceDto,
+) -> Result<(), CommandErrorDto> {
+    state.set_dark_appearance(appearance.try_into()?).await;
     Ok(())
 }
 
@@ -401,6 +411,10 @@ mod tests {
                 json!({"patterns":[{"kind":"fillInTemplate","source":"PLA-{id}","enabled":true}]}),
             ),
             ("preview_pattern", json!({"source":"PLA-{id}"})),
+            (
+                "set_dark_appearance",
+                json!({"appearance":{"background":10,"text":90}}),
+            ),
         ] {
             let response = invoke(&webview, cmd, body);
             assert_eq!(response.err(), None, "{cmd}");
@@ -424,6 +438,11 @@ mod tests {
                         GroupKey::new("PLA-482".into()).unwrap()
                     ))
             );
+            let saved = block_on(doubles.settings_store.load(settings.account()))
+                .unwrap()
+                .unwrap();
+            assert_eq!(saved.dark_appearance().background().value(), 10);
+            assert_eq!(saved.dark_appearance().text().value(), 90);
             assert_eq!(settings.view(), View::ByRepository);
             assert_eq!(block_on(state.panel()).query, SearchQuery::parse("retry"));
             assert_eq!(
@@ -441,6 +460,11 @@ mod tests {
         assert_eq!(doubles.panel_shortcut.calls.get().len(), 2);
         assert_eq!(doubles.tray.calls.get().last().unwrap().1.tag(), "ja");
         for (cmd, body, kind) in [
+            (
+                "set_dark_appearance",
+                json!({"appearance":{"background":101,"text":50}}),
+                "invalidInput",
+            ),
             (
                 "set_shortcut",
                 json!({"keys":{"modifiers":[],"code":"KeyA"}}),

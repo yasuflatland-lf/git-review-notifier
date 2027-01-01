@@ -1,8 +1,9 @@
 use crate::ipc::dto::{
-    CollapseKeyDto, KeyPressDto, LanguagePreferenceDto, PatternRuleDto, RepositoryNameDto,
-    SectionKeyDto, ShortcutErrorDto,
+    CollapseKeyDto, DarkAppearanceDto, KeyPressDto, LanguagePreferenceDto, PatternRuleDto,
+    RepositoryNameDto, SectionKeyDto, ShortcutErrorDto,
 };
 use grn_domain::{
+    appearance::{AppearanceLevel, DarkAppearance},
     error::ValueError,
     grouping::{GroupKey, PatternRule},
     identity::RepositoryName,
@@ -10,6 +11,17 @@ use grn_domain::{
     section::SectionKey,
     settings::{CollapseKey, Shortcut},
 };
+
+impl TryFrom<DarkAppearanceDto> for DarkAppearance {
+    type Error = ValueError;
+
+    fn try_from(value: DarkAppearanceDto) -> Result<Self, Self::Error> {
+        Ok(Self::new(
+            AppearanceLevel::new(value.background)?,
+            AppearanceLevel::new(value.text)?,
+        ))
+    }
+}
 
 impl TryFrom<RepositoryNameDto> for RepositoryName {
     type Error = ValueError;

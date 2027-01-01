@@ -5,6 +5,12 @@ description: How the DDD layered architecture divides the code, which way depend
 tags: [architecture, ddd, layers, cohesion]
 generated: { by: "codex/gpt-6", at: "2027-01-01T01:52:41Z" }
 sources:
+  - id: issue-484
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/484
+    title: "[5/7] Send the dark appearance levels to both windows"
+  - id: issue-483
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/483
+    title: User decisions on dark appearance and the two level scales (2027-01-01)
   - id: issue-419
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/419
     title: Split the GitHub adapter by responsibility
@@ -128,6 +134,7 @@ docs/                specification
 ```
 
 [Shared components](../ui/components.md) defines what goes in `components/`.
+[Dark appearance](../ui/visual-style.md#dark-appearance) defines the background and text scales that `tokens/` uses.[^issue-483]
 
 # Functional cohesion
 
@@ -155,6 +162,7 @@ A module has one job. These rules keep it that way.
 | List repositories for muting | The Muted page opens or its query changes | Returns the repositories listed in [Settings](../ui/settings.md), filtered by the query, with open pull request counts and matched ranges |
 | Mute or unmute a repository | Settings | Updates the muted repositories |
 | Change the language | Settings | Saves the preference and redraws every surface in the new language |
+| Change the dark appearance | Settings | Saves the background and text levels and updates the panel and the settings window.[^issue-484] |
 | Update patterns | Settings | Validates and saves |
 | Preview a pattern | Typing in settings | Returns the result of applying it to the current snapshot. Saves nothing. |
 | List permission choices | The login screen opens | Returns each access scope with its GitHub scope name and token page, default first.[^issue-401] |
@@ -196,6 +204,8 @@ The clock is a port so that tests can fix the time when they exercise rules that
 # Passing data to the screen
 
 The screen draws the display tree defined in [Value objects](../domain/value-objects.md). The tree holds separate section lists for "To do" and "Watching". Each contains groups, rows, actor lines, and status lines, with every value the copy needs and every open target. The selected tab is local to the screen. The screen does not compute category, count, order, merge readiness, or search matches. It sends the search query as the viewer types and receives a filtered tree with the matched ranges marked.
+
+Both windows receive the viewer's dark appearance levels. Settings also receives the default levels for reset. When the viewer logs out, the panel receives the defaults.[^issue-484]
 
 For a failed-checks blocker, the screen receives the names to show and the number of checks left out. The [merge readiness rule](../domain/merge-readiness.md#blockers) chooses which checks to name. The screen only formats the list.
 
@@ -263,3 +273,5 @@ In any layer, a test can state a property that a rule or pure function must sati
 [^issue-416]: Move the Rust presentation code that needs Tauri to its own crate, issue #416
 [^issue-418]: Route every command through one `AppState` path, issue #418
 [^issue-419]: Split the GitHub adapter by responsibility, issue #419
+[^issue-483]: User decisions on dark appearance and the two level scales, issue #483, 2027-01-01
+[^issue-484]: Send the dark appearance levels to both windows, issue #484

@@ -36,6 +36,7 @@ export const tauriClient: IpcClient = {
   repositories: (query) => invoke("repositories", { query }),
   setRepositoryMuted: (repository, muted) => invoke("set_repository_muted", { repository, muted }),
   setBotTrusted: (login, trusted) => invoke("set_bot_trusted", { login, trusted }),
+  setDarkAppearance: (appearance) => invoke("set_dark_appearance", { appearance }),
   setLanguage: (preference) => invoke("set_language", { preference }),
   setLaunchAtLogin: (enabled) => invoke("set_launch_at_login", { enabled }),
   setShortcut: (keys) => invoke("set_shortcut", { keys }),

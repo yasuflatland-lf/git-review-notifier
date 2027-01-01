@@ -77,6 +77,7 @@ mod tests {
         let shipped_locales = ShippedLocales::new(vec!["en".into()]).unwrap();
         let locale = Locale::new("en", &shipped_locales).unwrap();
         let panel = PanelState {
+            dark_appearance: Default::default(),
             locale: locale.clone(),
             account: Some(account.clone()),
             avatar_url: None,
