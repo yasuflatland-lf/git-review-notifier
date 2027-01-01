@@ -20,7 +20,7 @@
   "panel.updated": "{time}に更新",
   "panel.updated_now": "たったいま更新",
   "panel.last_updated": "最終更新 {time}",
-  "panel.syncing": "同期中",
+  "panel.syncing": "更新中・・・",
   "panel.refresh": "更新",
   "panel.settings": "設定",
   "panel.limit": "古い PR の一部は表示されていません",

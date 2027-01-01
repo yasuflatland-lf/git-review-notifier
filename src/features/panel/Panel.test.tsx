@@ -360,6 +360,7 @@ test("first sync placeholders give way to the first row and later sync keeps the
   ).toHaveLength(3);
   expect(selected()).toBeNull();
   expect(screen.queryByRole("progressbar")).toBeNull();
+  expect(screen.queryByText("Updating...")).toBeNull();
   await act(() => client.refresh());
   expect(selected()?.textContent).toContain(title);
   act(() =>
@@ -369,7 +370,7 @@ test("first sync placeholders give way to the first row and later sync keeps the
       truncated: true,
     }),
   );
-  screen.getByRole("progressbar", { name: "Syncing" });
+  screen.getByRole("progressbar", { name: "Updating..." });
   screen.getByText(title);
   const limit = screen.getByText("Some older pull requests are not shown");
   expect(
@@ -377,6 +378,17 @@ test("first sync placeholders give way to the first row and later sync keeps the
       .closest('[data-slot="scroll-area-viewport"]')
       ?.textContent?.endsWith(limit.textContent ?? ""),
   ).toBe(true);
+});
+
+test("a sync on an empty tab changes the footer and keeps the time in the tab", async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(now);
+  await setup({
+    ...fixtures.empty,
+    sync: { ...fixtures.empty.sync, phase: "syncing", lastSuccess: now - 60_000 },
+  });
+  within(screen.getByRole("contentinfo")).getByText("Updating...");
+  expect(screen.getAllByText("Updated 1m ago")).toHaveLength(1);
 });
 
 test("focus and new panel states refresh times without a timer tick", async () => {

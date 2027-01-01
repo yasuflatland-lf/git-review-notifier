@@ -3,8 +3,11 @@ type: UI Spec
 title: Languages
 description: How the app picks its display language, and what adding a language takes.
 tags: [ui, localization, settings]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T01:21:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T04:49:05Z" }
 sources:
+  - id: updating-text
+    resource: Design session with the user (2027-01-01)
+    title: User decision on the updating text in the footer
   - id: panel-first-look
     resource: Design session with the user (2027-01-01)
     title: Search highlights in panel titles
@@ -63,13 +66,15 @@ The first version lays out left to right only. A right-to-left language also nee
 
 # Japanese wording chosen by the user
 
-The Japanese catalog uses these terms as given.[^design-session]
+The Japanese catalog uses these terms as given.[^design-session][^updating-text]
 
 | Place | English | Japanese |
 |---|---|---|
 | Tray tooltip | 8 need you | 8件処理が必要 |
 | Action badge | Changes requested | 再度の修正依頼 |
 | Section heading | Review | レビュー依頼 |
+| Footer during a sync | Updating... | 更新中・・・ |
 
+[^updating-text]: Design session with the user (2027-01-01)
 [^panel-first-look]: Design session with the user (2027-01-01)
 [^design-session]: User decisions from the design session
