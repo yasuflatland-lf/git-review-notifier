@@ -33,6 +33,8 @@ test("groups show labels, tinted title ranges and an unmatched count", () => {
               sequence: null,
               actorLines: [],
               statusLine: null,
+              summary: null,
+              detailsMatched: false,
             },
           ],
         },

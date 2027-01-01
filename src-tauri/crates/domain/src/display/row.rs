@@ -126,8 +126,7 @@ pub(super) fn build_row(
             input.viewer,
         )))
         .with_sequence(found.and_then(|m| m.sequence))
-        .with_actor_lines(lines)
-        .with_status_line(status),
+        .with_lines(lines, status, pr.updated_at()),
     )
 }
 

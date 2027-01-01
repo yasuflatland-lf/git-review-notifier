@@ -1,3 +1,4 @@
+use super::{RowSummary, summary::summarize};
 use crate::{
     attention::Muted,
     grouping::{GroupKey, Sequence},
@@ -248,6 +249,7 @@ pub struct Row {
     sequence: Option<Sequence>,
     actor_lines: Vec<ActorLine>,
     status_line: Option<StatusLine>,
+    summary: Option<RowSummary>,
 }
 
 impl Row {
@@ -270,6 +272,7 @@ impl Row {
             sequence: Default::default(),
             actor_lines: Default::default(),
             status_line: Default::default(),
+            summary: None,
         }
     }
 
@@ -292,18 +295,34 @@ impl Row {
         Self { sequence, ..self }
     }
 
-    pub fn with_actor_lines(self, actor_lines: Vec<ActorLine>) -> Self {
+    pub fn with_lines(
+        self,
+        actor_lines: Vec<ActorLine>,
+        status_line: Option<StatusLine>,
+        updated_at: Timestamp,
+    ) -> Self {
         Self {
+            summary: summarize(&actor_lines, status_line.as_ref(), updated_at),
             actor_lines,
+            status_line,
             ..self
         }
     }
 
-    pub fn with_status_line(self, status_line: Option<StatusLine>) -> Self {
-        Self {
-            status_line,
-            ..self
-        }
+    pub fn summary(&self) -> Option<&RowSummary> {
+        self.summary.as_ref()
+    }
+
+    pub fn details_matched(&self) -> bool {
+        let Some(summary) = self.summary() else {
+            return false;
+        };
+        !self.reference.ranges().is_empty()
+            || self
+                .actor_lines
+                .iter()
+                .flat_map(ActorLine::actors)
+                .any(|actor| !actor.1.ranges().is_empty() && Some(actor) != summary.lead())
     }
 
     pub fn pull_request(&self) -> &PullRequestRef {

@@ -8,7 +8,8 @@ use grn_domain::{
         Counted, Muted, MutedRepositories,
     },
     display::{
-        ActorActivity, DisplayInput, DisplayItem, DisplayTree, Entry, Row, build, preview_rows,
+        ActorActivity, DisplayInput, DisplayItem, DisplayTree, Entry, Row, RowSignal, build,
+        preview_rows,
     },
     grouping::{
         GroupKey, PatternKind, PatternRule, PreviewGroup, PreviewMember, Sequence, apply_patterns,
@@ -143,6 +144,10 @@ fn preview_rows_reuse_the_panel_row_rules() {
     assert_eq!(preview.key, group.key);
     assert_eq!(preview.shared_repository, Some(repository("silent")));
     assert_eq!(preview.rows.len(), 2);
+    for row in &preview.rows {
+        assert!(row.summary().is_none());
+        assert!(!row.details_matched());
+    }
 
     group.members.push(member(&mine, None, 0..7));
     let mixed = preview_rows(&group, &tracked, &muted);
@@ -265,6 +270,147 @@ fn headings_follow_category_or_count_then_activity_then_name() {
                 );
             }
         }
+    }
+}
+
+fn change_and_reply() -> PullRequestSnapshot {
+    pull_request("api", 1412, "sora", "Fix tokens", 100)
+        .with_reviews(
+            vec![],
+            vec![opinion("zoe", "zoe", 2, ReviewVerdict::ChangesRequested)],
+        )
+        .with_comments(vec![review_thread("reply", "ann", 9, "later")], vec![])
+}
+
+#[test]
+fn summary_puts_a_change_request_before_a_newer_reply() {
+    let result = tree(&[item(&change_and_reply(), Respond, true)], ForYou, "");
+    let summary = first(&result).summary().unwrap();
+    assert_eq!(summary.signal(), &RowSignal::ChangesRequested);
+    assert_eq!(summary.lead().unwrap().0, actor("zoe"));
+    assert_eq!(summary.others(), 1);
+    assert_eq!(summary.time(), Timestamp::new(2));
+    assert_eq!(summary.target(), &target("zoe"));
+}
+
+#[test]
+fn summary_uses_the_newest_reply() {
+    let request = pull_request("api", 1, "sora", "Fix", 100).with_comments(
+        vec![
+            review_thread("older", "ann", 5, ""),
+            review_thread("newer", "ben", 8, ""),
+        ],
+        vec![],
+    );
+    let result = tree(&[item(&request, Respond, true)], ForYou, "");
+    let summary = first(&result).summary().unwrap();
+    assert_eq!(
+        summary.signal(),
+        &RowSignal::Replied {
+            unanswered_comments: 1
+        }
+    );
+    assert_eq!(summary.lead().unwrap().0, actor("ben"));
+    assert_eq!(summary.others(), 1);
+    assert_eq!(summary.time(), Timestamp::new(8));
+    assert_eq!(summary.target(), &target("newer"));
+}
+
+#[test]
+fn summary_of_an_approved_row_is_its_status() {
+    let request = pull_request("api", 1, "sora", "Fix", 100).with_reviews(
+        vec![],
+        [("ann", 1), ("zoe", 9), ("ben", 9)]
+            .map(|(name, time)| opinion(name, name, time, ReviewVerdict::Approved))
+            .into(),
+    );
+    let failed = FailedChecks::new(vec![
+        FailedCheck::new("lint".into(), target("lint")).unwrap(),
+    ])
+    .unwrap();
+    for readiness in [
+        READY,
+        blocked(vec![Blocker::Conflict, Blocker::FailedChecks(failed)]),
+        waiting(vec![WaitReason::ChecksRunning]),
+    ] {
+        let result = tree(
+            &[DisplayItem {
+                readiness: &readiness,
+                ..item(
+                    &request,
+                    Approved,
+                    !matches!(readiness, MergeReadiness::Waiting(_)),
+                )
+            }],
+            ForYou,
+            "ann",
+        );
+        let row = first(&result);
+        let summary = row.summary().unwrap();
+        assert_eq!(summary.signal(), &RowSignal::Status(readiness));
+        assert_eq!(summary.lead().unwrap().0, actor("ben"));
+        assert_eq!(summary.others(), 2);
+        assert_eq!(summary.time(), Timestamp::new(9));
+        assert_eq!(summary.target(), row.status_line().unwrap().target());
+        assert!(row.details_matched());
+    }
+}
+
+#[test]
+fn summary_of_a_blocked_row_without_approval_names_nobody() {
+    let request = pull_request("api", 1, "sora", "Fix", 100);
+    let readiness = blocked(vec![Blocker::Conflict]);
+    let result = tree(
+        &[DisplayItem {
+            readiness: &readiness,
+            ..item(&request, Respond, true)
+        }],
+        ForYou,
+        "",
+    );
+    let summary = first(&result).summary().unwrap();
+    assert_eq!(summary.signal(), &RowSignal::Status(readiness));
+    assert_eq!(summary.lead(), None);
+    assert_eq!(summary.others(), 0);
+    assert_eq!(summary.time(), Timestamp::new(100));
+    assert_eq!(summary.target(), request.target());
+}
+
+#[test]
+fn summary_of_a_request_names_the_author() {
+    let request = pull_request("api", 1, "lee", "Fix", 100);
+    for (category, from) in [(Review, Me), (TeamRequest, Team)] {
+        let result = tree(
+            &[item(&request, category, category == Review)],
+            ForYou,
+            "lee",
+        );
+        let summary = first(&result).summary().unwrap();
+        assert_eq!(summary.signal(), &RowSignal::ReviewRequested(from));
+        assert_eq!(summary.lead().unwrap().0, actor("lee"));
+        assert_eq!(
+            summary.lead().unwrap().1.ranges(),
+            std::slice::from_ref(&(0..3))
+        );
+        assert_eq!(summary.others(), 0);
+        assert_eq!(summary.time(), request.updated_at());
+        assert_eq!(summary.target(), request.target());
+    }
+}
+
+#[test]
+fn details_matched_only_for_text_the_closed_row_hides() {
+    let request = change_and_reply();
+    for (view, query, matched) in [
+        (ForYou, "1412", true),
+        (ForYou, "ann", true),
+        (ForYou, "zoe", false),
+        (ForYou, "tokens", false),
+        (ForYou, "", false),
+        (ByRepository, "acme", false),
+    ] {
+        let result = tree(&[item(&request, Respond, true)], view, query);
+        assert_eq!(first(&result).details_matched(), matched, "{query}");
     }
 }
 

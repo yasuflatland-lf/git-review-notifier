@@ -194,6 +194,34 @@ pub struct RowDto {
     pub sequence: Option<SequenceDto>,
     pub actor_lines: Vec<ActorLineDto>,
     pub status_line: Option<StatusLineDto>,
+    pub summary: Option<RowSummaryDto>,
+    pub details_matched: bool,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub struct RowSummaryDto {
+    pub signal: RowSignalDto,
+    pub lead: Option<MarkedTextDto>,
+    pub others: usize,
+    pub time: i64,
+    pub url: String,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    tag = "kind"
+)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub enum RowSignalDto {
+    Status { readiness: MergeReadinessDto },
+    ChangesRequested,
+    Replied { unanswered_comments: u32 },
+    ReviewRequested { from: ReviewRequestTargetDto },
+    Approved,
 }
 
 #[derive(Clone, Serialize)]

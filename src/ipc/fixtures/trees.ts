@@ -29,6 +29,8 @@ function row(repository: RepositoryNameDto, number: number, title: string): RowD
     sequence: null,
     actorLines: [],
     statusLine: null,
+    summary: null,
+    detailsMatched: false,
   };
 }
 
@@ -84,6 +86,13 @@ export function createTrees(now: number) {
       excerpt: '"Can this return null here?"',
     }),
   ];
+  fix.summary = {
+    signal: { kind: "changesRequested" },
+    lead: marked("mika"),
+    others: 1,
+    time: fix.actorLines[0].time,
+    url: fix.actorLines[0].url,
+  };
 
   const failing = row(api, 1415, "Handle expired sessions");
   failing.statusLine = {
@@ -92,6 +101,13 @@ export function createTrees(now: number) {
       kind: "blocked",
       blockers: [{ kind: "failedChecks", names: ["integration"], more: 0 }],
     },
+  };
+  failing.summary = {
+    signal: { kind: "status", readiness: failing.statusLine.readiness },
+    lead: null,
+    others: 0,
+    time: now - 20 * 60000,
+    url: failing.statusLine.url,
   };
 
   function review(
@@ -105,6 +121,13 @@ export function createTrees(now: number) {
     pr.actorLines = [
       line(pr.url, minutes, { kind: "reviewRequested", by: actor(login), from: "me" }),
     ];
+    pr.summary = {
+      signal: { kind: "reviewRequested", from: "me" },
+      lead: marked(login),
+      others: 0,
+      time: pr.actorLines[0].time,
+      url: pr.url,
+    };
     return pr;
   }
   const wire = review(row(platform, 903, "Wire retry into webhook sender"), 62, "sora", 3, 3);
@@ -124,6 +147,14 @@ export function createTrees(now: number) {
     url: ready.url,
     readiness: { kind: "ready", nonRequiredCheckFailed: false },
   };
+  ready.summary = {
+    signal: { kind: "status", readiness: ready.statusLine.readiness },
+    lead: marked("mika"),
+    others: 1,
+    time: ready.actorLines[0].time,
+    url: ready.statusLine.url,
+  };
+
   const blocked = row(platform, 882, "Add audit log export");
   blocked.actorLines = [line(blocked.url, 25, { kind: "approved", by: [actor("sora")] })];
   blocked.statusLine = {
@@ -133,12 +164,28 @@ export function createTrees(now: number) {
       blockers: [{ kind: "failedChecks", names: ["unit-test", "lint"], more: 0 }],
     },
   };
+  blocked.summary = {
+    signal: { kind: "status", readiness: blocked.statusLine.readiness },
+    lead: marked("sora"),
+    others: 0,
+    time: blocked.actorLines[0].time,
+    url: blocked.statusLine.url,
+  };
+
   const waiting = row(api, 1410, "Tighten rate limit");
   waiting.actorLines = [line(waiting.url, 10, { kind: "approved", by: [actor("mika")] })];
   waiting.statusLine = {
     url: waiting.url,
     readiness: { kind: "waiting", reasons: [{ kind: "moreApprovalsNeeded" }] },
   };
+  waiting.summary = {
+    signal: { kind: "status", readiness: waiting.statusLine.readiness },
+    lead: marked("mika"),
+    others: 0,
+    time: waiting.actorLines[0].time,
+    url: waiting.statusLine.url,
+  };
+
   const followUp = row(api, 1421, "Validate session tokens");
   followUp.newActivity = true;
   followUp.actorLines = [
@@ -149,11 +196,26 @@ export function createTrees(now: number) {
       excerpt: '"Fixed. I added a test for expired tokens."',
     }),
   ];
+  followUp.summary = {
+    signal: { kind: "replied", unansweredComments: 1 },
+    lead: marked("ken"),
+    others: 0,
+    time: followUp.actorLines[0].time,
+    url: followUp.actorLines[0].url,
+  };
+
   const team = row(api, 1420, "Update retry pipeline");
   team.newActivity = true;
   team.actorLines = [
     line(team.url, 200, { kind: "reviewRequested", by: actor("yuto"), from: "team" }),
   ];
+  team.summary = {
+    signal: { kind: "reviewRequested", from: "team" },
+    lead: marked("yuto"),
+    others: 0,
+    time: team.actorLines[0].time,
+    url: team.actorLines[0].url,
+  };
 
   const trees: Record<ViewDto, DisplayTreeDto> = {
     forYou: {
@@ -214,17 +276,18 @@ export function createTrees(now: number) {
       watching: [repo(api, 1, false, single(short(teamHit)))],
     },
   };
+  const preview = { actorLines: [], summary: null };
   return {
     trees,
     retry,
     pla: [
-      { ...wire, title: marked("PLA-482 3/3 Wire retry into webhook sender", 0, 11) },
-      { ...policy, title: marked("PLA-482 2/3 Add retry policy type", 0, 11) },
-      { ...extract, title: marked("PLA-482 1/3 Extract backoff helper", 0, 11) },
+      { ...wire, ...preview, title: marked("PLA-482 3/3 Wire retry into webhook sender", 0, 11) },
+      { ...policy, ...preview, title: marked("PLA-482 2/3 Add retry policy type", 0, 11) },
+      { ...extract, ...preview, title: marked("PLA-482 1/3 Extract backoff helper", 0, 11) },
     ],
     ops: [
-      { ...rotate, title: marked("OPS-17 part 2 Rotate signing keys", 0, 13) },
-      { ...registry, title: marked("OPS-17 part 1 Add key registry", 0, 13) },
+      { ...rotate, ...preview, title: marked("OPS-17 part 2 Rotate signing keys", 0, 13) },
+      { ...registry, ...preview, title: marked("OPS-17 part 1 Add key registry", 0, 13) },
     ],
   };
 }

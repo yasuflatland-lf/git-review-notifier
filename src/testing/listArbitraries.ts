@@ -89,6 +89,8 @@ export function displayTree(): fc.Arbitrary<DisplayTreeDto> {
               return {
                 ...wire,
                 ...fields,
+                summary: fields.actorLines.length || fields.statusLine ? wire.summary : null,
+                detailsMatched: false,
                 pullRequest: { ...wire.pullRequest, repository, number },
               };
             }

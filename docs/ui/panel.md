@@ -3,8 +3,11 @@ type: UI Spec
 title: Panel
 description: The list that opens from the tray icon, with its two tabs, row layout, interactions, and states.
 tags: [ui, panel, interaction]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T07:49:25Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T00:24:21Z" }
 sources:
+  - id: row-summary
+    resource: Design session with the user (2027-01-01)
+    title: What a row summarizes and where it opens
   - id: issue-323
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/323
     title: Fetch the open pull requests the viewer reviewed
@@ -135,6 +138,22 @@ A row is one pull request.[^design-session] It has these elements.
 
 Inside a group, the row title has no leading or trailing whitespace after the matched text is left out. If the match starts the title or follows whitespace, any whitespace just after the match is also left out. If nothing remains, the row shows the full title (designer's call).
 
+# Row summary
+
+The domain builds a summary for each panel row.[^row-summary] Rows in the settings preview have no summary.
+
+| Row | Label | Names | Time | Target |
+|---|---|---|---|---|
+| Ready | "Ready to merge" | Approvers | Latest approval | Pull request |
+| Blocked | Blockers without check names | Approvers, if any | Latest approval, or the pull request's last update if nobody has approved | Status line target |
+| Waiting | Wait reasons | Approvers | Latest approval | Pull request |
+| Unanswered activity or review follow-up | "Changes requested" or "Replied" with the count | Person on the chosen line | Time on the chosen line | Chosen line's target |
+| Review or team request | "Review requested" or "Review requested from your team" | Author | Last update | Pull request |
+
+A change request takes priority over a newer reply (designer's call). For the same action, the summary uses the newest line. When several people are involved, it names the person on that line or the latest approver and counts everyone else, as in "mika and 1 more". A failed non-required check leaves the "Ready to merge" label unchanged.
+
+The domain flags a match in the details when the query highlights part of the row's reference or a name other than the one in the summary (designer's call). In "By repository", the reference contains only the pull request number.
+
 # Actor lines
 
 A "Reply or fix" row with no unanswered activity shows its blockers on the status line and has no actor lines.[^issue-321] When there is unanswered activity, the row shows the actors and omits the status line.
@@ -235,3 +254,4 @@ A row gets the dot when an event arrived after the panel was last closed. The do
 [^issue-322]: Review follow-up, issue #322
 [^review-follow-up]: User decisions on review follow-up
 [^issue-323]: Fetch the open pull requests the viewer reviewed, issue #323
+[^row-summary]: Design session with the user (2027-01-01)
