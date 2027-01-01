@@ -1,9 +1,9 @@
 use crate::{account_file, settings_store::FileSettingsStore, snapshot_store::FileSnapshotStore};
-use grn_application::{
+use pr_nudger_application::{
     errors::StoreError,
     ports::{SettingsStore, SnapshotStore},
 };
-use grn_domain::{
+use pr_nudger_domain::{
     appearance::{AppearanceLevel, DarkAppearance},
     attention::AttentionCategory,
     fading::{FadeDays, Fading},

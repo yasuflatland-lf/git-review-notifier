@@ -4,7 +4,7 @@ use crate::{
     session::{LoginState, Session},
     view_state::PanelAccess,
 };
-use grn_domain::{search::SearchQuery, time::Timestamp};
+use pr_nudger_domain::{search::SearchQuery, time::Timestamp};
 
 /// The caller captures `closed_at` and `seen` when the panel closes, before waiting for anything.
 pub async fn record_panel_seen(

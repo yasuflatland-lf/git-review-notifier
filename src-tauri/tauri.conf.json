@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "git-review-notifier",
+  "productName": "pr-nudger",
   "identifier": "app.git-review-notifier",
   "build": {
     "beforeDevCommand": "pnpm dev",

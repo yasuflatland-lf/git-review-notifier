@@ -6,7 +6,7 @@ use crate::{
     session::Session,
     view_state::SettingsState,
 };
-use grn_domain::{
+use pr_nudger_domain::{
     identity::Login,
     settings::{Settings, Shortcut},
 };
@@ -103,7 +103,7 @@ pub async fn set_shortcut(
 mod tests {
     use super::*;
     use crate::testing::{Doubles, ScreenEventsCall, SettingsStoreCall, signed_in};
-    use grn_domain::{
+    use pr_nudger_domain::{
         language::ShippedLocales,
         settings::{AccessScope, Modifier},
     };

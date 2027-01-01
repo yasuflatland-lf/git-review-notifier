@@ -48,8 +48,7 @@ export function releaseNoteProblems(file: string, text: string): string[] {
   for (const [placeholder] of text.matchAll(/<!--|<(?!https?:)[^<>\n]+>/g)) {
     problems.push(`Replace or delete the placeholder or comment ${placeholder}`);
   }
-  for (const [name] of text.matchAll(/git-review-notifier[_-]\d[^`\s|]*/g)) {
-    const rest = name.slice("git-review-notifier_".length);
+  for (const [name, rest] of text.matchAll(/(?:pr-nudger|git-review-notifier)[_-](\d[^`\s|]*)/g)) {
     if (!rest.startsWith(version) || !/^[_-]/.test(rest.slice(version.length))) {
       problems.push(`${name} is not a file of version ${version}.`);
     }

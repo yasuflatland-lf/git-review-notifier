@@ -1,5 +1,5 @@
 use crate::session::Session;
-use grn_domain::{
+use pr_nudger_domain::{
     display::{self, PreviewRows},
     grouping::{self, PatternPreview, PatternTemplate, Slot, TemplateError},
 };
@@ -55,7 +55,7 @@ pub fn preview(session: &Session, source: &str) -> PatternPreviewState {
 mod tests {
     use super::*;
     use crate::testing::with_review_requests;
-    use grn_domain::{identity::RepositoryName, search::SearchQuery};
+    use pr_nudger_domain::{identity::RepositoryName, search::SearchQuery};
 
     #[test]
     fn preview_uses_snapshot_order_even_for_hidden_requests() {

@@ -1,6 +1,6 @@
 use crate::{build_display, errors::StoreError, ports::Ports, session::Session, settings};
-pub use grn_domain::grouping::PatternError;
-use grn_domain::grouping::{PatternList, PatternRule};
+pub use pr_nudger_domain::grouping::PatternError;
+use pr_nudger_domain::grouping::{PatternList, PatternRule};
 use thiserror::Error;
 
 #[derive(Clone, Debug, Error, PartialEq, Eq)]

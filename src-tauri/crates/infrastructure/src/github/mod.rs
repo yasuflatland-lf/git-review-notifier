@@ -14,21 +14,21 @@ mod tests;
 
 use async_trait::async_trait;
 use detail::Detailed;
-use grn_application::{
+use listed::Listed;
+use listing::cutoffs;
+use pr_nudger_application::{
     credentials::SecretToken,
     errors::SourceError,
     fetched::Fetched,
     ports::{Clock, PullRequestSource},
 };
-use grn_domain::{
+use pr_nudger_domain::{
     departure,
     identity::{Account, PullRequestRef, Viewer},
     pull_request::{PullRequestSnapshot, Snapshot},
     refresh::{self, DetailRequest, Refresh, RefreshError},
     time::Timestamp,
 };
-use listed::Listed;
-use listing::cutoffs;
 use reqwest::Client;
 use serde_json::Value;
 use std::sync::Arc;

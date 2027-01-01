@@ -8,9 +8,9 @@ use crate::{
     update_runner::UpdateRunner,
 };
 #[cfg(test)]
-use grn_application::sync_schedule::{NextRun, Trigger};
-use grn_application::{build_display, ports::Ports, restore, session::Session, tick::Tick};
-use grn_domain::language::{Locale, ShippedLocales};
+use pr_nudger_application::sync_schedule::{NextRun, Trigger};
+use pr_nudger_application::{build_display, ports::Ports, restore, session::Session, tick::Tick};
+use pr_nudger_domain::language::{Locale, ShippedLocales};
 use std::sync::Arc;
 use tokio::sync::{Mutex as AsyncMutex, mpsc};
 

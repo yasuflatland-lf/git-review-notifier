@@ -4,22 +4,22 @@ title: Update check
 description: How the app checks for a newer stable version and remembers which version it announced.
 tags: [architecture, updates, notifications]
 status: draft
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:41:19Z" }
+generated: { by: "codex/gpt-6", at: "2027-01-01T11:01:29Z" }
 sources:
   - id: design-session
     resource: Design session with the user (2026-12-31)
     title: User decisions from the design session
   - id: issue-332
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/332
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/332
     title: Add the domain types, ports and panel state field for the update notice
   - id: issue-334
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/334
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/334
     title: Read the latest version from the site
   - id: issue-335
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/335
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/335
     title: Store the update notice state in a file
   - id: issue-336
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/336
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/336
     title: Add the update check procedure and its schedule
 ---
 
@@ -29,11 +29,11 @@ Once a day the app checks a file on the project site for a newer stable version.
 
 An `AppVersion` has three decimal numbers in major, minor, patch order. Each fits in a `u64`. Only zero itself can start with zero. Dots separate the numbers. The app accepts `0.3.0` and rejects prefixes, suffixes, spaces and missing parts. It compares the numbers in order, so `0.9.9 < 0.10.0 < 1.0.0`.[^issue-332]
 
-The banner appears only when the last successful check found a version higher than the running version. Without a running version there is no banner or notification. Rust builds the release page in `release_page` using the fixed path `https://github.com/yasuflatland-lf/git-review-notifier/releases/tag/v<version>`. The screen receives the version text and URL together. It never compares versions or opens a URL supplied by the site.[^issue-332]
+The banner appears only when the last successful check found a version higher than the running version. Without a running version there is no banner or notification. Rust builds the release page in `release_page` using the fixed path `https://github.com/yasuflatland-lf/pr-nudger/releases/tag/v<version>`. The screen receives the version text and URL together. It never compares versions or opens a URL supplied by the site.[^issue-332]
 
 # Request
 
-`LatestVersionSource` sends one GET to `https://yasuflatland-lf.github.io/git-review-notifier/latest.json` with `User-Agent: git-review-notifier` and a 10-second timeout. The shared HTTP client refuses redirects. The adapter has no access to the viewer's token and sends no `Authorization` header, cookie or query string. It never logs the response body.[^issue-334]
+`LatestVersionSource` sends one GET to `https://yasuflatland-lf.github.io/pr-nudger/latest.json` with `User-Agent: pr-nudger` and a 10-second timeout. The shared HTTP client refuses redirects. The adapter has no access to the viewer's token and sends no `Authorization` header, cookie or query string. It never logs the response body.[^issue-334]
 
 | Response | Result |
 |---|---|

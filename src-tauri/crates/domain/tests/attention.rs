@@ -1,7 +1,7 @@
 use crate::fixtures::*;
 use crate::strategies;
 
-use grn_domain::{
+use pr_nudger_domain::{
     attention::{
         Attention,
         AttentionCategory::{Approved, Respond, Review, TeamRequest},
@@ -737,7 +737,7 @@ fn early_blockers_count_only_on_non_drafts_without_approval() {
     let normal = MutedRepositories::default();
     let muted = MutedRepositories::new(vec![(host(), repository("repo"))]).unwrap();
     let attention = |pr: &PullRequestSnapshot, repos| {
-        let readiness = grn_domain::merge_readiness::evaluate(pr, None);
+        let readiness = pr_nudger_domain::merge_readiness::evaluate(pr, None);
         classify(pr, &viewer("me"), &KnownBots::default(), repos, &readiness)
             .map(|a| (a.category(), a.counted()))
     };
@@ -759,7 +759,7 @@ fn early_blockers_count_only_on_non_drafts_without_approval() {
 
 #[test]
 fn follow_up_requires_a_waiting_reply_in_a_participating_thread() {
-    use grn_domain::attention::{AttentionCategory::ReviewFollowUp, follow_up_replies};
+    use pr_nudger_domain::attention::{AttentionCategory::ReviewFollowUp, follow_up_replies};
     let viewer = viewer("me");
     let bots = KnownBots::new(vec![(login("on[bot]"), true), (login("off[bot]"), false)]).unwrap();
     let base = pull_request("repo", 1, "ken", "Fix", 10);

@@ -6,7 +6,7 @@ tags: [product, ubiquitous-language]
 generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T05:30:56Z" }
 sources:
   - id: issue-522
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/522
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/522
     title: "[5/6] Fade old rows in the panel"
   - id: fading
     resource: Design session with the user (2027-01-01)
@@ -15,37 +15,37 @@ sources:
     resource: Design session with the user (2027-01-01)
     title: User decisions on row tags and the short time
   - id: issue-481
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/481
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/481
     title: "[2/7] Store the dark appearance levels per account"
   - id: row-summary
     resource: Design session with the user (2027-01-01)
     title: Pull request summaries and details
   - id: issue-370
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/370
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/370
     title: Keep the viewer's answer when someone else rewrites their commits
   - id: issue-361
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/361
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/361
     title: Count only the viewer's own commits as their latest push
   - id: review-summaries
     resource: Design session with the user (2026-12-31)
     title: User decisions on review summaries, change requests and the viewer's latest push
   - id: issue-324
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/324
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/324
     title: Derive merge and close events and their notifications
   - id: issue-321
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/321
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/321
     title: Show failed checks and conflicts on the viewer's pull requests before approval
   - id: issue-332
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/332
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/332
     title: Add the domain types, ports and panel state field for the update notice
   - id: issue-318
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/318
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/318
     title: Model review threads as a value object and store the viewer's latest review
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
   - id: issue-322
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/322
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/322
     title: "Review follow-up, issue #322"
 ---
 

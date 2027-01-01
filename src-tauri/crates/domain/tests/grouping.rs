@@ -1,7 +1,7 @@
 use crate::fixtures::*;
 use crate::strategies;
 
-use grn_domain::{
+use pr_nudger_domain::{
     grouping::*,
     pull_request::{PullRequestSnapshot, ReviewRequestTarget, Snapshot},
     time::Timestamp,

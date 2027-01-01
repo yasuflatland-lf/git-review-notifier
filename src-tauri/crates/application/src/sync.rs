@@ -8,7 +8,7 @@ use crate::{
     session::{Session, SignedIn, SyncFailure, SyncOutcome, SyncPhase},
     settings,
 };
-use grn_domain::{
+use pr_nudger_domain::{
     activity::{self, Previous},
     error::ValueError,
     grouping,
@@ -20,7 +20,7 @@ use grn_domain::{
     time::Timestamp,
 };
 #[cfg(test)]
-use grn_domain::{merge_readiness::MergeReadiness, pull_request::PullRequestSnapshot};
+use pr_nudger_domain::{merge_readiness::MergeReadiness, pull_request::PullRequestSnapshot};
 
 /// What one sync takes out of the session before it fetches.
 #[derive(Clone, Debug, PartialEq, Eq)]

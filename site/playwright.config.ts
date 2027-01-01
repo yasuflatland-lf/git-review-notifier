@@ -1,6 +1,6 @@
 import { defineConfig } from "@playwright/test";
 
-const base = "/git-review-notifier/";
+const base = "/pr-nudger/";
 const baseURL = `http://127.0.0.1:4306${base}`;
 
 export default defineConfig({

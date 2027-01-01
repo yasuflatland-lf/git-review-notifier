@@ -9,7 +9,7 @@ use crate::{
     },
 };
 use async_trait::async_trait;
-use grn_domain::{
+use pr_nudger_domain::{
     identity::{Account, Host},
     open_target::OpenTarget,
     pull_request::Snapshot,

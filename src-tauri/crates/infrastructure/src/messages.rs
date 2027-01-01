@@ -1,6 +1,6 @@
 //! Shared messages for the tray and notifications.
-use grn_domain::language::{Locale, ShippedLocales};
 use intl_pluralrules::{PluralCategory, PluralRuleType, PluralRules};
+use pr_nudger_domain::language::{Locale, ShippedLocales};
 use serde_json::Value;
 use unic_langid::LanguageIdentifier;
 

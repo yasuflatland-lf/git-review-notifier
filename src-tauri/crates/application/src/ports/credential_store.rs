@@ -1,6 +1,6 @@
 use crate::{credentials::Credentials, errors::StoreError};
 use async_trait::async_trait;
-use grn_domain::identity::Account;
+use pr_nudger_domain::identity::Account;
 
 #[async_trait]
 pub trait CredentialStore: Send + Sync {

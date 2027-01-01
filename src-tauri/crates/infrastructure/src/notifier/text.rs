@@ -5,8 +5,8 @@ use crate::messages::{
 // The tests in text/tests.rs import some activity types through `use super::*`.
 // Production code here does not use them.
 #[cfg(test)]
-use grn_domain::activity::*;
-use grn_domain::{
+use pr_nudger_domain::activity::*;
+use pr_nudger_domain::{
     attention::Action,
     identity::Actor,
     language::Locale,

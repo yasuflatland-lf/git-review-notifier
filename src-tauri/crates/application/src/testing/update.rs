@@ -4,7 +4,7 @@ use crate::{
     ports::{LatestVersionSource, UpdateStore},
 };
 use async_trait::async_trait;
-use grn_domain::update::{AppVersion, UpdateState};
+use pr_nudger_domain::update::{AppVersion, UpdateState};
 use std::sync::Mutex;
 
 #[derive(Default)]

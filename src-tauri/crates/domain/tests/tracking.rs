@@ -1,6 +1,6 @@
 use crate::fixtures::*;
 use crate::strategies;
-use grn_domain::{
+use pr_nudger_domain::{
     attention::MutedRepositories,
     identity::{KnownBots, PullRequestRef},
     merge_readiness::{MergeReadiness, WaitReason},

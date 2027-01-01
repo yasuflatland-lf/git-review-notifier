@@ -6,58 +6,58 @@ tags: [domain, ddd, value-object]
 generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T05:41:02Z" }
 sources:
   - id: issue-522
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/522
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/522
     title: "[5/6] Fade old rows in the panel"
   - id: fading
     resource: Design session with the user (2027-01-01)
     title: User decisions on fading of old rows
   - id: issue-519
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/519
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/519
     title: "[2/6] Store when old rows fade per account"
   - id: issue-481
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/481
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/481
     title: "[2/7] Store the dark appearance levels per account"
   - id: row-summary
     resource: Design session with the user (2027-01-01)
     title: Pull request summaries and details
   - id: issue-404
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/404
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/404
     title: Derive the DTO and store copies of domain enums from one macro
   - id: issue-402
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/402
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/402
     title: "[31/50] Move shortcut normalization and display out of the settings screen"
   - id: issue-401
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/401
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/401
     title: "[30/50] Map access scopes to GitHub scope names in one place"
   - id: issue-399
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/399
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/399
     title: Add the Excerpt value object
   - id: issue-398
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/398
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/398
     title: Move failed check classification and push retention into the domain
   - id: issue-397
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/397
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/397
     title: Move thread participation and seen identifiers into the domain
   - id: issue-396
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/396
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/396
     title: Move the departure cutoff and the sync failure policy into the domain
   - id: issue-395
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/395
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/395
     title: Parse each pattern template once, when the rule is built
   - id: issue-394
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/394
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/394
     title: Evaluate and classify a snapshot in one domain function
   - id: issue-361
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/361
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/361
     title: Count only the viewer's own commits as their latest push
   - id: issue-324
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/324
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/324
     title: Derive merge and close events and their notifications
   - id: issue-332
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/332
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/332
     title: Add the domain types, ports and panel state field for the update notice
   - id: issue-318
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/318
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/318
     title: Model review threads as a value object and store the viewer's latest review
   - id: design-session
     resource: Design session with the user (2026-12-29)

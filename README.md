@@ -1,23 +1,23 @@
 <div align="center">
 
-<img src="src-tauri/icons/icon.svg" width="128" height="128" alt="git-review-notifier logo">
+<img src="src-tauri/icons/icon.svg" width="128" height="128" alt="PR Nudger logo">
 
-# git-review-notifier
+# PR Nudger
 
-[![CI](https://img.shields.io/github/actions/workflow/status/yasuflatland-lf/git-review-notifier/check.yml?branch=main&label=CI&logo=github)](https://github.com/yasuflatland-lf/git-review-notifier/actions/workflows/check.yml)
-[![build](https://img.shields.io/github/actions/workflow/status/yasuflatland-lf/git-review-notifier/build.yml?branch=main&label=build&logo=github)](https://github.com/yasuflatland-lf/git-review-notifier/actions/workflows/build.yml)
-[![coverage](https://img.shields.io/codecov/c/github/yasuflatland-lf/git-review-notifier/main?label=coverage&logo=codecov)](https://codecov.io/gh/yasuflatland-lf/git-review-notifier)
+[![CI](https://img.shields.io/github/actions/workflow/status/yasuflatland-lf/pr-nudger/check.yml?branch=main&label=CI&logo=github)](https://github.com/yasuflatland-lf/pr-nudger/actions/workflows/check.yml)
+[![build](https://img.shields.io/github/actions/workflow/status/yasuflatland-lf/pr-nudger/build.yml?branch=main&label=build&logo=github)](https://github.com/yasuflatland-lf/pr-nudger/actions/workflows/build.yml)
+[![coverage](https://img.shields.io/codecov/c/github/yasuflatland-lf/pr-nudger/main?label=coverage&logo=codecov)](https://codecov.io/gh/yasuflatland-lf/pr-nudger)
 [![quality gate](https://img.shields.io/sonar/quality_gate/yasuflatland-lf_git-review-notifier/main?server=https%3A%2F%2Fsonarcloud.io&label=quality%20gate&logo=sonarqubecloud)](https://sonarcloud.io/summary/new_code?id=yasuflatland-lf_git-review-notifier)
-[![renovate](https://img.shields.io/badge/renovate-enabled-brightgreen?logo=renovate&logoColor=white)](https://github.com/yasuflatland-lf/git-review-notifier/issues/78)
-[![downloads@all](https://img.shields.io/github/downloads/yasuflatland-lf/git-review-notifier/total?label=downloads@all&logo=github)](https://github.com/yasuflatland-lf/git-review-notifier/releases)
-[![downloads@latest](https://img.shields.io/github/downloads/yasuflatland-lf/git-review-notifier/latest/total?logo=github)](https://github.com/yasuflatland-lf/git-review-notifier/releases/latest)
-[![release](https://img.shields.io/github/v/release/yasuflatland-lf/git-review-notifier?logo=github)](https://github.com/yasuflatland-lf/git-review-notifier/releases/latest)
+[![renovate](https://img.shields.io/badge/renovate-enabled-brightgreen?logo=renovate&logoColor=white)](https://github.com/yasuflatland-lf/pr-nudger/issues/78)
+[![downloads@all](https://img.shields.io/github/downloads/yasuflatland-lf/pr-nudger/total?label=downloads@all&logo=github)](https://github.com/yasuflatland-lf/pr-nudger/releases)
+[![downloads@latest](https://img.shields.io/github/downloads/yasuflatland-lf/pr-nudger/latest/total?logo=github)](https://github.com/yasuflatland-lf/pr-nudger/releases/latest)
+[![release](https://img.shields.io/github/v/release/yasuflatland-lf/pr-nudger?logo=github)](https://github.com/yasuflatland-lf/pr-nudger/releases/latest)
 
 </div>
 
 The number in your tray is how many GitHub pull requests are waiting for you. No number means you have nothing to do.
 
-git-review-notifier is a desktop tray app for macOS, Windows, and Linux. It watches pull requests you opened, were asked to review, or have already reviewed. It shows who did what and what you need to do next.
+PR Nudger is a desktop tray app for macOS, Windows, and Linux. It watches pull requests you opened, were asked to review, or have already reviewed. It shows who did what and what you need to do next.
 
 <p>
   <img src="docs/screenshots/panel.png" width="49%" alt="Panel in light mode. To do shows 7 PRs. Dots mark new activity on Watching and the first row. Each title line ends with a time like 5m. Below each title is an action or status tag, sometimes with a people tag like “mika +1”. In Reply or fix, the open row shows acme/api #1412, then mika's change request and ken's replies on separate lines. The next PR and one in Approved failed checks. In Review, the collapsed PLA-482 heading has a “3 PRs” tag and an empty progress ring showing that none have been reviewed yet.">
@@ -40,16 +40,18 @@ For PRs I opened, I wanted to catch failed checks and conflicts even before appr
 
 ## Getting started
 
-1. Download the file for your system from the [latest release](https://github.com/yasuflatland-lf/git-review-notifier/releases/latest). The release notes list which file is for which system.
+If you use v0.7.0 or earlier, check [Releases](https://github.com/yasuflatland-lf/pr-nudger/releases) for updates. Those versions check the old site for update notices.
+
+1. Download the file for your system from the [latest release](https://github.com/yasuflatland-lf/pr-nudger/releases/latest). The release notes list which file is for which system.
 2. Install and open the app. The builds are not signed, so your OS may stop it the first time.
-   - On macOS, copy the app to Applications, then run `xattr -dr com.apple.quarantine /Applications/git-review-notifier.app`.
+   - On macOS, copy the app to Applications, then run `xattr -dr com.apple.quarantine /Applications/pr-nudger.app`. For v0.7.0 and earlier, use `git-review-notifier.app`.
    - On Windows, if SmartScreen blocks the installer, choose "More info", then "Run anyway".
    - On Linux, if you use the AppImage, make it executable before you start it.
 3. Open the panel from the tray icon and choose "Log in with a token". "Create a token on GitHub" opens the token page with the right scope filled in. Paste the token into the app.
 
 The token must be a classic personal access token with the `repo` scope, or `public_repo` for public repositories only. GitHub has no read-only version of `repo`, so the token can also write, but the app only reads. It keeps the token in your OS credential store.
 
-"Log in with GitHub" needs a build with an OAuth app's client ID in the `GRN_OAUTH_CLIENT_ID` environment variable. The release builds have one. [GitHub integration](docs/architecture/github-integration.md) covers both ways to log in.
+"Log in with GitHub" needs a build with an OAuth app's client ID in the `PR_NUDGER_OAUTH_CLIENT_ID` environment variable. The release builds have one. [GitHub integration](docs/architecture/github-integration.md) covers both ways to log in.
 
 ## Using it
 
@@ -82,8 +84,8 @@ The specification has the details: [panel](docs/ui/panel.md), [notifications](do
 To build the app, install Node.js 26, pnpm, [rustup](https://rustup.rs/), and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS. `pnpm tauri build` writes the bundles to `src-tauri/target/release/bundle/`.
 
 ```bash
-git clone https://github.com/yasuflatland-lf/git-review-notifier.git
-cd git-review-notifier
+git clone https://github.com/yasuflatland-lf/pr-nudger.git
+cd pr-nudger
 pnpm install
 pnpm dev:mock     # the screens in a browser at http://localhost:1420, with sample data
 pnpm tauri dev    # the app

@@ -1,5 +1,5 @@
 use crate::{ports::Ports, session::Session, settings::change_settings};
-use grn_domain::language::LanguagePreference;
+use pr_nudger_domain::language::LanguagePreference;
 
 pub async fn set_language(ports: &Ports, session: &mut Session, preference: LanguagePreference) {
     change_settings(ports, session, |settings| settings.set_language(preference)).await;
@@ -9,7 +9,7 @@ pub async fn set_language(ports: &Ports, session: &mut Session, preference: Lang
 mod tests {
     use super::*;
     use crate::testing::{Doubles, ScreenEventsCall, SettingsStoreCall};
-    use grn_domain::language::{Locale, ShippedLocales};
+    use pr_nudger_domain::language::{Locale, ShippedLocales};
 
     #[tokio::test]
     async fn language_is_saved_and_applied_to_both_screens_and_the_tray() {

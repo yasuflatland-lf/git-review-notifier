@@ -24,7 +24,7 @@ sources:
     resource: https://docs.rs/tauri/latest/tauri/tray/struct.TrayIcon.html
     title: tauri crate, TrayIcon
   - id: issue-322
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/322
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/322
     title: "Review follow-up, issue #322"
 ---
 

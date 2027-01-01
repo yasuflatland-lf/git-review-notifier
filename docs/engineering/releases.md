@@ -9,10 +9,10 @@ sources:
     resource: Session with the user (2026-12-30)
     title: User decisions on releases and their notes
   - id: issue-267
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/267
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/267
     title: Site publication and installer checks, issue #267
   - id: issue-333
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/333
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/333
     title: Publish the latest version file on the site
   - id: release-event
     resource: https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#release
@@ -21,7 +21,7 @@ sources:
     resource: https://docs.github.com/en/actions/concepts/workflows-and-actions/workflows
     title: GitHub Docs, Workflows
   - id: first-release
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/releases/tag/v0.1.0
+    resource: https://github.com/yasuflatland-lf/pr-nudger/releases/tag/v0.1.0
     title: Published release v0.1.0 and its tagged commit
 ---
 
@@ -77,7 +77,7 @@ After the next stable publication, first confirm in Actions that publishing the 
 
 1. Open the reported deployment URL directly. Load both `/` and `/en/` relative to the site base, keeping any project path.
 2. Compare all eight installer anchors, four per page, with the release assets' `browser_download_url` values for both macOS disk images, the Windows setup executable and the Linux AppImage.
-3. Open [`latest.json`](https://yasuflatland-lf.github.io/git-review-notifier/latest.json) under the site base. Confirm that `version` shows the new release tag without the leading `v`.[^issue-333]
+3. Open [`latest.json`](https://yasuflatland-lf.github.io/pr-nudger/latest.json) under the site base. Confirm that `version` shows the new release tag without the leading `v`.[^issue-333]
 4. Reload each route with the browser network panel open. Check that local styles, scripts and images load, including the wallpaper and both panel images.[^issue-267]
 
 [^release-notes-session]: User decisions on releases and their notes

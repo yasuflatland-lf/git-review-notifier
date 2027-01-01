@@ -1,4 +1,4 @@
-# git-review-notifier
+# PR Nudger
 
 A desktop tray app for macOS, Windows, and Linux that tells a GitHub user which pull requests need their action next.
 Tauri v2 with Rust; the screens are TypeScript. The repository holds the specification and the app. Releases are published on GitHub.

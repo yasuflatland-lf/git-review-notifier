@@ -4,7 +4,7 @@ use crate::{
     ports::{Ports, RenewError},
     session::SyncFailure,
 };
-use grn_domain::{
+use pr_nudger_domain::{
     identity::Account,
     settings::AccessScope,
     time::{Millis, Timestamp},

@@ -2,8 +2,8 @@ use crate::ipc::dto::{
     DarkAppearanceDto, FadeDaysRangeDto, FadingDto, KnownBotDto, LanguagePreferenceDto,
     PatternRuleDto, RepositoryEntryDto, SettingsStateDto, ShortcutDto,
 };
-use grn_application::{list_repositories::RepositoryEntry, view_state::SettingsState};
-use grn_domain::{
+use pr_nudger_application::{list_repositories::RepositoryEntry, view_state::SettingsState};
+use pr_nudger_domain::{
     appearance::DarkAppearance,
     fading::{FadeDays, Fading},
     grouping::PatternRule,

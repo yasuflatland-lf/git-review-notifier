@@ -1,7 +1,7 @@
 use crate::{
     build_display, errors::UpdateCheckError, locale::current_locale, ports::Ports, session::Session,
 };
-use grn_domain::{
+use pr_nudger_domain::{
     notification::Notification,
     update::{self, AppVersion},
 };
@@ -51,7 +51,7 @@ mod tests {
         errors::StoreError,
         testing::{self, Doubles, ScreenEventsCall::PanelChanged, UpdateStoreCall::Save},
     };
-    use grn_domain::{
+    use pr_nudger_domain::{
         language::{LanguagePreference, Locale, ShippedLocales},
         update::UpdateState,
     };

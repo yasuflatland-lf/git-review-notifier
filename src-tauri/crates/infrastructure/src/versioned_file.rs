@@ -1,4 +1,4 @@
-use grn_application::errors::StoreError;
+use pr_nudger_application::errors::StoreError;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{
     fs,

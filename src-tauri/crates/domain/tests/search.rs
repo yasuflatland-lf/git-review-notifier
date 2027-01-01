@@ -2,7 +2,9 @@ use crate::strategies;
 
 use std::ops::Range;
 
-use grn_domain::search::{FieldMatches, SearchQuery, SearchableFields, match_fields, match_text};
+use pr_nudger_domain::search::{
+    FieldMatches, SearchQuery, SearchableFields, match_fields, match_text,
+};
 use proptest::{collection::vec, prelude::*};
 
 fn one(range: Range<usize>) -> Vec<Range<usize>> {

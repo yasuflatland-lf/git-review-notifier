@@ -1,5 +1,5 @@
 {
-  "name": "git-review-notifier",
+  "name": "pr-nudger",
   "private": true,
   "license": "MIT",
   "version": "0.7.0",

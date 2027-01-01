@@ -1,6 +1,6 @@
 use crate::errors::StoreError;
 use async_trait::async_trait;
-use grn_domain::{identity::Account, settings::Settings};
+use pr_nudger_domain::{identity::Account, settings::Settings};
 
 #[async_trait]
 pub trait SettingsStore: Send + Sync {

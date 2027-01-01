@@ -118,19 +118,19 @@ function missingScope(failedLogins: PanelStateDto[]) {
 // fixtures.previews. The token "missing-scope" fails login and Control+K clashes.
 // Refresh shows the update banner above the list.
 export class MockClient implements IpcClient {
-  private readonly view = sharedSetting("grn.mock.view", (view) => {
+  private readonly view = sharedSetting("pr-nudger.mock.view", (view) => {
     if (view === "forYou" || view === "byRepository") this.applyView(view);
   });
-  private readonly language = sharedSetting("grn.mock.language", (locale) => {
+  private readonly language = sharedSetting("pr-nudger.mock.language", (locale) => {
     if (locale === null) this.applyLanguage({ kind: "matchSystem" });
     else if (catalogs.has(locale)) this.applyLanguage({ kind: "explicit", locale });
   });
   private readonly appearance = sharedJsonSetting(
-    "grn.mock.dark-appearance",
+    "pr-nudger.mock.dark-appearance",
     isDarkAppearance,
     (value) => this.applyDarkAppearance(value),
   );
-  private readonly fading = sharedJsonSetting("grn.mock.fading", isFading, (value) =>
+  private readonly fading = sharedJsonSetting("pr-nudger.mock.fading", isFading, (value) =>
     this.applyFading(value),
   );
   private readonly sharedSettings = [this.view, this.language, this.appearance, this.fading];

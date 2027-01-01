@@ -1,5 +1,5 @@
 use super::AppState;
-use grn_application::{session::SyncOutcome, sync, sync_schedule::Trigger};
+use pr_nudger_application::{session::SyncOutcome, sync, sync_schedule::Trigger};
 
 impl AppState {
     pub fn trigger(&self, trigger: Trigger) {

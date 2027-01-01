@@ -3,7 +3,7 @@ import copy from "../src/locales/not-found.json" with { type: "json" };
 import { repo } from "../src/paths.ts";
 import { blockExternal } from "./block-external.ts";
 
-const base = "/git-review-notifier/";
+const base = "/pr-nudger/";
 const rows = [
   [copy.links.product, `${base}en/`],
   [copy.links.download, `${base}en/#download`],
@@ -23,7 +23,7 @@ for (const path of ["missing", "en/a/b", "en/missing/?q=1"]) {
     const response = await page.goto(path, { waitUntil: "networkidle" });
 
     expect(response?.status()).toBe(404);
-    await expect(page).toHaveTitle("Page not found | git-review-notifier");
+    await expect(page).toHaveTitle("Page not found | PR Nudger");
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(copy.title);
     await expect(page.getByRole("main")).toContainText(copy.body);
@@ -58,8 +58,10 @@ for (const width of [320, 375, 768, 1360]) {
     );
     const panel = await page.locator(".not-found-panel").boundingBox();
     expect(panel?.width).toBe(Math.min(456, width - 32));
-    const name = page.getByRole("banner").getByText("git-review-notifier", { exact: true });
-    expect((await name.boundingBox())?.width).toBeGreaterThan(80);
+    const name = page.getByRole("banner").getByText("PR Nudger", { exact: true });
+    await expect(name).toBeVisible();
+    await expect(name).toBeInViewport({ ratio: 1 });
+    expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   });
 }
 

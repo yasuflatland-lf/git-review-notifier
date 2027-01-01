@@ -1,7 +1,7 @@
 use crate::fixtures::*;
 use crate::strategies;
 
-use grn_domain::{
+use pr_nudger_domain::{
     activity::{AbsenceSummary, ActivityEvent, ApprovalStatus, EventKind::*, Previous, derive},
     attention::{Action, MutedRepositories},
     grouping::GroupKey,

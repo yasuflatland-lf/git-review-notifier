@@ -9,10 +9,10 @@ sources:
     resource: Design session with the user (2027-01-01)
     title: User decision on the highlight of an open row
   - id: issue-523
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/523
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/523
     title: "[6/6] Add the fading setting to General settings"
   - id: issue-522
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/522
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/522
     title: "[5/6] Fade old rows in the panel"
   - id: faded-rows
     resource: Design session with the user (2027-01-01)
@@ -21,7 +21,7 @@ sources:
     resource: Design session with the user (2027-01-01)
     title: User decision to pair a typed number with a switch
   - id: issue-520
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/520
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/520
     title: "[3/6] Add a number field with a switch to the shared components"
   - id: updating-text
     resource: Design session with the user (2027-01-01)
@@ -33,19 +33,19 @@ sources:
     resource: Design session with the user (2027-01-01)
     title: User decisions on row tags and the short time
   - id: issue-494
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/494
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/494
     title: "[1/8] Add the short time format for rows"
   - id: issue-495
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/495
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/495
     title: "[2/8] Add the row tag to the shared components"
   - id: issue-497
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/497
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/497
     title: "[4/8] Add the progress pie to the shared components"
   - id: issue-485
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/485
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/485
     title: User decision on dark appearance sliders and the contrast warning (2027-01-01)
   - id: issue-482
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/482
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/482
     title: "[3/7] Add a slider row and a warning line to the shared components"
   - id: panel-first-look
     resource: Design session with the user (2027-01-01)
@@ -57,28 +57,28 @@ sources:
     resource: Design session with the user (2027-01-01)
     title: Pull request summaries and details
   - id: issue-400
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/400
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/400
     title: "[29/50] Show command failures in the settings window through one helper"
   - id: issue-387
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/387
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/387
     title: "[16/50] Use one `Avatar` and one failure text component"
   - id: issue-337
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/337
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/337
     title: Show the update banner in the panel
   - id: issue-175
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/175
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/175
     title: "Settings: say when log out fails"
   - id: issue-7
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/7
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/7
     title: Design tokens, Tailwind theme, and shadcn/ui parts
   - id: issue-27
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/27
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/27
     title: Shared controls
   - id: issue-131
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/131
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/131
     title: Shared settings row, card, and caption
   - id: issue-133
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/133
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/133
     title: One collapsible heading and selection read from the ancestor
   - id: design-session
     resource: Design session with the user (2026-12-29)

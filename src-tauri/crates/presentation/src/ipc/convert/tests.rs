@@ -1,9 +1,11 @@
 use super::*;
-use grn_application::credentials::{DeviceLogin, PermissionChoice, ScopeDetails, SecretToken};
-use grn_application::session::{LoginCode, Session};
-use grn_domain::search::SearchQuery;
-use grn_domain::settings::Settings;
-use grn_domain::{
+use pr_nudger_application::credentials::{
+    DeviceLogin, PermissionChoice, ScopeDetails, SecretToken,
+};
+use pr_nudger_application::session::{LoginCode, Session};
+use pr_nudger_domain::search::SearchQuery;
+use pr_nudger_domain::settings::Settings;
+use pr_nudger_domain::{
     attention::Muted,
     display::{Collapsed, NewActivity, ViewerAuthored},
     fading::{FadeDays, Fading},
@@ -20,8 +22,8 @@ use proptest::prelude::*;
 use serde_json::json;
 use std::time::Duration;
 
-fn appearance() -> grn_domain::appearance::DarkAppearance {
-    use grn_domain::appearance::{AppearanceLevel, DarkAppearance};
+fn appearance() -> pr_nudger_domain::appearance::DarkAppearance {
+    use pr_nudger_domain::appearance::{AppearanceLevel, DarkAppearance};
     DarkAppearance::new(
         AppearanceLevel::new(10).unwrap(),
         AppearanceLevel::new(90).unwrap(),
@@ -32,7 +34,7 @@ fn appearance() -> grn_domain::appearance::DarkAppearance {
 fn panel_includes_the_dark_appearance() {
     let session = Session::new(ShippedLocales::new(vec!["en".into()]).unwrap());
     let locale = Locale::new("en", session.shipped_locales()).unwrap();
-    let mut panel = grn_application::build_display::panel_state(&session, &locale);
+    let mut panel = pr_nudger_application::build_display::panel_state(&session, &locale);
     panel.dark_appearance = appearance();
     assert_eq!(
         json!(PanelStateDto::from(&panel))["darkAppearance"],
@@ -74,8 +76,8 @@ fn permission_choice_includes_the_scope_name_and_token_url() {
 
 #[test]
 fn panel_update_is_null_or_a_version_and_release_url() {
-    use grn_application::build_display::panel_state;
-    use grn_domain::update::{AppVersion, UpdateState};
+    use pr_nudger_application::build_display::panel_state;
+    use pr_nudger_domain::update::{AppVersion, UpdateState};
 
     let mut session = Session::new(ShippedLocales::new(vec!["en".into()]).unwrap());
     let locale = Locale::new("en", session.shipped_locales()).unwrap();
@@ -87,7 +89,7 @@ fn panel_update_is_null_or_a_version_and_release_url() {
         payload(&session)["update"],
         json!({
             "version": "0.3.0",
-            "url": "https://github.com/yasuflatland-lf/git-review-notifier/releases/tag/v0.3.0"
+            "url": "https://github.com/yasuflatland-lf/pr-nudger/releases/tag/v0.3.0"
         })
     );
 }
@@ -191,7 +193,7 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
         Muted::No,
         OpenTarget::new("https://github.com/acme/api/pull/2", &host()).unwrap(),
     );
-    let fading = grn_domain::fading::Fading::default();
+    let fading = pr_nudger_domain::fading::Fading::default();
     let dated = second
         .clone()
         .with_lines(row.actor_lines().to_vec(), None, Timestamp::new(42))
@@ -316,8 +318,8 @@ fn repository_and_preview_use_utf16_offsets() {
     );
     let source = "🚀{id}{id}";
     let session =
-        Session::new(grn_domain::language::ShippedLocales::new(vec!["en".into()]).unwrap());
-    let preview = grn_application::preview_pattern::preview(&session, source);
+        Session::new(pr_nudger_domain::language::ShippedLocales::new(vec!["en".into()]).unwrap());
+    let preview = pr_nudger_application::preview_pattern::preview(&session, source);
     let result = PatternPreviewDto::from(&preview);
     assert_eq!(json!(result)["slots"][0], json!({"start":2,"end":6}));
     assert_eq!(
@@ -822,7 +824,7 @@ proptest! {
             avatar_url: None,
             view: View::ForYou,
             query: SearchQuery::parse(&text),
-            badge: grn_domain::attention::BadgeCount::new(0),
+            badge: pr_nudger_domain::attention::BadgeCount::new(0),
             tree: DisplayTree::new(vec![], vec![], None),
             sync: SyncStatus::default(),
             truncated: false,
@@ -834,8 +836,8 @@ proptest! {
 
 #[test]
 fn a_pattern_save_error_says_whether_the_patterns_were_rejected_or_not_saved() {
-    use grn_application::{errors::StoreError, update_patterns::SavePatternsError};
-    use grn_domain::grouping::{PatternKind, PatternRule};
+    use pr_nudger_application::{errors::StoreError, update_patterns::SavePatternsError};
+    use pr_nudger_domain::grouping::{PatternKind, PatternRule};
 
     let rejected = PatternList::new(vec![
         PatternRule::new(PatternKind::FillInTemplate, "PLA-{id}".into(), true),

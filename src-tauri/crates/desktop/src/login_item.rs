@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use grn_application::{errors::SystemError, ports::LoginItem};
+use pr_nudger_application::{errors::SystemError, ports::LoginItem};
 use tauri_plugin_autostart::ManagerExt;
 
 pub struct OsLoginItem {

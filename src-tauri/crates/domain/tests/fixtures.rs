@@ -1,4 +1,4 @@
-use grn_domain::{
+use pr_nudger_domain::{
     attention::AttentionCategory, identity::*, language::ShippedLocales, merge_readiness::*,
     open_target::OpenTarget, pull_request::*, section::SectionKey, settings::CollapseKey,
     time::Timestamp,

@@ -1,5 +1,5 @@
-use grn_application::view_state::TrayState;
-use grn_infrastructure::os::Os;
+use pr_nudger_application::view_state::TrayState;
+use pr_nudger_infrastructure::os::Os;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum TrayImage {
@@ -53,8 +53,8 @@ pub fn appearance(state: &TrayState, os: Os) -> TrayAppearance {
 #[cfg(test)]
 mod tests {
     use super::{TrayAppearance, TrayImage, TrayState, appearance};
-    use grn_domain::attention::BadgeCount;
-    use grn_infrastructure::os::Os;
+    use pr_nudger_domain::attention::BadgeCount;
+    use pr_nudger_infrastructure::os::Os;
 
     #[test]
     fn all_states_on_each_platform() {

@@ -1,4 +1,4 @@
-use grn_domain::{
+use pr_nudger_domain::{
     activity::Evaluated,
     attention::{MutedRepositories, classify},
     departure::{Departure, DepartureOutcome},

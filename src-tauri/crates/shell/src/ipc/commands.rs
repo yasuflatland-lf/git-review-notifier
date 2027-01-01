@@ -1,7 +1,7 @@
 use crate::{panel_window, settings_window};
-use grn_application::{credentials::SecretToken, sync_schedule::Trigger};
-use grn_domain::{error::ValueError, identity::Login};
-use grn_presentation::{ipc::dto::*, state::AppState};
+use pr_nudger_application::{credentials::SecretToken, sync_schedule::Trigger};
+use pr_nudger_domain::{error::ValueError, identity::Login};
+use pr_nudger_presentation::{ipc::dto::*, state::AppState};
 use std::sync::Arc;
 use tauri::State;
 
@@ -279,8 +279,8 @@ mod tests {
     #[test]
     fn start_login_opens_the_panel_only_from_settings() {
         use crate::actions::ShellActions;
-        use grn_application::{ports::StartLoginError, session::Session, testing::Doubles};
-        use grn_domain::language::Locale;
+        use pr_nudger_application::{ports::StartLoginError, session::Session, testing::Doubles};
+        use pr_nudger_domain::language::Locale;
         use std::sync::{
             Arc,
             atomic::{AtomicBool, Ordering},
@@ -310,8 +310,9 @@ mod tests {
                 .start_device_login
                 .push(Err(StartLoginError::NotConfigured));
         }
-        let session =
-            Session::new(grn_domain::language::ShippedLocales::new(vec!["en".into()]).unwrap());
+        let session = Session::new(
+            pr_nudger_domain::language::ShippedLocales::new(vec!["en".into()]).unwrap(),
+        );
         let locale = Locale::new("en", session.shipped_locales()).unwrap();
         let (state, _runs) = super::AppState::new(doubles.ports(), session, &locale);
         let opened = Arc::new(Recorder::default());
@@ -338,13 +339,13 @@ mod tests {
 
     #[test]
     fn accepts_client_calls() {
-        use grn_application::{
+        use pr_nudger_application::{
             credentials::{TokenOwner, TokenScope},
             ports::{SettingsStore, StartLoginError},
             session::Session,
             testing::Doubles,
         };
-        use grn_domain::{
+        use pr_nudger_domain::{
             attention::AttentionCategory,
             grouping::{GroupKey, PatternKind, PatternRule},
             identity::{Account, Host, Login, RepositoryName},

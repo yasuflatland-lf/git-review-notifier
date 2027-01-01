@@ -1,4 +1,4 @@
-use grn_domain::mirror_enum;
+use pr_nudger_domain::mirror_enum;
 
 #[derive(Debug, PartialEq)]
 enum Source {

@@ -1,4 +1,4 @@
-use grn_domain::identity::Host;
+use pr_nudger_domain::identity::Host;
 
 pub fn device_code(host: &Host) -> String {
     format!("https://{}/login/device/code", host.as_str())

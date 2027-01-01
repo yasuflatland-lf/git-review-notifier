@@ -9,14 +9,14 @@ mod text;
 #[cfg(test)]
 use super::dto::*;
 #[cfg(test)]
-use grn_application::{
+use pr_nudger_application::{
     errors::ShortcutError,
     list_repositories::RepositoryEntry,
     session::{LoginFailure, LoginState, SyncFailure, SyncPhase, SyncStatus},
     view_state::{PanelAccess, PanelState, SettingsState},
 };
 #[cfg(test)]
-use grn_domain::{
+use pr_nudger_domain::{
     attention::AttentionCategory,
     display::{ActorActivity, ActorLine, DisplayTree, Entry, Group, Row, StatusLine},
     grouping::{PatternKind, PatternRule, Sequence, Slot, TemplateError},

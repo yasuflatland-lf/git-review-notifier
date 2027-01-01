@@ -27,12 +27,12 @@ intl_pluralrules = "7.0.2"
 unic-langid = "0.9.6"
 thiserror = "2.0.24"
 url = "2.5.9"
-grn-domain = { path = "crates/domain" }
-grn-application = { path = "crates/application" }
-grn-infrastructure = { path = "crates/infrastructure" }
-grn-desktop = { path = "crates/desktop" }
-grn-presentation = { path = "crates/presentation" }
-grn-shell = { path = "crates/shell" }
+pr-nudger-domain = { path = "crates/domain" }
+pr-nudger-application = { path = "crates/application" }
+pr-nudger-infrastructure = { path = "crates/infrastructure" }
+pr-nudger-desktop = { path = "crates/desktop" }
+pr-nudger-presentation = { path = "crates/presentation" }
+pr-nudger-shell = { path = "crates/shell" }
 tauri = "2.13.1"
 tauri-plugin-positioner = "2.4.0"
 tauri-build = "2.8.1"
@@ -45,26 +45,26 @@ tauri-plugin-global-shortcut = "2.4.1"
 tauri-plugin-opener = "2.7.3"
 
 [package]
-name = "git-review-notifier"
+name = "pr-nudger"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
 
 [lib]
-name = "git_review_notifier_lib"
+name = "pr_nudger_lib"
 doctest = false
 
 [build-dependencies]
 tauri-build.workspace = true
 
 [dependencies]
-grn-domain.workspace = true
-grn-application.workspace = true
-grn-infrastructure.workspace = true
-grn-desktop.workspace = true
-grn-presentation.workspace = true
-grn-shell.workspace = true
+pr-nudger-domain.workspace = true
+pr-nudger-application.workspace = true
+pr-nudger-infrastructure.workspace = true
+pr-nudger-desktop.workspace = true
+pr-nudger-presentation.workspace = true
+pr-nudger-shell.workspace = true
 tauri = { workspace = true, features = ["tray-icon"] }
 # The Tauri build reads plugin permissions from direct dependencies only.
 tauri-plugin-autostart.workspace = true

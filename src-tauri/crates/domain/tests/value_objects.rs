@@ -1,6 +1,6 @@
 use crate::fixtures::*;
 use crate::strategies;
-use grn_domain::{
+use pr_nudger_domain::{
     activity::{AbsenceSummary, ActivityError},
     attention::{Attention, AttentionCategory, AttentionError, Counted, Muted, MutedRepositories},
     display::{ActorLine, Collapsed, DisplayError, Group, NewActivity, Row},

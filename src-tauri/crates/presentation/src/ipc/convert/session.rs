@@ -2,12 +2,12 @@ use crate::ipc::dto::{
     AccountDto, LoginFailureDto, LoginStateDto, PanelAccessDto, PanelStateDto, PermissionChoiceDto,
     SyncFailureDto, SyncStatusDto, UpdateDto,
 };
-use grn_application::{
+use pr_nudger_application::{
     credentials::PermissionChoice,
     session::{LoginFailure, LoginState, SyncFailure, SyncStatus},
     view_state::{PanelAccess, PanelState},
 };
-use grn_domain::{identity::Account, update::release_page};
+use pr_nudger_domain::{identity::Account, update::release_page};
 
 impl From<&PanelState> for PanelStateDto {
     fn from(value: &PanelState) -> Self {

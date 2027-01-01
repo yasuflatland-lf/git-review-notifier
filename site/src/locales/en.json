@@ -1,6 +1,6 @@
 {
   "language": "English",
-  "name": "git-review-notifier",
+  "name": "PR Nudger",
   "description": "See which GitHub pull requests need your attention. Group reviews across repositories by project on macOS, Windows, and Linux.",
   "nav": {
     "notifications": "Notifications",

@@ -3,64 +3,64 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T05:27:58Z" }
+generated: { by: "codex/gpt-6", at: "2027-01-01T11:01:29Z" }
 sources:
   - id: issue-523
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/523
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/523
     title: "[6/6] Add the fading setting to General settings"
   - id: issue-484
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/484
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/484
     title: "[5/7] Send the dark appearance levels to both windows"
   - id: issue-483
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/483
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/483
     title: User decisions on dark appearance and the two level scales (2027-01-01)
   - id: issue-419
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/419
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/419
     title: Split the GitHub adapter by responsibility
   - id: issue-418
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/418
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/418
     title: "[47/50] Route every command through one `AppState` path"
   - id: issue-417
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/417
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/417
     title: Make restoring the session an application procedure
   - id: issue-416
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/416
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/416
     title: "[45/50] Move the Rust presentation code that needs Tauri to its own crate"
   - id: issue-405
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/405
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/405
     title: Log through `tracing` in the application crate
   - id: issue-401
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/401
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/401
     title: "[30/50] Map access scopes to GitHub scope names in one place"
   - id: issue-396
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/396
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/396
     title: Move the departure cutoff and the sync failure policy into the domain
   - id: issue-379
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/379
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/379
     title: Move the network check behind a port
   - id: issue-324
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/324
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/324
     title: Derive merge and close events and their notifications
   - id: issue-323
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/323
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/323
     title: Fetch the open pull requests the viewer reviewed
   - id: issue-338
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/338
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/338
     title: Switch the update check on
   - id: issue-336
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/336
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/336
     title: Add the update check procedure and its schedule
   - id: issue-332
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/332
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/332
     title: Add the domain types, ports and panel state field for the update notice
   - id: issue-171
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/171
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/171
     title: Move the adapters that need Tauri to their own crate
   - id: issue-170
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/170
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/170
     title: Move the Rust presentation code that needs no Tauri to its own crate
   - id: issue-159
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/159
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/159
     title: Content security policy and a narrower capability for the screens
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -88,23 +88,25 @@ Sync and notification live in Rust because they must run while the panel is clos
 
 | Crate | Path | Depends on |
 |---|---|---|
-| `grn-domain` | `src-tauri/crates/domain` | Only `thiserror` and `url` |
-| `grn-application` | `src-tauri/crates/application` | `grn-domain`, `async-trait`, `thiserror`, `tracing`. No async runtime.[^issue-405] |
-| `grn-infrastructure` | `src-tauri/crates/infrastructure` | `grn-domain`, `grn-application` and any libraries the adapters need. No Tauri. |
-| `grn-desktop` | `src-tauri/crates/desktop` | `grn-domain`, `grn-application`, `grn-infrastructure` and the libraries its adapters need, including Tauri |
-| `grn-presentation` | `src-tauri/crates/presentation` | `grn-domain`, `grn-application`, `serde`, `tokio`, `async-trait`, `tracing`. No Tauri. |
-| `grn-shell` | `src-tauri/crates/shell` | `grn-domain`, `grn-application`, `grn-presentation`, Tauri and the positioner plugin. No `grn-infrastructure` and no `grn-desktop`.[^issue-416] |
-| `git-review-notifier` | `src-tauri` | All other crates. It contains startup and the composition root.[^issue-416] |
+| `pr-nudger-domain` | `src-tauri/crates/domain` | Only `thiserror` and `url` |
+| `pr-nudger-application` | `src-tauri/crates/application` | `pr-nudger-domain`, `async-trait`, `thiserror`, `tracing`. No async runtime.[^issue-405] |
+| `pr-nudger-infrastructure` | `src-tauri/crates/infrastructure` | `pr-nudger-domain`, `pr-nudger-application` and any libraries the adapters need. No Tauri. |
+| `pr-nudger-desktop` | `src-tauri/crates/desktop` | `pr-nudger-domain`, `pr-nudger-application`, `pr-nudger-infrastructure` and the libraries its adapters need, including Tauri |
+| `pr-nudger-presentation` | `src-tauri/crates/presentation` | `pr-nudger-domain`, `pr-nudger-application`, `serde`, `tokio`, `async-trait`, `tracing`. No Tauri. |
+| `pr-nudger-shell` | `src-tauri/crates/shell` | `pr-nudger-domain`, `pr-nudger-application`, `pr-nudger-presentation`, Tauri and the positioner plugin. No `pr-nudger-infrastructure` and no `pr-nudger-desktop`.[^issue-416] |
+| `pr-nudger` | `src-tauri` | All other crates. It contains startup and the composition root.[^issue-416] |
 
-Ports are async traits in `grn_application::ports`. The clock is the only synchronous port.
+The Tauri bundle identifier stays `app.git-review-notifier` so upgrades use the same settings and data directories (designer's call).
 
-Adapters that need Tauri receive an app handle and live in `grn-desktop`, with one exception. The screen events adapter lives in `grn-shell` and takes the screen's transfer types from `grn-presentation`.[^issue-416] The `grn-shell` crate builds the tray icon, its menu and the windows and handles their events.[^issue-416] The `grn-presentation` crate holds the transfer types, the session state holder with its sync and update runners, the tick loop, and the notification click handler.[^issue-170][^issue-418]
+Ports are async traits in `pr_nudger_application::ports`. The clock is the only synchronous port.
 
-Neither `grn-domain` nor `grn-application` uses `serde`. The Rust transfer types for the screen live in `src-tauri/crates/presentation/src/ipc/`. `ts-rs` generates their TypeScript definitions in `src/ipc/generated/`. Transfer types for files and GitHub live in the adapter module that uses them.
+Adapters that need Tauri receive an app handle and live in `pr-nudger-desktop`, with one exception. The screen events adapter lives in `pr-nudger-shell` and takes the screen's transfer types from `pr-nudger-presentation`.[^issue-416] The `pr-nudger-shell` crate builds the tray icon, its menu and the windows and handles their events.[^issue-416] The `pr-nudger-presentation` crate holds the transfer types, the session state holder with its sync and update runners, the tick loop, and the notification click handler.[^issue-170][^issue-418]
+
+Neither `pr-nudger-domain` nor `pr-nudger-application` uses `serde`. The Rust transfer types for the screen live in `src-tauri/crates/presentation/src/ipc/`. `ts-rs` generates their TypeScript definitions in `src/ipc/generated/`. Transfer types for files and GitHub live in the adapter module that uses them.
 
 # Directories
 
-The composition root in `src-tauri/src/` connects `grn-shell` to the other crates.[^issue-416]
+The composition root in `src-tauri/src/` connects `pr-nudger-shell` to the other crates.[^issue-416]
 
 ```
 src-tauri/
@@ -146,7 +148,7 @@ A module has one job. These rules keep it that way.
 - The domain layer has one module per rule: [Attention rules](../domain/attention.md), [Merge readiness](../domain/merge-readiness.md), [Activity events](../domain/activity-events.md), [Grouping](../domain/grouping.md), notification batching, and the [update notice](update-check.md). Two modules implement the rules in [Sync strategy](sync-strategy.md). `departure` picks the missing pull requests to look up. `refresh` decides whether detail failures stop the sync and which entries the snapshot keeps.[^issue-396]
 - A rule is implemented in one place. The panel display and the settings preview call the same grouping function. TypeScript holds no copy of a rule.
 - The application layer has one procedure per row of the table below. A procedure never serves two triggers.
-- The infrastructure layer has one module per port, with three exceptions. The screen events adapter lives in the presentation layer. The Rust catalog reader, `grn_infrastructure::messages`, implements no port. Two modules share the notifier port. `grn_infrastructure::notifier::text` builds the two lines of a notification, and `grn_desktop::notifier` sends them.[^issue-171] The GitHub adapter module has one submodule per [fetch step](sync-strategy.md#fetch-steps).[^issue-419]
+- The infrastructure layer has one module per port, with three exceptions. The screen events adapter lives in the presentation layer. The Rust catalog reader, `pr_nudger_infrastructure::messages`, implements no port. Two modules share the notifier port. `pr_nudger_infrastructure::notifier::text` builds the two lines of a notification, and `pr_nudger_desktop::notifier` sends them.[^issue-171] The GitHub adapter module has one submodule per [fetch step](sync-strategy.md#fetch-steps).[^issue-419]
 - No module is named "common" or "utils". A module is named for its job.
 
 # Application procedures
@@ -234,7 +236,7 @@ The domain and application layers pass values and a `Locale`. The TypeScript scr
 
 The domain chooses the `Headline` case, and the notifier text module maps each case to a catalog message.
 
-The composition root loads the Rust catalog reader (`grn_infrastructure::messages`) and passes it to the notifier and tray adapters.[^issue-416] It gives `grn-shell` a `ShellText` backed by the same reader for the tray menu labels and settings window title.[^issue-416] It hands `ShippedLocales` to the application layer.
+The composition root loads the Rust catalog reader (`pr_nudger_infrastructure::messages`) and passes it to the notifier and tray adapters.[^issue-416] It gives `pr-nudger-shell` a `ShellText` backed by the same reader for the tray menu labels and settings window title.[^issue-416] It hands `ShippedLocales` to the application layer.
 
 # Extension points
 

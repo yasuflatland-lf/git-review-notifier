@@ -9,7 +9,7 @@ sources:
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
   - id: code-quality-decision
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/86
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/86
     title: User decision of 2026-12-30 on code quality
   - id: npm-registry
     resource: https://www.npmjs.com/

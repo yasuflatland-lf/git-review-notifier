@@ -1,5 +1,5 @@
 use crate::{fixtures::pull_request, strategies};
-use grn_domain::{
+use pr_nudger_domain::{
     departure::{SearchCutoffs, lookup_candidates},
     pull_request::ReviewRequestTarget,
     time::Timestamp,

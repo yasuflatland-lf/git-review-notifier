@@ -1,5 +1,5 @@
 use super::*;
-use grn_domain::{
+use pr_nudger_domain::{
     activity::AbsenceSummary,
     grouping::GroupKey,
     identity::{ActorKind, Host, Login, PullRequestRef, RepositoryName},
@@ -66,7 +66,7 @@ fn failed(names: &[&str]) -> Blocker {
 
 #[test]
 fn update_available() {
-    use grn_domain::{notification::Notification, update::AppVersion};
+    use pr_nudger_domain::{notification::Notification, update::AppVersion};
 
     let notice = Notification::update_available(AppVersion::parse("0.3.0").unwrap());
     check(

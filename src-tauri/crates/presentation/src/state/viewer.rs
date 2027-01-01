@@ -1,5 +1,5 @@
 use super::AppState;
-use grn_application::{
+use pr_nudger_application::{
     build_display, change_dark_appearance, change_fading, change_language, collapse,
     credentials::PermissionChoice,
     errors::{ShortcutError, SystemError},
@@ -12,7 +12,7 @@ use grn_application::{
     update_patterns::{self, SavePatternsError},
     view_state::{PanelState, SettingsState},
 };
-use grn_domain::{
+use pr_nudger_domain::{
     appearance::DarkAppearance,
     fading::Fading,
     grouping::PatternRule,

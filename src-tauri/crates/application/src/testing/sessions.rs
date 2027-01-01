@@ -3,7 +3,7 @@ use crate::{
     session::{Session, SignedIn},
     view_state::PanelState,
 };
-use grn_domain::{
+use pr_nudger_domain::{
     display::Entry,
     identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
     language::{Locale, ShippedLocales},

@@ -9,13 +9,13 @@ sources:
     resource: User decision during the review of pull request 371 (2026-12-31)
     title: Keep future commit times from hiding replies after a rebase
   - id: issue-370
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/370
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/370
     title: Keep the viewer's answer when someone else rewrites their commits
   - id: issue-359
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/359
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/359
     title: Checks on GitHub behavior
   - id: issue-321
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/321
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/321
     title: Show failed checks and conflicts on the viewer's pull requests before approval
   - id: gh-search
     resource: https://docs.github.com/en/search-github/searching-on-github/searching-issues-and-pull-requests
@@ -24,7 +24,7 @@ sources:
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
   - id: issue-322
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/322
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/322
     title: "Review follow-up, issue #322"
   - id: review-follow-up
     resource: Design session with the user (2026-12-31)

@@ -11,21 +11,41 @@ import release from "./fixtures/release.json" with { type: "json" };
 
 const expected = {
   silicon: new URL(
-    "https://github.com/yasuflatland-lf/git-review-notifier/releases/download/v1.2.3/git-review-notifier_1.2.3_aarch64.dmg",
+    "https://github.com/yasuflatland-lf/pr-nudger/releases/download/v1.2.3/pr-nudger_1.2.3_aarch64.dmg",
   ),
   intel: new URL(
-    "https://github.com/yasuflatland-lf/git-review-notifier/releases/download/v1.2.3/git-review-notifier_1.2.3_x64.dmg",
+    "https://github.com/yasuflatland-lf/pr-nudger/releases/download/v1.2.3/pr-nudger_1.2.3_x64.dmg",
   ),
   windows: new URL(
-    "https://github.com/yasuflatland-lf/git-review-notifier/releases/download/v1.2.3/git-review-notifier_1.2.3_x64-setup.exe",
+    "https://github.com/yasuflatland-lf/pr-nudger/releases/download/v1.2.3/pr-nudger_1.2.3_x64-setup.exe",
   ),
   linux: new URL(
-    "https://github.com/yasuflatland-lf/git-review-notifier/releases/download/v1.2.3/git-review-notifier_1.2.3_amd64.AppImage",
+    "https://github.com/yasuflatland-lf/pr-nudger/releases/download/v1.2.3/pr-nudger_1.2.3_amd64.AppImage",
   ),
 };
 
 test("resolves the release version and installer links together", () => {
   assert.deepEqual(resolveRelease(release), { version: "1.2.3", installers: expected });
+});
+
+test("keeps published installer names under the renamed repository through v0.7.0", () => {
+  function published(version: string) {
+    const rename = (value: string) =>
+      value.replaceAll("1.2.3", version).replace("pr-nudger_", "git-review-notifier_");
+    const assets = release.assets.map((asset) => ({
+      ...asset,
+      name: rename(asset.name),
+      browser_download_url: rename(asset.browser_download_url),
+    }));
+    return { ...release, tag_name: `v${version}`, assets };
+  }
+
+  const installers = resolveInstallers(published("0.7.0"));
+  assert.equal(
+    installers.silicon.href,
+    `${repo}/releases/download/v0.7.0/git-review-notifier_0.7.0_aarch64.dmg`,
+  );
+  assert.throws(() => resolveInstallers(published("0.7.1")), /installer is missing/);
 });
 
 test("loads the four installers alongside MSI, DEB, RPM and macOS tarballs", () => {
@@ -64,16 +84,16 @@ test("resolves another version with the assets in reverse order", () => {
   }));
   assert.deepEqual(resolveInstallers({ ...release, tag_name: "v10.0.24", assets }), {
     silicon: new URL(
-      "https://github.com/yasuflatland-lf/git-review-notifier/releases/download/v10.0.24/git-review-notifier_10.0.24_aarch64.dmg",
+      "https://github.com/yasuflatland-lf/pr-nudger/releases/download/v10.0.24/pr-nudger_10.0.24_aarch64.dmg",
     ),
     intel: new URL(
-      "https://github.com/yasuflatland-lf/git-review-notifier/releases/download/v10.0.24/git-review-notifier_10.0.24_x64.dmg",
+      "https://github.com/yasuflatland-lf/pr-nudger/releases/download/v10.0.24/pr-nudger_10.0.24_x64.dmg",
     ),
     windows: new URL(
-      "https://github.com/yasuflatland-lf/git-review-notifier/releases/download/v10.0.24/git-review-notifier_10.0.24_x64-setup.exe",
+      "https://github.com/yasuflatland-lf/pr-nudger/releases/download/v10.0.24/pr-nudger_10.0.24_x64-setup.exe",
     ),
     linux: new URL(
-      "https://github.com/yasuflatland-lf/git-review-notifier/releases/download/v10.0.24/git-review-notifier_10.0.24_amd64.AppImage",
+      "https://github.com/yasuflatland-lf/pr-nudger/releases/download/v10.0.24/pr-nudger_10.0.24_amd64.AppImage",
     ),
   });
 });
@@ -156,7 +176,7 @@ for (const [key, url] of Object.entries(expected)) {
     unuploaded: { state: "new" },
     version: { browser_download_url: url.href.replace("v1.2.3", "v1.2.4") },
     host: { browser_download_url: url.href.replace("github.com", "example.com") },
-    repository: { browser_download_url: url.href.replace("/git-review-notifier/", "/other/") },
+    repository: { browser_download_url: url.href.replace("/pr-nudger/", "/other/") },
     scheme: { browser_download_url: url.href.replace("https:", "http:") },
     filename: { browser_download_url: `${url.href}.bak` },
     query: { browser_download_url: `${url.href}?download=1` },

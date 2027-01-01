@@ -1,6 +1,6 @@
 use super::*;
 use AccessScope::{PrivateIncluded, PublicOnly};
-use grn_application::testing::FixedClock;
+use pr_nudger_application::testing::FixedClock;
 use proptest::{collection::vec, option, prelude::*, sample::select};
 use serde_json::{Value, json};
 use wiremock::{
@@ -89,7 +89,7 @@ async fn mock(
 ) -> (MockServer, GitHubAuth) {
     let server = MockServer::start().await;
     let request = Mock::given(path(endpoint))
-        .and(header("user-agent", "git-review-notifier"))
+        .and(header("user-agent", "pr-nudger"))
         .and(header("accept", "application/json"));
     let request = match form {
         Some(body) => request

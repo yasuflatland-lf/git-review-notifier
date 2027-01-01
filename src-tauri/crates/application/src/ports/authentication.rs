@@ -2,7 +2,7 @@ use crate::credentials::{
     Credentials, DeviceLogin, LoginPoll, ScopeDetails, SecretToken, TokenOwner,
 };
 use async_trait::async_trait;
-use grn_domain::{identity::Host, settings::AccessScope};
+use pr_nudger_domain::{identity::Host, settings::AccessScope};
 use thiserror::Error;
 
 #[derive(Clone, Debug, Error, PartialEq, Eq)]

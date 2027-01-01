@@ -1484,30 +1484,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "git-review-notifier"
-version = "0.7.0"
-dependencies = [
- "grn-application",
- "grn-desktop",
- "grn-domain",
- "grn-infrastructure",
- "grn-presentation",
- "grn-shell",
- "proptest",
- "reqwest",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-autostart",
- "tauri-plugin-global-shortcut",
- "tauri-plugin-opener",
- "tauri-plugin-positioner",
- "tokio",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
 name = "glib"
 version = "0.22.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1583,103 +1559,6 @@ dependencies = [
  "glib-sys",
  "libc",
  "system-deps 9.0.1",
-]
-
-[[package]]
-name = "grn-application"
-version = "0.7.0"
-dependencies = [
- "async-trait",
- "grn-domain",
- "proptest",
- "thiserror 2.0.27",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "grn-desktop"
-version = "0.7.0"
-dependencies = [
- "async-trait",
- "global-hotkey",
- "grn-application",
- "grn-domain",
- "grn-infrastructure",
- "notify-rust",
- "proptest",
- "tauri",
- "tauri-plugin-autostart",
- "tauri-plugin-global-shortcut",
- "tauri-plugin-opener",
- "tokio",
- "tracing",
-]
-
-[[package]]
-name = "grn-domain"
-version = "0.7.0"
-dependencies = [
- "proptest",
- "thiserror 2.0.27",
- "url",
-]
-
-[[package]]
-name = "grn-infrastructure"
-version = "0.7.0"
-dependencies = [
- "async-trait",
- "grn-application",
- "grn-domain",
- "intl_pluralrules",
- "keyring",
- "proptest",
- "reqwest",
- "serde",
- "serde_json",
- "sys-locale",
- "tempfile",
- "time",
- "tokio",
- "tracing",
- "tracing-subscriber",
- "unic-langid",
- "url",
- "wiremock",
-]
-
-[[package]]
-name = "grn-presentation"
-version = "0.7.0"
-dependencies = [
- "async-trait",
- "grn-application",
- "grn-domain",
- "proptest",
- "serde",
- "serde_json",
- "tokio",
- "tracing",
- "ts-rs",
-]
-
-[[package]]
-name = "grn-shell"
-version = "0.7.0"
-dependencies = [
- "async-trait",
- "grn-application",
- "grn-domain",
- "grn-presentation",
- "objc2",
- "objc2-app-kit",
- "proptest",
- "serde_json",
- "tauri",
- "tauri-plugin-positioner",
- "tokio",
- "tracing",
 ]
 
 [[package]]
@@ -3192,6 +3071,127 @@ name = "powerfmt"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4a6394b9e965e73d0a289ee54f589087e2c676aedf60885baf52c76b771e4958"
+
+[[package]]
+name = "pr-nudger"
+version = "0.7.0"
+dependencies = [
+ "pr-nudger-application",
+ "pr-nudger-desktop",
+ "pr-nudger-domain",
+ "pr-nudger-infrastructure",
+ "pr-nudger-presentation",
+ "pr-nudger-shell",
+ "proptest",
+ "reqwest",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-autostart",
+ "tauri-plugin-global-shortcut",
+ "tauri-plugin-opener",
+ "tauri-plugin-positioner",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "pr-nudger-application"
+version = "0.7.0"
+dependencies = [
+ "async-trait",
+ "pr-nudger-domain",
+ "proptest",
+ "thiserror 2.0.27",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "pr-nudger-desktop"
+version = "0.7.0"
+dependencies = [
+ "async-trait",
+ "global-hotkey",
+ "notify-rust",
+ "pr-nudger-application",
+ "pr-nudger-domain",
+ "pr-nudger-infrastructure",
+ "proptest",
+ "tauri",
+ "tauri-plugin-autostart",
+ "tauri-plugin-global-shortcut",
+ "tauri-plugin-opener",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "pr-nudger-domain"
+version = "0.7.0"
+dependencies = [
+ "proptest",
+ "thiserror 2.0.27",
+ "url",
+]
+
+[[package]]
+name = "pr-nudger-infrastructure"
+version = "0.7.0"
+dependencies = [
+ "async-trait",
+ "intl_pluralrules",
+ "keyring",
+ "pr-nudger-application",
+ "pr-nudger-domain",
+ "proptest",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sys-locale",
+ "tempfile",
+ "time",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "unic-langid",
+ "url",
+ "wiremock",
+]
+
+[[package]]
+name = "pr-nudger-presentation"
+version = "0.7.0"
+dependencies = [
+ "async-trait",
+ "pr-nudger-application",
+ "pr-nudger-domain",
+ "proptest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "ts-rs",
+]
+
+[[package]]
+name = "pr-nudger-shell"
+version = "0.7.0"
+dependencies = [
+ "async-trait",
+ "objc2",
+ "objc2-app-kit",
+ "pr-nudger-application",
+ "pr-nudger-domain",
+ "pr-nudger-presentation",
+ "proptest",
+ "serde_json",
+ "tauri",
+ "tauri-plugin-positioner",
+ "tokio",
+ "tracing",
+]
 
 [[package]]
 name = "precomputed-hash"

@@ -1,4 +1,4 @@
-use grn_application::ports::NetworkProbe;
+use pr_nudger_application::ports::NetworkProbe;
 use std::net::{IpAddr, UdpSocket};
 
 pub struct RouteProbe;

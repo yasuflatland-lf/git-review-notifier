@@ -6,7 +6,7 @@ tags: [ui, panel, interaction]
 generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T05:30:56Z" }
 sources:
   - id: issue-522
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/522
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/522
     title: "[5/6] Fade old rows in the panel"
   - id: updating-text
     resource: Design session with the user (2027-01-01)
@@ -24,22 +24,22 @@ sources:
     resource: Design session with the user (2027-01-01)
     title: What a row summarizes and where it opens
   - id: issue-323
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/323
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/323
     title: Fetch the open pull requests the viewer reviewed
   - id: issue-321
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/321
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/321
     title: Show failed checks and conflicts on the viewer's pull requests before approval
   - id: panel-tabs
     resource: Design session with the user (2026-12-31)
     title: User decisions on panel tabs and the count
   - id: issue-337
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/337
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/337
     title: Show the update banner in the panel
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
   - id: issue-322
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/322
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/322
     title: "Review follow-up, issue #322"
   - id: review-follow-up
     resource: Design session with the user (2026-12-31)

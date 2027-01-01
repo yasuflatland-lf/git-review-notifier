@@ -1,5 +1,5 @@
 use crate::{fixtures::pull_request, strategies};
-use grn_domain::{
+use pr_nudger_domain::{
     identity::PullRequestRef,
     pull_request::PullRequestSnapshot,
     refresh::{DetailRequest, Refresh, RefreshError, assemble},

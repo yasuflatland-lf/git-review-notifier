@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use grn_application::ports::SystemLanguages;
+use pr_nudger_application::ports::SystemLanguages;
 
 pub struct OsLanguages;
 

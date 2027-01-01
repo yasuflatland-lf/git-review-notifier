@@ -9,19 +9,19 @@ sources:
     resource: Design session with the user (2026-12-31)
     title: User decisions on review summaries, change requests and the viewer's latest push
   - id: issue-324
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/324
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/324
     title: Derive merge and close events and their notifications
   - id: merge-notifications
     resource: Design session with the user (2026-12-31)
     title: User decisions on merge notifications
   - id: issue-321
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/321
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/321
     title: Show failed checks and conflicts on the viewer's pull requests before approval
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
   - id: issue-322
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/322
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/322
     title: "Review follow-up, issue #322"
 ---
 

@@ -1,14 +1,15 @@
 use async_trait::async_trait;
-use grn_application::{
+use keyring::{Entry, Error};
+use pr_nudger_application::{
     credentials::{Credentials, LoginMethod, SecretToken},
     errors::StoreError,
     ports::CredentialStore,
 };
-use grn_domain::{identity::Account, settings::AccessScope, time::Timestamp};
-use keyring::{Entry, Error};
+use pr_nudger_domain::{identity::Account, settings::AccessScope, time::Timestamp};
 use serde::{Deserialize, Serialize};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+// Keep the service key stable so upgrades can read existing credentials.
 const SERVICE: &str = "git-review-notifier";
 const VERSION: u64 = 1;
 
@@ -17,12 +18,12 @@ static WRITES: Mutex<()> = Mutex::new(());
 
 pub struct KeyringCredentialStore;
 
-grn_domain::mirror_enum! {
+pr_nudger_domain::mirror_enum! {
     #[derive(Serialize, Deserialize)]
     enum Scope mirrors AccessScope { PrivateIncluded, PublicOnly }
 }
 
-grn_domain::mirror_enum! {
+pr_nudger_domain::mirror_enum! {
     #[derive(Serialize, Deserialize)]
     enum Method mirrors LoginMethod { DeviceFlow, PastedToken }
 }
@@ -192,7 +193,7 @@ impl CredentialStore for KeyringCredentialStore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use grn_domain::identity::{Host, Login};
+    use pr_nudger_domain::identity::{Host, Login};
     use proptest::{option, prelude::*, sample::select, string::string_regex};
 
     proptest! {
@@ -348,7 +349,7 @@ mod tests {
     #[ignore = "Requires access to the real OS credential store"]
     async fn keyring_round_trip() {
         let store = KeyringCredentialStore;
-        let account = account(&format!("grn-keyring-test-{}", std::process::id()));
+        let account = account(&format!("pr-nudger-keyring-test-{}", std::process::id()));
         let expected = credentials();
         store.save(&account, &expected).await.unwrap();
         let loaded = store.load(&account).await;

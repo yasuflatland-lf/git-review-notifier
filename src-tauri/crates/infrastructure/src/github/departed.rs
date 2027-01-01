@@ -3,8 +3,8 @@ use super::{
     convert::{Result, build_actor, timestamp},
     response::GraphError,
 };
-use grn_application::credentials::SecretToken;
-use grn_domain::{
+use pr_nudger_application::credentials::SecretToken;
+use pr_nudger_domain::{
     departure::{Departure, DepartureOutcome},
     identity::PullRequestRef,
     time::Timestamp,

@@ -1,5 +1,5 @@
 use crate::state::AppState;
-use grn_application::{
+use pr_nudger_application::{
     credentials::{
         Credentials, DeviceLogin, LoginMethod, LoginPoll, SecretToken, TokenOwner, TokenScope,
     },
@@ -8,7 +8,7 @@ use grn_application::{
     session::{Session, SignedIn},
     testing::Doubles,
 };
-use grn_domain::{
+use pr_nudger_domain::{
     identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
     language::{Locale, ShippedLocales},
     open_target::OpenTarget,
@@ -118,7 +118,7 @@ pub(crate) struct GatedSource {
 }
 
 #[async_trait::async_trait]
-impl grn_application::ports::PullRequestSource for GatedSource {
+impl pr_nudger_application::ports::PullRequestSource for GatedSource {
     async fn fetch(
         &self,
         _: &Account,

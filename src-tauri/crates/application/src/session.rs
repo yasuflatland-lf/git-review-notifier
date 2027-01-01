@@ -1,5 +1,5 @@
 use crate::credentials::DeviceLogin;
-use grn_domain::{
+use pr_nudger_domain::{
     identity::{Account, Host},
     language::ShippedLocales,
     open_target::OpenTarget,
@@ -356,7 +356,7 @@ pub enum LoginFailure {
 mod tests {
     use super::*;
     use crate::testing::{fixtures::account, with_request};
-    use grn_domain::identity::Login;
+    use pr_nudger_domain::identity::Login;
 
     fn other_account() -> Account {
         Account::new(account().host().clone(), Login::new("alex").unwrap())

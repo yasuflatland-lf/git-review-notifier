@@ -3,7 +3,7 @@ use super::{
     response::{Envelope, GraphError},
 };
 use crate::http_failure::{HttpFailure, classify};
-use grn_application::{credentials::SecretToken, errors::SourceError};
+use pr_nudger_application::{credentials::SecretToken, errors::SourceError};
 use reqwest::{
     StatusCode,
     header::{HeaderMap, USER_AGENT},
@@ -67,7 +67,7 @@ impl GitHubSource {
         let response = self
             .http
             .post(endpoint.clone())
-            .header(USER_AGENT, "git-review-notifier")
+            .header(USER_AGENT, "pr-nudger")
             .bearer_auth(token.expose())
             .timeout(Duration::from_secs(30))
             .json(&json!({"query":query,"operationName":operation,"variables":variables}))

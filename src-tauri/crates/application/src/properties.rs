@@ -15,7 +15,7 @@ use crate::{
     },
     update_patterns::{SavePatternsError, save_patterns},
 };
-use grn_domain::{
+use pr_nudger_domain::{
     display::Section,
     grouping::PatternList,
     identity::RepositoryName,

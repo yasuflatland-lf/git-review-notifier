@@ -1,6 +1,6 @@
 use crate::errors::StoreError;
 use async_trait::async_trait;
-use grn_domain::{identity::Account, tracking::TrackedPullRequests};
+use pr_nudger_domain::{identity::Account, tracking::TrackedPullRequests};
 
 #[async_trait]
 pub trait SnapshotStore: Send + Sync {

@@ -1,7 +1,7 @@
 use crate::fixtures::*;
 use crate::strategies;
 
-use grn_domain::{
+use pr_nudger_domain::{
     attention::{
         Attention,
         AttentionCategory::{self, *},
@@ -1141,7 +1141,7 @@ proptest! {
 
 #[test]
 fn early_blockers_show_without_actors_and_open_the_check() {
-    use grn_domain::pull_request::{CheckRollup, MergeState};
+    use pr_nudger_domain::pull_request::{CheckRollup, MergeState};
     let pr = with_checks(
         "sora",
         false,
@@ -1315,7 +1315,7 @@ fn duplicate_shown_titles_make_reference_matches_visible_only_in_scope() {
 
 #[test]
 fn standing_approval_limits_activity_status_to_evaluated_blockers() {
-    use grn_domain::pull_request::{CheckRollup, MergeState};
+    use pr_nudger_domain::pull_request::{CheckRollup, MergeState};
     let pr = with_checks(
         "sora",
         false,

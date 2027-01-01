@@ -1,6 +1,6 @@
 use crate::ipc::dto::{CommandErrorDto, LoginErrorDto, PatternErrorDto};
-use grn_application::{session::LoginFailure, update_patterns::SavePatternsError};
-use grn_domain::error::ValueError;
+use pr_nudger_application::{session::LoginFailure, update_patterns::SavePatternsError};
+use pr_nudger_domain::error::ValueError;
 
 impl From<ValueError> for CommandErrorDto {
     fn from(_: ValueError) -> Self {

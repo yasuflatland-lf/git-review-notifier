@@ -1,17 +1,17 @@
-use grn_application::{
+use pr_nudger_application::{
     locale,
     ports::{Clock, Ports},
     restore::restore,
 };
-use grn_desktop::{
+use pr_nudger_desktop::{
     browser::SystemBrowser,
     login_item::OsLoginItem,
     notifier::OsNotifier,
     panel_shortcut::GlobalPanelShortcut,
     tray::{TauriTray, initial_image},
 };
-use grn_domain::{language::Locale, update::AppVersion};
-use grn_infrastructure::{
+use pr_nudger_domain::{language::Locale, update::AppVersion};
+use pr_nudger_infrastructure::{
     auth::GitHubAuth,
     clock::SystemClock,
     credential_store::KeyringCredentialStore,
@@ -24,8 +24,8 @@ use grn_infrastructure::{
     system_languages::OsLanguages,
     update::{FileUpdateStore, SiteLatestVersion},
 };
-use grn_presentation::{state::AppState, sync_loop};
-use grn_shell::{
+use pr_nudger_presentation::{state::AppState, sync_loop};
+use pr_nudger_shell::{
     actions::{self, ShellActions},
     ipc::screen_events::TauriScreenEvents,
     localized_tray::LocalizedTray,
@@ -59,7 +59,7 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(30))
         .build()?;
-    let client_id = option_env!("GRN_OAUTH_CLIENT_ID")
+    let client_id = option_env!("PR_NUDGER_OAUTH_CLIENT_ID")
         .filter(|s| !s.is_empty())
         .map(String::from);
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
@@ -77,7 +77,7 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
         notifier: Arc::new(OsNotifier::new(app.clone(), messages.clone(), clicks, os)),
         tray: Arc::new(TauriTray::new(
             app.clone(),
-            grn_shell::tray::TRAY_ID,
+            pr_nudger_shell::tray::TRAY_ID,
             messages.clone(),
             os,
         )),
@@ -111,7 +111,7 @@ pub(crate) fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Erro
         app: app.clone(),
         state: state.clone(),
     }) as Arc<dyn ShellActions>);
-    grn_shell::install(app, initial_image(os)?, &text, &locale)?;
+    pr_nudger_shell::install(app, initial_image(os)?, &text, &locale)?;
     actions::listen(app.clone(), state.clone(), clicked, pressed);
     async_runtime::spawn(async move {
         state.startup(saved).await;

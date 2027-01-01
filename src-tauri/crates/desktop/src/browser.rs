@@ -1,6 +1,6 @@
 use async_trait::async_trait;
-use grn_application::ports::Browser;
-use grn_domain::open_target::OpenTarget;
+use pr_nudger_application::ports::Browser;
+use pr_nudger_domain::open_target::OpenTarget;
 use tauri_plugin_opener::OpenerExt;
 
 pub struct SystemBrowser {

@@ -4,7 +4,7 @@ mod appearance;
 pub use adapter::TauriTray;
 
 use appearance::TrayImage;
-use grn_infrastructure::os::Os;
+use pr_nudger_infrastructure::os::Os;
 use tauri::image::Image;
 
 const OVERFLOW: usize = 100;
@@ -79,8 +79,8 @@ fn macos_images_are_black_and_transparent_only() {
 
 #[cfg(test)]
 fn mac_badge(count: u32) -> TrayImage {
-    let state = grn_application::view_state::TrayState {
-        badge: grn_domain::attention::BadgeCount::new(count),
+    let state = pr_nudger_application::view_state::TrayState {
+        badge: pr_nudger_domain::attention::BadgeCount::new(count),
         new_activity: true,
         cannot_fetch: false,
     };

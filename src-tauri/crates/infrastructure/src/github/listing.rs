@@ -4,8 +4,8 @@ use super::{
     response::{GraphError, List, Nodes},
     unavailable,
 };
-use grn_application::{credentials::SecretToken, errors::SourceError};
-use grn_domain::{departure::SearchCutoffs, identity::Login};
+use pr_nudger_application::{credentials::SecretToken, errors::SourceError};
+use pr_nudger_domain::{departure::SearchCutoffs, identity::Login};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 use url::Url;

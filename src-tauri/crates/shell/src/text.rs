@@ -1,4 +1,4 @@
-use grn_domain::language::Locale;
+use pr_nudger_domain::language::Locale;
 
 /// Text from the message catalogs for the tray menu and the window titles.
 pub trait ShellText: Send + Sync {

@@ -3,10 +3,13 @@ type: Product Brief
 title: Overview
 description: What the app is, who it is for, and why it exists, with its goals, non-goals, and failure modes to avoid.
 tags: [product, goals]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:41:19Z" }
+generated: { by: "codex/gpt-6", at: "2027-01-01T11:01:29Z" }
 sources:
+  - id: rename
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/539
+    title: User decision to name the app PR Nudger
   - id: issue-338
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/338
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/338
     title: Switch the update check on
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -15,11 +18,11 @@ sources:
     resource: Session with the user (2026-12-30)
     title: User decision on the license
   - id: issue-322
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/322
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/322
     title: "Review follow-up, issue #322"
 ---
 
-git-review-notifier is a desktop app that sits in the tray on macOS, Windows, and Linux and tells a GitHub user which pull requests need their action next. The repository is called git-review-notifier. The product name is undecided. The app tracks activity on the user's pull requests, review requests, and replies to their reviews.
+PR Nudger is a desktop app that sits in the tray on macOS, Windows, and Linux and tells a GitHub user which pull requests need their action next. The repository is called `pr-nudger`.[^rename] The app tracks activity on the user's pull requests, review requests, and replies to their reviews.
 
 Today the user opens the GitHub site to check on things. That habit misses two moments: when a comment lands on their pull request, and when the pull request becomes ready to merge.[^design-session] The app reports both.
 
@@ -71,3 +74,4 @@ The repository is under the MIT License, and `LICENSE` at its root holds the tex
 [^license-decision]: User decision on the license
 [^issue-338]: Switch the update check on, issue #338
 [^issue-322]: Review follow-up, issue #322
+[^rename]: User decision to name the app PR Nudger, issue #539

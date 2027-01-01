@@ -2,7 +2,7 @@ use crate::ipc::dto::{
     CollapseKeyDto, DarkAppearanceDto, FadingDto, KeyPressDto, LanguagePreferenceDto,
     PatternRuleDto, RepositoryNameDto, SectionKeyDto, ShortcutErrorDto,
 };
-use grn_domain::{
+use pr_nudger_domain::{
     appearance::{AppearanceLevel, DarkAppearance},
     error::ValueError,
     fading::{FadeDays, Fading},

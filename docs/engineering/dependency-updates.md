@@ -6,7 +6,7 @@ tags: [engineering, renovate, dependencies]
 generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T11:03:20Z" }
 sources:
   - id: issue-266
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/266
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/266
     title: Build both product pages and test them on pull requests
   - id: design-session
     resource: Design session with the user (2026-12-29)

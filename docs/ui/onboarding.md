@@ -6,7 +6,7 @@ tags: [ui, onboarding, auth, errors]
 generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T02:24:40Z" }
 sources:
   - id: issue-337
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/337
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/337
     title: Show the update banner in the panel
   - id: design-session
     resource: Design session with the user (2026-12-29)

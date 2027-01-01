@@ -9,7 +9,7 @@ sources:
     resource: Design session with the user (2027-01-01)
     title: Pull request summaries and details
   - id: issue-321
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/321
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/321
     title: Show failed checks and conflicts on the viewer's pull requests before approval
   - id: gh-commits
     resource: https://docs.github.com/en/graphql/reference/commits

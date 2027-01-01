@@ -5,7 +5,7 @@ use crate::{
     ports::{CredentialStore, SettingsStore, SnapshotStore},
 };
 use async_trait::async_trait;
-use grn_domain::{identity::Account, settings::Settings, tracking::TrackedPullRequests};
+use pr_nudger_domain::{identity::Account, settings::Settings, tracking::TrackedPullRequests};
 use std::{collections::HashMap, sync::Mutex};
 
 type Values<T> = Mutex<HashMap<Account, T>>;

@@ -12,7 +12,7 @@ sources:
     resource: Design session with the user (2027-01-01)
     title: User decisions on faded rows and contrast in dark appearance
   - id: issue-511
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/511
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/511
     title: User decision on lighter font smoothing on macOS (2027-01-01)
   - id: group-heading
     resource: Design session with the user (2027-01-01)
@@ -21,16 +21,16 @@ sources:
     resource: Design session with the user (2027-01-01)
     title: User decisions on row tags and the short time
   - id: issue-495
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/495
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/495
     title: "[2/8] Add the row tag to the shared components"
   - id: issue-485
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/485
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/485
     title: User decision on dark appearance sliders and the contrast warning (2027-01-01)
   - id: issue-483
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/483
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/483
     title: User decisions on dark appearance and the two level scales (2027-01-01)
   - id: issue-482
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/482
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/482
     title: "[3/7] Add a slider row and a warning line to the shared components"
   - id: settings-contrast
     resource: Design session with the user (2027-01-01)
@@ -48,7 +48,7 @@ sources:
     resource: https://developer.apple.com/design/human-interface-guidelines/accessibility
     title: Apple Human Interface Guidelines, Accessibility
   - id: issue-7
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/7
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/7
     title: Design tokens, Tailwind theme, and shadcn/ui parts
   - id: design-session
     resource: Design session with the user (2026-12-29)

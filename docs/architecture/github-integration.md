@@ -3,40 +3,40 @@ type: Integration
 title: GitHub integration
 description: The fields fetched, authentication, token storage, and what to swap when another host is added.
 tags: [architecture, github, graphql, auth, oauth]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T15:46:20Z" }
+generated: { by: "codex/gpt-6", at: "2027-01-01T11:01:29Z" }
 sources:
   - id: issue-401
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/401
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/401
     title: "[30/50] Map access scopes to GitHub scope names in one place"
   - id: issue-399
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/399
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/399
     title: Add the Excerpt value object
   - id: issue-398
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/398
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/398
     title: Move failed check classification and push retention into the domain
   - id: issue-397
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/397
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/397
     title: Move thread participation and seen identifiers into the domain
   - id: issue-363
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/363
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/363
     title: Use the publication time for review thread comments
   - id: issue-361
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/361
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/361
     title: Count only the viewer's own commits as their latest push
   - id: review-summaries
     resource: Design session with the user (2026-12-31)
     title: User decisions on review summaries, change requests and the viewer's latest push
   - id: github-checks
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/359
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/359
     title: Checks on scratch pull requests run on 2026-12-31
   - id: issue-325
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/325
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/325
     title: Look up pull requests that left the snapshot on GitHub
   - id: issue-323
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/323
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/323
     title: Fetch the open pull requests the viewer reviewed
   - id: issue-318
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/318
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/318
     title: Model review threads as a value object and store the viewer's latest review
   - id: gh-commits
     resource: https://docs.github.com/en/graphql/reference/commits
@@ -219,7 +219,7 @@ A login method is a kind. The first version has two: the built-in OAuth app and 
 
 Tokens are kept in the OS credential store. They are never written to the settings file, the snapshot, or logs. They are stored per account. Logging in as a different account deletes the previous account's tokens and snapshot and keeps its settings (designer's call). The app reaches the store through the `keyring` crate.
 
-The app uses the service name `git-review-notifier` and keeps one entry per host and login (designer's call).
+The app keeps one entry per host and login. The keyring service name stays `git-review-notifier` so upgrades can read existing credentials (designer's call).
 
 The app tries to delete tokens up to three times (designer's call). If the deletion at Log out still fails, the viewer stays logged in and Log out reports a failure.[^log-out-failure]
 

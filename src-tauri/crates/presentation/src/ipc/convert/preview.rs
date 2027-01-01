@@ -1,7 +1,7 @@
 use super::text::utf16;
 use crate::ipc::dto::{PatternOutcomeDto, PatternPreviewDto, PreviewGroupDto, TemplateErrorDto};
-use grn_application::preview_pattern::{PatternPreviewState, PreviewOutcome};
-use grn_domain::{display::PreviewRows, grouping::TemplateError};
+use pr_nudger_application::preview_pattern::{PatternPreviewState, PreviewOutcome};
+use pr_nudger_domain::{display::PreviewRows, grouping::TemplateError};
 
 impl From<TemplateError> for TemplateErrorDto {
     fn from(value: TemplateError) -> Self {

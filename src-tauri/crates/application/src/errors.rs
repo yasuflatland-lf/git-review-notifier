@@ -1,4 +1,4 @@
-use grn_domain::time::Timestamp;
+use pr_nudger_domain::time::Timestamp;
 use thiserror::Error;
 
 #[derive(Clone, Debug, Error, PartialEq, Eq)]

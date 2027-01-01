@@ -3,25 +3,25 @@ type: Engineering Standard
 title: CI
 description: GitHub Actions runs checks, builds the app, manages releases and publishes the site.
 tags: [engineering, ci, github-actions, build, release, sonarqube]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T15:57:19Z" }
+generated: { by: "codex/gpt-6", at: "2027-01-01T11:01:29Z" }
 sources:
   - id: issue-416
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/416
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/416
     title: "[45/50] Move the Rust presentation code that needs Tauri to its own crate"
   - id: issue-373
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/373
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/373
     title: Run the review-bell tool tests in pnpm test
   - id: issue-171
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/171
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/171
     title: Move the adapters that need Tauri to their own crate
   - id: issue-266
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/266
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/266
     title: Build both product pages and test them on pull requests
   - id: issue-288
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/288
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/288
     title: Show a 404 page for missing site addresses
   - id: issue-3
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/3
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/3
     title: Check workflow
   - id: design-session
     resource: Design session with the user (2026-12-29)
@@ -36,7 +36,7 @@ sources:
     resource: Session with the user (2026-12-30)
     title: User decision on required checks before a merge
   - id: code-quality-decision
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/86
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/86
     title: User decision of 2026-12-30 on code quality
   - id: sonar-automatic-analysis
     resource: https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/automatic-analysis.md
@@ -51,10 +51,10 @@ sources:
     resource: https://v2.tauri.app/distribute/pipelines/github/
     title: Tauri v2, GitHub pipeline
   - id: issue-267
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/267
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/267
     title: Site publication and installer checks, issue #267
   - id: issue-333
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/333
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/333
     title: Publish the latest version file on the site
   - id: pages-api
     resource: GitHub REST API (2026-12-30)
@@ -93,7 +93,7 @@ The check workflow runs separate Linux jobs for TypeScript, Rust, and specificat
 
 The upload steps run when the repository secret `CODECOV_TOKEN` is available.[^issue-3] They also run on pull requests from forks, which receive no repository secrets and upload without the token (designer's call).
 
-The TypeScript job installs dependencies in `site/` with its frozen lockfile and runs Biome, type checks and Node tests. It builds both languages under `/git-review-notifier/` with the committed release fixture. Playwright tests the build in headless Chromium and blocks requests outside the local preview.[^issue-266] It also opens missing addresses and checks the 404 page.[^issue-288] The job publishes no site.[^issue-266]
+The TypeScript job installs dependencies in `site/` with its frozen lockfile and runs Biome, type checks and Node tests. It builds both languages under `/pr-nudger/` with the committed release fixture. Playwright tests the build in headless Chromium and blocks requests outside the local preview.[^issue-266] It also opens missing addresses and checks the 404 page.[^issue-288] The job publishes no site.[^issue-266]
 
 # Code quality
 
@@ -136,7 +136,7 @@ On the Linux runner, the libraries Tauri needs are installed before the build. [
 
 Linux on Arm is not a target in the first version.
 
-The build and release workflows pass the repository variable `OAUTH_CLIENT_ID` to the build as the environment variable `GRN_OAUTH_CLIENT_ID`. The build succeeds even when the variable is empty. The client ID is public and stays out of the source code. [GitHub integration](../architecture/github-integration.md) explains how the app uses it.
+The build and release workflows pass the repository variable `OAUTH_CLIENT_ID` to the build as the environment variable `PR_NUDGER_OAUTH_CLIENT_ID`. The build succeeds even when the variable is empty. The client ID is public and stays out of the source code. [GitHub integration](../architecture/github-integration.md) explains how the app uses it.
 
 On each pull request, the Detect changes job compares the merge commit with its first parent. It ignores `check.yml` and `pages.yml` at the exact paths below because the OS builds do not test either workflow.[^build-exclusions] It starts all four builds if any other changed file lies under a listed directory or matches a listed file path exactly.[^build-triggers] A move counts at both the old and new paths.
 
@@ -179,13 +179,15 @@ A manual run is always a dry run that builds all four targets and saves the bund
 
 # Pages
 
-The Pages publishing source is GitHub Actions.[^issue-267] [^pages-api] The `github-pages` environment allows deployments from the `main` branch and from tags matching `v*` (designer's call).[^pages-api] A release event runs on the tag ref.[^release-event] Pages reports https://yasuflatland-lf.github.io/git-review-notifier/ as the site URL and lists no custom domain.[^pages-api]
+The Pages publishing source is GitHub Actions.[^issue-267] [^pages-api] The `github-pages` environment allows deployments from the `main` branch and from tags matching `v*` (designer's call).[^pages-api] A release event runs on the tag ref.[^release-event] Pages reports https://yasuflatland-lf.github.io/pr-nudger/ as the site URL and lists no custom domain.[^pages-api]
 
 Pages skips drafts, prereleases and manual runs outside `main`.[^issue-267] Each of these runs gets its own concurrency group so it cannot replace a waiting run (designer's call). The `pages` group runs one workflow at a time through deployment.[^issue-267] A new run can replace the waiting run but cannot cancel the active run.[^concurrency]
 
 The build job checks out current `main` even for a release event. It requests `releases/latest` with `contents: read`.[^issue-267] Its only other permission is `pages: read` (designer's call).
 
 For a release event, the returned ID must match the event ID. The job skips publication if a newer stable release has replaced the event release. If the API lags, the job retries up to five times at 15-second intervals. An unresolved mismatch fails the job.[^issue-267] The job treats a higher stable version as newer and retries a 404 only for release events (designer's call). Other lookup errors fail the job.[^issue-267]
+
+Installer filenames start with `git-review-notifier` through v0.7.0 and `pr-nudger` for later versions. The download URL must use the `yasuflatland-lf/pr-nudger` repository for every version (designer's call).
 
 The job validates all four installers before saving the response to `$RUNNER_TEMP/release.json` (designer's call). The fetch, build and verification steps require an absolute path for `SITE_RELEASE_FILE`. The normalized path must lie under `site/`, the OS temporary directory or `RUNNER_TEMP` (if set) both before and after following symlinks. An allowed directory is ignored if its value is empty or relative, or if the directory does not exist (designer's call). The resolved path must end in `.json` (designer's call). All three steps reject dangling symlinks. For a new file, the fetch step resolves the parent directory before writing (designer's call).
 

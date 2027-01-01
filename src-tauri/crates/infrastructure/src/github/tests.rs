@@ -7,8 +7,8 @@ mod rate_limit;
 
 use super::*;
 use super::{detail::DETAIL, listing::LIST};
-use grn_application::testing::FixedClock;
-use grn_domain::{
+use pr_nudger_application::testing::FixedClock;
+use pr_nudger_domain::{
     identity::{ActorKind, Host, Login, PullRequestRef},
     pull_request::{
         CheckRollup, ConflictState, DiscussionCounts, MergeState, PullRequestSnapshot,
@@ -201,7 +201,7 @@ async fn merges_searches_and_follows_failed_checks() {
         json!({"id":"PR2","cursor":"next"})
     );
     for request in requests {
-        assert_eq!(request.headers["user-agent"], "git-review-notifier");
+        assert_eq!(request.headers["user-agent"], "pr-nudger");
         assert_eq!(request.headers["authorization"], format!("Bearer {TOKEN}"));
         assert!(!request.url.as_str().contains(TOKEN));
         assert!(!String::from_utf8_lossy(&request.body).contains(TOKEN));

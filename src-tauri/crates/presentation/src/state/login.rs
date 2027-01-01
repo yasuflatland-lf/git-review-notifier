@@ -1,5 +1,5 @@
 use super::AppState;
-use grn_application::{
+use pr_nudger_application::{
     credentials::SecretToken,
     errors::StoreError,
     log_out,
@@ -7,7 +7,7 @@ use grn_application::{
     session::{LoginFailure, LoginState},
     sync_schedule::Trigger,
 };
-use grn_domain::settings::AccessScope;
+use pr_nudger_domain::settings::AccessScope;
 use std::{sync::Arc, time::Duration};
 
 impl AppState {
