@@ -1,38 +1,41 @@
 import { useEffect, useState } from "react";
 import type { PatternPreviewDto } from "@/ipc/generated/PatternPreviewDto";
 import type { SettingsStateDto } from "@/ipc/generated/SettingsStateDto";
-import { usePatternList } from "./PatternsProvider";
-import type { Pattern } from "./patternRows";
+import { useIpc } from "@/ipc/IpcProvider";
+import { send } from "@/ipc/send";
 
-type Preview = { id: number; source: string; value: PatternPreviewDto };
+type Target = { id: number; source: string };
+type Preview = Target & { value: PatternPreviewDto };
 
 export function usePatternPreview(
-  selected: Pattern | undefined,
+  target: Target | undefined,
   state: SettingsStateDto,
 ): {
   preview: Preview | undefined;
   result: PatternPreviewDto | undefined;
   clearResult: () => void;
 } {
-  const { preview: requestPreview } = usePatternList();
+  const client = useIpc();
   const [preview, setPreview] = useState<Preview>();
   const [result, setResult] = useState<PatternPreviewDto>();
-  const id = selected?.id;
-  const source = selected?.source;
+  const id = target?.id;
+  const source = target?.source;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Each settings push can change the preview.
   useEffect(() => {
     if (id === undefined || source === undefined) return;
     let visible = true;
-    void requestPreview(id, source).then((value) => {
-      if (!visible || !value) return;
-      setPreview({ id, source, value });
-      if (value.outcome.kind !== "rejected") setResult(value);
-    });
+    send(
+      client.previewPattern(source).then((value) => {
+        if (!visible) return;
+        setPreview({ id, source, value });
+        if (value.outcome.kind !== "rejected") setResult(value);
+      }),
+    );
     return () => {
       visible = false;
     };
-  }, [id, source, requestPreview, state]);
+  }, [id, source, client, state]);
 
   return {
     preview: preview?.id === id ? preview : undefined,

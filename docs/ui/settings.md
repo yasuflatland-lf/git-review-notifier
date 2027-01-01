@@ -3,8 +3,11 @@ type: UI Spec
 title: Settings
 description: The settings window for grouping, muted repositories, bots, language, panel sections, startup, and the shortcut.
 tags: [ui, settings, grouping]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T15:09:43Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-31T23:53:45Z" }
 sources:
+  - id: pattern-confirm
+    resource: Design session with the user (2027-01-01)
+    title: User decision on confirming a pattern
   - id: issue-402
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/402
     title: "[31/50] Move shortcut normalization and display out of the settings screen"
@@ -25,7 +28,7 @@ sources:
     title: User decisions from the design session
 ---
 
-Settings is a normal window opened from the footer of the [Panel](panel.md) or from the [Tray icon](tray-icon.md) menu. A list of pages is on the left and the selected page on the right. Changes are saved as they are made, and the window has no save button. A settings window opened during a sync shows the settings right away (designer's call).
+Settings is a normal window opened from the footer of the [Panel](panel.md) or from the [Tray icon](tray-icon.md) menu. A list of pages is on the left and the selected page on the right. Changes are saved as they are made. The one exception is the text of a grouping pattern, which is saved when the viewer confirms it.[^pattern-confirm] A settings window opened during a sync shows the settings right away (designer's call).
 
 The app saves settings in a separate JSON file for each account and records the current account in `current-account.json`. Both use format version 1. If the app cannot read or validate a file or does not recognize its version, it logs a warning and treats that file as missing (designer's call). Before treating an unreadable settings file as missing, the app appends `.unreadable` to its name, replacing any earlier file with that name (designer's call).
 
@@ -56,6 +59,7 @@ The viewer registers several patterns because title formats change.[^design-sess
 | [ PLA-{id} {n}/{total}                         ] |  input field
 | Text up to {id} is the group name. {n} sets the  |
 | order.                                           |
+|                        ✓ Saved   [Cancel] [Save] |
 +--------------------------------------------------+
 | Result on your open pull requests                |
 | 3 pull requests group under PLA-482              |
@@ -68,19 +72,26 @@ The viewer registers several patterns because title formats change.[^design-sess
 
 | Action | Result |
 |---|---|
-| Typing in the input field | The result updates on each keystroke. The pattern is saved once it is no longer a rejected form. |
+| Typing in the input field | The result updates on each keystroke. Nothing is saved, and the list keeps the saved text. |
+| Save, or Enter in the input field | Saves the pattern. The list changes once the save succeeds. |
+| Cancel | Restores the saved text. For a new pattern, closes the field and selects the previous pattern again. |
 | Dragging a row | Changes the priority. By keyboard: select the row and press Alt with Up or Down. |
 | Switching a pattern on or off | A pattern that is off is not tried. It stays in the list. |
 | Clicking delete on a row | Removes the pattern. "Undo" appears for five seconds. |
-| Add pattern | Adds an empty row at the end of the list and moves to the input field |
+| Add pattern | Opens an empty field labeled "New pattern" and moves to it. The list does not change. |
+| Add, or Enter in the field of a new pattern | Saves the pattern at the end of the list, switched on, and selects it |
 
 The page selects and previews the first pattern when it opens. Clicking a pattern selects it and shows its preview. The viewer can collapse a group or open a pull request from the result area (designer's call).
 
 For a rejected template, the reason appears in one line under the input field, and the result area keeps its last valid content, dimmed. The reason text comes from the "Templates that are rejected" table in [Grouping](../domain/grouping.md).
 
-While a draft is rejected, the viewer can still reorder, switch, and delete patterns. Each save uses the last accepted text for each row and skips rows that have never had an accepted pattern (designer's call).
+The viewer confirms a pattern before it is saved.[^pattern-confirm] "Add" and "Save" are disabled while the field is blank, unchanged, or rejected, and until the preview of the typed text arrives. Enter does nothing in those cases, or while an input method is composing (designer's call). A new pattern shows no reason and no result while its field is blank (designer's call).
 
-If the app refuses a save, a line under the pattern list says so. The saved patterns stay as they were.[^issue-400] The line stays until the next save (designer's call).
+After a save, "Added" or "Saved" appears beside the buttons with a check mark.[^pattern-confirm] It stays until the viewer edits the text, selects another pattern, chooses "Add pattern", or leaves the page. Reordering, switching, and deleting show no such line because the list shows their result (designer's call).
+
+Selecting another pattern, leaving the page, or closing the window discards unconfirmed text without asking (designer's call). Dragging another row and "Undo" select a row, so they discard it too. Switching or deleting another row keeps it, and so does choosing "Add pattern" again while a new pattern is open (designer's call). Reordering, switching, and deleting save the confirmed text of every row.
+
+If the app refuses a save, a line under the pattern list says so. The saved patterns stay as they were.[^issue-400] The same happens when the app cannot write the settings file (designer's call). When the viewer confirms a pattern, the line appears for any failure and the typed text stays in the field (designer's call). The line stays until the next save (designer's call).
 
 Deleting the selected row selects the next row, or the previous one if the deleted row was last. Focus moves to the selected pattern or to "Add pattern" if the list is empty. Undo restores the most recently deleted row at its previous position and selects it (designer's call).
 
@@ -88,7 +99,7 @@ The input field shows `{id}`, `{n}`, and `{total}` as tinted chips. The result a
 
 The sentence "Patterns are tried from the top. The first match groups the pull request." sits under the page title and stays there while the page scrolls, because the order of this list changes the result and a list does not say so by itself.
 
-With no patterns, nothing is grouped. The app ships with no patterns registered. The empty list reads "No pull requests are grouped." Only the list and "Add pattern" appear until the viewer adds a row (designer's call).
+With no patterns, nothing is grouped. The app ships with no patterns registered. The empty list reads "No pull requests are grouped." Only the list and "Add pattern" appear until the viewer chooses "Add pattern" (designer's call).
 
 # Muted
 
@@ -149,6 +160,7 @@ If the system does not delete the login tokens, log out fails and the viewer sta
 The first version handles one account. There is no action to add another.[^design-session]
 
 [^design-session]: User decisions from the design session
+[^pattern-confirm]: User decision on confirming a pattern
 [^issue-319]: Move the view choice from the panel header to General settings, issue #319
 [^issue-175]: Settings: say when log out fails, issue #175
 [^issue-388]: User decision on replacing the shortcut, 2026-12-31, issue #388

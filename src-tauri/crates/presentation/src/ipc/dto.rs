@@ -589,4 +589,5 @@ pub enum PatternErrorDto {
         index: usize,
         error: TemplateErrorDto,
     },
+    NotSaved,
 }

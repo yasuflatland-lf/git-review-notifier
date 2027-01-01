@@ -2,7 +2,6 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 import type { PatternRuleDto } from "@/ipc/generated/PatternRuleDto";
 import {
-  accept,
   append,
   editSource,
   fromRules,
@@ -27,9 +26,8 @@ const rules = fc.array(
 const position = fc.nat();
 const operations = fc.array(
   fc.oneof(
-    fc.record({ type: fc.constant("append") }),
+    fc.record({ type: fc.constant("append"), source }),
     fc.record({ type: fc.constant("editSource"), position, source }),
-    fc.record({ type: fc.constant("accept"), position, source }),
     fc.record({ type: fc.constant("setEnabled"), position, flag: fc.boolean() }),
     fc.record({ type: fc.constant("moveTo"), position, index: position }),
     fc.record({ type: fc.constant("removeAt"), position }),
@@ -38,15 +36,13 @@ const operations = fc.array(
   { maxLength: 30, size: "max" },
 );
 
-type ModelRow = { id: number; source: string; accepted: string | null; enabled: boolean };
+type ModelRow = { id: number; source: string; enabled: boolean };
 
 function checkRows(rows: readonly Pattern[], model: ModelRow[]) {
   expect(rows).toEqual(model.map((row) => ({ ...row, kind: "fillInTemplate" })));
   expect(new Set(rows.map((row) => row.id)).size).toBe(rows.length);
   expect(toRules(rows)).toEqual(
-    model
-      .filter((row) => row.accepted !== null)
-      .map(({ accepted, enabled }) => ({ kind: "fillInTemplate", source: accepted, enabled })),
+    model.map(({ source, enabled }) => ({ kind: "fillInTemplate", source, enabled })),
   );
 }
 
@@ -57,7 +53,6 @@ test("the rows follow the model after every operation", () => {
       const model: ModelRow[] = initial.map(({ source, enabled }, id) => ({
         id,
         source,
-        accepted: source,
         enabled,
       }));
       let nextId = model.length;
@@ -65,8 +60,8 @@ test("the rows follow the model after every operation", () => {
       checkRows(rows, model);
       for (const step of steps) {
         if (step.type === "append") {
-          rows = append(rows, nextId);
-          model.push({ id: nextId++, source: "", accepted: null, enabled: true });
+          rows = append(rows, nextId, step.source);
+          model.push({ id: nextId++, source: step.source, enabled: true });
         } else if (step.type === "restore") {
           if (!deleted) continue;
           rows = restoreAt(rows, deleted.removed, deleted.index);
@@ -80,10 +75,6 @@ test("the rows follow the model after every operation", () => {
             case "editSource":
               rows = editSource(rows, row.id, step.source);
               row.source = step.source;
-              break;
-            case "accept":
-              rows = accept(rows, row.id, step.source);
-              if (row.source === step.source) row.accepted = step.source;
               break;
             case "setEnabled":
               rows = setEnabled(rows, row.id, step.flag);
@@ -137,26 +128,6 @@ test("moving a row keeps the other rows in their order", () => {
         expect(moved.filter((item) => item.id !== row.id)).toEqual(
           rows.filter((item) => item.id !== row.id),
         );
-      }
-    }),
-  );
-});
-
-test("accept changes a row only while it still shows the accepted text", () => {
-  return fc.assert(
-    fc.property(rules, source, source, (initial, draft, answer) => {
-      const rows = fromRules(initial);
-      expect(accept(rows, -1, answer)).toBe(rows);
-      for (const row of rows) {
-        const edited = editSource(rows, row.id, draft);
-        const next = accept(edited, row.id, answer);
-        if (draft !== answer || row.accepted === answer) expect(next).toBe(edited);
-        else {
-          expect(next).toEqual(
-            edited.map((item) => (item.id === row.id ? { ...item, accepted: answer } : item)),
-          );
-          expect(accept(next, row.id, answer)).toBe(next);
-        }
       }
     }),
   );

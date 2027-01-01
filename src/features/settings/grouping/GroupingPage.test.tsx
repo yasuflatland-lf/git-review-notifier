@@ -14,6 +14,10 @@ const opsHeading = "2 pull requests group under OPS-17";
 const button = (name: string) => screen.getByRole("button", { name });
 const input = () => screen.getByRole<HTMLInputElement>("textbox");
 const deletes = () => screen.getAllByRole("button", { name: t("settings.grouping.delete") });
+const press = (key: "add" | "confirm_new" | "save" | "cancel") =>
+  userEvent.click(button(t(`settings.grouping.${key}`)));
+const disabled = (key: "confirm_new" | "save" | "cancel") =>
+  (button(t(`settings.grouping.${key}`)) as HTMLButtonElement).disabled;
 const dimmed = (heading: string) =>
   screen.getByText(heading).closest("[data-dimmed]")?.getAttribute("data-dimmed");
 const change = (value: string) =>
@@ -59,37 +63,6 @@ test("the first pattern previews on mount and selecting a source shows its rows"
   screen.getByText(t("settings.grouping.unmatched", { count: 10 }));
 });
 
-test("a refused save says so until the next save", async () => {
-  const { client, save } = await mount();
-  const original = (await client.settingsState()).patterns;
-  save.mockRejectedValueOnce({ kind: "rejected", index: 0, error: { kind: "missingId" } });
-  await change("ABC-{id}");
-  expect(screen.getByRole("alert").textContent).toBe(t("settings.grouping.save_failed"));
-  expect((await client.settingsState()).patterns).toEqual(original);
-  await change("XYZ-{id}");
-  expect((await client.settingsState()).patterns[0].source).toBe("XYZ-{id}");
-  expect(screen.queryByRole("alert")).toBeNull();
-});
-
-test("adding focuses an enabled blank row and each keystroke previews the draft", async () => {
-  const { save, savedSources, preview } = await mount();
-  const user = userEvent.setup();
-  await user.click(button(t("settings.grouping.add")));
-  expect(document.activeElement).toBe(input());
-  expect(input().value).toBe("");
-  screen.getByRole("switch", { name: t("settings.grouping.blank"), checked: true });
-  screen.getByText(t("pattern.missing_id"));
-  expect(save).not.toHaveBeenCalled();
-  await change("OPS-{id} part {");
-  expect(preview).toHaveBeenLastCalledWith("OPS-{id} part {");
-  await user.keyboard("n");
-  expect(preview).toHaveBeenLastCalledWith("OPS-{id} part {n");
-  await user.keyboard("}");
-  expect(preview).toHaveBeenLastCalledWith(opsSource);
-  screen.getByText(opsHeading);
-  expect(savedSources()).toEqual([plaSource, opsSource, opsSource]);
-});
-
 test.each([
   ["PLA-", "pattern.missing_id"],
   ["PLA-{id}{id}", "pattern.duplicate_slot"],
@@ -104,16 +77,10 @@ test.each([
     screen.getByRole("textbox", { description: t(key) });
     expect(dimmed(plaHeading)).toBe("true");
     expect(save).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole("switch", { name: draft }));
+    expect(disabled("save")).toBe(true);
+    await userEvent.click(screen.getByRole("switch", { name: plaSource }));
     expect(save.mock.lastCall?.[0][0]).toMatchObject({ source: plaSource, enabled: false });
-    await userEvent.click(button(opsSource));
-    expect(dimmed(opsHeading)).toBe("false");
-    await userEvent.click(button(draft));
     expect(input().value).toBe(draft);
-    await change("ABC-{id}");
-    expect(save.mock.lastCall?.[0][0].source).toBe("ABC-{id}");
-    for (const [patterns] of save.mock.calls)
-      expect(patterns.map((rule) => rule.source)).not.toContain(draft);
   },
 );
 
@@ -157,7 +124,7 @@ test("delete saves immediately and undo restores position, selection and focus",
   expect(savedSources()).toEqual([plaSource, opsSource]);
   expect(document.activeElement).toBe(button(plaSource));
   expect(input().value).toBe(plaSource);
-  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.queryByText(t("settings.grouping.deleted"))).toBeNull();
 });
 
 test("each deletion restarts five seconds of undo, including the last row", async () => {
@@ -179,13 +146,13 @@ test("each deletion restarts five seconds of undo, including the last row", asyn
     button(t("settings.grouping.undo")).focus();
     act(() => vi.advanceTimersByTime(1));
     expect(document.activeElement).toBe(button(t("settings.grouping.add")));
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByText(t("settings.grouping.deleted"))).toBeNull();
     await act(async () => {
       fireEvent.click(button(t("settings.grouping.add")));
     });
     expect(document.activeElement).toBe(input());
-    fireEvent.click(screen.getByRole("switch"));
-    expect(save.mock.lastCall?.[0]).toEqual([]);
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(save).toHaveBeenCalledTimes(2);
   } finally {
     vi.useRealTimers();
   }
@@ -221,37 +188,8 @@ test("a late valid preview cannot accept a newer rejection or replace the result
   await act(async () => old.resolve(await client.previewPattern(opsSource)));
   screen.getByText(t("pattern.missing_id"));
   screen.getByText(plaHeading);
+  expect(disabled("save")).toBe(true);
   expect(save).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("switch", { name: opsSource }));
-  expect(save.mock.lastCall?.[0][0].source).toBe(plaSource);
-});
-
-test("a pending edit saves in the new order without taking over another row's preview", async () => {
-  const { client, preview, savedSources } = await mount();
-  const pending = pendingPreview();
-  preview.mockReturnValueOnce(pending.promise);
-  await change("NEW-{id}");
-  button(opsSource).focus();
-  await userEvent.keyboard("{Alt>}{ArrowUp}{/Alt}");
-  expect(savedSources()).toEqual([opsSource, plaSource]);
-  await act(async () => pending.resolve(await client.previewPattern("NEW-{id}")));
-  expect(savedSources()).toEqual([opsSource, "NEW-{id}"]);
-  screen.getByText(opsHeading);
-});
-
-test("a pending edit saves on another page with the latest switches", async () => {
-  const { client, preview, save } = await mount();
-  const accepted = await client.previewPattern("NEW-{id}");
-  const pending = pendingPreview();
-  preview.mockReturnValue(pending.promise);
-  await change("NEW-{id}");
-  fireEvent.click(screen.getByRole("switch", { name: opsSource }));
-  fireEvent.click(button(t("settings.page.bots")));
-  await act(async () => pending.resolve(accepted));
-  expect(save.mock.lastCall?.[0]).toMatchObject([
-    { source: "NEW-{id}" },
-    { source: opsSource, enabled: false },
-  ]);
 });
 
 test("reports IPC failures", async () => {
@@ -260,10 +198,13 @@ test("reports IPC failures", async () => {
   try {
     preview.mockRejectedValueOnce({ kind: "systemFailed" });
     await change("NEW-{id}");
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(disabled("save")).toBe(true);
     save.mockRejectedValueOnce({ kind: "systemFailed" });
-    await change("OTHER-{id}");
+    await userEvent.click(screen.getByRole("switch", { name: opsSource }));
     expect(error).toHaveBeenCalledTimes(2);
-    expect(error).toHaveBeenCalledWith({ kind: "systemFailed" });
+    expect(error).toHaveBeenLastCalledWith({ kind: "systemFailed" });
+    expect(screen.queryByRole("alert")).toBeNull();
   } finally {
     error.mockRestore();
   }
@@ -293,19 +234,6 @@ async function reopen() {
   await userEvent.click(button(t("settings.page.bots")));
   await userEvent.click(button(t("settings.page.grouping")));
 }
-
-test("a pending edit uses the list after reopening and deleting another row", async () => {
-  const { client, preview } = await mount();
-  const accepted = await client.previewPattern("NEW-{id}");
-  const pending = pendingPreview();
-  preview.mockReturnValue(pending.promise);
-  await change("NEW-{id}");
-  await reopen();
-  await userEvent.click(deletes()[1]);
-  await act(async () => pending.resolve(accepted));
-  expect((await client.settingsState()).patterns.map((row) => row.source)).toEqual(["NEW-{id}"]);
-  expect(input().value).toBe("NEW-{id}");
-});
 
 test("reopening selects and previews the first row", async () => {
   await mount();
@@ -350,6 +278,7 @@ test("a settings push refreshes results and a save push does not save again", as
   expect(save).not.toHaveBeenCalled();
   preview.mockClear();
   await change("NEW-{id}");
+  await press("save");
   expect(preview.mock.calls).toEqual([["NEW-{id}"], ["NEW-{id}"]]);
   expect(save).toHaveBeenCalledOnce();
 });
@@ -359,7 +288,7 @@ test("adding after deleting all rows starts with an empty result", async () => {
   await userEvent.click(deletes()[1]);
   await userEvent.click(deletes()[0]);
   await userEvent.click(button(t("settings.grouping.add")));
-  screen.getByText(t("pattern.missing_id"));
+  expect(screen.queryByText(t("pattern.missing_id"))).toBeNull();
   expect(document.querySelector("[data-dimmed]")).toBeNull();
 });
 
@@ -380,4 +309,188 @@ test("deleting the selected last row selects and focuses the previous row", asyn
   expect(screen.getByRole("group", { name: plaSource }).getAttribute("aria-current")).toBe("true");
   expect(input().value).toBe(plaSource);
   expect(document.activeElement).toBe(button(plaSource));
+});
+
+test("typing saves nothing and Save stores the text and says so until the next edit", async () => {
+  const { save, savedSources } = await mount();
+  expect(disabled("save")).toBe(true);
+  expect(disabled("cancel")).toBe(true);
+  await change("NEW-{id}");
+  expect(save).not.toHaveBeenCalled();
+  button(plaSource);
+  await press("save");
+  expect(savedSources()).toEqual(["NEW-{id}", opsSource]);
+  button("NEW-{id}");
+  screen.getByText(t("settings.grouping.saved"));
+  expect(disabled("save")).toBe(true);
+  expect(document.activeElement).toBe(input());
+  await change("NEW-{id} {n}");
+  expect(screen.queryByText(t("settings.grouping.saved"))).toBeNull();
+});
+
+test("a new pattern joins the list only when added", async () => {
+  const { save, savedSources } = await mount();
+  await press("add");
+  expect(document.activeElement).toBe(
+    screen.getByRole("textbox", { name: t("settings.grouping.new") }),
+  );
+  expect(screen.getAllByRole("switch")).toHaveLength(2);
+  expect(input().getAttribute("aria-invalid")).toBe("false");
+  expect(screen.queryByText(t("settings.grouping.preview"))).toBeNull();
+  expect(disabled("confirm_new")).toBe(true);
+  await userEvent.keyboard("{Enter}");
+  await change("   ");
+  expect(disabled("confirm_new")).toBe(true);
+  await userEvent.keyboard("{Enter}");
+  expect(save).not.toHaveBeenCalled();
+  await change("NEW-{id}");
+  await userEvent.keyboard("{Enter}");
+  expect(savedSources()).toEqual([plaSource, opsSource, "NEW-{id}"]);
+  screen.getByRole("switch", { name: "NEW-{id}", checked: true });
+  expect(screen.getByRole("group", { name: "NEW-{id}" }).getAttribute("aria-current")).toBe("true");
+  screen.getByText(t("settings.grouping.added"));
+});
+
+test("an existing pattern cannot be emptied, and Cancel restores it", async () => {
+  const { save } = await mount();
+  await change("");
+  screen.getByText(t("pattern.missing_id"));
+  expect(disabled("save")).toBe(true);
+  button(plaSource);
+  await press("cancel");
+  expect(input().value).toBe(plaSource);
+  expect(dimmed(plaHeading)).toBe("false");
+  expect(save).not.toHaveBeenCalled();
+});
+
+test("Cancel on a new pattern returns to the previous one, or to the empty list", async () => {
+  await mount();
+  await userEvent.click(button(opsSource));
+  await press("add");
+  await press("cancel");
+  expect(input().value).toBe(opsSource);
+  await userEvent.click(deletes()[1]);
+  await userEvent.click(deletes()[0]);
+  await press("add");
+  await press("cancel");
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(document.activeElement).toBe(button(t("settings.grouping.add")));
+});
+
+test.each([
+  { kind: "rejected", index: 0, error: { kind: "missingId" } },
+  { kind: "notSaved" },
+  { kind: "systemFailed" },
+])("a failed confirmation %o keeps the text and says so until the next save", async (reason) => {
+  const { save } = await mount();
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    save.mockRejectedValueOnce(reason);
+    await change("NEW-{id}");
+    await press("save");
+    expect(screen.getByRole("alert").textContent).toBe(t("settings.grouping.save_failed"));
+    expect(input().value).toBe("NEW-{id}");
+    button(plaSource);
+    expect(screen.queryByText(t("settings.grouping.saved"))).toBeNull();
+    await press("save");
+    expect(screen.queryByRole("alert")).toBeNull();
+    screen.getByText(t("settings.grouping.saved"));
+    expect(error).toHaveBeenCalledTimes(reason.kind === "systemFailed" ? 1 : 0);
+  } finally {
+    error.mockRestore();
+  }
+});
+
+test("Enter twice adds one pattern, and a switch changed meanwhile is kept", async () => {
+  const { client, save } = await mount();
+  await press("add");
+  await change("NEW-{id}");
+  const finish = pendingSave(save);
+  fireEvent.keyDown(input(), { key: "Enter" });
+  fireEvent.keyDown(input(), { key: "Enter" });
+  expect(save).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole("switch", { name: opsSource }));
+  await finish();
+  expect((await client.settingsState()).patterns).toMatchObject([
+    { source: plaSource, enabled: true },
+    { source: opsSource, enabled: false },
+    { source: "NEW-{id}", enabled: true },
+  ]);
+  expect(screen.getAllByRole("switch")).toHaveLength(3);
+});
+
+test("the draft survives a settings push and changes to other rows", async () => {
+  const { client, savedSources } = await mount();
+  await change("NEW-{id}");
+  await act(() => client.setLaunchAtLogin(false));
+  await userEvent.click(button(plaSource));
+  await userEvent.click(screen.getByRole("switch", { name: plaSource }));
+  expect(savedSources()).toEqual([plaSource, opsSource]);
+  await userEvent.click(deletes()[1]);
+  expect(input().value).toBe("NEW-{id}");
+  await press("add");
+  await change("OTHER-{id}");
+  await press("add");
+  expect(input().value).toBe("OTHER-{id}");
+});
+
+test("selecting another pattern or leaving the page discards the draft", async () => {
+  const { save } = await mount();
+  await change("NEW-{id}");
+  await userEvent.click(button(opsSource));
+  await userEvent.click(button(plaSource));
+  expect(input().value).toBe(plaSource);
+  await change("NEW-{id}");
+  await reopen();
+  expect(input().value).toBe(plaSource);
+  expect(save).not.toHaveBeenCalled();
+});
+
+test("a switch whose save fails says so", async () => {
+  const { save } = await mount();
+  save.mockRejectedValueOnce({ kind: "notSaved" });
+  await userEvent.click(screen.getByRole("switch", { name: opsSource }));
+  expect(screen.getByRole("alert").textContent).toBe(t("settings.grouping.save_failed"));
+});
+
+function pendingSave(save: Awaited<ReturnType<typeof mount>>["save"]) {
+  let finish!: () => void;
+  save.mockReturnValueOnce(
+    new Promise<void>((done) => {
+      finish = done;
+    }),
+  );
+  return () => act(async () => finish());
+}
+
+test.each(["another pattern", "another page"])(
+  "the field shows the saved text after a visit to %s during the save",
+  async (place) => {
+    const { save } = await mount();
+    const finish = pendingSave(save);
+    await change("NEW-{id}");
+    await press("save");
+    if (place === "another page") await reopen();
+    else {
+      await userEvent.click(button(opsSource));
+      await userEvent.click(button(plaSource));
+    }
+    await finish();
+    button("NEW-{id}");
+    expect(input().value).toBe("NEW-{id}");
+    expect(disabled("save")).toBe(true);
+  },
+);
+
+test("an account change during a save never saves the old patterns again", async () => {
+  const { client, save, push } = await mount();
+  const state = await client.settingsState();
+  const finish = pendingSave(save);
+  await change("NEW-{id}");
+  await press("save");
+  await userEvent.click(screen.getByRole("switch", { name: opsSource }));
+  await act(async () => push({ ...state, account: { ...state.account, login: "other" } }));
+  save.mockClear();
+  await finish();
+  expect(save).not.toHaveBeenCalled();
 });

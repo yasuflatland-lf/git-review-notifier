@@ -1,5 +1,5 @@
 use crate::ipc::dto::{CommandErrorDto, LoginErrorDto, PatternErrorDto};
-use grn_application::{session::LoginFailure, update_patterns::PatternError};
+use grn_application::{session::LoginFailure, update_patterns::SavePatternsError};
 use grn_domain::error::ValueError;
 
 impl From<ValueError> for CommandErrorDto {
@@ -8,11 +8,14 @@ impl From<ValueError> for CommandErrorDto {
     }
 }
 
-impl From<PatternError> for PatternErrorDto {
-    fn from(value: PatternError) -> Self {
-        Self::Rejected {
-            index: value.index,
-            error: value.error.into(),
+impl From<SavePatternsError> for PatternErrorDto {
+    fn from(value: SavePatternsError) -> Self {
+        match value {
+            SavePatternsError::Rejected(error) => Self::Rejected {
+                index: error.index,
+                error: error.error.into(),
+            },
+            SavePatternsError::NotSaved(_) => Self::NotSaved,
         }
     }
 }
