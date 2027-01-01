@@ -3,8 +3,11 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T05:09:52Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T05:27:58Z" }
 sources:
+  - id: issue-523
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/523
+    title: "[6/6] Add the fading setting to General settings"
   - id: number-toggle
     resource: Design session with the user (2027-01-01)
     title: User decision to pair a typed number with a switch
@@ -115,7 +118,7 @@ The screens are assembled from a small set of shared components. The same look a
 | `Card` | A bordered group of rows with a divider between them | Rows | Every settings page |
 | `Caption` | Explanatory text at 11 in secondary text | Text, element, weight | Settings, the login screen, and the panel |
 | `ToggleRow` | A name, an optional second line, and a switch | Name, second line, value, optional switch label | Settings |
-| `NumberToggleRow` | A settings row where the viewer types a number and uses a switch.[^number-toggle] The right side holds a `NumberField`, the unit in a `Caption` and the switch, in that order.[^issue-520] | Name, optional second line and icon, unit, value, minimum, maximum, switch state, commit and toggle handlers | No page yet |
+| `NumberToggleRow` | A settings row where the viewer types a number and uses a switch.[^number-toggle] The right side holds a `NumberField`, the unit in a `Caption` and the switch, in that order.[^issue-520] | Name, optional second line and icon, unit, value, minimum, maximum, switch state, commit and toggle handlers | Fade old pull requests in General[^issue-523] |
 | `Avatar` | An account image or the uppercase first letter of the login if the image is missing or fails to load[^issue-387] | Image URL, login, size | The account page and `ActorActionLine` |
 | `SelectRow` | A name, an optional second line, and a list to choose from | Name, second line, options, value | Language and Panel sections in General |
 | `SliderRow` | A settings row with a slider between two captions on the right. The row name labels the slider.[^issue-482] | Name, start and end labels, whole number from 0 to 100, change and commit handlers, optional icon | General settings[^issue-485] |
@@ -264,3 +267,4 @@ These are acceptance criteria.
 [^issue-497]: User request for a series progress pie, 2027-01-01, issue #497
 [^number-toggle]: User decision to pair a typed number with a switch, 2027-01-01
 [^issue-520]: Number field and switch in a settings row, issue #520
+[^issue-523]: Add the fading setting to General settings, issue #523

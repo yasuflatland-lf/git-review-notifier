@@ -1,10 +1,13 @@
 use crate::ipc::dto::{
-    DarkAppearanceDto, KnownBotDto, LanguagePreferenceDto, PatternRuleDto, RepositoryEntryDto,
-    SettingsStateDto, ShortcutDto,
+    DarkAppearanceDto, FadeDaysRangeDto, FadingDto, KnownBotDto, LanguagePreferenceDto,
+    PatternRuleDto, RepositoryEntryDto, SettingsStateDto, ShortcutDto,
 };
 use grn_application::{list_repositories::RepositoryEntry, view_state::SettingsState};
 use grn_domain::{
-    appearance::DarkAppearance, grouping::PatternRule, language::LanguagePreference,
+    appearance::DarkAppearance,
+    fading::{FadeDays, Fading},
+    grouping::PatternRule,
+    language::LanguagePreference,
     settings::Shortcut,
 };
 
@@ -13,6 +16,15 @@ impl From<DarkAppearance> for DarkAppearanceDto {
         Self {
             background: value.background().value(),
             text: value.text().value(),
+        }
+    }
+}
+
+impl From<Fading> for FadingDto {
+    fn from(value: Fading) -> Self {
+        Self {
+            on: value.is_on(),
+            days: value.days().value(),
         }
     }
 }
@@ -56,6 +68,11 @@ impl From<&SettingsState> for SettingsStateDto {
                 .collect(),
             dark_appearance: settings.dark_appearance().into(),
             default_dark_appearance: DarkAppearance::default().into(),
+            fading: settings.fading().into(),
+            fade_days_range: FadeDaysRangeDto {
+                min: FadeDays::MIN.value(),
+                max: FadeDays::MAX.value(),
+            },
             language: settings.language().into(),
             view: (&settings.view()).into(),
             launch_at_login: settings.launch_at_login(),

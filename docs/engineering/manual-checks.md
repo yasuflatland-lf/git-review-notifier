@@ -4,8 +4,11 @@ title: Manual checks
 description: How to check the app by hand on macOS, Windows, and Linux and record the results.
 tags: [engineering, testing, platform]
 status: draft
-generated: { by: "codex/gpt-6", at: "2027-01-01T04:20:20Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T05:29:03Z" }
 sources:
+  - id: issue-523
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/523
+    title: "[6/6] Add the fading setting to General settings"
   - id: row-tags
     resource: Design session with the user (2027-01-01)
     title: User decisions on row tags and the short time
@@ -147,6 +150,8 @@ Enable the OS "Reduce motion" setting. Open and close search, switch tabs, expan
 
 Restore normal text size. Run these checks in light and dark mode. Compare notifications with the [reference mock](../ui/assets/prototype.html) for the same OS. Check the login screens, panel and settings against [Visual style](../ui/visual-style.md).
 
+In Settings, select General. Change the number of days for "Fade old pull requests" and press Enter. Open the panel, then restart the app. Check that General still shows the number you entered. Switch fading off and open the panel again. Check that every row looks normal.[^issue-523]
+
 In dark appearance, open Settings and select General. Drag both sliders and check that the colors follow the thumbs. Move the background to the lightest end and check for a warning. Release the sliders and note both levels. Open the panel and check its colors. Restart the app and check that both levels and the panel colors persist. Switch the OS to light appearance and move both sliders again. Check that the light colors stay the same in both windows. Choose "Reset to default" and check that both sliders return to 50.[^issue-485]
 
 In the panel, move the pointer and use the arrow keys. Check for a pale blue fill and blue inner ring on the opaque panel.[^panel-first-look] Check for separate rounded tags around the action or status, the name and any blocker icon in the row summary. Open the row. In the details, actions and statuses should have icons and plain labels without tags. Only the icons should carry the action or status color.[^row-tags] Group counts should appear in tags and section counts as plain text.[^group-heading]
@@ -229,3 +234,4 @@ Use the running app with sample data for the README and product site.[^issue-326
 [^optional-checks]: User decision that a release does not need the manual checks
 [^issue-159]: Content security policy and a narrower capability for the screens, issue #159
 [^issue-338]: Switch the update check on, issue #338
+[^issue-523]: Add the fading setting to General settings, issue #523

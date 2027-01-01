@@ -2,6 +2,7 @@ use super::{READY, request, with_requests};
 use crate::session::Session;
 use grn_domain::{
     appearance::{AppearanceLevel, DarkAppearance},
+    fading::{FadeDays, Fading},
     grouping::{PatternKind, PatternList, PatternRule},
     identity::RepositoryName,
     pull_request::ReviewRequestTarget,
@@ -106,6 +107,7 @@ pub(crate) fn runtime() -> tokio::runtime::Runtime {
 #[derive(Clone, Debug)]
 pub(crate) enum SettingsChange {
     DarkAppearance(DarkAppearance),
+    Fading(Fading),
     View(View),
     Muted(RepositoryName, bool),
     Collapsed(CollapseKey, bool),
@@ -121,6 +123,9 @@ pub(crate) fn settings_change() -> impl Strategy<Value = SettingsChange> {
                 AppearanceLevel::new(text).unwrap()
             )
         )),
+        (any::<bool>(), FadeDays::MIN.value()..=FadeDays::MAX.value()).prop_map(|(on, days)| {
+            SettingsChange::Fading(Fading::new(on, FadeDays::new(days).unwrap()))
+        }),
         select(vec![View::ForYou, View::ByRepository]).prop_map(SettingsChange::View),
         (repository(), any::<bool>()).prop_map(|(repo, muted)| SettingsChange::Muted(repo, muted)),
         (repository(), any::<bool>()).prop_map(|(repo, collapsed)| {

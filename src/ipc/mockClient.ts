@@ -5,6 +5,7 @@ import { marked } from "./fixtures/trees";
 import type { AccessScopeDto } from "./generated/AccessScopeDto";
 import type { CollapseKeyDto } from "./generated/CollapseKeyDto";
 import type { DarkAppearanceDto } from "./generated/DarkAppearanceDto";
+import type { FadingDto } from "./generated/FadingDto";
 import type { KeyPressDto } from "./generated/KeyPressDto";
 import type { LanguagePreferenceDto } from "./generated/LanguagePreferenceDto";
 import type { LoginErrorDto } from "./generated/LoginErrorDto";
@@ -73,6 +74,17 @@ function isDarkAppearance(value: unknown): value is DarkAppearanceDto {
   );
 }
 
+function isFading(value: unknown): value is FadingDto {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "on" in value &&
+    typeof value.on === "boolean" &&
+    "days" in value &&
+    typeof value.days === "number"
+  );
+}
+
 function sameRepository(a: RepositoryNameDto, b: RepositoryNameDto) {
   return a.owner === b.owner && a.name === b.name;
 }
@@ -118,7 +130,10 @@ export class MockClient implements IpcClient {
     isDarkAppearance,
     (value) => this.applyDarkAppearance(value),
   );
-  private readonly sharedSettings = [this.view, this.language, this.appearance];
+  private readonly fading = sharedJsonSetting("grn.mock.fading", isFading, (value) =>
+    this.applyFading(value),
+  );
+  private readonly sharedSettings = [this.view, this.language, this.appearance, this.fading];
   private readonly fixtures;
   private panel: PanelStateDto;
   private readonly settings: SettingsStateDto;
@@ -306,6 +321,16 @@ export class MockClient implements IpcClient {
     if (this.panel.account) this.panel.darkAppearance = this.settings.darkAppearance;
     this.emitSettings();
     this.emitPanel();
+  }
+
+  async setFading(fading: FadingDto) {
+    this.fading.save(fading);
+    this.applyFading(fading);
+  }
+
+  private applyFading(fading: FadingDto) {
+    this.settings.fading = structuredClone(fading);
+    this.emitSettings();
   }
 
   async setLanguage(preference: LanguagePreferenceDto) {

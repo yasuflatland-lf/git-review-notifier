@@ -6,6 +6,7 @@ use grn_domain::settings::Settings;
 use grn_domain::{
     attention::Muted,
     display::{Collapsed, NewActivity, ViewerAuthored},
+    fading::{FadeDays, Fading},
     grouping::{GroupKey, PatternList, ProgressKind, SeriesProgress},
     identity::{ActorKind, Host, Login},
     language::{Locale, ShippedLocales},
@@ -334,6 +335,7 @@ fn settings_state_preserves_preferences_and_account() {
     settings.set_bot_treatment(&trusted, true).unwrap();
     settings.record_bot(Login::new("checker").unwrap());
     settings.set_dark_appearance(appearance());
+    settings.set_fading(Fading::Off(FadeDays::new(45).unwrap()));
     settings.set_language(LanguagePreference::Explicit(locale.clone()));
     settings.set_view(View::ByRepository);
     settings.set_launch_at_login(false);
@@ -369,6 +371,8 @@ fn settings_state_preserves_preferences_and_account() {
             ],
             "knownBots":[{"login":"builder","trusted":true},{"login":"checker","trusted":false}],
             "darkAppearance":{"background":10,"text":90},
+            "fading":{"on":false,"days":45},
+            "fadeDaysRange":{"min":1,"max":365},
             "defaultDarkAppearance":{"background":50,"text":50},
             "language":{"kind":"explicit","locale":"ja"},
             "view":"byRepository",

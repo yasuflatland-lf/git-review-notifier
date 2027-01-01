@@ -3,8 +3,11 @@ type: Architecture
 title: Layers
 description: How the DDD layered architecture divides the code, which way dependencies point, the ports, and the extension points.
 tags: [architecture, ddd, layers, cohesion]
-generated: { by: "codex/gpt-6", at: "2027-01-01T02:53:18Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T05:27:58Z" }
 sources:
+  - id: issue-523
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/523
+    title: "[6/6] Add the fading setting to General settings"
   - id: issue-484
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/484
     title: "[5/7] Send the dark appearance levels to both windows"
@@ -163,6 +166,7 @@ A module has one job. These rules keep it that way.
 | Mute or unmute a repository | Settings | Updates the muted repositories |
 | Change the language | Settings | Saves the preference and redraws every surface in the new language |
 | Change the dark appearance | Settings | Saves the background and text levels and updates the panel and the settings window.[^issue-484] |
+| Change fading | Settings | Saves whether old pull requests fade and after how many days, then updates the panel and the settings window.[^issue-523] |
 | Update patterns | Settings | Validates and saves |
 | Preview a pattern | Typing in settings | Returns the result of applying it to the current snapshot. Saves nothing. |
 | List permission choices | The login screen opens | Returns each access scope with its GitHub scope name and token page, default first.[^issue-401] |
@@ -275,3 +279,4 @@ In any layer, a test can state a property that a rule or pure function must sati
 [^issue-419]: Split the GitHub adapter by responsibility, issue #419
 [^issue-483]: User decisions on dark appearance and the two level scales, issue #483, 2027-01-01
 [^issue-484]: Send the dark appearance levels to both windows, issue #484
+[^issue-523]: Add the fading setting to General settings, issue #523

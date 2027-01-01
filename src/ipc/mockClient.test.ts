@@ -81,3 +81,27 @@ it("shares dark appearance across mock windows and reloads", async ({ onTestFini
   expect((await panel.panelState()).darkAppearance).toEqual(darkAppearance);
   expect((await reloaded.settingsState()).darkAppearance).toEqual(darkAppearance);
 });
+
+it("shares fading across mock windows and reloads", async ({ onTestFinished }) => {
+  const key = "grn.mock.fading";
+  vi.stubEnv("VITE_IPC", "mock");
+  onTestFinished(() => {
+    vi.unstubAllEnvs();
+    localStorage.removeItem(key);
+  });
+  const panel = new MockClient(now);
+  const settings = new MockClient(now);
+  const updated = vi.fn();
+  onTestFinished(panel.onSettingsState(updated));
+  expect(await settings.settingsState()).toMatchObject({
+    fading: { on: true, days: 30 },
+    fadeDaysRange: { min: 1, max: 365 },
+  });
+  const fading = { on: false, days: 45 };
+  await settings.setFading(fading);
+  expect((await settings.settingsState()).fading).toEqual(fading);
+  window.dispatchEvent(new StorageEvent("storage", { key, newValue: localStorage.getItem(key) }));
+  expect(updated).toHaveBeenCalledWith(expect.objectContaining({ fading }));
+  expect((await panel.settingsState()).fading).toEqual(fading);
+  expect((await new MockClient(now).settingsState()).fading).toEqual(fading);
+});

@@ -1,6 +1,7 @@
 use crate::{
     build_display::{panel_state, tray_state},
     change_dark_appearance::set_dark_appearance,
+    change_fading::set_fading,
     collapse::set_collapsed,
     errors::StoreError,
     list_repositories::repositories,
@@ -219,6 +220,10 @@ proptest! {
                 SettingsChange::DarkAppearance(appearance) => {
                     expected.set_dark_appearance(appearance);
                     set_dark_appearance(&ports, &mut session, appearance).await;
+                }
+                SettingsChange::Fading(fading) => {
+                    expected.set_fading(fading);
+                    set_fading(&ports, &mut session, fading).await;
                 }
                 SettingsChange::View(view) => {
                     expected.set_view(view);

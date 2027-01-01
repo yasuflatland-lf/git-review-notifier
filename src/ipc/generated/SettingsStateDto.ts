@@ -2,10 +2,12 @@
 import type { AccessScopeDto } from "./AccessScopeDto";
 import type { AccountDto } from "./AccountDto";
 import type { DarkAppearanceDto } from "./DarkAppearanceDto";
+import type { FadeDaysRangeDto } from "./FadeDaysRangeDto";
+import type { FadingDto } from "./FadingDto";
 import type { KnownBotDto } from "./KnownBotDto";
 import type { LanguagePreferenceDto } from "./LanguagePreferenceDto";
 import type { PatternRuleDto } from "./PatternRuleDto";
 import type { ShortcutDto } from "./ShortcutDto";
 import type { ViewDto } from "./ViewDto";
 
-export type SettingsStateDto = { locale: string, account: AccountDto, scope: AccessScopeDto, otherScope: AccessScopeDto, patterns: Array<PatternRuleDto>, knownBots: Array<KnownBotDto>, darkAppearance: DarkAppearanceDto, defaultDarkAppearance: DarkAppearanceDto, language: LanguagePreferenceDto, view: ViewDto, launchAtLogin: boolean, shortcut: ShortcutDto | null, };
+export type SettingsStateDto = { locale: string, account: AccountDto, scope: AccessScopeDto, otherScope: AccessScopeDto, patterns: Array<PatternRuleDto>, knownBots: Array<KnownBotDto>, darkAppearance: DarkAppearanceDto, defaultDarkAppearance: DarkAppearanceDto, fading: FadingDto, fadeDaysRange: FadeDaysRangeDto, language: LanguagePreferenceDto, view: ViewDto, launchAtLogin: boolean, shortcut: ShortcutDto | null, };

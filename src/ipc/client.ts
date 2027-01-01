@@ -1,6 +1,7 @@
 import type { AccessScopeDto } from "./generated/AccessScopeDto";
 import type { CollapseKeyDto } from "./generated/CollapseKeyDto";
 import type { DarkAppearanceDto } from "./generated/DarkAppearanceDto";
+import type { FadingDto } from "./generated/FadingDto";
 import type { KeyPressDto } from "./generated/KeyPressDto";
 import type { LanguagePreferenceDto } from "./generated/LanguagePreferenceDto";
 import type { PanelStateDto } from "./generated/PanelStateDto";
@@ -31,6 +32,7 @@ export interface IpcClient {
   repositories(query: string): Promise<RepositoryListDto>;
   setRepositoryMuted(repository: RepositoryNameDto, muted: boolean): Promise<void>;
   setBotTrusted(login: string, trusted: boolean): Promise<void>;
+  setFading(fading: FadingDto): Promise<void>;
   setDarkAppearance(appearance: DarkAppearanceDto): Promise<void>;
   setLanguage(preference: LanguagePreferenceDto): Promise<void>;
   setLaunchAtLogin(enabled: boolean): Promise<void>;
