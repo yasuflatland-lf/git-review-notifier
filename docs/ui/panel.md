@@ -3,8 +3,11 @@ type: UI Spec
 title: Panel
 description: The list that opens from the tray icon, with its two tabs, row layout, interactions, and states.
 tags: [ui, panel, interaction]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T03:43:46Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T04:46:54Z" }
 sources:
+  - id: sequence-alignment
+    resource: Design session with the user (2027-01-01)
+    title: Sequence alignment on the first title line
   - id: group-heading
     resource: Design session with the user (2027-01-01)
     title: Progress pie and count tag on group headings
@@ -162,7 +165,7 @@ A closed row with a single title line and no reference is 60px tall (designer's 
 | Title | The pull request title. Inside a group, the text the pattern matched is left out, because the group heading and the sequence already show it. | Always |
 | Summary | An action or status tag followed by a people tag when there is a name[^row-tags] | Always in the panel |
 | Reference | Repository name and pull request number. The viewer's own pull requests add "yours". | Once in the details when open, or below the summary when closed and the title repeats. The repository name appears in the "For you" view only. |
-| Sequence | Plain text before the title, such as `2/3` | The row is in a group, or it stands alone and has a sequence |
+| Sequence | Plain text before the title, such as `2/3`. It is centered on the first title line.[^sequence-alignment] | The row is in a group, or it stands alone and has a sequence |
 | Actor line | The actor's avatar, name, action badge, excerpt, and time | In the details, newest first. "Actor lines" below says who gets a line. |
 | Status line | [Merge readiness](../domain/merge-readiness.md) or blockers before approval | In the details of approved pull requests, personal and team requests, and blocked "Reply or fix" rows |
 | Blocker mark | A red circle with an X in an icon-only tag before the action[^row-tags] | A closed "Reply or fix" row has both unanswered activity and blockers |
@@ -319,6 +322,7 @@ The panel shows at most one banner between the header and the list.[^issue-337] 
 
 A row gets the dot when an event arrived after the panel was last closed. The dots stay visible while the panel is open and clear when it closes. Clearing them on open would remove them before the viewer has seen which rows are new.
 
+[^sequence-alignment]: Design session with the user (2027-01-01)
 [^group-heading]: Design session with the user (2027-01-01)
 [^design-session]: User decisions from the design session
 [^issue-321]: Blockers before approval, issue #321
