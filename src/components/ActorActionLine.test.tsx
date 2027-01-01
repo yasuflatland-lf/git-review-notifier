@@ -14,11 +14,12 @@ test("names the button in reading order and describes it with the excerpt", () =
     </>,
   );
   const button = screen.getByRole("button", {
-    name: "ken Replied 2 Fix token refresh race 18m ago",
+    name: "ken Replied 2 Fix token refresh race 18m",
     description: line.activity.excerpt ?? "",
   });
   expect(button.hasAttribute("data-selected")).toBe(true);
   expect(button.classList).toContain("text-11");
+  expect(button.querySelector("time")?.dateTime).toBe(new Date(line.time).toISOString());
   const actor = screen.getByText("ken");
   expect(actor.classList).toContain("text-13");
   expect(actor.classList).toContain("font-medium");
