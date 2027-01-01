@@ -3,8 +3,11 @@ type: Engineering Standard
 title: Toolchain
 description: The languages, frameworks, lint and test tools, and how coverage is measured.
 tags: [engineering, tauri, rust, typescript, tailwind, shadcn, biome, vitest, codecov, sonarqube]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T04:55:02Z" }
+generated: { by: "codex/gpt-6", at: "2027-01-01T11:12:40Z" }
 sources:
+  - id: sonar-coverage
+    resource: Session with the user (2027-01-01)
+    title: User decision to report coverage to SonarQube
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -20,7 +23,7 @@ This document lists the tools used to build the app. [Layers](../architecture/la
 
 # Tools the user chose
 
-The user specified these.[^design-session] [^code-quality-decision]
+The user specified these.[^design-session] [^code-quality-decision] [^sonar-coverage]
 
 | Purpose | Tool |
 |---|---|
@@ -32,7 +35,7 @@ The user specified these.[^design-session] [^code-quality-decision]
 | TypeScript tests | Vitest |
 | Builds | GitHub Actions |
 | Dependency updates | Renovate |
-| Coverage reporting | Codecov |
+| Coverage reporting | Codecov and SonarQube Cloud |
 | Code quality and quality gate | SonarQube Cloud |
 
 On 2026-12-29 the npm registry listed `tailwindcss` 4.3.5 and the `shadcn` command line tool 4.24.1.[^npm-registry] The project starts on the newest versions published when it is scaffolded, and Renovate keeps them current under the rules in [Dependency updates](dependency-updates.md). [Shared components](../ui/components.md) says how the two are used.
@@ -50,7 +53,7 @@ The designer proposed these and the user approved them.[^design-session]
 | Screen build | Vite | The default pairing for Tauri and Vitest |
 | Rust formatting and linting | rustfmt, clippy | Standard for Rust |
 | Rust tests | cargo test | Standard for Rust |
-| Rust coverage | cargo-llvm-cov | Writes a format Codecov reads |
+| Rust coverage | cargo-llvm-cov | Writes LCOV reports for both services |
 | TypeScript coverage | Vitest's coverage support | Needs no extra tool |
 
 # Build tools and libraries
@@ -84,9 +87,7 @@ In every layer, put property tests beside the example tests for the same code. W
 
 # Coverage
 
-Codecov owns coverage, and SonarQube Cloud owns code quality and the quality gate.[^code-quality-decision] SonarQube Cloud receives no coverage data. [CI](ci.md#code-quality) describes how the analysis runs.
-
-Rust and TypeScript coverage are measured separately and both go to Codecov. Codecov flags (`rust`, `frontend`) keep the two apart so that each has its own trend.
+Vitest and cargo-llvm-cov each write an LCOV report. Codecov tracks the two trends separately with the `frontend` and `rust` flags.[^code-quality-decision] [SonarQube Cloud](ci.md#code-quality) imports both reports in one scan and evaluates the quality gate.[^sonar-coverage]
 
 The first version uses Codecov's default threshold, which fails a change that lowers coverage. The user sets a fixed target once real numbers exist.
 
@@ -94,4 +95,5 @@ The domain layer has no input or output, so tests cover every branch of every ru
 
 [^design-session]: User decisions from the design session
 [^code-quality-decision]: User decision of 2026-12-30 on code quality
+[^sonar-coverage]: User decision to report coverage to SonarQube, 2027-01-01
 [^npm-registry]: npm registry, package versions read on 2026-12-29
