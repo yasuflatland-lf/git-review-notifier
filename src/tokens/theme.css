@@ -291,7 +291,11 @@
 }
 
 @utility row-card {
-  &:not([data-open], :has([data-selected]))
+  position: relative;
+}
+
+@layer utilities {
+  .row-card:not([data-open], :has([data-selected]))
     + .row-card:not([data-open], :has([data-selected]))::before {
     content: "";
     position: absolute;
@@ -300,6 +304,10 @@
     right: var(--spacing-8);
     height: var(--spacing-1);
     background: var(--color-panel-separator);
+  }
+
+  .row-disclosure > span {
+    height: 1lh;
   }
 }
 
@@ -310,10 +318,6 @@
   align-items: flex-start;
   width: calc(var(--spacing-8) + var(--spacing-13) + var(--spacing-5));
   padding: var(--spacing-8) 0 0 var(--spacing-8);
-
-  & > span {
-    height: 1lh;
-  }
 }
 
 @utility row-target {

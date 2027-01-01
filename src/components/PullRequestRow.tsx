@@ -81,7 +81,7 @@ export function PullRequestRow({
   return (
     <div
       data-open={expanded || undefined}
-      className={cn("row-card relative rounded-8 text-13", expanded && "bg-row-soft-bg")}
+      className={cn("row-card rounded-8 text-13", expanded && "bg-row-soft-bg")}
     >
       {indent && (
         <div data-slot="indent" className="absolute ml-8 flex h-full w-13 justify-center">
