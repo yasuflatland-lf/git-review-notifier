@@ -15,9 +15,9 @@ type Props = {
 };
 const icons = { ready: CircleCheck, blocked: CircleX, waiting: Clock };
 const colors = {
-  ready: "text-status-line-ready-text",
-  blocked: "text-status-line-blocked-text",
-  waiting: "text-status-line-waiting-text",
+  ready: "text-status-line-ready-icon",
+  blocked: "text-status-line-blocked-icon",
+  waiting: "text-status-line-waiting-icon",
 };
 const waits = {
   moreApprovalsNeeded: "status.wait.more_approvals_needed",
@@ -106,7 +106,10 @@ export function StatusLabel({
       />
       <span
         id={summaryId}
-        className={summaryId ? cn("truncate font-semibold", colors[kind]) : "wrap-anywhere"}
+        className={cn(
+          "font-normal text-row-secondary-text",
+          summaryId ? "truncate" : "wrap-anywhere",
+        )}
       >
         {joinMessages(t("status.join"), parts)}
       </span>
@@ -114,7 +117,6 @@ export function StatusLabel({
   );
 }
 export function StatusLine({ status: { readiness, url }, selected, onOpen, onSelect }: Props) {
-  const { kind } = readiness;
   return (
     <button
       type="button"
@@ -124,8 +126,6 @@ export function StatusLine({ status: { readiness, url }, selected, onOpen, onSel
       className={cn(
         "relative flex items-center gap-5 rounded-5 px-5 py-2 text-left text-11",
         pressed,
-        colors[kind],
-        kind !== "waiting" && "font-semibold",
         selected && selection,
       )}
     >

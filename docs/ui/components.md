@@ -8,6 +8,12 @@ sources:
   - id: group-heading
     resource: Design session with the user (2027-01-01)
     title: Progress pie and count tag on group headings
+  - id: row-tags
+    resource: Design session with the user (2027-01-01)
+    title: User decisions on row tags and the short time
+  - id: issue-494
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/494
+    title: "[1/8] Add the short time format for rows"
   - id: issue-495
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/495
     title: "[2/8] Add the row tag to the shared components"
@@ -66,15 +72,16 @@ The screens are assembled from a small set of shared components. The same look a
 | `SectionHeader` | A section heading with a name, a count, and collapse | Name, count, collapsed or not | Category headings and repository headings |
 | `GroupHeader` | A group key with an optional progress pie before it, an optional count tag after it and the shared repository at the right[^group-heading] | `GroupKey`, optional `SeriesProgress` and count, repository name when shared, collapsed and selected states | The panel and the Grouping preview in settings, which omits the pie and tag |
 | `ProgressPie` | A pie showing the share of a series that is done[^issue-497] | Kind (merged or reviewed), number done, total and an optional ID | Inside `GroupHeader` in the panel |
-| `PullRequestRow` | A title with an optional sequence, a summary and a triangle. A flagged reference wraps below the closed summary. An open row shows the reference once in the details, followed by actor lines and any status line (designer's call).[^row-summary] | Row data, open state, selection and handlers | The panel and the result area in settings |
-| `RowSummary` | The action or status, optional name and count of other people, blocker mark, muted mark, time and new-activity dot | Row data, current time and the ID for the accessible name | Inside `PullRequestRow` |
+| `PullRequestRow` | A title with an optional sequence. Panel rows add a triangle, a short time at the right and a summary below.[^row-tags] The new-activity dot comes before the time (designer's call). A flagged reference wraps below the closed summary. An open row shows the reference once in the details, followed by actor lines and any status line (designer's call).[^row-summary] | Row data, current time, open state, selection and handlers | The panel and the result area in settings |
+| `RowSummary` | One line of tags for the optional blocker, the action or status and any people, followed by the muted mark when present[^row-tags] | Row data, open state and the ID for the accessible name | Inside `PullRequestRow` |
 | `ActorActionLine` | An actor line with avatar, name, action badge, excerpt, and time | `Actor`, `Action`, count, excerpt, time | Inside `PullRequestRow` |
-| `ActionBadge` | The label for an action | An actor line or summary signal with the action kind, review request target or reply count | Inside `ActorActionLine` and `RowSummary` |
-| `BlockerMark` | One red `CircleX` after the names on a closed row. It keeps the summary icon size and never shrinks (designer's call). | Blockers and the ID for the accessible name | Inside `RowSummary` |
-| `StatusLine` | The [status line](panel.md#status-line) with merge readiness or blockers before approval | `MergeReadiness` | Inside `PullRequestRow` |
-| `Tag` | A bordered pill that frames one fact about a row or group[^issue-495] | Content, optional `iconOnly`, `shrink`, ID and class name | Inside `GroupHeader` in the panel |
+| `RowTime` | The short time of a row or an actor line[^issue-494] | The time, current time and optional ID | Inside `PullRequestRow` and `ActorActionLine` |
+| `ActionBadge` | A colored action icon and a regular label in secondary text | An actor line or summary signal with the action kind, review request target or reply count | Inside `ActorActionLine` and `RowSummary` |
+| `BlockerMark` | A red `CircleX` alone in the first tag of a closed row with unanswered activity and blockers.[^row-tags] It keeps the summary icon size and never shrinks (designer's call). | Blockers and the ID for the accessible name | Inside `RowSummary` |
+| `StatusLine` | The [status line](panel.md#status-line) with merge readiness or blockers before approval. Its `StatusLabel` also draws the short status in the summary. | Status data, selection and handlers | Inside `PullRequestRow` |
+| `Tag` | A bordered pill that frames one fact about a row or group[^issue-495] | Content, optional `iconOnly`, `shrink`, ID and class name | Inside `GroupHeader` in the panel and `RowSummary` |
 | `SequenceTag` | The sequence in secondary text with tabular digits | `Sequence` and an optional ID | Inside `PullRequestRow` |
-| `NewDot` | The new-activity dot | An optional ID | Inside `RowSummary` and on the "Watching" tab |
+| `NewDot` | The new-activity dot | An optional ID | Inside `PullRequestRow` and on the "Watching" tab |
 | `Button` | Wraps the shadcn/ui Button and is the only button screens may import | Label or icon, variant, size, click handler | The panel and settings |
 | `PasswordField` | A labeled field that masks typed text | Label, value, read-only state, change handler | Token login |
 | `ProgressMark` | A spinner with an accessible name | Label | Device login and `PanelFooter` |
@@ -125,7 +132,7 @@ The shared controls follow these rules in the panel and settings.[^issue-27]
 
 - Components make no decisions. Category, count, order, and merge readiness arrive in the display data and are drawn as given.
 - A component draws an empty list as nothing. It never fails on one. (designer's call)
-- Color is never the only signal. Every action and status has an icon and a label. `ActionBadge` and `StatusLine` use colored text without a background or border.
+- Color is never the only signal. Every action and status has an icon and a label. In a tag, `ActionBadge` and `StatusLabel` apply the action or status color only to the icon.[^row-tags] The same rule applies to actor lines and `StatusLine` in the details (designer's call).
 - `StatusLine` uses `status.join` to append the note about a failed non-required check to "Ready to merge" and to separate multiple blockers or reasons for waiting (designer's call).
 - The tokens below map actions and merge readiness to colors in one place. No component contains a color value.
 - A clickable element has two looks: selected and pressed. Hovering selects, as [Visual style](visual-style.md) describes.
@@ -180,7 +187,7 @@ Color, spacing, and type size are defined in three tiers. Components refer to th
 |---|---|---|
 | 1. Raw value | `blue-500`, `space-2` | The value itself |
 | 2. Meaning | `action-approved`, `status-blocked`, `text-secondary` | What it is used for |
-| 3. Component | `action-badge-approved-text`, `status-line-blocked-text` | Which part of which component uses it |
+| 3. Component | `action-badge-approved-icon`, `status-line-blocked-icon` | Which part of which component uses it |
 
 The meaning tier defines at least these.
 
@@ -210,10 +217,10 @@ These are acceptance criteria.
 - The selected element is recognizable by something other than hue: a filled background with an inner ring.
 - The group heading button reads the pie label, group key, count tag and repository name in that order, with a space between parts. It skips absent parts (designer's call).
 - The panel title button includes the sequence and the blocker, muted and new-activity marks in its accessible name.[^row-summary] It uses `aria-labelledby` to read the parts present in this order (designer's call). The sequence comes first, followed by the title, action or status, name, blocker mark, muted mark, time and new-activity mark. A row flagged to show its reference adds it last, including "yours" when applicable. The blocker mark has the image role and uses the short blocker labels joined with `status.join` (designer's call).[^row-summary] On rows with a summary, both the title button and the triangle report whether the details are open. The triangle has its own name. Its target is 26px wide and spans the height of the closed row.
-- A screen reader reads actor, action, title, then time on each actor line. Example: "mika, changes requested, Fix token refresh race, 5m ago" (designer's call: the time is the short one the screen shows).
+- A screen reader reads actor, action, title, then time on each actor line. For example, it reads "mika, changes requested, Fix token refresh race, 5m" (designer's call).
 - Text must reach 4.5:1 against its background.
 - With the OS "reduce motion" setting on, nothing animates.
-- Text size follows the OS setting. The full title and detail lines can wrap in an open row. A highlighted panel title also wraps in a closed row (designer's call).[^row-summary] The summary stays on one line and keeps the time visible.
+- Text size follows the OS setting. The full title and detail lines can wrap in an open row. A highlighted panel title also wraps in a closed row (designer's call).[^row-summary] The tags stay on one line. The time stays at the right end of the first title line.[^row-tags]
 
 [^group-heading]: Design session with the user (2027-01-01)
 [^panel-first-look]: User decisions on the panel's first look
@@ -229,5 +236,7 @@ These are acceptance criteria.
 [^issue-400]: User decision to show launch at login and pattern save failures with `RowFailure`, 2026-12-31, issue #400
 [^row-summary]: Design session with the user (2027-01-01)
 [^issue-482]: Add a slider row and a warning line to the shared components, issue #482
+[^issue-494]: Add the short time format for rows, issue #494
 [^issue-495]: User decision on the look of the row tag, 2027-01-01, and its sizes, issue #495
 [^issue-497]: User request for a series progress pie, 2027-01-01, issue #497
+[^row-tags]: Design session with the user (2027-01-01)

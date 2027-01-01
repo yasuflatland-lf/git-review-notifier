@@ -250,11 +250,19 @@ test("highlights the selected section, group, row, actor or status in the tree",
     true,
   );
   rerender(<SectionList {...props} selectedId={row} />);
-  expect(button(/^3\/3 Wire retry into webhook sender/).closest("[data-selected]")).not.toBeNull();
+  expect(
+    button(/^3\/3 Wire retry into webhook sender Review requested sora 1h/).closest(
+      "[data-selected]",
+    ),
+  ).not.toBeNull();
   rerender(<SectionList {...props} selectedId={reference} />);
   expect(button(listFixtures().wire.reference.text).hasAttribute("data-selected")).toBe(true);
   rerender(<SectionList {...props} selectedId={actor} />);
-  expect(button(/sora Review requested Wire/).hasAttribute("data-selected")).toBe(true);
+  expect(
+    button(/sora Review requested Wire retry into webhook sender 1h$/).hasAttribute(
+      "data-selected",
+    ),
+  ).toBe(true);
   rerender(<SectionList {...props} selectedId={status} />);
   expect(button("Ready to merge").hasAttribute("data-selected")).toBe(true);
 });

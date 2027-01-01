@@ -397,9 +397,9 @@ test("relative times tick without IPC, including the empty state detail", async 
   vi.setSystemTime(now);
   const client = await setup();
   key("ArrowRight");
-  expect(screen.getAllByText("5m ago")).toHaveLength(2);
+  expect(screen.getAllByText("5m")).toHaveLength(2);
   act(() => vi.advanceTimersByTime(60000));
-  expect(screen.getAllByText("6m ago")).toHaveLength(2);
+  expect(screen.getAllByText("6m")).toHaveLength(2);
   screen.getByText("Updated 2m ago");
   act(() => client.pushPanelState(fixtures.empty));
   screen.getByText("Nothing needs you right now");

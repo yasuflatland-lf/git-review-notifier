@@ -179,7 +179,7 @@ test("actions and blocked status use the colors for each appearance", () => {
     expect(dark[meaning]).toBe(`var(--dark-${night})`);
   }
   for (const [key, value] of Object.entries(theme)) {
-    const match = key.match(/^color-action-badge-(.+)-text$/);
+    const match = key.match(/^color-action-badge-(.+)-icon$/);
     if (match) expect(value, key).toBe(`var(--action-${match[1]})`);
   }
   expect(theme["color-progress-pie-merged"]).toBe("var(--action-approved)");
@@ -259,16 +259,16 @@ function rowSurfaces(rows: string[][], extra: string[][] = []) {
     "row-primary": text,
     "row-secondary": text,
     tag: text,
-    "action-badge-review-requested": rows,
-    "action-badge-approved": rows,
-    "action-badge-replied": rows,
-    "action-badge-changes-requested": rows,
+    "action-badge-review-requested-icon": rows,
+    "action-badge-approved-icon": rows,
+    "action-badge-replied-icon": rows,
+    "action-badge-changes-requested-icon": rows,
     "progress-pie-merged": rows,
     "progress-pie-reviewed": rows,
-    "status-line-ready": rows,
-    "status-line-blocked": rows,
+    "status-line-ready-icon": rows,
+    "status-line-blocked-icon": rows,
     "status-line-detail": rows,
-    "status-line-waiting": rows,
+    "status-line-waiting-icon": rows,
     avatar: rows.map((row) => [...row, "avatar-bg"]),
   };
 }
@@ -331,7 +331,7 @@ const settingsSurfaces: Record<string, string[][]> = {
 };
 
 function foregroundToken(name: string) {
-  return name.startsWith("progress-pie-") ? name : `${name}-text`;
+  return name.startsWith("progress-pie-") || name.endsWith("-icon") ? name : `${name}-text`;
 }
 
 function contrastFailures(
@@ -357,10 +357,15 @@ function contrastFailures(
   return failures;
 }
 
-test("every component text and progress pie color meets 4.5:1 on the default surfaces", () => {
+test("every component text, icon and progress pie color meets 4.5:1 on the default surfaces", () => {
   expect(
     Object.keys(theme)
-      .filter((k) => k.endsWith("-text") || k.startsWith("color-progress-pie-"))
+      .filter(
+        (k) =>
+          k.endsWith("-text") ||
+          (k.startsWith("color-") && k.endsWith("-icon")) ||
+          k.startsWith("color-progress-pie-"),
+      )
       .sort(),
   ).toEqual(
     Object.keys(surfaces)

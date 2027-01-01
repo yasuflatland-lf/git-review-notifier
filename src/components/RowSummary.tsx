@@ -1,51 +1,53 @@
-import { formatRelativeTime, useT } from "@/i18n";
+import { useT } from "@/i18n";
 import type { RowDto } from "@/ipc/generated/RowDto";
 import { ActionBadge } from "./ActionBadge";
 import { MarkedText } from "./MarkedText";
 import { MutedMark } from "./MutedMark";
 import { messageSlots } from "./messageSlots";
-import { NewDot } from "./NewDot";
 import { BlockerMark, StatusLabel } from "./StatusLine";
+import { Tag } from "./Tag";
 
 export function RowSummary({
   row,
-  now,
   id,
   expanded = false,
 }: {
   expanded?: boolean;
   row: RowDto;
-  now: number;
   id: string;
 }) {
   const t = useT();
   if (!row.summary) return null;
-  const { signal, lead, others, time } = row.summary;
-  const name = lead && <MarkedText key="name" text={lead} />;
+  const { signal, lead, others, blockers } = row.summary;
+  const name = lead && (
+    <span key="name" className="truncate">
+      <MarkedText text={lead} />
+    </span>
+  );
+  const people = others
+    ? messageSlots(t("row.more_people", { count: others }), { "{name}": name })
+    : name;
   return (
-    <div className="flex items-center gap-5 text-11 text-row-secondary-text">
-      {signal.kind === "status" ? (
-        <StatusLabel readiness={signal.readiness} summaryId={`${id}-action`} />
-      ) : (
-        <ActionBadge signal={signal} id={`${id}-action`} />
+    <div className="mt-3 flex items-center gap-5 text-11 text-row-secondary-text">
+      {!expanded && blockers.length > 0 && (
+        <Tag iconOnly>
+          <BlockerMark blockers={blockers} id={`${id}-blockers`} />
+        </Tag>
       )}
+      <Tag>
+        {signal.kind === "status" ? (
+          <StatusLabel readiness={signal.readiness} summaryId={`${id}-action`} />
+        ) : (
+          <ActionBadge signal={signal} id={`${id}-action`} />
+        )}
+      </Tag>
       {lead && (
-        <span id={`${id}-actor`} className="truncate">
-          {others
-            ? messageSlots(t("row.more_people", { count: others }), { "{name}": name })
-            : name}
-        </span>
+        <Tag shrink id={`${id}-actor`}>
+          {/* Unbreakable text runs keep their full width, so only the name shrinks. */}
+          <span className="flex min-w-0 overflow-hidden whitespace-pre">{people}</span>
+        </Tag>
       )}
-      {!expanded && <BlockerMark blockers={row.summary.blockers} id={`${id}-blockers`} />}
       {row.muted && <MutedMark id={`${id}-muted`} />}
-      <span id={`${id}-time`} className="ml-auto shrink-0 whitespace-nowrap tabular-nums">
-        {formatRelativeTime(time, now, t)}
-      </span>
-      {row.newActivity && (
-        <span className="flex shrink-0">
-          <NewDot id={`${id}-new`} />
-        </span>
-      )}
     </div>
   );
 }

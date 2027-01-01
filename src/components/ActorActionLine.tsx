@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { formatRelativeTime, useT } from "@/i18n";
+import { useT } from "@/i18n";
 import type { ActorLineDto } from "@/ipc/generated/ActorLineDto";
 import { cn } from "@/lib/class-names";
 import { ActionBadge } from "./ActionBadge";
@@ -7,6 +7,7 @@ import { Avatar } from "./Avatar";
 import { pressed, selection } from "./listStyles";
 import { MarkedText } from "./MarkedText";
 import { joinMessages } from "./messageSlots";
+import { RowTime } from "./RowTime";
 
 type Props = {
   line: ActorLineDto;
@@ -57,11 +58,8 @@ export function ActorActionLine({ line, selected, titleId, now, onOpen, onSelect
           {excerpt}
         </span>
       )}
-      <span
-        id={`${id}-time`}
-        className="ml-auto shrink-0 whitespace-nowrap tabular-nums text-row-secondary-text"
-      >
-        {formatRelativeTime(line.time, now, t)}
+      <span className="ml-auto flex shrink-0">
+        <RowTime id={`${id}-time`} time={line.time} now={now} />
       </span>
     </button>
   );
