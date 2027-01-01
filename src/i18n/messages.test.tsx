@@ -332,3 +332,12 @@ it("updates consumers when the language changes", () => {
   );
   expect(screen.getByText(ja["panel.refresh"])).toBeDefined();
 });
+
+it("counts additional people in the row language", () => {
+  const en = createTranslator("en");
+  expect(en("row.more_people", { name: "mika", count: 1 })).toBe("mika +1");
+  expect(en("row.more_people", { name: "mika", count: 2 })).toBe("mika +2");
+  expect(createTranslator("ja")("row.more_people", { name: "mika", count: 1 })).toBe(
+    "mika ほか1人",
+  );
+});

@@ -26,8 +26,8 @@
   "panel.settings": "Settings",
   "panel.limit": "Some older pull requests are not shown",
   "row.more_people": {
-    "one": "{name} and {count} more",
-    "other": "{name} and {count} more"
+    "one": "{name} +{count}",
+    "other": "{name} +{count}"
   },
   "row.details": "Details of {title}",
   "row.yours": "yours",

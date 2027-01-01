@@ -15,10 +15,10 @@ const icons = {
   changesRequested: Diff,
 };
 const colors = {
-  approved: "text-action-badge-approved-text",
-  changesRequested: "text-action-badge-changes-requested-text",
-  replied: "text-action-badge-replied-text",
-  reviewRequested: "text-action-badge-review-requested-text",
+  approved: "text-action-badge-approved-icon",
+  changesRequested: "text-action-badge-changes-requested-icon",
+  replied: "text-action-badge-replied-icon",
+  reviewRequested: "text-action-badge-review-requested-icon",
   teamRequest: "text-row-secondary-text",
 };
 const labels = {
@@ -38,8 +38,8 @@ export function ActionBadge(props: Props) {
   const Icon = icons[kind];
   const label = t(labels[kind], { count });
   return (
-    <Badge variant="plain" className={cn("min-w-0", colors[kind])}>
-      <Icon aria-hidden className="shrink-0" />
+    <Badge variant="plain" className="min-w-0">
+      <Icon aria-hidden className={cn("shrink-0", colors[kind])} />
       {"id" in props ? (
         <span id={props.id} className="truncate">
           {label}

@@ -3,8 +3,11 @@ type: Glossary
 title: Glossary
 description: Terms shared by the screens, this specification, and the code.
 tags: [product, ubiquitous-language]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T02:30:00Z" }
+generated: { by: "codex/gpt-6", at: "2027-01-01T03:34:28Z" }
 sources:
+  - id: row-tags
+    resource: Design session with the user (2027-01-01)
+    title: User decisions on row tags and the short time
   - id: issue-481
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/481
     title: "[2/7] Store the dark appearance levels per account"
@@ -140,10 +143,10 @@ Screen copy, specification text, and code names all use the terms in these table
 | Section key | The category or repository that identifies a section | `SectionKey` |
 | Entry | A single row or a group in a section | `Entry` |
 | Row | One pull request in the panel | `Row` |
-| Row summary | The action or status below the title, with a time, names when relevant and a target for the row.[^row-summary] | `RowSummary` |
+| Row summary | The action or status, any names, the time and the target for the row.[^row-summary] The time appears beside the title and the tags below it.[^row-tags] | `RowSummary` |
 | Row signal | The action or status that supplies the summary label (designer's call). | `RowSignal` |
 | Details | The reference, actor lines and any status line below the summary of an open row.[^row-summary] | The reference, actor lines and status line of `Row` |
-| Blocker mark | One red icon beside the names when unanswered activity and blockers share a closed row (designer's call). | The blockers of `RowSummary` |
+| Blocker mark | A red icon in the first tag when unanswered activity and blockers share a closed row.[^row-tags] | The blockers of `RowSummary` |
 | Actor line | An actor and their action on a pull request | `ActorLine` |
 | Status line | Merge readiness or blockers before approval, with the target of a click | `StatusLine` |
 | Marked text | Text with the ranges matched by the search query | `MarkedText` |
@@ -160,3 +163,4 @@ Screen copy, specification text, and code names all use the terms in these table
 
 [^row-summary]: Design session with the user (2027-01-01)
 [^issue-481]: Store the dark appearance levels per account, issue #481
+[^row-tags]: Design session with the user (2027-01-01)

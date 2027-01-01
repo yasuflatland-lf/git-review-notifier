@@ -6,7 +6,9 @@ import { cn } from "@/lib/class-names";
 import { ActorActionLine } from "./ActorActionLine";
 import { pressed, selection } from "./listStyles";
 import { MarkedText } from "./MarkedText";
+import { NewDot } from "./NewDot";
 import { RowSummary } from "./RowSummary";
+import { RowTime } from "./RowTime";
 import { actorId, referenceId, rowId, statusId } from "./rowIds";
 import { SequenceTag } from "./SequenceTag";
 import { StatusLine } from "./StatusLine";
@@ -116,6 +118,12 @@ export function PullRequestRow({
                 </span>
               </button>
               {summary && (
+                <span className="ml-auto flex h-21 shrink-0 items-center gap-5">
+                  {row.newActivity && <NewDot id={`${titleId}-new`} />}
+                  <RowTime id={`${titleId}-time`} time={summary.time} now={now} />
+                </span>
+              )}
+              {summary && (
                 <button
                   type="button"
                   aria-label={t("row.details", { title: row.title.text })}
@@ -140,7 +148,7 @@ export function PullRequestRow({
                 </button>
               )}
             </div>
-            {summary && <RowSummary row={row} now={now} id={titleId} expanded={expanded} />}
+            {summary && <RowSummary row={row} id={titleId} expanded={expanded} />}
             {(!summary || showReference) && (
               <div
                 id={`${titleId}-reference`}
