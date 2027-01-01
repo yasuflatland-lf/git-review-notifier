@@ -140,6 +140,15 @@ test("empty space shares the title button's hover and click target", () => {
   expect(onOpen.mock.calls).toEqual([[fix.summary?.url]]);
 });
 
+test("centers the sequence on the first title line", () => {
+  const { wire } = listFixtures();
+  const props = { onOpen: vi.fn(), now, selectedPart: null };
+  render(<PullRequestRow {...props} row={wire} indent={false} />);
+  const sequence = screen.getByText("3/3");
+  expect(sequence.classList).toContain("h-21");
+  expect(sequence.classList).toContain("items-center");
+});
+
 test("draws grouped rows, team rows and standalone sequences as supplied", () => {
   const { rotate, team, wire } = listFixtures();
   const props = { onOpen: vi.fn(), now, selectedPart: null };
