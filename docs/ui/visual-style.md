@@ -3,8 +3,11 @@ type: UI Spec
 title: Visual style
 description: The spacing scale, type scale, proportions, and emphasis levels that every screen uses.
 tags: [ui, design-tokens, spacing, typography]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T05:23:51Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T08:01:28Z" }
 sources:
+  - id: open-row-highlight
+    resource: Design session with the user (2027-01-01)
+    title: User decision on the highlight of an open row
   - id: faded-rows
     resource: Design session with the user (2027-01-01)
     title: User decisions on faded rows and contrast in dark appearance
@@ -198,7 +201,9 @@ The settings window follows the same rule with its own levels. The body starts 1
 
 # Selection and surfaces
 
-In the panel, the pointer and keyboard select a row, heading, reference, actor line, status line, or banner button the same way. The selection has a pale blue fill and a 1px blue inner ring.[^panel-first-look] When a reference, actor line or status line is selected, the rest of its row has a soft fill.
+In the panel, the pointer and keyboard select a row, heading, reference, actor line, status line, or banner button the same way. The selection has a pale blue fill and a 1px blue inner ring.[^panel-first-look]
+
+While the title or a detail of an open row is selected, a 1px blue inner ring surrounds the whole card and the rest of the card has a soft fill.[^open-row-highlight] A selected title has the blue fill without a ring of its own. A selected reference, actor line or status line has the blue fill and its own 1px blue inner ring. A selected closed row has the blue fill and a 1px blue inner ring with no separate card ring.
 
 | Appearance | Fill | Ring |
 |---|---|---|
@@ -291,3 +296,4 @@ The OS draws the tray icon, the tray menu, notifications, and window title bars.
 [^row-tags]: Design session with the user (2027-01-01)
 [^issue-511]: User decision on lighter font smoothing on macOS, issue #511, 2027-01-01
 [^faded-rows]: Design session with the user (2027-01-01)
+[^open-row-highlight]: Design session with the user (2027-01-01)
