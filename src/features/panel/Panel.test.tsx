@@ -81,7 +81,7 @@ test("Panel draws nothing until state arrives", async () => {
   const panel = screen.getByTestId("panel");
   expect(panel.hasChildNodes()).toBe(false);
   await act(async () => client.pushPanelState(fixtures.panel));
-  button(title);
+  button(/^Fix token refresh race /);
 });
 
 test("the first push wins over a late snapshot and unmount unsubscribes", async () => {
@@ -120,7 +120,8 @@ test("a click opens the target and then closes the panel", async () => {
   const closed = vi.spyOn(client, "panelClosed");
   const open = vi.spyOn(client, "openTarget");
   const targets = [
-    [button(title), url],
+    [button(/^Fix token refresh race /), `${url}#pullrequestreview-2201`],
+    [button("acme/api #1412 yours"), url],
     [button(/mika.*Changes requested/), `${url}#pullrequestreview-2201`],
   ] as const;
   for (const [element, expected] of targets) {
@@ -191,7 +192,7 @@ test("heading clicks and arrows toggle only the requested section or group", asy
 test("selection follows the pointer and keys, survives a new tree and resets on focus or removal", async () => {
   const client = await setup();
   expect(selected()?.textContent).toContain(title);
-  fireEvent.pointerMove(button("Add retry policy type"));
+  fireEvent.pointerMove(button(/^Add retry policy type /));
   act(() => client.pushPanelState(fixtures.panel));
   expect(selected()?.textContent).toContain("Add retry policy type");
   act(() =>
@@ -220,6 +221,8 @@ test("Enter acts on the selection even with focus on tabs, headings or footer bu
   const tab = screen.getByRole("tab", { name: "To do 7" });
   tab.focus();
   expect(key("ArrowDown")).toBe(false);
+  expect(selected()).toBe(button("acme/api #1412 yours"));
+  key("ArrowDown");
   expect(selected()).toBe(button(/mika.*Changes requested/));
   await act(async () => {
     key("Enter");
@@ -229,7 +232,7 @@ test("Enter acts on the selection even with focus on tabs, headings or footer bu
   await act(async () => {
     key("Enter");
   });
-  fireEvent.pointerMove(button(/Ready to merge/));
+  fireEvent.pointerMove(button("Ready to merge"));
   button(/Settings/).focus();
   await act(async () => {
     key("Enter");
@@ -390,9 +393,9 @@ test("relative times tick without IPC, including the empty state detail", async 
   vi.useFakeTimers();
   vi.setSystemTime(now);
   const client = await setup();
-  screen.getByText("5m ago");
+  expect(screen.getAllByText("5m ago")).toHaveLength(2);
   act(() => vi.advanceTimersByTime(60000));
-  screen.getByText("6m ago");
+  expect(screen.getAllByText("6m ago")).toHaveLength(2);
   screen.getByText("Updated 2m ago");
   act(() => client.pushPanelState(fixtures.empty));
   screen.getByText("Nothing needs you right now");
@@ -590,16 +593,20 @@ test("the focused input identifies the selected button across navigation and tre
       target.closest('[data-slot="scroll-area-viewport"]'),
     );
   }
-  active(button(title));
+  active(button(/^Fix token refresh race /));
+  key("ArrowDown");
+  active(button("acme/api #1412 yours"));
   key("ArrowDown");
   active(button(/mika.*Changes requested/));
   key("ArrowUp");
-  active(button(title));
+  active(button("acme/api #1412 yours"));
+  key("ArrowUp");
+  active(button(/^Fix token refresh race /));
   key("ArrowUp");
   active(button(/Reply or fix/));
   key("ArrowUp");
   active(within(screen.getByRole("alert")).getByRole("button"));
-  for (const name of [/PLA-482/, /Ready to merge/, "Add retry policy type"]) {
+  for (const name of [/PLA-482/, "Ready to merge", /^Add retry policy type /]) {
     fireEvent.pointerMove(button(name));
     active(button(name));
   }
@@ -609,7 +616,7 @@ test("the focused input identifies the selected button across navigation and tre
       tree: fixtures.trees.byRepository,
     }),
   );
-  active(button("Add retry policy type"));
+  active(button(/^Add retry policy type /));
   act(() => client.pushPanelState(fixtures.empty));
   expect(field.hasAttribute("aria-activedescendant")).toBe(false);
 });
@@ -639,7 +646,7 @@ test("pending opens ignore clicks and Enter and still close after browser blur",
   const { finish, open, close } = pendingOpen(await setup());
   key("Enter");
   key("Enter");
-  fireEvent.click(button(/Ready to merge/));
+  fireEvent.click(button("Ready to merge"));
   fireEvent.blur(window);
   expect(open).toHaveBeenCalledOnce();
   await act(async () => finish());
@@ -667,7 +674,7 @@ test("click and keyboard switches select the first row and focus restores To do"
   expect(screen.queryByText("Rotate signing keys")).toBeNull();
   key("Tab");
   button("Replies to your review 1");
-  button("Validate session tokens");
+  button(/^Validate session tokens /);
   button("Team requests 1");
   expect(selected()?.textContent).toContain("Rotate signing keys");
   expect(screen.queryByText(title)).toBeNull();
@@ -691,10 +698,10 @@ test("switching tabs keeps the banner button selected", async () => {
   key("ArrowUp");
   expect(selected()).toBe(login);
   key("Tab");
-  button("Rotate signing keys");
+  button(/^Rotate signing keys /);
   expect(selected()).toBe(login);
   key("Tab");
-  button(title);
+  button(/^Fix token refresh race /);
   expect(selected()).toBe(login);
 });
 
@@ -724,8 +731,8 @@ test("a query with one hit in each tab shows both rows and their total", async (
   fireEvent.click(button("Search"));
   type("retry");
   screen.getByText("2 matches");
-  button("Bump retry default to 3");
-  button("Update retry pipeline");
+  button(/^Bump retry default to 3 /);
+  button(/^Update retry pipeline /);
 });
 
 test("empty tabs omit the indicators and wait for a successful sync", async () => {
@@ -768,9 +775,9 @@ test("search distinguishes repeated headings and shares collapse keys across tab
   key("ArrowRight");
   fireEvent.pointerMove(button(/PLA-482/));
   key("ArrowRight");
-  button("Rotate signing keys");
+  button(/^Rotate signing keys /);
   key("Tab");
-  button("Add retry policy type");
+  button(/^Add retry policy type /);
 });
 
 test("pending collapses are independent and arrows act on the last request", async () => {
@@ -859,6 +866,8 @@ test("window blur ends composition even without compositionend", async () => {
   await setup();
   fireEvent.compositionStart(input());
   fireEvent.blur(window);
+  key("ArrowDown");
+  expect(selected()).toBe(button("acme/api #1412 yours"));
   key("ArrowDown");
   expect(selected()).toBe(button(/mika.*Changes requested/));
 });

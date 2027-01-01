@@ -25,6 +25,11 @@
   "panel.refresh": "Refresh",
   "panel.settings": "Settings",
   "panel.limit": "Some older pull requests are not shown",
+  "row.more_people": {
+    "one": "{name} and {count} more",
+    "other": "{name} and {count} more"
+  },
+  "row.details": "Details of {title}",
   "row.yours": "yours",
   "row.muted": "Muted (no notifications, not counted)",
   "row.new_activity": "New activity",
@@ -41,6 +46,7 @@
   "status.non_required_check_failed": "a non-required check failed",
   "status.join": "{first} · {next}",
   "status.blocker.conflict": "Conflicts",
+  "status.blocker.failed_checks_short": "Checks failed",
   "status.blocker.failed_checks": "Checks failed: {names}",
   "status.check_names": "{first}, {next}",
   "status.more_checks": {

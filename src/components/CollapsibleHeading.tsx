@@ -61,7 +61,7 @@ export function CollapsibleHeading({
           {afterCount}
         </CollapsibleTrigger>
       </Heading>
-      <CollapsibleContent className="space-y-3">{children}</CollapsibleContent>
+      <CollapsibleContent>{children}</CollapsibleContent>
     </Collapsible>
   );
 }

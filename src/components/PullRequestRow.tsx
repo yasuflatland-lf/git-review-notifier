@@ -1,4 +1,4 @@
-import { GitPullRequest } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useId } from "react";
 import { useT } from "@/i18n";
 import type { RowDto } from "@/ipc/generated/RowDto";
@@ -6,9 +6,8 @@ import { cn } from "@/lib/class-names";
 import { ActorActionLine } from "./ActorActionLine";
 import { pressed, selection } from "./listStyles";
 import { MarkedText } from "./MarkedText";
-import { MutedMark } from "./MutedMark";
-import { NewDot } from "./NewDot";
-import { actorId, rowId, statusId } from "./rowIds";
+import { RowSummary } from "./RowSummary";
+import { actorId, referenceId, rowId, statusId } from "./rowIds";
 import { SequenceTag } from "./SequenceTag";
 import { StatusLine } from "./StatusLine";
 
@@ -19,18 +18,33 @@ type Props = {
   now: number;
   onOpen: (url: string) => void;
   onSelect?: (id: string) => void;
+  open?: boolean;
+  onToggleDetails?: (id: string) => void;
 };
 
-export function PullRequestRow({ row, indent, selectedPart, now, onOpen, onSelect }: Props) {
+export function PullRequestRow({
+  row,
+  indent,
+  selectedPart,
+  now,
+  onOpen,
+  onSelect,
+  open = false,
+  onToggleDetails,
+}: Props) {
   const t = useT();
   const titleId = useId();
   const id = rowId(row);
   const selected = selectedPart === id;
-  const lineSelected = selectedPart?.startsWith(`${id}:`);
-  const rowAttributes = {
-    "data-selected": selected || undefined,
-    "data-line-selected": lineSelected || undefined,
-  };
+  const { summary } = row;
+  const expanded = open && !!summary;
+  const reference = referenceId(id);
+  const label = summary
+    ? [titleId, `${titleId}-action`, summary.lead && `${titleId}-actor`, `${titleId}-time`]
+        .filter(Boolean)
+        .join(" ")
+    : undefined;
+  const point = () => onSelect?.(id);
   function lineProps(key: string) {
     return {
       selected: selectedPart === key,
@@ -38,75 +52,114 @@ export function PullRequestRow({ row, indent, selectedPart, now, onOpen, onSelec
       onSelect: () => onSelect?.(key),
     };
   }
+  const refText = (
+    <>
+      <span className="wrap-anywhere tabular-nums">
+        <MarkedText text={row.reference} />
+      </span>
+      {row.viewerAuthored && (
+        <>
+          {" "}
+          <span aria-hidden="true">·</span>
+          <span>{t("row.yours")}</span>
+        </>
+      )}
+    </>
+  );
   return (
     <div
-      {...rowAttributes}
-      className={cn(
-        "relative flex gap-5 rounded-8 px-8 py-5 text-13",
-        selected ? selection : lineSelected && "bg-row-soft-bg",
-      )}
+      data-open={expanded || undefined}
+      className={cn("row-card relative rounded-8 text-13", expanded && "bg-row-soft-bg")}
     >
       {indent && (
-        <div className="flex w-13 shrink-0 justify-center mr-3">
-          <span
-            data-slot="indent"
-            className="w-1 -my-5 bg-panel-separator in-data-selected:bg-row-selection-ring"
-          />
+        <div data-slot="indent" className="absolute ml-8 flex h-full w-13 justify-center">
+          <span className="w-1 bg-panel-separator" />
         </div>
       )}
-      <div className="flex h-21 w-13 shrink-0 items-center justify-center">
-        {row.newActivity && <NewDot />}
-      </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-5">
-        <div>
-          <div className="flex items-start gap-8">
-            {row.sequence && <SequenceTag sequence={row.sequence} />}
-            <button
-              type="button"
-              id={titleId}
-              onPointerMove={() => onSelect?.(id)}
-              onClick={() => onOpen(row.url)}
-              className="min-w-0 cursor-pointer text-left font-medium"
-            >
-              {/* Stretch the title target across the row, below the line buttons. */}
-              <span aria-hidden="true" className={cn("row-target", pressed)} />
-              <span className="line-clamp-2 wrap-anywhere">
-                <MarkedText text={row.title} />
-              </span>
-            </button>
-          </div>
-          <div className="flex items-center gap-3 text-11 text-row-secondary-text">
-            <GitPullRequest aria-hidden className="size-badge-icon shrink-0" />
-            <span className="truncate tabular-nums">
-              <MarkedText text={row.reference} />
-            </span>
-            {row.muted && <MutedMark />}
-            {row.viewerAuthored && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span>{t("row.yours")}</span>
-              </>
+      <div
+        data-selected={selected || undefined}
+        className={cn("relative min-h-55 rounded-8 p-8", selected && selection)}
+      >
+        <div className={cn("flex gap-5", indent && "ml-21")}>
+          {summary && <span className="w-13 shrink-0" />}
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start gap-5">
+              {row.sequence && <SequenceTag sequence={row.sequence} />}
+              <button
+                type="button"
+                aria-labelledby={label}
+                onPointerMove={point}
+                onClick={() => onOpen(summary?.url ?? row.url)}
+                className="min-w-0 cursor-pointer text-left font-medium"
+              >
+                <span aria-hidden="true" className={cn("row-target", pressed)} />
+                <span id={titleId} className={cn("wrap-anywhere", !expanded && "line-clamp-1")}>
+                  <MarkedText text={row.title} />
+                </span>
+              </button>
+              {summary && (
+                <button
+                  type="button"
+                  aria-label={t("row.details", { title: row.title.text })}
+                  aria-expanded={expanded}
+                  onPointerMove={point}
+                  onClick={() => onToggleDetails?.(id)}
+                  className={cn(
+                    "row-disclosure rounded-8 text-row-secondary-text",
+                    indent && "ml-21",
+                    pressed,
+                  )}
+                >
+                  <span className="flex h-21 w-13 items-center justify-center">
+                    <ChevronRight
+                      aria-hidden
+                      className={cn(
+                        "size-badge-icon transition-transform duration-fast",
+                        expanded && "rotate-90",
+                      )}
+                    />
+                  </span>
+                </button>
+              )}
+            </div>
+            {summary ? (
+              <RowSummary row={row} now={now} id={titleId} />
+            ) : (
+              <div className="flex gap-3 text-11 text-row-secondary-text">{refText}</div>
             )}
           </div>
         </div>
-        {row.actorLines.length > 0 && (
-          <div className="-mx-5 flex flex-col gap-2">
-            {row.actorLines.map((line) => {
-              const key = actorId(id, line);
-              return (
-                <ActorActionLine
-                  key={key}
-                  line={line}
-                  now={now}
-                  titleId={titleId}
-                  {...lineProps(key)}
-                />
-              );
-            })}
-          </div>
-        )}
-        {row.statusLine && <StatusLine status={row.statusLine} {...lineProps(statusId(id))} />}
       </div>
+      {expanded && (
+        <div className={cn("flex flex-col gap-2 pt-2 pr-3 pb-8 pl-21", indent && "ml-21")}>
+          <button
+            type="button"
+            data-selected={selectedPart === reference || undefined}
+            onPointerMove={() => onSelect?.(reference)}
+            onClick={() => onOpen(row.url)}
+            className={cn(
+              "flex gap-3 rounded-5 px-5 py-3 text-left text-11 text-row-secondary-text",
+              pressed,
+              selectedPart === reference && selection,
+            )}
+          >
+            {refText}
+          </button>
+          {row.actorLines.map((line) => {
+            const key = actorId(id, line);
+            return (
+              <ActorActionLine
+                key={key}
+                line={line}
+                now={now}
+                titleId={titleId}
+                {...lineProps(key)}
+              />
+            );
+          })}
+          {row.statusLine && <StatusLine status={row.statusLine} {...lineProps(statusId(id))} />}
+        </div>
+      )}
     </div>
   );
 }

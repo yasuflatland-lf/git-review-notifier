@@ -3,7 +3,7 @@ type: UI Spec
 title: Panel
 description: The list that opens from the tray icon, with its two tabs, row layout, interactions, and states.
 tags: [ui, panel, interaction]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T00:24:21Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T00:30:09Z" }
 sources:
   - id: row-summary
     resource: Design session with the user (2027-01-01)
@@ -41,22 +41,28 @@ The panel is a small list that opens when the viewer clicks the [Tray icon](tray
 +------------------------------------------+
 | Version 0.3.0 is available.   [Download] |  banner, when present
 +------------------------------------------+
-| Reply or fix                           1 |  section heading and count
-|  Fix token refresh race           5m ago |  pull request row
-|  acme/api #1412                          |
-|   (MK) mika  [Changes requested]  5m ago |  actor line
-|   (KN) ken   [Replied 2] "Can this..." 18m|
+| v Reply or fix                         1 |
+|  v Fix token refresh race                |  open row
+|    Changes requested  mika and 1 more 5m |
+|    acme/api #1412 · yours                |  reference
+|    (MK) mika  Changes requested   5m ago |  actor line
+|    (KN) ken   Replied 2 "Can..." 18m ago |
 +------------------------------------------+
-| Review                                 3 |
-|  PLA-482                   acme/platform |  group heading
-|   3/3 Wire retry into webhook sender     |
-|   2/3 Add retry policy type              |
-|   1/3 Extract backoff helper             |
+| v Review                               3 |
+|  v PLA-482 3               acme/platform |  group heading
+|    > 3/3 Wire retry into webhook sender  |  closed row
+|      Review requested  sora       1h ago |
+|    > 2/3 Add retry policy type           |
+|      Review requested  sora       1h ago |
+|    > 1/3 Extract backoff helper          |
+|      Review requested  sora       1h ago |
 +------------------------------------------+
-| Approved                               1 |
-|  Bump retry default to 3                 |
-|   (MK) mika  [Approved]                  |
-|   Ready to merge                         |  status line
+| v Approved                             1 |
+|  v Bump retry default to 3               |
+|    Ready to merge  mika and 1 more 2h ago|
+|    acme/api #1398 · yours                |
+|    (MK)(KN) mika, ken  Approved   2h ago |
+|    Ready to merge                        |  status line
 +------------------------------------------+
 | Updated 1m ago     Refresh ^R  Settings ^, |  footer
 +------------------------------------------+
@@ -124,17 +130,22 @@ The match rule lives in the domain layer. The screen sends the query and receive
 
 # Row
 
-A row is one pull request.[^design-session] It has these elements.
+A row is one pull request.[^design-session] A closed row shows the title on one line and the summary below it. An ellipsis marks a title that does not fit. The summary keeps the time visible and shortens the label and name as needed.[^row-summary]
+
+The triangle sits to the left of the title. An open row shows the full title. Its reference, actor lines and status line follow the summary, aligned with the title on the same soft background.[^row-summary]
+
+A closed row is at least 55px tall. A hairline starts 26px from the left edge between adjacent rows. It disappears when either row is selected or open.
 
 | Element | Content | Shown when |
 |---|---|---|
 | Title | The pull request title. Inside a group, the text the pattern matched is left out, because the group heading and the sequence already show it. | Always |
-| Reference | Repository name and pull request number. The viewer's own pull requests add "yours". | Always. The repository name appears in the "For you" view only. |
-| Sequence | `2/3` | The row is in a group, or it stands alone and has a sequence |
-| Actor line | The actor's avatar, name, action badge, excerpt, and time | One line per actor, newest first. "Actor lines" below says who gets a line. |
-| Status line | [Merge readiness](../domain/merge-readiness.md) or blockers before approval | The row is in "Approved" or in "Reply or fix" with no unanswered activity |
-| New-activity dot | A mark that an event arrived since the panel was last closed | The row has such an event |
-| Muted mark | A small bell with a stroke through it, after the reference | The repository is muted. In the "By repository" view the mark is on the section heading. |
+| Summary | Action or status, name and time | Always in the panel |
+| Reference | Repository name and pull request number. The viewer's own pull requests add "yours". | In the details. The repository name appears in the "For you" view only. |
+| Sequence | Plain text before the title, such as `2/3` | The row is in a group, or it stands alone and has a sequence |
+| Actor line | The actor's avatar, name, action badge, excerpt, and time | In the details, newest first. "Actor lines" below says who gets a line. |
+| Status line | [Merge readiness](../domain/merge-readiness.md) or blockers before approval | In the details of an "Approved" row or a "Reply or fix" row with no unanswered activity |
+| New-activity dot | A dot after the time because the triangle takes the left column (designer's call) | An event arrived since the panel was last closed |
+| Muted mark | A small bell with a stroke through it, after the names in the summary | The repository is muted. In the "By repository" view the mark is on the section heading. |
 
 Inside a group, the row title has no leading or trailing whitespace after the matched text is left out. If the match starts the title or follows whitespace, any whitespace just after the match is also left out. If nothing remains, the row shows the full title (designer's call).
 
@@ -155,6 +166,8 @@ A change request takes priority over a newer reply (designer's call). For the sa
 The domain flags a match in the details when the query highlights part of the row's reference or a name other than the one in the summary (designer's call). In "By repository", the reference contains only the pull request number.
 
 # Actor lines
+
+In the details, an icon and colored text identify each action and status. The status line lists failed checks by name and includes the note about a failed non-required check when applicable.
 
 A "Reply or fix" row with no unanswered activity shows its blockers on the status line and has no actor lines.[^issue-321] When there is unanswered activity, the row shows the actors and omits the status line.
 
@@ -180,7 +193,8 @@ The count in a "Replied" notification is different: it is the number of comments
 
 | Click target | Result |
 |---|---|
-| The title, or empty space in the row | Opens the pull request in the browser |
+| The title, summary or empty space beside them | Opens the target in [Row summary](#row-summary) in the browser[^row-summary] |
+| The reference | Opens the pull request in the browser |
 | An actor line | Opens that person's comment or review in the browser[^design-session] |
 | A status line with failed checks, even when there is also a conflict (designer's call) | Opens the first failed check, or the pull request's checks tab when the check's page is on another host |
 | Any other status line | Opens the pull request |

@@ -6,7 +6,7 @@ import type { RowDto } from "@/ipc/generated/RowDto";
 import type { SectionKeyDto } from "@/ipc/generated/SectionKeyDto";
 import { GroupHeader } from "./GroupHeader";
 import { PullRequestRow } from "./PullRequestRow";
-import { actorId, repositoryName, rowId, statusId } from "./rowIds";
+import { detailIds, repositoryName, rowId } from "./rowIds";
 import { SectionHeader } from "./SectionHeader";
 import { ScrollArea } from "./ui/scroll-area";
 
@@ -47,10 +47,7 @@ function groupId(tab: PanelTab, key: SectionKeyDto, group: string) {
 export function selectableIds(tree: SectionLists) {
   const ids: string[] = [];
   function addRow(row: RowDto) {
-    const id = rowId(row);
-    ids.push(id);
-    for (const line of row.actorLines) ids.push(actorId(id, line));
-    if (row.statusLine) ids.push(statusId(id));
+    ids.push(rowId(row), ...detailIds(row));
   }
   for (const {
     tab,
@@ -84,6 +81,7 @@ export function SectionList({
       <PullRequestRow
         key={rowId(row)}
         row={row}
+        open
         indent={indent}
         selectedPart={selectedId}
         now={now}

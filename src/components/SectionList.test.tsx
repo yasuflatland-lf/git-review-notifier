@@ -5,7 +5,7 @@ import { createTranslator } from "@/i18n";
 import type { DisplayTreeDto } from "@/ipc/generated/DisplayTreeDto";
 import { displayTree } from "@/testing/listArbitraries";
 import { listFixtures, now } from "@/testing/listFixtures";
-import { actorId, repositoryName, rowId, statusId } from "./rowIds";
+import { actorId, referenceId, repositoryName, rowId, statusId } from "./rowIds";
 import { SectionList, selectableIds } from "./SectionList";
 
 function renderTree(tree: DisplayTreeDto) {
@@ -29,7 +29,10 @@ test("moving the pointer over every button selects the selectable ids in order",
       const { onSelect, unmount } = renderTree(tree);
       try {
         for (const button of screen.queryAllByRole("button")) fireEvent.pointerMove(button);
-        expect(onSelect.mock.calls).toEqual(selectableIds(tree).map((id) => [id]));
+        const ids = selectableIds(tree);
+        expect(onSelect.mock.calls).toEqual(
+          ids.flatMap((id, i) => (ids[i + 1] === referenceId(id) ? [[id], [id]] : [[id]])),
+        );
       } finally {
         unmount();
       }
@@ -130,7 +133,8 @@ function rows(tree: DisplayTreeDto, visibleOnly: boolean) {
 function visibleRowIds(tree: DisplayTreeDto) {
   return rows(tree, true).flatMap((row) => {
     const id = rowId(row);
-    const ids = [id, ...row.actorLines.map((line) => actorId(id, line))];
+    if (!row.summary) return [id];
+    const ids = [id, referenceId(id), ...row.actorLines.map((line) => actorId(id, line))];
     if (row.statusLine) ids.push(statusId(id));
     return ids;
   });
@@ -145,7 +149,7 @@ test("selectable ids are unique", () => {
   );
 });
 
-test("counts only visible headings, rows, actor lines and status lines", () => {
+test("counts only visible headings, rows, references, actor lines and status lines", () => {
   return fc.assert(
     fc.property(displayTree(), (tree) => {
       const ids = selectableIds(tree);
@@ -166,7 +170,7 @@ test("counts only visible headings, rows, actor lines and status lines", () => {
   );
 });
 
-test("keeps section order and puts actor lines then status immediately after each row", () => {
+test("keeps section order and puts the reference, actor lines then status immediately after each row", () => {
   return fc.assert(
     fc.property(displayTree(), (tree) => {
       const ids = selectableIds(tree);
@@ -178,7 +182,9 @@ test("keeps section order and puts actor lines then status immediately after eac
         const id = rowId(row);
         const index = ids.indexOf(id);
         expect(index).toBeGreaterThanOrEqual(0);
-        const lines = row.actorLines.map((line) => actorId(id, line));
+        const lines = row.summary
+          ? [referenceId(id), ...row.actorLines.map((line) => actorId(id, line))]
+          : [];
         if (row.statusLine) lines.push(statusId(id));
         expect(ids.slice(index + 1, index + 1 + lines.length)).toEqual(lines);
       }
@@ -208,7 +214,7 @@ test("highlights the selected section, group, row, actor or status in the tree",
   const { retry } = listFixtures();
   const tree = { ...retry.forYou, watching: [] };
   const ids = selectableIds(tree);
-  const [section, group, row, actor] = ids;
+  const [section, group, row, reference, actor] = ids;
   const status = ids[ids.length - 1];
   const props = { tree, onSelect: vi.fn(), onToggle: vi.fn(), onOpen: vi.fn(), now };
   const { rerender } = render(<SectionList {...props} selectedId={section} />);
@@ -217,11 +223,13 @@ test("highlights the selected section, group, row, actor or status in the tree",
   rerender(<SectionList {...props} selectedId={group} />);
   expect(button("PLA-482 2 acme/platform").hasAttribute("data-selected")).toBe(true);
   rerender(<SectionList {...props} selectedId={row} />);
-  expect(button("Wire retry into webhook sender").closest("[data-selected]")).not.toBeNull();
+  expect(button(/^Wire retry into webhook sender/).closest("[data-selected]")).not.toBeNull();
+  rerender(<SectionList {...props} selectedId={reference} />);
+  expect(button(listFixtures().wire.reference.text).hasAttribute("data-selected")).toBe(true);
   rerender(<SectionList {...props} selectedId={actor} />);
   expect(button(/sora Review requested Wire/).hasAttribute("data-selected")).toBe(true);
   rerender(<SectionList {...props} selectedId={status} />);
-  expect(button(/Ready to merge/).hasAttribute("data-selected")).toBe(true);
+  expect(button("Ready to merge").hasAttribute("data-selected")).toBe(true);
 });
 
 test("a Reply or fix row without actors selects and opens its failed check", () => {
@@ -230,7 +238,8 @@ test("a Reply or fix row without actors selects and opens its failed check", () 
   const ids = selectableIds(tree);
   const id = rowId(failing);
   expect(failing.actorLines).toEqual([]);
-  expect(ids[ids.indexOf(id) + 1]).toBe(statusId(id));
+  expect(ids[ids.indexOf(id) + 1]).toBe(referenceId(id));
+  expect(ids[ids.indexOf(id) + 2]).toBe(statusId(id));
   const onOpen = vi.fn();
   render(
     <SectionList

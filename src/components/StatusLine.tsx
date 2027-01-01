@@ -29,13 +29,14 @@ const waits = {
 
 const detail = "font-normal text-status-line-detail-text";
 
-function blockerText(blocker: BlockerDto, t: Translator) {
+function blockerText(blocker: BlockerDto, t: Translator, short: boolean) {
   switch (blocker.kind) {
     case "conflict":
       return t("status.blocker.conflict");
     case "behindBase":
       return t("status.blocker.behind_base");
     case "failedChecks": {
+      if (short) return t("status.blocker.failed_checks_short");
       const names =
         joinWith(blocker.names, (first, next) => t("status.check_names", { first, next })) ?? "";
       return messageSlots(t("status.blocker.failed_checks"), {
@@ -48,7 +49,13 @@ function blockerText(blocker: BlockerDto, t: Translator) {
     }
   }
 }
-export function StatusLine({ status: { readiness, url }, selected, onOpen, onSelect }: Props) {
+export function StatusLabel({
+  readiness,
+  summaryId,
+}: {
+  readiness: StatusLineDto["readiness"];
+  summaryId?: string;
+}) {
   const t = useT();
   const { kind } = readiness;
   const Icon = icons[kind];
@@ -56,7 +63,7 @@ export function StatusLine({ status: { readiness, url }, selected, onOpen, onSel
   switch (readiness.kind) {
     case "ready":
       parts = [t("status.ready")];
-      if (readiness.nonRequiredCheckFailed)
+      if (!summaryId && readiness.nonRequiredCheckFailed)
         parts.push(
           <span key="note" className={detail}>
             {t("status.non_required_check_failed")}
@@ -64,12 +71,29 @@ export function StatusLine({ status: { readiness, url }, selected, onOpen, onSel
         );
       break;
     case "blocked":
-      parts = readiness.blockers.map((blocker) => blockerText(blocker, t));
+      parts = readiness.blockers.map((blocker) => blockerText(blocker, t, !!summaryId));
       break;
     case "waiting":
       parts = readiness.reasons.map((reason) => t(waits[reason.kind]));
       break;
   }
+  return (
+    <>
+      <Icon
+        className={cn("shrink-0", summaryId ? "size-badge-icon" : "size-13", colors[kind])}
+        aria-hidden
+      />
+      <span
+        id={summaryId}
+        className={summaryId ? cn("truncate font-semibold", colors[kind]) : "wrap-anywhere"}
+      >
+        {joinMessages(t("status.join"), parts)}
+      </span>
+    </>
+  );
+}
+export function StatusLine({ status: { readiness, url }, selected, onOpen, onSelect }: Props) {
+  const { kind } = readiness;
   return (
     <button
       type="button"
@@ -77,15 +101,14 @@ export function StatusLine({ status: { readiness, url }, selected, onOpen, onSel
       onClick={() => onOpen(url)}
       onPointerMove={onSelect}
       className={cn(
-        "relative -mx-5 flex items-center gap-5 rounded-5 py-2 pr-8 pl-5 text-left text-11",
+        "relative flex items-center gap-5 rounded-5 px-5 py-2 text-left text-11",
         pressed,
         colors[kind],
         kind !== "waiting" && "font-semibold",
         selected && selection,
       )}
     >
-      <Icon className="size-13 shrink-0" aria-hidden />
-      <span className="wrap-anywhere">{joinMessages(t("status.join"), parts)}</span>
+      <StatusLabel readiness={readiness} />
     </button>
   );
 }

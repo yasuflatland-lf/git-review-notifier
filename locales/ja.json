@@ -24,6 +24,10 @@
   "panel.refresh": "更新",
   "panel.settings": "設定",
   "panel.limit": "古い PR の一部は表示されていません",
+  "row.more_people": {
+    "other": "{name} ほか{count}人"
+  },
+  "row.details": "{title} の詳細",
   "row.yours": "あなたの PR",
   "row.muted": "通知と件数の対象外",
   "row.new_activity": "新しい動き",
@@ -39,6 +43,7 @@
   "status.non_required_check_failed": "必須ではないチェックが失敗しました",
   "status.join": "{first}・{next}",
   "status.blocker.conflict": "コンフリクト",
+  "status.blocker.failed_checks_short": "チェック失敗",
   "status.blocker.failed_checks": "チェック失敗：{names}",
   "status.check_names": "{first}、{next}",
   "status.more_checks": {

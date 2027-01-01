@@ -49,6 +49,7 @@ test("groups show labels, tinted title ranges and an unmatched count", () => {
   expect(match.tagName).toBe("MARK");
   expect(match.parentElement?.textContent).toBe("OPS-1 Fix tests");
   screen.getByText("#1");
+  expect(screen.queryByRole("button", { name: /^Details of/ })).toBeNull();
   fireEvent.pointerMove(header);
   expect(header.hasAttribute("data-selected")).toBe(true);
   fireEvent.pointerMove(match);

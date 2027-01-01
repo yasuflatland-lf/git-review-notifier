@@ -3,8 +3,11 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T00:18:40Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T00:30:09Z" }
 sources:
+  - id: row-summary
+    resource: Design session with the user (2027-01-01)
+    title: Pull request summaries and details
   - id: issue-400
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/400
     title: "[29/50] Show command failures in the settings window through one helper"
@@ -44,12 +47,13 @@ The screens are assembled from a small set of shared components. The same look a
 | `CollapsibleHeading` | A heading that collapses the content under it, with a leading chevron, a label, and a plain count[^issue-133] | Variant (section or group), label, count, collapsed or not, selected or not | `SectionHeader` and `GroupHeader` |
 | `SectionHeader` | A section heading with a name, a count, and collapse | Name, count, collapsed or not | Category headings and repository headings |
 | `GroupHeader` | A group heading with the group key, a count, and the repository name when all members share one | `GroupKey`, count, repository name when shared, collapsed or not | The panel, and the result area in settings |
-| `PullRequestRow` | A pull request row with title, reference, sequence, and child lines | Row data | The panel and the result area in settings |
+| `PullRequestRow` | A title with an optional sequence, a summary and a triangle. The open row adds the reference, actor lines and status line.[^row-summary] | Row data, open state, selection and handlers | The panel and the result area in settings |
+| `RowSummary` | The action or status, name and count of other people, muted mark, time and new-activity dot | Row data, current time and the ID for the accessible name | Inside `PullRequestRow` |
 | `ActorActionLine` | An actor line with avatar, name, action badge, excerpt, and time | `Actor`, `Action`, count, excerpt, time | Inside `PullRequestRow` |
-| `ActionBadge` | The label for an action | The actor line. The badge reads `activity` from it: its kind, the target of a review request and the comment count of a reply. | Inside `ActorActionLine` |
+| `ActionBadge` | The label for an action | An actor line or summary signal with the action kind, review request target or reply count | Inside `ActorActionLine` and `RowSummary` |
 | `StatusLine` | The merge readiness line | `MergeReadiness` | Inside `PullRequestRow` |
 | `SequenceTag` | The sequence in secondary text with tabular digits | `Sequence` | Inside `PullRequestRow` |
-| `NewDot` | The new-activity dot | Nothing | Inside `PullRequestRow` and on the "Watching" tab |
+| `NewDot` | The new-activity dot | Nothing | Inside `RowSummary` and on the "Watching" tab |
 | `Button` | Wraps the shadcn/ui Button and is the only button screens may import | Label or icon, variant, size, click handler | The panel and settings |
 | `PasswordField` | A labeled field that masks typed text | Label, value, read-only state, change handler | Token login |
 | `ProgressMark` | A spinner with an accessible name | Label | Device login and `PanelFooter` |
@@ -72,7 +76,7 @@ The screens are assembled from a small set of shared components. The same look a
 | `Avatar` | An account image or the uppercase first letter of the login if the image is missing or fails to load[^issue-387] | Image URL, login, size | The account page and `ActorActionLine` |
 | `SelectRow` | A name, an optional second line, and a list to choose from | Name, second line, options, value | Language and Panel sections in General |
 | `SettingsPage` | The frame of a settings page: a title row, an optional description, and a body that scrolls | Title, description | Every settings page |
-| `MutedMark` | The mark for a muted repository | Nothing | Inside `PullRequestRow` and `SectionHeader` |
+| `MutedMark` | The mark for a muted repository | Nothing | Inside `RowSummary` and `SectionHeader` |
 
 The type names in the "Receives" column are fields of the display tree. They are transfer types generated from the Rust definitions and named after the value objects they carry. The value objects themselves never reach the screen.
 
@@ -87,6 +91,7 @@ The shared controls follow these rules in the panel and settings.[^issue-27]
 - `UndoToast` hides itself when the user chooses "Undo" or the timer expires (designer's call). When the timer expires, the toast tells the screen whether "Undo" had focus (designer's call). The screen shows the next message in a new toast (designer's call).
 - A disabled `Button` is drawn at 45% opacity, as a dimmed preview is (designer's call).
 - `PanelFooter` reads "Updated just now" for the first minute after an update (designer's call). While fetching fails, it reads "Last updated 12:04" instead, using a 24-hour clock in the viewer's locale (designer's call).
+- A row without a summary in `PatternPreview` shows its reference on the second line and has no triangle. Clicking the row opens the pull request.
 - A rejected pattern preview carries no result. [Settings](settings.md) keeps the last valid result visible but dimmed. The screen passes that result to `PatternPreview` with `dimmed` set to true (designer's call).
 
 # Rules for components
@@ -133,6 +138,7 @@ The user chose shadcn/ui and the latest Tailwind CSS for the screens.[^design-se
 | `CollapsibleHeading` | Kind | Section or group |
 | `SearchField` | State | Closed (a button), or open (a field) |
 | `StatusLine` | Merge readiness | Ready, blocked, waiting |
+| `PullRequestRow` | Details | Closed, open or absent in the settings preview |
 | `PullRequestRow` | Indent | None, or inside a group |
 | `Banner` | Kind | Notice, failure |
 | `SettingsRow` | Variant | Default, or account (the name at 15 semibold) |
@@ -168,10 +174,11 @@ These are acceptance criteria.
 
 - Every action can be done with the keyboard alone. [Panel](panel.md) lists the keys.
 - The selected element is recognizable by something other than hue: a filled background with an inner ring.
+- A screen reader reads the title, action or status, name when present, then time on each panel row. The triangle has its own name and reports whether the details are open. Its target is 26px wide and spans the height of the title and summary.
 - A screen reader reads actor, action, title, then time on each actor line. Example: "mika, changes requested, Fix token refresh race, 5m ago" (designer's call: the time is the short one the screen shows).
 - Text has a contrast ratio of at least 4.5:1 against its background.
 - With the OS "reduce motion" setting on, nothing animates.
-- Text size follows the OS setting, and rows wrap at larger sizes with no text cut off.
+- Text size follows the OS setting. The full title and detail lines can wrap in an open row. The summary stays on one line and keeps the time visible.
 
 [^design-session]: User decisions from the design session
 [^issue-27]: Shared controls, issue #27
@@ -182,3 +189,4 @@ These are acceptance criteria.
 [^issue-337]: Show the update banner in the panel, issue #337
 [^issue-387]: Use one `Avatar` and one failure text component, issue #387
 [^issue-400]: User decision to show launch at login and pattern save failures with `RowFailure`, 2026-12-31, issue #400
+[^row-summary]: Design session with the user (2027-01-01)
