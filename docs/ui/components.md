@@ -3,8 +3,11 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T05:09:52Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T05:51:23Z" }
 sources:
+  - id: faded-rows
+    resource: Design session with the user (2027-01-01)
+    title: User decisions on faded rows and contrast in dark appearance
   - id: number-toggle
     resource: Design session with the user (2027-01-01)
     title: User decision to pair a typed number with a switch
@@ -84,7 +87,7 @@ The screens are assembled from a small set of shared components. The same look a
 | `SectionHeader` | A section heading with a name, a count, and collapse | Name, count, collapsed or not | Category headings and repository headings |
 | `GroupHeader` | A group key with an optional progress pie before it, an optional count tag after it and the shared repository at the right[^group-heading] | `GroupKey`, optional `SeriesProgress` and count, repository name when shared, collapsed and selected states | The panel and the Grouping preview in settings, which omits the pie and tag |
 | `ProgressPie` | A pie showing the share of a series that is done[^issue-497] | Kind (merged or reviewed), number done, total and an optional ID | Inside `GroupHeader` in the panel |
-| `PullRequestRow` | A title with an optional sequence. Panel rows add a triangle, a short time at the right and a summary below.[^row-tags] The new-activity dot comes before the time (designer's call). A flagged reference wraps below the closed summary. An open row shows the reference once in the details, followed by actor lines and any status line (designer's call).[^row-summary] | Row data, current time, open state, selection and handlers | The panel and the result area in settings |
+| `PullRequestRow` | A title with an optional sequence. Panel rows add a triangle, a short time at the right and a summary below.[^row-tags] The new-activity dot comes before the time (designer's call). A flagged reference wraps below the closed summary. An open row shows the reference once in the details, followed by actor lines and any status line (designer's call).[^row-summary] | Row data, current time, open state, optional `faded` flag (defaults to false), selection and handlers | The panel and the result area in settings |
 | `RowSummary` | One line of tags for the optional blocker, the action or status and any people, followed by the muted mark when present[^row-tags] | Row data, open state and the ID for the accessible name | Inside `PullRequestRow` |
 | `ActorActionLine` | An actor line with avatar, name, action badge, excerpt, and time | `Actor`, `Action`, count, excerpt, time | Inside `PullRequestRow` |
 | `RowTime` | The short time of a row or an actor line[^issue-494] | The time, current time and optional ID | Inside `PullRequestRow` and `ActorActionLine` |
@@ -195,6 +198,7 @@ The user chose shadcn/ui and the latest Tailwind CSS for the screens.[^design-se
 | `StatusLine` | Merge readiness | Ready, blocked, waiting |
 | `PullRequestRow` | Details | Closed, open or absent in the settings preview |
 | `PullRequestRow` | Indent | None, or inside a group |
+| `PullRequestRow` | Fading | Normal or [faded](visual-style.md#faded-rows).[^faded-rows] Selected and open rows always look normal (designer's call). |
 | `Banner` | Kind | Notice, failure |
 | `SettingsRow` | Variant | Default, account (the name at 15 semibold), or field (aligned to the top, so a reason under the field does not move it) |
 | `Caption` | Weight | Regular, medium |
@@ -216,7 +220,7 @@ The meaning tier defines at least these.
 | Action | Review requested, replied, changes requested, approved |
 | Merge readiness | Ready, blocked, waiting |
 | Surface | Panel background, section heading background, selected row |
-| Text | Primary, secondary, faint for input placeholders |
+| Text | Primary, secondary, faint for input placeholders and faded rows in light appearance |
 | Marks | New-activity dot, selection ring, search highlight |
 
 The component token `progress-pie-merged` maps to `action-approved`, and `progress-pie-reviewed` maps to `action-review-requested`.[^issue-497]
@@ -238,7 +242,7 @@ These are acceptance criteria.
 - The group heading button reads the pie label, group key, count tag and repository name in that order, with a space between parts. It skips absent parts (designer's call).
 - The panel title button includes the sequence and the blocker, muted and new-activity marks in its accessible name.[^row-summary] It uses `aria-labelledby` to read the parts present in this order (designer's call). The sequence comes first, followed by the title, action or status, name, blocker mark, muted mark, time and new-activity mark. A row flagged to show its reference adds it last, including "yours" when applicable. The blocker mark has the image role and uses the short blocker labels joined with `status.join` (designer's call).[^row-summary] On rows with a summary, both the title button and the triangle report whether the details are open. The triangle has its own name. Its target is 26px wide and spans the height of the closed row.
 - A screen reader reads actor, action, title, then time on each actor line. For example, it reads "mika, changes requested, Fix token refresh race, 5m" (designer's call).
-- Text, icons and progress pies must reach a contrast ratio of at least 4.5:1 in light appearance and at the default dark levels. Other dark levels can fall below that threshold. When they do, [General settings](settings.md#general) warns the viewer.[^issue-485]
+- Text, icons and progress pies must reach a contrast ratio of at least 4.5:1 in light appearance and at the default dark levels. Faded rows in dark appearance are exempt.[^faded-rows] Other dark levels can fall below that threshold. When they do, [General settings](settings.md#general) warns the viewer.[^issue-485]
 - With the OS "reduce motion" setting on, nothing animates.
 - Text size follows the OS setting. The full title and detail lines can wrap in an open row. A highlighted panel title also wraps in a closed row (designer's call).[^row-summary] The tags stay on one line. The time stays at the right end of the first title line.[^row-tags]
 
@@ -262,5 +266,6 @@ These are acceptance criteria.
 [^issue-495]: User decision on the look of the row tag, 2027-01-01, and its sizes, issue #495
 [^row-tags]: Design session with the user (2027-01-01)
 [^issue-497]: User request for a series progress pie, 2027-01-01, issue #497
+[^faded-rows]: Design session with the user (2027-01-01)
 [^number-toggle]: User decision to pair a typed number with a switch, 2027-01-01
 [^issue-520]: Number field and switch in a settings row, issue #520

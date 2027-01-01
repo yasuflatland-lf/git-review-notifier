@@ -3,8 +3,11 @@ type: UI Spec
 title: Visual style
 description: The spacing scale, type scale, proportions, and emphasis levels that every screen uses.
 tags: [ui, design-tokens, spacing, typography]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T03:49:23Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T05:23:51Z" }
 sources:
+  - id: faded-rows
+    resource: Design session with the user (2027-01-01)
+    title: User decisions on faded rows and contrast in dark appearance
   - id: issue-511
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/511
     title: User decision on lighter font smoothing on macOS (2027-01-01)
@@ -133,6 +136,19 @@ The viewer opens the panel to learn who did what and whether a pull request can 
 
 Both tabs use the same type and colors (designer's call).[^panel-first-look] A middle dot separates the pull request number from "yours".
 
+# Faded rows
+
+The user chose how a faded row looks in each appearance.[^faded-rows]
+
+| Appearance | A faded row |
+|---|---|
+| Light | The title, tags, reference, time and triangle use `--text-faint`. The title has regular weight. Icons lose their color and use `--text-faint` too. |
+| Dark | All row content is at 50% opacity. Icons keep their hue and the title keeps its weight. |
+
+Selecting or opening a row restores its normal appearance while the viewer reads it (designer's call). The hairline and group indent line keep their usual colors.
+
+At the default dark levels, contrast is about 3.9 to 1 for the title, 3.4 to 1 for tags, times and gray icons, and between 2.7 to 1 and 3.2 to 1 for colored icons. The user accepted these ratios as an exception to the 4.5 to 1 minimum.[^faded-rows]
+
 # Action and status colors
 
 Color is never the only signal. Every action and status has an icon and a label. Only the icon uses the action or status color.[^row-tags] The details follow the same rule (designer's call).
@@ -189,7 +205,7 @@ In the panel, the pointer and keyboard select a row, heading, reference, actor l
 | Light | `#dce6f6` | `#0b5fd9` |
 | Dark | `selected` from the background level[^issue-483] | `#77adff` |
 
-Settings text must reach a contrast ratio of at least 4.5:1 against its background in light appearance and at the default dark levels.[^settings-contrast][^issue-485] Other dark levels can give less contrast. [General settings](settings.md#general) warns the viewer when the contrast ratio for any text, icon or progress pie falls below 4.5:1.[^issue-485]
+Settings text must reach a contrast ratio of at least 4.5:1 against its background in light appearance and at the default dark levels.[^settings-contrast][^issue-485] Other dark levels can give less contrast. [General settings](settings.md#general) warns the viewer when the [lowest contrast](#lowest-contrast) falls below 4.5:1.[^issue-485]
 
 Like macOS settings screens, the settings window uses gray for selection. The current sidebar item, the selected pattern, and the result row or status line under the pointer have an opaque fill of `#dfdfe1` in light mode and `neutral-selected` in dark mode.[^issue-483] Row rings use the separator color. Cards are white in light mode. Outside select menus, the settings window reserves blue for switches, the filled part of a slider, primary buttons, links, and focus rings.[^macos-settings][^issue-482]
 
@@ -238,7 +254,7 @@ Round RGB channels to whole numbers and opacity to three decimal places. Write o
 
 ## Lowest contrast
 
-At the default levels, text, icons and progress pies in both windows must reach 4.5 to 1. The lowest ratio across the pairs below is 4.73 to 1. Start each stack on `background` and add layers from left to right. Both `hover` and `card` are white at 6%, `muted` is white at 8%, and `slot` is `review-requested` at 16%.[^issue-483]
+The lowest contrast calculation excludes [faded rows](#faded-rows).[^faded-rows] All other text, icons and progress pies in both windows must reach 4.5 to 1 at the default levels. The lowest ratio across the pairs below is 4.73 to 1. Start each stack on `background` and add layers from left to right. Both `hover` and `card` are white at 6%, `muted` is white at 8%, and `slot` is `review-requested` at 16%.[^issue-483]
 
 | Text, icon or progress pie color | Layers above the background |
 |---|---|
@@ -274,3 +290,4 @@ The OS draws the tray icon, the tray menu, notifications, and window title bars.
 [^issue-495]: Row tag sizes, issue #495
 [^row-tags]: Design session with the user (2027-01-01)
 [^issue-511]: User decision on lighter font smoothing on macOS, issue #511, 2027-01-01
+[^faded-rows]: Design session with the user (2027-01-01)

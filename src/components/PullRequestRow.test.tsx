@@ -18,6 +18,31 @@ test("a closed row shows its summary and opens the summary's target", () => {
   expect(onOpen.mock.calls).toEqual([[fix.summary?.url]]);
 });
 
+test("only the contents of a closed, unselected row fade, keeping the title button's name", () => {
+  const { fix } = listFixtures();
+  const row = { ...fix, showReference: true };
+  const props = { row, indent: true, selectedPart: null, now, onOpen: vi.fn() };
+  const { container, rerender } = render(<PullRequestRow {...props} />);
+  const faded = () => container.querySelector(".row-faded");
+  const name = `Fix token refresh race Changes requested mika +1 5m New activity ${row.reference.text} yours`;
+  expect(screen.getByRole("button", { name })).toBeTruthy();
+  expect(faded()).toBeNull();
+
+  rerender(<PullRequestRow {...props} faded />);
+  const contents = faded();
+  expect(contents).toBeTruthy();
+  expect(contents?.parentElement?.classList).toContain("row-card");
+  expect(screen.getByRole("button", { name }).closest(".row-faded")).toBe(contents);
+  expect(screen.getByRole("button", { name: /^Details of/ }).closest(".row-faded")).toBe(contents);
+  expect(screen.getByText("Changes requested").closest(".row-faded")).toBe(contents);
+  expect(screen.getByText(row.reference.text).closest(".row-faded")).toBe(contents);
+
+  rerender(<PullRequestRow {...props} faded selectedPart={rowId(row)} />);
+  expect(faded()).toBeNull();
+  rerender(<PullRequestRow {...props} faded open />);
+  expect(faded()).toBeNull();
+});
+
 test("an open row shows the details, each with its own target", () => {
   const { blocked } = listFixtures();
   const onOpen = vi.fn();

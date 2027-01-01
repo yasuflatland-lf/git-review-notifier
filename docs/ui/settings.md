@@ -3,8 +3,11 @@ type: UI Spec
 title: Settings
 description: The settings window for grouping, muted repositories, bots, language, panel sections, dark appearance, startup, and the shortcut.
 tags: [ui, settings, grouping]
-generated: { by: "codex/gpt-6", at: "2027-01-01T02:09:30Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T05:11:31Z" }
 sources:
+  - id: faded-rows
+    resource: Design session with the user (2027-01-01)
+    title: User decisions on faded rows and contrast in dark appearance
   - id: issue-485
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/485
     title: User decision on dark appearance sliders and the contrast warning (2027-01-01)
@@ -157,7 +160,7 @@ The section "Bots found so far" lists the bots found during syncs, each with a s
 
 The second line under "Panel sections" reads "Sections follow what you need to do" for "For you" and "Sections follow repositories" for "By repository" (designer's call).[^issue-319]
 
-Dragging either slider previews both levels in Settings without saving. The warning below the sliders changes as the thumb moves. It reads "Some text is hard to read with this combination." whenever the [lowest text contrast](visual-style.md#dark-appearance) falls below 4.5:1.[^issue-485]
+Dragging either slider previews both levels in Settings without saving. The warning below the sliders changes as the thumb moves. It reads "Some text is hard to read with this combination." whenever the [lowest contrast](visual-style.md#lowest-contrast) falls below 4.5:1.[^issue-485] The warning ignores faded rows because their contrast falls below 4.5:1 even at the default dark levels.[^faded-rows]
 
 Releasing the thumb saves both levels. A drag that ends where it started saves nothing. Arrow keys move the thumb by one step. Home and End move it to the minimum and maximum. Each key that moves the thumb saves both levels. "Reset to default" saves both defaults and is disabled when both levels are already at their defaults.[^issue-485]
 
@@ -196,3 +199,4 @@ The first version handles one account. There is no action to add another.[^desig
 [^issue-388]: User decision on replacing the shortcut, 2026-12-31, issue #388
 [^issue-400]: User decision to show failed changes to launch at login and refused pattern saves, 2026-12-31, issue #400
 [^issue-402]: Shortcut recording and key labels, issue #402
+[^faded-rows]: Design session with the user (2027-01-01)
