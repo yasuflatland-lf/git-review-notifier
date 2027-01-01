@@ -1,10 +1,11 @@
 use crate::ipc::dto::{
-    CollapseKeyDto, DarkAppearanceDto, KeyPressDto, LanguagePreferenceDto, PatternRuleDto,
-    RepositoryNameDto, SectionKeyDto, ShortcutErrorDto,
+    CollapseKeyDto, DarkAppearanceDto, FadingDto, KeyPressDto, LanguagePreferenceDto,
+    PatternRuleDto, RepositoryNameDto, SectionKeyDto, ShortcutErrorDto,
 };
 use grn_domain::{
     appearance::{AppearanceLevel, DarkAppearance},
     error::ValueError,
+    fading::{FadeDays, Fading},
     grouping::{GroupKey, PatternRule},
     identity::RepositoryName,
     language::{LanguagePreference, Locale, ShippedLocales},
@@ -20,6 +21,14 @@ impl TryFrom<DarkAppearanceDto> for DarkAppearance {
             AppearanceLevel::new(value.background)?,
             AppearanceLevel::new(value.text)?,
         ))
+    }
+}
+
+impl TryFrom<FadingDto> for Fading {
+    type Error = ValueError;
+
+    fn try_from(value: FadingDto) -> Result<Self, Self::Error> {
+        Ok(Self::new(value.on, FadeDays::new(value.days)?))
     }
 }
 

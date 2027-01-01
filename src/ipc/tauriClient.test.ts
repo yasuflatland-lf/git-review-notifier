@@ -30,6 +30,7 @@ it("sends each command with its wire arguments", async () => {
   await tauriClient.setRepositoryMuted({ owner: "acme", name: "api" }, true);
   await tauriClient.setBotTrusted("codecov[bot]", true);
   await tauriClient.setDarkAppearance({ background: 10, text: 90 });
+  await tauriClient.setFading({ on: false, days: 45 });
   await tauriClient.setLanguage({ kind: "explicit", locale: "ja" });
   await tauriClient.setLaunchAtLogin(false);
   await tauriClient.setShortcut({ modifiers: ["control"], code: "KeyK" });
@@ -62,6 +63,7 @@ it("sends each command with its wire arguments", async () => {
     ["set_repository_muted", { repository: { owner: "acme", name: "api" }, muted: true }],
     ["set_bot_trusted", { login: "codecov[bot]", trusted: true }],
     ["set_dark_appearance", { appearance: { background: 10, text: 90 } }],
+    ["set_fading", { fading: { on: false, days: 45 } }],
     ["set_language", { preference: { kind: "explicit", locale: "ja" } }],
     ["set_launch_at_login", { enabled: false }],
     ["set_shortcut", { keys: { modifiers: ["control"], code: "KeyK" } }],

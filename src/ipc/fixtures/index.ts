@@ -32,6 +32,8 @@ export function createFixtures(now = Date.now()) {
     account,
     darkAppearance,
     defaultDarkAppearance: { ...darkAppearance },
+    fading: { on: true, days: 30 },
+    fadeDaysRange: { min: 1, max: 365 },
     scope: "privateIncluded",
     otherScope: "publicOnly",
     patterns: [

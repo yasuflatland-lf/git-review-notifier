@@ -26,6 +26,7 @@ pub fn register<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder
         set_repository_muted,
         set_bot_trusted,
         set_dark_appearance,
+        set_fading,
         set_language,
         set_launch_at_login,
         set_shortcut,
@@ -214,6 +215,15 @@ async fn set_dark_appearance(
     appearance: DarkAppearanceDto,
 ) -> Result<(), CommandErrorDto> {
     state.set_dark_appearance(appearance.try_into()?).await;
+    Ok(())
+}
+
+#[tauri::command]
+async fn set_fading(
+    state: State<'_, Arc<AppState>>,
+    fading: FadingDto,
+) -> Result<(), CommandErrorDto> {
+    state.set_fading(fading.try_into()?).await;
     Ok(())
 }
 
@@ -415,6 +425,7 @@ mod tests {
                 "set_dark_appearance",
                 json!({"appearance":{"background":10,"text":90}}),
             ),
+            ("set_fading", json!({"fading":{"on":false,"days":45}})),
         ] {
             let response = invoke(&webview, cmd, body);
             assert_eq!(response.err(), None, "{cmd}");
@@ -443,6 +454,8 @@ mod tests {
                 .unwrap();
             assert_eq!(saved.dark_appearance().background().value(), 10);
             assert_eq!(saved.dark_appearance().text().value(), 90);
+            assert!(!saved.fading().is_on());
+            assert_eq!(saved.fading().days().value(), 45);
             assert_eq!(settings.view(), View::ByRepository);
             assert_eq!(block_on(state.panel()).query, SearchQuery::parse("retry"));
             assert_eq!(
@@ -460,6 +473,16 @@ mod tests {
         assert_eq!(doubles.panel_shortcut.calls.get().len(), 2);
         assert_eq!(doubles.tray.calls.get().last().unwrap().1.tag(), "ja");
         for (cmd, body, kind) in [
+            (
+                "set_fading",
+                json!({"fading":{"on":false,"days":0}}),
+                "invalidInput",
+            ),
+            (
+                "set_fading",
+                json!({"fading":{"on":false,"days":366}}),
+                "invalidInput",
+            ),
             (
                 "set_dark_appearance",
                 json!({"appearance":{"background":101,"text":50}}),

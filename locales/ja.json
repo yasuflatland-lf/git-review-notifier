@@ -151,6 +151,11 @@
   "settings.general.panel_sections": "パネルのセクション",
   "settings.general.sections_for_you": "必要な対応ごとに分けます",
   "settings.general.sections_by_repository": "リポジトリごとに分けます",
+  "settings.general.fade_old": "古い PR を薄く表示",
+  "settings.general.fade_old_note": "動きがない日数で決めます",
+  "settings.general.fade_days": {
+    "other": "日以上"
+  },
   "settings.general.dark_background": "ダークモードの背景",
   "settings.general.darker": "暗い",
   "settings.general.lighter": "明るい",

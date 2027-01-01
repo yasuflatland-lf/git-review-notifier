@@ -11,6 +11,7 @@ import { Settings } from "./Settings";
 
 const t = createTranslator("en");
 
+const launchName = t("settings.general.launch_at_login");
 const shortcutName = `${t("settings.general.shortcut")} ${t("settings.general.not_set")}`;
 
 function mount(initialPage?: SettingsPageId, client = new MockClient()) {
@@ -61,7 +62,7 @@ test("a settings push takes precedence over a late read and unmount unsubscribes
   const { unmount } = mount("general", client);
   expect(screen.queryByRole("heading")).toBeNull();
   await act(() => client.setLaunchAtLogin(false));
-  expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("false");
+  screen.getByRole("switch", { name: launchName, checked: false });
   unmount();
   expect(unsubscribe).toHaveBeenCalledOnce();
 });
@@ -160,15 +161,15 @@ test("panel sections sends the selected view and follows settings updates", asyn
 
 test("launch at login changes immediately", async () => {
   const { user, client } = mount("general");
-  await user.click(await screen.findByRole("switch", { checked: true }));
-  screen.getByRole("switch", { checked: false });
+  await user.click(await screen.findByRole("switch", { name: launchName, checked: true }));
+  screen.getByRole("switch", { name: launchName, checked: false });
   expect((await client.settingsState()).launchAtLogin).toBe(false);
 });
 
 test("a failed launch at login change says so until the next change", async () => {
   const { client, user } = mount("general");
   vi.spyOn(client, "setLaunchAtLogin").mockRejectedValueOnce({ kind: "systemFailed" });
-  const toggle = await screen.findByRole("switch", { name: t("settings.general.launch_at_login") });
+  const toggle = await screen.findByRole("switch", { name: launchName });
   await user.click(toggle);
   expect(screen.getByRole("alert").textContent).toBe(t("settings.general.launch_at_login_failed"));
   expect(toggle.getAttribute("aria-checked")).toBe("true");
@@ -281,7 +282,7 @@ test("Shift+Tab moves focus back while recording", async () => {
   const button = await screen.findByRole("button", { name: shortcutName });
   await user.click(button);
   await user.tab({ shift: true });
-  expect(document.activeElement).toBe(screen.getByRole("switch"));
+  expect(document.activeElement).toBe(screen.getByRole("switch", { name: launchName }));
   expect(button.textContent).toBe(t("settings.general.not_set"));
 });
 

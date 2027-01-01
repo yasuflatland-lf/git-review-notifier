@@ -160,6 +160,12 @@
   "settings.general.panel_sections": "Panel sections",
   "settings.general.sections_for_you": "Sections follow what you need to do",
   "settings.general.sections_by_repository": "Sections follow repositories",
+  "settings.general.fade_old": "Fade old pull requests",
+  "settings.general.fade_old_note": "Based on days without activity",
+  "settings.general.fade_days": {
+    "one": "day or more",
+    "other": "days or more"
+  },
   "settings.general.dark_background": "Dark mode background",
   "settings.general.darker": "Darker",
   "settings.general.lighter": "Lighter",

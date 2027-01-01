@@ -1,10 +1,16 @@
 ---
 type: UI Spec
 title: Settings
-description: The settings window for grouping, muted repositories, bots, language, panel sections, dark appearance, startup, and the shortcut.
+description: The settings window for grouping, muted repositories, bots, language, panel sections, fading, dark appearance, startup, and the shortcut.
 tags: [ui, settings, grouping]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T05:11:31Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T05:58:30Z" }
 sources:
+  - id: number-toggle
+    resource: Design session with the user (2027-01-01)
+    title: User decision to pair a typed number with a switch
+  - id: issue-523
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/523
+    title: "[6/6] Add the fading setting to General settings"
   - id: faded-rows
     resource: Design session with the user (2027-01-01)
     title: User decisions on faded rows and contrast in dark appearance
@@ -54,7 +60,7 @@ Each page is built from sections. A section has a heading, a note where that hel
 | Grouping | Register, reorder, and preview patterns |
 | Muted | The repositories whose notifications are switched off |
 | Bots | The bots seen so far, and whether each is treated like a human |
-| General | Language, panel sections, dark appearance, launch at login, and the shortcut |
+| General | Language, panel sections, fading, dark appearance, launch at login, and the shortcut |
 | Account | The logged-in account, its permission, and log out |
 
 # Grouping
@@ -147,18 +153,21 @@ The section "Bots found so far" lists the bots found during syncs, each with a s
 
 # General
 
-"Display" holds the language and panel sections in one card and the dark appearance sliders in a second card below it.[^issue-485] "Startup and controls" holds the other two settings.[^macos-settings]
+The first card under "Display" lists Language, Panel sections and Fade old pull requests in that order.[^issue-523] The second card holds the dark appearance sliders.[^issue-485] "Startup and controls" holds the other two settings.[^macos-settings]
 
 | Setting | Default | Notes |
 |---|---|---|
 | Language | Match system | A list with "Match system" first, then each language under its own name.[^design-session] Under "Match system", a second line names the language in use. [Languages](languages.md) defines the rest. |
 | Panel sections | For you | Choose "For you" or "By repository". Changing the view updates the sections in both panel tabs.[^issue-319] |
+| Fade old pull requests | On, 30 days | 1 to 365 days. The second line reads "Based on days without activity".[^issue-523] |
 | Dark mode background | 50 | From 0 (Darker) to 100 (Lighter).[^issue-485] |
 | Dark mode text | 50 | From 0 (Softer) to 100 (Sharper).[^issue-485] |
 | Launch at login | On | Registers the app with the OS login items |
 | Shortcut to open the panel | Not set | Pressing the button on this row starts recording (designer's call). |
 
 The second line under "Panel sections" reads "Sections follow what you need to do" for "For you" and "Sections follow repositories" for "By repository" (designer's call).[^issue-319]
+
+The viewer types the number of days and uses the switch to turn fading on or off.[^number-toggle] Pressing Enter or leaving the field saves the number. If the field is empty or the number is outside the range, the saved number reappears. Switching fading off disables the field and keeps the number for next time. If the command fails, the field and switch return to their saved values.[^issue-523]
 
 Dragging either slider previews both levels in Settings without saving. The warning below the sliders changes as the thumb moves. It reads "Some text is hard to read with this combination." whenever the [lowest contrast](visual-style.md#lowest-contrast) falls below 4.5:1.[^issue-485] The warning ignores faded rows because their contrast falls below 4.5:1 even at the default dark levels.[^faded-rows]
 
@@ -199,4 +208,6 @@ The first version handles one account. There is no action to add another.[^desig
 [^issue-388]: User decision on replacing the shortcut, 2026-12-31, issue #388
 [^issue-400]: User decision to show failed changes to launch at login and refused pattern saves, 2026-12-31, issue #400
 [^issue-402]: Shortcut recording and key labels, issue #402
+[^number-toggle]: User decision to pair a typed number with a switch, 2027-01-01
+[^issue-523]: Add the fading setting to General settings, issue #523
 [^faded-rows]: Design session with the user (2027-01-01)
