@@ -4,23 +4,29 @@ import { createTranslator } from "./messages";
 export {
   createTranslator,
   formatClockTime,
+  formatFullTime,
   formatRelativeTime,
+  formatRowTime,
   formatUpdate,
   languages,
   type MessageKey,
   type Translator,
 } from "./messages";
 
-const TranslationContext = createContext(createTranslator("en"));
+const TranslationContext = createContext({ tag: "en", translate: createTranslator("en") });
 
 export function I18nProvider({ tag, children }: { tag: string; children: ReactNode }) {
-  const translate = useMemo(() => createTranslator(tag), [tag]);
+  const value = useMemo(() => ({ tag, translate: createTranslator(tag) }), [tag]);
   useEffect(() => {
     document.documentElement.lang = tag;
   }, [tag]);
-  return <TranslationContext.Provider value={translate}>{children}</TranslationContext.Provider>;
+  return <TranslationContext.Provider value={value}>{children}</TranslationContext.Provider>;
 }
 
 export function useT() {
-  return useContext(TranslationContext);
+  return useContext(TranslationContext).translate;
+}
+
+export function useLocale(): string {
+  return useContext(TranslationContext).tag;
 }
