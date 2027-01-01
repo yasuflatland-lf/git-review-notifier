@@ -14,7 +14,7 @@ export function EmptyState({ text, button, detail, icon }: Props) {
       {icon === "check" && (
         <CircleCheck aria-hidden className="mb-8 size-34 text-status-line-ready-text" />
       )}
-      {icon === "search" && <Search aria-hidden className="mb-8 size-34 text-row-faint-text" />}
+      {icon === "search" && <Search aria-hidden className="mb-8 size-34 text-row-secondary-text" />}
       {text}
       {detail && <Caption as="small">{detail}</Caption>}
       {button && (

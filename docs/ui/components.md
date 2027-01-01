@@ -3,8 +3,17 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-31T23:46:43Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T01:24:42Z" }
 sources:
+  - id: panel-first-look
+    resource: Design session with the user (2027-01-01)
+    title: User decisions on the panel's first look
+  - id: macos-settings
+    resource: Design session with the user (2027-01-01)
+    title: User decision on the macOS look of the settings window
+  - id: row-summary
+    resource: Design session with the user (2027-01-01)
+    title: Pull request summaries and details
   - id: issue-400
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/400
     title: "[29/50] Show command failures in the settings window through one helper"
@@ -41,15 +50,17 @@ The screens are assembled from a small set of shared components. The same look a
 | Component | Role | Receives | Used in |
 |---|---|---|---|
 | `SectionList` | Draws a tree of sections, groups, and rows | The display tree and the current time (designer's call) | Both views of the [Panel](panel.md) |
-| `CollapsibleHeading` | A heading that collapses the content under it, with a chevron, a label, and a count[^issue-133] | Variant (section or group), label, count, collapsed or not, selected or not | `SectionHeader` and `GroupHeader` |
+| `CollapsibleHeading` | A heading that collapses the content under it, with a leading chevron, a label, and a plain count[^issue-133] | Variant (section or group), label, count, collapsed or not, selected or not | `SectionHeader` and `GroupHeader` |
 | `SectionHeader` | A section heading with a name, a count, and collapse | Name, count, collapsed or not | Category headings and repository headings |
 | `GroupHeader` | A group heading with the group key, a count, and the repository name when all members share one | `GroupKey`, count, repository name when shared, collapsed or not | The panel, and the result area in settings |
-| `PullRequestRow` | A pull request row with title, reference, sequence, and child lines | Row data | The panel and the result area in settings |
+| `PullRequestRow` | A title with an optional sequence, a summary and a triangle. A flagged reference wraps below the closed summary. An open row shows the reference once in the details, followed by actor lines and any status line (designer's call).[^row-summary] | Row data, open state, selection and handlers | The panel and the result area in settings |
+| `RowSummary` | The action or status, optional name and count of other people, blocker mark, muted mark, time and new-activity dot | Row data, current time and the ID for the accessible name | Inside `PullRequestRow` |
 | `ActorActionLine` | An actor line with avatar, name, action badge, excerpt, and time | `Actor`, `Action`, count, excerpt, time | Inside `PullRequestRow` |
-| `ActionBadge` | The label for an action | The actor line. The badge reads `activity` from it: its kind, the target of a review request and the comment count of a reply. | Inside `ActorActionLine` |
-| `StatusLine` | The merge readiness line | `MergeReadiness` | Inside `PullRequestRow` |
-| `SequenceTag` | The sequence | `Sequence` | Inside `PullRequestRow` |
-| `NewDot` | The new-activity dot | Nothing | Inside `PullRequestRow` and on the "Watching" tab |
+| `ActionBadge` | The label for an action | An actor line or summary signal with the action kind, review request target or reply count | Inside `ActorActionLine` and `RowSummary` |
+| `BlockerMark` | One red `CircleX` after the names on a closed row. It keeps the summary icon size and never shrinks (designer's call). | Blockers and the ID for the accessible name | Inside `RowSummary` |
+| `StatusLine` | The [status line](panel.md#status-line) with merge readiness or blockers before approval | `MergeReadiness` | Inside `PullRequestRow` |
+| `SequenceTag` | The sequence in secondary text with tabular digits | `Sequence` and an optional ID | Inside `PullRequestRow` |
+| `NewDot` | The new-activity dot | An optional ID | Inside `RowSummary` and on the "Watching" tab |
 | `Button` | Wraps the shadcn/ui Button and is the only button screens may import | Label or icon, variant, size, click handler | The panel and settings |
 | `PasswordField` | A labeled field that masks typed text | Label, value, read-only state, change handler | Token login |
 | `ProgressMark` | A spinner with an accessible name | Label | Device login and `PanelFooter` |
@@ -74,7 +85,7 @@ The screens are assembled from a small set of shared components. The same look a
 | `SettingsPage` | The frame of a settings page: a title row with optional tools, and a body that scrolls | Title, tools | Every settings page |
 | `SettingsSection` | A headed part of a settings page, with an optional note under the heading | Heading, note, content | Every settings page |
 | `TitleBarStrip` | Room for the macOS window buttons. It drags the window, and draws nothing on other systems or in the panel | Nothing | The settings sidebar, settings while they load, and `ErrorBoundary` |
-| `MutedMark` | The mark for a muted repository | Nothing | Inside `PullRequestRow` and `SectionHeader` |
+| `MutedMark` | The mark for a muted repository | An optional ID | Inside `RowSummary` and `SectionHeader` |
 
 The type names in the "Receives" column are fields of the display tree. They are transfer types generated from the Rust definitions and named after the value objects they carry. The value objects themselves never reach the screen.
 
@@ -89,17 +100,17 @@ The shared controls follow these rules in the panel and settings.[^issue-27]
 - `UndoToast` hides itself when the user chooses "Undo" or the timer expires (designer's call). When the timer expires, the toast tells the screen whether "Undo" had focus (designer's call). The screen shows the next message in a new toast (designer's call).
 - A disabled `Button` is drawn at 45% opacity, as a dimmed preview is (designer's call).
 - `PanelFooter` reads "Updated just now" for the first minute after an update (designer's call). While fetching fails, it reads "Last updated 12:04" instead, using a 24-hour clock in the viewer's locale (designer's call).
+- A row without a summary in `PatternPreview` keeps the title on one line even with a pattern highlight (designer's call). It shows its reference on the second line and has no triangle. Clicking the row opens the pull request.
 - A rejected pattern preview carries no result. [Settings](settings.md) keeps the last valid result visible but dimmed. The screen passes that result to `PatternPreview` with `dimmed` set to true (designer's call).
 
 # Rules for components
 
 - Components make no decisions. Category, count, order, and merge readiness arrive in the display data and are drawn as given.
 - A component draws an empty list as nothing. It never fails on one. (designer's call)
-- `ActionBadge` and `StatusLine` never rely on color alone. A text label is always present.
+- Color is never the only signal. Every action and status has an icon and a label. `ActionBadge` and `StatusLine` use colored text without a background or border.
 - `StatusLine` uses `status.join` to append the note about a failed non-required check to "Ready to merge" and to separate multiple blockers or reasons for waiting (designer's call).
 - The tokens below map actions and merge readiness to colors in one place. No component contains a color value.
 - A clickable element has two looks: selected and pressed. Hovering selects, as [Visual style](visual-style.md) describes.
-- An element inside a selected element reads the selection from that ancestor's `data-selected` attribute. No component takes a prop that says an ancestor is selected (designer's call). A color meant for the accent fill uses the `on-accent` variant, which does not apply in the settings window because selection is gray there. A selected element that keeps its own text color there uses `on-gray`.
 - Screens import shared components only. Biome rejects imports and re-exports from `src/components/ui/` in `src/features/`.[^issue-7]
 - A component holds no screen text. Every string comes from a message catalog, as [Languages](languages.md) describes.
 
@@ -132,9 +143,10 @@ The user chose shadcn/ui and the latest Tailwind CSS for the screens.[^design-se
 | Component | Axis | Values |
 |---|---|---|
 | `ActionBadge` | Action | Review requested, replied, changes requested, approved |
-| `ActionBadge` | Look | Pill, or plain text for review requested |
+| `CollapsibleHeading` | Kind | Section or group |
 | `SearchField` | State | Closed (a button), or open (a field) |
 | `StatusLine` | Merge readiness | Ready, blocked, waiting |
+| `PullRequestRow` | Details | Closed, open or absent in the settings preview |
 | `PullRequestRow` | Indent | None, or inside a group |
 | `Banner` | Kind | Notice, failure |
 | `SettingsRow` | Variant | Default, account (the name at 15 semibold), or field (aligned to the top, so a reason under the field does not move it) |
@@ -147,8 +159,8 @@ Color, spacing, and type size are defined in three tiers. Components refer to th
 | Tier | Example | Role |
 |---|---|---|
 | 1. Raw value | `blue-500`, `space-2` | The value itself |
-| 2. Meaning | `color-action-approve`, `color-status-blocked`, `color-text-secondary` | What it is used for |
-| 3. Component | `action-badge-approve-bg`, `status-line-blocked-text` | Which part of which component uses it |
+| 2. Meaning | `action-approved`, `status-blocked`, `text-secondary` | What it is used for |
+| 3. Component | `action-badge-approved-text`, `status-line-blocked-text` | Which part of which component uses it |
 
 The meaning tier defines at least these.
 
@@ -157,10 +169,12 @@ The meaning tier defines at least these.
 | Action | Review requested, replied, changes requested, approved |
 | Merge readiness | Ready, blocked, waiting |
 | Surface | Panel background, section heading background, selected row |
-| Text | Primary, secondary, faint |
+| Text | Primary, secondary, faint for input placeholders |
 | Marks | New-activity dot, selection ring, search highlight |
 
-Light and dark appearance follow the OS setting. The difference is absorbed where raw values map to meanings, so the component tier does not know which appearance is active. The color values come from the reference mock described in [Visual style](visual-style.md).
+The panel uses `row-selected-bg` for the pale blue fill and `row-selection-ring` for the blue ring.[^panel-first-look] The settings window overrides these tokens with opaque gray and the separator color.[^macos-settings] The contents of a selected row keep their colors. Counts and sequences use `row-secondary-text`. Search matches use `search-highlight-bg` even inside a selection.
+
+Light and dark appearance follow the OS setting. The difference is absorbed where raw values map to meanings, so the component tier does not know which appearance is active. [Visual style](visual-style.md) defines the colors.
 
 # Accessibility
 
@@ -168,11 +182,14 @@ These are acceptance criteria.
 
 - Every action can be done with the keyboard alone. [Panel](panel.md) lists the keys.
 - The selected element is recognizable by something other than hue: a filled background with an inner ring.
+- The panel title button includes the sequence and the blocker, muted and new-activity marks in its accessible name.[^row-summary] It uses `aria-labelledby` to read the parts present in this order (designer's call). The sequence comes first, followed by the title, action or status, name, blocker mark, muted mark, time and new-activity mark. A row flagged to show its reference adds it last, including "yours" when applicable. The blocker mark has the image role and uses the short blocker labels joined with `status.join` (designer's call).[^row-summary] On rows with a summary, both the title button and the triangle report whether the details are open. The triangle has its own name. Its target is 26px wide and spans the height of the closed row.
 - A screen reader reads actor, action, title, then time on each actor line. Example: "mika, changes requested, Fix token refresh race, 5m ago" (designer's call: the time is the short one the screen shows).
-- Text has a contrast ratio of at least 4.5:1 against its background.
+- Text must reach 4.5:1 against its background.
 - With the OS "reduce motion" setting on, nothing animates.
-- Text size follows the OS setting, and rows wrap at larger sizes with no text cut off.
+- Text size follows the OS setting. The full title and detail lines can wrap in an open row. A highlighted panel title also wraps in a closed row (designer's call).[^row-summary] The summary stays on one line and keeps the time visible.
 
+[^panel-first-look]: User decisions on the panel's first look
+[^macos-settings]: User decision on the macOS look of the settings window
 [^design-session]: User decisions from the design session
 [^issue-27]: Shared controls, issue #27
 [^issue-7]: Design tokens, Tailwind theme, and shadcn/ui parts
@@ -182,3 +199,4 @@ These are acceptance criteria.
 [^issue-337]: Show the update banner in the panel, issue #337
 [^issue-387]: Use one `Avatar` and one failure text component, issue #387
 [^issue-400]: User decision to show launch at login and pattern save failures with `RowFailure`, 2026-12-31, issue #400
+[^row-summary]: Design session with the user (2027-01-01)

@@ -6,7 +6,7 @@ import type { RowDto } from "@/ipc/generated/RowDto";
 import type { SectionKeyDto } from "@/ipc/generated/SectionKeyDto";
 import { GroupHeader } from "./GroupHeader";
 import { PullRequestRow } from "./PullRequestRow";
-import { actorId, repositoryName, rowId, statusId } from "./rowIds";
+import { detailIds, repositoryName, rowId } from "./rowIds";
 import { SectionHeader } from "./SectionHeader";
 import { ScrollArea } from "./ui/scroll-area";
 
@@ -21,6 +21,8 @@ function sections(tree: SectionLists) {
 type Props = {
   tree: SectionLists;
   selectedId: string | null;
+  isOpen: (row: RowDto) => boolean;
+  onToggleDetails: (id: string) => void;
   onSelect: (id: string) => void;
   onOpen: (url: string) => void;
   onToggle: (key: CollapseKeyDto) => void;
@@ -44,13 +46,11 @@ function sectionId(tab: PanelTab, key: SectionKeyDto) {
 function groupId(tab: PanelTab, key: SectionKeyDto, group: string) {
   return `group:${sectionId(tab, key)}:${group}`;
 }
-export function selectableIds(tree: SectionLists) {
+export function selectableIds(tree: SectionLists, isOpen: (row: RowDto) => boolean) {
   const ids: string[] = [];
   function addRow(row: RowDto) {
-    const id = rowId(row);
-    ids.push(id);
-    for (const line of row.actorLines) ids.push(actorId(id, line));
-    if (row.statusLine) ids.push(statusId(id));
+    ids.push(rowId(row));
+    if (isOpen(row)) ids.push(...detailIds(row));
   }
   for (const {
     tab,
@@ -71,6 +71,8 @@ export function selectableIds(tree: SectionLists) {
 export function SectionList({
   tree,
   selectedId,
+  isOpen,
+  onToggleDetails,
   onSelect,
   onOpen,
   onToggle,
@@ -84,6 +86,8 @@ export function SectionList({
       <PullRequestRow
         key={rowId(row)}
         row={row}
+        open={isOpen(row)}
+        onToggleDetails={onToggleDetails}
         indent={indent}
         selectedPart={selectedId}
         now={now}
@@ -95,7 +99,7 @@ export function SectionList({
   return (
     <ScrollArea className="flex min-h-0 flex-col overflow-hidden">
       {before}
-      <div className="px-5 pb-5 *:not-first:mt-8 *:not-first:border-t *:not-first:border-panel-separator *:not-first:pt-8">
+      <div className="space-y-13 px-5 pb-5">
         {sections(tree).map(({ tab, section: { key, count, muted, collapsed, entries } }) => {
           const id = sectionId(tab, key);
           return (

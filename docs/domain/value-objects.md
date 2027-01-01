@@ -3,8 +3,11 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T15:46:20Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T01:15:56Z" }
 sources:
+  - id: row-summary
+    resource: Design session with the user (2027-01-01)
+    title: Pull request summaries and details
   - id: issue-404
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/404
     title: Derive the DTO and store copies of domain enums from one macro
@@ -235,7 +238,10 @@ Group and order returns a `DisplayTree` for the [Panel](../ui/panel.md).
 | `SectionKey` | An `AttentionCategory` or a `RepositoryName` |
 | `Entry` | A `Row` or a `Group` |
 | `Group` | `GroupKey`, ordered rows, `Collapsed` and an optional shared `RepositoryName`. Only the "For you" view includes the repository name, and only when all members share it before filtering. |
-| `Row` | `PullRequestRef`, reference text as `MarkedText` (`#number` preceded by the repository name only in the "For you" view), title as `MarkedText`, `Sequence` when present, `NewActivity`, `Muted`, `ViewerAuthored`, `OpenTarget`, zero or more actor lines and an optional status line |
+| `Row` | `PullRequestRef`, reference text as `MarkedText` (`#number` preceded by the repository name only in the "For you" view), title as `MarkedText`, `Sequence` when present, `NewActivity`, `Muted`, `ViewerAuthored`, `OpenTarget`, an optional `RowSummary`, actor lines and an optional status line. `show_reference` marks a repeated title. `details_matched` means only the details show a search match.[^row-summary] |
+| `ReferenceVisibility` | Details only or always. The domain compares the titles shown in the [panel](../ui/panel.md#row) after grouping and search (designer's call). |
+| `RowSummary` | A `RowSignal`, an optional lead actor with a marked name, the number of other people, a `Timestamp` and an `OpenTarget`. Only unanswered activity can carry blockers for the separate mark. [Row summary](../ui/panel.md#row-summary) defines the choices (designer's call). |
+| `RowSignal` | The action or status that supplies the summary label. A reply carries its count, a review request carries its target and a status carries `MergeReadiness`. |
 | `Collapsed` | Whether the section or group is collapsed |
 | `NewActivity` | Whether an event arrived since the panel was last closed |
 | `ViewerAuthored` | Whether the viewer wrote the pull request |
@@ -268,7 +274,7 @@ These functions take value objects and return value objects. A function that nee
 | Match | A classified pull request's searchable fields (title, repository name, number, actor names) and a `SearchQuery` | Each field as `MarkedText`, or nothing | [Panel](../ui/panel.md) |
 | Group keys | The ordered list of `PatternRule` and a `Snapshot` | The `GroupKey` of each pull request whose title matches | [Grouping](grouping.md) |
 | Group and order | Classified pull requests keyed by `PullRequestRef` (designer's call), each with its `PullRequestSnapshot`, `Attention`, `MergeReadiness` and [new-activity flag](activity-events.md#new-activity) from the tracked pull requests aggregate, plus `Viewer`, `KnownBots`, the ordered list of `PatternRule`, `MutedRepositories`, `CollapseState`, `View` and `SearchQuery` | A `DisplayTree` of ordered sections, groups and rows. Group and order divides rows by `Counted` and forms groups within each section of each tab. It then applies Match and keeps only the pull requests that match the query. Each row carries its new-activity flag and marks matches in the title, reference and actor names. The tree includes a match count when the query has words. | [Grouping](grouping.md) |
-| Preview rows | One preview group, the tracked pull requests and `MutedRepositories` | The group key, the repository if all members share it, and a `Row` for each member in the snapshot, in group order. With no snapshot the rows are empty. Each row marks the pattern match in the title and shows `owner/name #number` without marks. It carries the sequence, new-activity and muted flags, whether the viewer is the author, and the pull request's open target. It has no actor lines or status line. | [Grouping](grouping.md) |
+| Preview rows | One preview group, the tracked pull requests and `MutedRepositories` | The group key, the repository if all members share it, and a `Row` for each member in the snapshot, in group order. With no snapshot the rows are empty. Each row marks the pattern match in the title and shows `owner/name #number` without marks. It carries the sequence, new-activity and muted flags, whether the viewer is the author, and the pull request's open target. It has no summary, actor lines or status line. | [Grouping](grouping.md) |
 | Count | Classified pull requests | `BadgeCount` | [Attention rules](attention.md) |
 
 [^issue-394]: Snapshot evaluation and classification, issue #394
@@ -286,3 +292,5 @@ These functions take value objects and return value objects. A function that nee
 [^issue-401]: User decision on access scopes, 2026-12-31, issue #401
 [^issue-402]: Shortcut recording and key labels, issue #402
 [^issue-404]: Derive the DTO and store copies of domain enums from one macro, issue #404
+
+[^row-summary]: Design session with the user (2027-01-01)

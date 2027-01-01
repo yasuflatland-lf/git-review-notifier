@@ -1,10 +1,12 @@
 import { Check, Diff, Eye, MessageSquare, Users } from "lucide-react";
 import { useT } from "@/i18n";
 import type { ActorLineDto } from "@/ipc/generated/ActorLineDto";
+import type { RowSignalDto } from "@/ipc/generated/RowSignalDto";
 import { cn } from "@/lib/class-names";
 import { Badge } from "./ui/badge";
 
-type Props = { line: ActorLineDto };
+type Props =
+  { line: ActorLineDto } | { signal: Exclude<RowSignalDto, { kind: "status" }>; id: string };
 const icons = {
   approved: Check,
   reviewRequested: Eye,
@@ -13,12 +15,9 @@ const icons = {
   changesRequested: Diff,
 };
 const colors = {
-  approved:
-    "bg-action-badge-approved-bg text-action-badge-approved-text inset-ring-action-badge-approved-ring",
-  changesRequested:
-    "bg-action-badge-changes-requested-bg text-action-badge-changes-requested-text inset-ring-action-badge-changes-requested-ring",
-  replied:
-    "bg-action-badge-replied-bg text-action-badge-replied-text inset-ring-action-badge-replied-ring",
+  approved: "text-action-badge-approved-text",
+  changesRequested: "text-action-badge-changes-requested-text",
+  replied: "text-action-badge-replied-text",
   reviewRequested: "text-action-badge-review-requested-text",
   teamRequest: "text-row-secondary-text",
 };
@@ -30,30 +29,24 @@ const labels = {
   teamRequest: "action.team_request",
 } as const;
 
-const selectedPill =
-  "on-accent:bg-action-badge-selected-bg on-accent:text-action-badge-selected-text on-accent:inset-ring-action-badge-selected-ring";
-const selectedColors = {
-  approved: selectedPill,
-  replied: selectedPill,
-  changesRequested:
-    "on-accent:bg-action-badge-selected-changes-requested-bg on-accent:text-action-badge-selected-changes-requested-text on-accent:inset-ring-action-badge-selected-changes-requested-ring",
-  reviewRequested: "on-accent:text-action-badge-selected-text",
-};
-
-export function ActionBadge({ line }: Props) {
+export function ActionBadge(props: Props) {
   const t = useT();
-  const { activity } = line;
+  const activity = "line" in props ? props.line.activity : props.signal;
   const kind =
     activity.kind === "reviewRequested" && activity.from === "team" ? "teamRequest" : activity.kind;
   const count = activity.kind === "replied" ? activity.unansweredComments : 0;
   const Icon = icons[kind];
+  const label = t(labels[kind], { count });
   return (
-    <Badge
-      variant={activity.kind === "reviewRequested" ? "plain" : "pill"}
-      className={cn("min-w-0", colors[kind], selectedColors[activity.kind])}
-    >
-      <Icon aria-hidden />
-      {t(labels[kind], { count })}
+    <Badge variant="plain" className={cn("min-w-0", colors[kind])}>
+      <Icon aria-hidden className="shrink-0" />
+      {"id" in props ? (
+        <span id={props.id} className="truncate">
+          {label}
+        </span>
+      ) : (
+        label
+      )}
     </Badge>
   );
 }

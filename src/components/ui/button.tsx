@@ -11,8 +11,8 @@ const primary =
 const buttonVariants = cva(
   [
     "inline-flex shrink-0 items-center justify-center gap-5 rounded-5 text-11 font-medium disabled:cursor-not-allowed disabled:opacity-45",
-    "data-selected:bg-row-selected-bg data-selected:text-row-selected-text data-selected:inset-ring-1 data-selected:inset-ring-row-selection-ring",
-    "data-selected:not-disabled:hover:not-active:bg-row-selected-bg data-selected:not-disabled:hover:text-row-selected-text",
+    "data-selected:bg-row-selected-bg data-selected:inset-ring-1 data-selected:inset-ring-row-selection-ring",
+    "data-selected:not-disabled:hover:not-active:bg-row-selected-bg",
   ],
   {
     variants: {
@@ -56,7 +56,7 @@ function Button({
         buttonVariants({ variant, size: fixedSize ? null : size }),
         variant === "nav" &&
           (props["aria-current"] === "page"
-            ? "bg-row-selected-bg font-semibold text-row-selected-text"
+            ? "bg-row-selected-bg font-semibold text-row-primary-text"
             : `${ghostStates} text-row-primary-text`),
         className,
       )}

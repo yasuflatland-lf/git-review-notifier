@@ -17,15 +17,6 @@ type Props = {
   children: ReactNode;
 };
 
-const heading = "flex w-full items-center gap-5 px-8 text-left font-semibold";
-function countBadge() {
-  return cn(
-    "min-w-21 shrink-0 rounded-13 px-5 text-center text-11 font-normal tabular-nums",
-    "bg-count-pill-bg text-count-pill-text",
-    "on-accent:bg-count-pill-selected-bg on-accent:text-count-pill-selected-text on-accent:inset-ring-1 on-accent:inset-ring-count-pill-selected-ring",
-  );
-}
-
 export function CollapsibleHeading({
   variant,
   label,
@@ -43,20 +34,14 @@ export function CollapsibleHeading({
   const Chevron = collapsed ? ChevronRight : ChevronDown;
   return (
     <Collapsible open={!collapsed} onOpenChange={onToggle}>
-      <Heading
-        className={
-          section ? "sticky top-0 z-10 bg-section-header-bg backdrop-blur-21 pt-5 pb-3" : undefined
-        }
-      >
+      <Heading className={section ? "sticky top-0 z-10 bg-section-header-bg" : undefined}>
         <CollapsibleTrigger
           data-selected={selected || undefined}
           onPointerMove={onSelect}
           className={cn(
-            heading,
+            "flex min-h-34 w-full items-center gap-5 px-8 text-left text-13 text-row-primary-text",
             pressed,
-            section
-              ? "rounded-5 py-3 text-11 text-row-secondary-text"
-              : "rounded-8 py-5 text-13 text-row-primary-text",
+            section ? "border-t border-panel-separator font-bold" : "rounded-8 font-semibold",
             selected && selection,
           )}
         >
@@ -65,7 +50,10 @@ export function CollapsibleHeading({
           {beforeCount}
           {beforeCount != null && " "}
           {count !== undefined && (
-            <span data-slot="count" className={countBadge()}>
+            <span
+              data-slot="count"
+              className="shrink-0 font-medium tabular-nums text-row-secondary-text"
+            >
               {count}
             </span>
           )}
@@ -73,7 +61,7 @@ export function CollapsibleHeading({
           {afterCount}
         </CollapsibleTrigger>
       </Heading>
-      <CollapsibleContent className="space-y-3">{children}</CollapsibleContent>
+      <CollapsibleContent>{children}</CollapsibleContent>
     </Collapsible>
   );
 }

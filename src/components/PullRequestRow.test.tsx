@@ -4,24 +4,117 @@ import { listFixtures, now } from "@/testing/listFixtures";
 import { PullRequestRow } from "./PullRequestRow";
 import { actorId, rowId, statusId } from "./rowIds";
 
-test("keeps the title and line buttons separate and selects both badges through the row", () => {
+test("a closed row shows its summary and opens the summary's target", () => {
+  const { fix } = listFixtures();
+  const onOpen = vi.fn();
+  render(<PullRequestRow row={fix} indent={false} selectedPart={null} now={now} onOpen={onOpen} />);
+  expect(screen.queryByText(fix.reference.text)).toBeNull();
+  expect(screen.queryByText("ken")).toBeNull();
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Fix token refresh race Changes requested mika and 1 more 5m ago New activity",
+    }),
+  );
+  expect(onOpen.mock.calls).toEqual([[fix.summary?.url]]);
+});
+
+test("an open row shows the details, each with its own target", () => {
+  const { blocked } = listFixtures();
+  const onOpen = vi.fn();
+  render(
+    <PullRequestRow
+      row={blocked}
+      open
+      indent={false}
+      selectedPart={null}
+      now={now}
+      onOpen={onOpen}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: `${blocked.reference.text} yours` }));
+  fireEvent.click(screen.getByRole("button", { name: /^sora Approved/ }));
+  fireEvent.click(screen.getByRole("button", { name: /unit-test, lint/ }));
+  expect(onOpen.mock.calls).toEqual([
+    [blocked.url],
+    [blocked.actorLines[0].url],
+    [blocked.statusLine?.url],
+  ]);
+});
+
+test("the triangle reports the row and its state without opening it", () => {
+  const { fix } = listFixtures();
+  const props = {
+    row: fix,
+    indent: false,
+    selectedPart: null,
+    now,
+    onOpen: vi.fn(),
+    onToggleDetails: vi.fn(),
+  };
+  const { rerender } = render(<PullRequestRow {...props} />);
+  const triangle = screen.getByRole("button", { name: "Details of Fix token refresh race" });
+  expect(triangle.getAttribute("aria-expanded")).toBe("false");
+  const title = screen.getByText(fix.title.text);
+  expect(title.classList.contains("line-clamp-1")).toBe(true);
+  expect(title.closest(".min-h-55")).toBeTruthy();
+  fireEvent.click(triangle);
+  expect(props.onToggleDetails.mock.calls).toEqual([[rowId(fix)]]);
+  expect(props.onOpen).not.toHaveBeenCalled();
+  rerender(<PullRequestRow {...props} open />);
+  expect(triangle.getAttribute("aria-expanded")).toBe("true");
+  expect(title.classList.contains("line-clamp-1")).toBe(false);
+});
+
+test("a preview row opens the pull request and has no disclosure", () => {
+  const { wire } = listFixtures();
+  const onOpen = vi.fn();
+  render(
+    <PullRequestRow
+      row={{ ...wire, summary: null, actorLines: [] }}
+      indent={false}
+      selectedPart={null}
+      now={now}
+      onOpen={onOpen}
+    />,
+  );
+  expect(screen.getByRole("button").hasAttribute("aria-expanded")).toBe(false);
+  expect(screen.getByText(wire.reference.text)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button"));
+  expect(onOpen.mock.calls).toEqual([[wire.url]]);
+});
+
+test("keeps the selected summary separate from both actor buttons", () => {
   const { fix } = listFixtures();
   const onOpen = vi.fn();
   const { container } = render(
-    <PullRequestRow row={fix} indent={false} selectedPart={rowId(fix)} now={now} onOpen={onOpen} />,
+    <PullRequestRow
+      row={fix}
+      open
+      indent={false}
+      selectedPart={rowId(fix)}
+      now={now}
+      onOpen={onOpen}
+    />,
   );
-  const title = screen.getByRole("button", { name: fix.title.text });
-  const root = container.firstElementChild;
+  const title = screen.getByRole("button", { name: /^Fix token refresh race/ });
+  const root = title.closest("[data-selected]");
 
   expect(container.querySelector("button button")).toBeNull();
-  expect(screen.getByText("Changes requested").closest("[data-selected]")).toBe(root);
-  expect(screen.getByText("Replied 2").closest("[data-selected]")).toBe(root);
+  expect(root).toBeTruthy();
+  const [summary, actor] = screen.getAllByText("Changes requested");
+  expect(summary.closest("[data-selected]")).toBe(root);
+  expect(actor.closest("[data-selected]")).toBeNull();
+  expect(screen.getByText("Replied 2").closest("[data-selected]")).toBeNull();
   fireEvent.click(title);
   fireEvent.click(
     screen.getByRole("button", { name: "mika Changes requested Fix token refresh race 5m ago" }),
   );
   fireEvent.click(screen.getByText("Replied 2"));
-  expect(onOpen.mock.calls).toEqual([[fix.url], [fix.actorLines[0].url], [fix.actorLines[1].url]]);
+  expect(onOpen.mock.calls).toEqual([
+    [fix.summary?.url],
+    [fix.actorLines[0].url],
+    [fix.actorLines[1].url],
+  ]);
 });
 test("empty space shares the title button's hover and click target", () => {
   const { fix } = listFixtures();
@@ -37,12 +130,14 @@ test("empty space shares the title button's hover and click target", () => {
       onSelect={onSelect}
     />,
   );
-  const space = screen.getByRole("button", { name: fix.title.text }).querySelector(".row-target");
+  const space = screen
+    .getByRole("button", { name: /^Fix token refresh race/ })
+    .querySelector(".row-target");
   if (!space) throw Error("Missing row target");
   fireEvent.pointerMove(space);
   fireEvent.click(space);
   expect(onSelect.mock.calls).toEqual([[rowId(fix)]]);
-  expect(onOpen.mock.calls).toEqual([[fix.url]]);
+  expect(onOpen.mock.calls).toEqual([[fix.summary?.url]]);
 });
 
 test("draws grouped rows, team rows and standalone sequences as supplied", () => {
@@ -67,40 +162,44 @@ test("draws grouped rows, team rows and standalone sequences as supplied", () =>
 test("selects the line with a soft row fill and opens only the failed check", () => {
   const { blocked } = listFixtures();
   const id = rowId(blocked);
-  const props = { row: blocked, indent: true, now, onOpen: vi.fn() };
+  const props = { open: true, row: blocked, indent: true, now, onOpen: vi.fn() };
   const { container, rerender } = render(
     <PullRequestRow {...props} selectedPart={actorId(id, blocked.actorLines[0])} />,
   );
   const root = container.firstElementChild;
-  expect(root?.hasAttribute("data-line-selected")).toBe(true);
+  expect(root?.classList.contains("bg-row-soft-bg")).toBe(true);
   expect(root?.hasAttribute("data-selected")).toBe(false);
   expect(screen.getByRole("button", { name: /sora Approved/ }).hasAttribute("data-selected")).toBe(
     true,
   );
   rerender(<PullRequestRow {...props} selectedPart={statusId(id)} />);
-  const status = screen.getByRole("button", { name: /Checks failed/ });
+  const status = screen.getByRole("button", { name: /unit-test, lint/ });
   expect(status.hasAttribute("data-selected")).toBe(true);
   fireEvent.click(status);
   expect(props.onOpen.mock.calls).toEqual([[blocked.statusLine?.url]]);
   rerender(<PullRequestRow {...props} selectedPart={id} />);
   expect(status.hasAttribute("data-selected")).toBe(false);
-  expect(root?.hasAttribute("data-selected")).toBe(true);
+  expect(screen.getByText(blocked.title.text).closest("[data-selected]")).toBeTruthy();
   expect(container.querySelector('[data-slot="indent"]')).toBeTruthy();
 });
 
 test("selects a team request or its actor line", () => {
   const { team } = listFixtures();
   const id = rowId(team);
-  const props = { row: team, indent: false, now, onOpen: vi.fn() };
-  const { container, rerender } = render(<PullRequestRow {...props} selectedPart={id} />);
-  expect(container.firstElementChild?.hasAttribute("data-selected")).toBe(true);
+  const props = { open: true, row: team, indent: false, now, onOpen: vi.fn() };
+  const { rerender } = render(<PullRequestRow {...props} selectedPart={id} />);
+  expect(screen.getByText(team.title.text).closest("[data-selected]")).toBeTruthy();
   rerender(<PullRequestRow {...props} selectedPart={actorId(id, team.actorLines[0])} />);
-  expect(container.firstElementChild?.hasAttribute("data-line-selected")).toBe(true);
+  expect(
+    screen
+      .getByRole("button", { name: /^yuto Review requested from your team/ })
+      .hasAttribute("data-selected"),
+  ).toBe(true);
 });
 
 test("draws authorship, new activity and muted marks only where supplied", () => {
   const { fix, rotate, wire } = listFixtures();
-  const props = { onOpen: vi.fn(), now, selectedPart: null, indent: false };
+  const props = { onOpen: vi.fn(), now, open: true, selectedPart: null, indent: false };
   const muted = { name: "Muted (no notifications, not counted)" };
   const activity = { name: "New activity" };
   const { rerender } = render(<PullRequestRow {...props} row={fix} />);
@@ -126,7 +225,7 @@ test("highlights the supplied matches in the title and reference", () => {
   const { row } = entry;
   row.reference.ranges = [{ start: 5, end: 8 }];
   const { container } = render(
-    <PullRequestRow row={row} indent={false} selectedPart={null} now={now} onOpen={vi.fn()} />,
+    <PullRequestRow open row={row} indent={false} selectedPart={null} now={now} onOpen={vi.fn()} />,
   );
   expect(Array.from(container.querySelectorAll("mark"), (m) => m.textContent)).toEqual([
     "retry",
@@ -140,8 +239,72 @@ test("opens the shared approvers line at its own URL", () => {
   line.url = `${ready.url}#reviews`;
   const onOpen = vi.fn();
   render(
-    <PullRequestRow row={ready} indent={false} selectedPart={null} now={now} onOpen={onOpen} />,
+    <PullRequestRow
+      open
+      row={ready}
+      indent={false}
+      selectedPart={null}
+      now={now}
+      onOpen={onOpen}
+    />,
   );
   fireEvent.click(screen.getByRole("button", { name: /mika, ken Approved/ }));
   expect(onOpen.mock.calls).toEqual([[line.url]]);
+});
+
+test("a flagged reference wraps below the summary and appears once when open", () => {
+  const row = { ...listFixtures().fix, showReference: true };
+  const props = { row, indent: false, selectedPart: null, now, onOpen: vi.fn() };
+  const { rerender } = render(<PullRequestRow {...props} />);
+  expect(screen.getByText(row.reference.text).closest(".wrap-anywhere")).toBeTruthy();
+  expect(screen.getByRole("button", { name: /^Fix token.*acme\/api #1412 yours/ })).toBeTruthy();
+  rerender(<PullRequestRow {...props} open />);
+  expect(screen.getAllByText(row.reference.text)).toHaveLength(1);
+  expect(screen.getByRole("button", { name: "acme/api #1412 yours" })).toBeTruthy();
+});
+
+test("one blocker mark names all blockers without check names", () => {
+  const { fix } = listFixtures();
+  if (!fix.summary) throw Error("Missing summary");
+  fix.summary.blockers = [{ kind: "conflict" }, { kind: "failedChecks", names: ["lint"], more: 0 }];
+  render(
+    <PullRequestRow row={fix} indent={false} selectedPart={null} now={now} onOpen={vi.fn()} />,
+  );
+  const icon = screen.getByRole("img", { name: "Conflicts · Checks failed" });
+  expect(icon.classList.contains("shrink-0")).toBe(true);
+  expect(icon.classList.contains("size-badge-icon")).toBe(true);
+  expect(
+    screen.getByRole("button", { name: /mika and 1 more Conflicts · Checks failed 5m ago/ }),
+  ).toBeTruthy();
+});
+
+test("only a panel title wraps when highlighted on a closed row", () => {
+  const { fix } = listFixtures();
+  const row = { ...fix, title: { ...fix.title, ranges: [{ start: 10, end: 17 }] } };
+  const props = { indent: false, selectedPart: null, now, onOpen: vi.fn() };
+  const { rerender } = render(<PullRequestRow {...props} row={row} />);
+  const title = screen.getByText("refresh").closest(".wrap-anywhere");
+  expect(title?.classList.contains("line-clamp-1")).toBe(false);
+  rerender(<PullRequestRow {...props} row={{ ...row, summary: null }} />);
+  expect(screen.getByText("refresh").closest(".line-clamp-1")).toBeTruthy();
+});
+
+test("the title names the sequence and all marks in reading order", () => {
+  const { fix } = listFixtures();
+  if (!fix.summary) throw Error("Missing summary");
+  const row = {
+    ...fix,
+    sequence: { position: 2, length: 3 },
+    muted: true,
+    newActivity: true,
+    showReference: true,
+    summary: { ...fix.summary, blockers: [{ kind: "conflict" as const }] },
+  };
+  const props = { row, indent: false, selectedPart: null, now, onOpen: vi.fn() };
+  const { rerender } = render(<PullRequestRow {...props} />);
+  const name =
+    "2/3 Fix token refresh race Changes requested mika and 1 more Conflicts Muted (no notifications, not counted) 5m ago New activity acme/api #1412 yours";
+  expect(screen.getByRole("button", { name })).toBeTruthy();
+  rerender(<PullRequestRow {...props} row={{ ...row, summary: null }} />);
+  expect(screen.getByRole("button", { name: fix.title.text })).toBeTruthy();
 });

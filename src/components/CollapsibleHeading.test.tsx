@@ -32,3 +32,28 @@ test("draws both variants in reading order", () => {
     unmount();
   }
 });
+
+test.each(["section", "group"] as const)(
+  "%s has a full-size heading and plain count",
+  (variant) => {
+    render(
+      <CollapsibleHeading
+        variant={variant}
+        label="Label"
+        count={6}
+        collapsed
+        selected={false}
+        onToggle={vi.fn()}
+      >
+        Hidden
+      </CollapsibleHeading>,
+    );
+    const button = screen.getByRole("button");
+    expect(button.className).toContain("text-13");
+    expect(button.className).toContain(variant === "section" ? "font-bold" : "font-semibold");
+    expect(button.className).toContain("min-h-34");
+    const count = button.querySelector('[data-slot="count"]');
+    expect(count?.textContent).toBe("6");
+    expect(count?.className).not.toMatch(/\bbg-/);
+  },
+);

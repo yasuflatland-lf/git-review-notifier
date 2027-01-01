@@ -33,36 +33,33 @@ export function ActorActionLine({ line, selected, titleId, now, onOpen, onSelect
       onClick={() => onOpen(line.url)}
       onPointerMove={onSelect}
       className={cn(
-        "relative flex min-w-0 flex-wrap items-center gap-x-8 rounded-5 px-5 py-2 text-left text-13",
+        "relative flex min-w-0 flex-wrap items-center gap-x-8 rounded-5 px-5 py-2 text-left text-11",
         pressed,
         selected && selection,
       )}
     >
       <span
         aria-hidden="true"
-        className="flex -space-x-8 *:not-first:ring-2 *:not-first:ring-avatar-ring in-data-selected:*:not-first:ring-row-selected-bg"
+        className="flex -space-x-8 *:not-first:ring-2 *:not-first:ring-avatar-ring"
       >
         {actors.map((actor) => (
           <Avatar key={actor.login} url={actor.avatarUrl} login={actor.login} />
         ))}
       </span>
-      <span id={`${id}-actor`} className="wrap-anywhere font-medium">
+      <span id={`${id}-actor`} className="wrap-anywhere font-medium text-13">
         {joinMessages(t("row.approvers"), names)}
       </span>
       <span id={`${id}-action`} className="flex min-w-0">
         <ActionBadge line={line} />
       </span>
       {excerpt && (
-        <span
-          id={`${id}-excerpt`}
-          className="flex-1 truncate text-11 text-row-secondary-text in-data-selected:text-row-selected-secondary-text"
-        >
+        <span id={`${id}-excerpt`} className="flex-1 truncate text-row-secondary-text">
           {excerpt}
         </span>
       )}
       <span
         id={`${id}-time`}
-        className="ml-auto shrink-0 whitespace-nowrap text-11 tabular-nums text-row-faint-text in-data-selected:text-row-selected-secondary-text"
+        className="ml-auto shrink-0 whitespace-nowrap tabular-nums text-row-secondary-text"
       >
         {formatRelativeTime(line.time, now, t)}
       </span>

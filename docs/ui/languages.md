@@ -3,8 +3,11 @@ type: UI Spec
 title: Languages
 description: How the app picks its display language, and what adding a language takes.
 tags: [ui, localization, settings]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T09:46:41Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T01:21:00Z" }
 sources:
+  - id: panel-first-look
+    resource: Design session with the user (2027-01-01)
+    title: Search highlights in panel titles
   - id: design-session
     resource: Design session with the user (2026-12-29)
     title: User decisions from the design session
@@ -53,7 +56,7 @@ A value is a string or an object keyed by plural category. Every plural object i
 Nothing else changes, and three layout rules keep it that way.
 
 - [Visual style](visual-style.md) fixes heights and gaps and no text width. Buttons and lists grow with their label.
-- A title, a name, or a reference that does not fit is cut with an ellipsis.
+- Single-line text that does not fit ends with an ellipsis. In the [panel](panel.md#row), references and open row titles wrap. A closed row also shows its full title when the title contains a search highlight.[^panel-first-look]
 - A banner message fits on one line of the panel in every language. A catalog shortens its wording until it does.
 
 The first version lays out left to right only. A right-to-left language also needs mirrored layouts.
@@ -68,4 +71,5 @@ The Japanese catalog uses these terms as given.[^design-session]
 | Action badge | Changes requested | 再度の修正依頼 |
 | Section heading | Review | レビュー依頼 |
 
+[^panel-first-look]: Design session with the user (2027-01-01)
 [^design-session]: User decisions from the design session

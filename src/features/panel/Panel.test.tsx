@@ -81,7 +81,7 @@ test("Panel draws nothing until state arrives", async () => {
   const panel = screen.getByTestId("panel");
   expect(panel.hasChildNodes()).toBe(false);
   await act(async () => client.pushPanelState(fixtures.panel));
-  button(title);
+  button(/^Fix token refresh race /);
 });
 
 test("the first push wins over a late snapshot and unmount unsubscribes", async () => {
@@ -119,8 +119,10 @@ test("a click opens the target and then closes the panel", async () => {
   const client = await setup();
   const closed = vi.spyOn(client, "panelClosed");
   const open = vi.spyOn(client, "openTarget");
+  key("ArrowRight");
   const targets = [
-    [button(title), url],
+    [button(/^Fix token refresh race /), `${url}#pullrequestreview-2201`],
+    [button("acme/api #1412 yours"), url],
     [button(/mika.*Changes requested/), `${url}#pullrequestreview-2201`],
   ] as const;
   for (const [element, expected] of targets) {
@@ -191,7 +193,7 @@ test("heading clicks and arrows toggle only the requested section or group", asy
 test("selection follows the pointer and keys, survives a new tree and resets on focus or removal", async () => {
   const client = await setup();
   expect(selected()?.textContent).toContain(title);
-  fireEvent.pointerMove(button("Add retry policy type"));
+  fireEvent.pointerMove(button(/^2\/3 Add retry policy type /));
   act(() => client.pushPanelState(fixtures.panel));
   expect(selected()?.textContent).toContain("Add retry policy type");
   act(() =>
@@ -219,6 +221,9 @@ test("Enter acts on the selection even with focus on tabs, headings or footer bu
   const openSettings = vi.spyOn(client, "openSettings");
   const tab = screen.getByRole("tab", { name: "To do 7" });
   tab.focus();
+  key("ArrowRight");
+  key("ArrowRight");
+  expect(selected()).toBe(button("acme/api #1412 yours"));
   expect(key("ArrowDown")).toBe(false);
   expect(selected()).toBe(button(/mika.*Changes requested/));
   await act(async () => {
@@ -229,7 +234,8 @@ test("Enter acts on the selection even with focus on tabs, headings or footer bu
   await act(async () => {
     key("Enter");
   });
-  fireEvent.pointerMove(button(/Ready to merge/));
+  fireEvent.click(triangle("Bump retry default to 3"));
+  fireEvent.pointerMove(button("Ready to merge"));
   button(/Settings/).focus();
   await act(async () => {
     key("Enter");
@@ -390,9 +396,10 @@ test("relative times tick without IPC, including the empty state detail", async 
   vi.useFakeTimers();
   vi.setSystemTime(now);
   const client = await setup();
-  screen.getByText("5m ago");
+  key("ArrowRight");
+  expect(screen.getAllByText("5m ago")).toHaveLength(2);
   act(() => vi.advanceTimersByTime(60000));
-  screen.getByText("6m ago");
+  expect(screen.getAllByText("6m ago")).toHaveLength(2);
   screen.getByText("Updated 2m ago");
   act(() => client.pushPanelState(fixtures.empty));
   screen.getByText("Nothing needs you right now");
@@ -590,16 +597,22 @@ test("the focused input identifies the selected button across navigation and tre
       target.closest('[data-slot="scroll-area-viewport"]'),
     );
   }
-  active(button(title));
+  active(button(/^Fix token refresh race /));
+  key("ArrowRight");
+  key("ArrowRight");
+  active(button("acme/api #1412 yours"));
   key("ArrowDown");
   active(button(/mika.*Changes requested/));
   key("ArrowUp");
-  active(button(title));
+  active(button("acme/api #1412 yours"));
+  key("ArrowLeft");
+  active(button(/^Fix token refresh race /));
   key("ArrowUp");
   active(button(/Reply or fix/));
   key("ArrowUp");
   active(within(screen.getByRole("alert")).getByRole("button"));
-  for (const name of [/PLA-482/, /Ready to merge/, "Add retry policy type"]) {
+  fireEvent.click(triangle("Bump retry default to 3"));
+  for (const name of [/PLA-482/, "Ready to merge", /^2\/3 Add retry policy type /]) {
     fireEvent.pointerMove(button(name));
     active(button(name));
   }
@@ -609,7 +622,7 @@ test("the focused input identifies the selected button across navigation and tre
       tree: fixtures.trees.byRepository,
     }),
   );
-  active(button("Add retry policy type"));
+  active(button(/^2\/3 Add retry policy type /));
   act(() => client.pushPanelState(fixtures.empty));
   expect(field.hasAttribute("aria-activedescendant")).toBe(false);
 });
@@ -639,7 +652,8 @@ test("pending opens ignore clicks and Enter and still close after browser blur",
   const { finish, open, close } = pendingOpen(await setup());
   key("Enter");
   key("Enter");
-  fireEvent.click(button(/Ready to merge/));
+  fireEvent.click(triangle("Bump retry default to 3"));
+  fireEvent.click(button("Ready to merge"));
   fireEvent.blur(window);
   expect(open).toHaveBeenCalledOnce();
   await act(async () => finish());
@@ -667,7 +681,7 @@ test("click and keyboard switches select the first row and focus restores To do"
   expect(screen.queryByText("Rotate signing keys")).toBeNull();
   key("Tab");
   button("Replies to your review 1");
-  button("Validate session tokens");
+  button(/^Validate session tokens /);
   button("Team requests 1");
   expect(selected()?.textContent).toContain("Rotate signing keys");
   expect(screen.queryByText(title)).toBeNull();
@@ -691,10 +705,10 @@ test("switching tabs keeps the banner button selected", async () => {
   key("ArrowUp");
   expect(selected()).toBe(login);
   key("Tab");
-  button("Rotate signing keys");
+  button(/^2 Rotate signing keys /);
   expect(selected()).toBe(login);
   key("Tab");
-  button(title);
+  button(/^Fix token refresh race /);
   expect(selected()).toBe(login);
 });
 
@@ -703,7 +717,7 @@ test("search includes both tabs in order and keeps the current tab", async () =>
   key("Tab");
   fireEvent.click(button("Search"));
   type("retry");
-  const hits = screen.getAllByRole("button", { name: /^(Wire retry|Update retry)/ });
+  const hits = screen.getAllByRole("button", { name: /^(3\/3 Wire retry|Update retry)/ });
   expect(hits.map((hit) => hit.textContent)).toEqual([
     "Wire retry into webhook sender",
     "Update retry pipeline",
@@ -724,8 +738,8 @@ test("a query with one hit in each tab shows both rows and their total", async (
   fireEvent.click(button("Search"));
   type("retry");
   screen.getByText("2 matches");
-  button("Bump retry default to 3");
-  button("Update retry pipeline");
+  button(/^Bump retry default to 3 /);
+  button(/^Update retry pipeline /);
 });
 
 test("empty tabs omit the indicators and wait for a successful sync", async () => {
@@ -768,9 +782,9 @@ test("search distinguishes repeated headings and shares collapse keys across tab
   key("ArrowRight");
   fireEvent.pointerMove(button(/PLA-482/));
   key("ArrowRight");
-  button("Rotate signing keys");
+  button(/^2 Rotate signing keys /);
   key("Tab");
-  button("Add retry policy type");
+  button(/^2\/3 Add retry policy type /);
 });
 
 test("pending collapses are independent and arrows act on the last request", async () => {
@@ -859,6 +873,9 @@ test("window blur ends composition even without compositionend", async () => {
   await setup();
   fireEvent.compositionStart(input());
   fireEvent.blur(window);
+  key("ArrowRight");
+  key("ArrowRight");
+  expect(selected()).toBe(button("acme/api #1412 yours"));
   key("ArrowDown");
   expect(selected()).toBe(button(/mika.*Changes requested/));
 });
@@ -901,4 +918,285 @@ test("only the latest request settling restores the received heading state", asy
   toggleHeading();
 
   expect(collapse.mock.calls.map(([, value]) => value)).toEqual([true, false, true, true]);
+});
+
+const failingTitle = "Handle expired sessions";
+function triangle(name: string) {
+  return button(`Details of ${name}`);
+}
+function expanded() {
+  return screen.queryAllByRole("button", { name: /^Details of /, expanded: true });
+}
+
+test("Right reveals the whole open card, then only the selected detail", async () => {
+  await setup();
+  key("ArrowRight");
+  expect(scroll.mock.contexts.at(-1)).toBe(triangle(title).closest("[data-open]"));
+  key("ArrowRight");
+  expect(scroll.mock.contexts.at(-1)).toBe(button("acme/api #1412 yours"));
+});
+
+test("Down and Up reveal the whole card they open", async () => {
+  await setup();
+  key("ArrowRight");
+  key("ArrowDown");
+  expect(scroll.mock.contexts.at(-1)).toBe(triangle(failingTitle).closest("[data-open]"));
+  key("ArrowUp");
+  expect(scroll.mock.contexts.at(-1)).toBe(triangle(title).closest("[data-open]"));
+});
+
+test("Right opens a row, then enters its details, and Left goes back out", async () => {
+  await setup();
+  const row = selected();
+  expect(expanded()).toEqual([]);
+  key("ArrowRight");
+  expect(expanded()).toEqual([triangle(title)]);
+  expect(selected()).toBe(row);
+  key("ArrowRight");
+  expect(selected()).toBe(button("acme/api #1412 yours"));
+  key("ArrowUp");
+  expect(selected()).toBe(button("acme/api #1412 yours"));
+  key("ArrowDown");
+  key("ArrowDown");
+  expect(selected()).toBe(button(/^ken Replied/));
+  key("ArrowDown");
+  expect(selected()).toBe(button(/^ken Replied/));
+  key("ArrowLeft");
+  expect(selected()).toBe(row);
+  key("ArrowLeft");
+  expect(expanded()).toEqual([]);
+});
+
+test("the open row follows Up and Down until Left", async () => {
+  await setup();
+  key("ArrowRight");
+  key("ArrowDown");
+  expect(expanded()).toEqual([triangle(failingTitle)]);
+  key("ArrowDown");
+  expect(selected()).toBe(button("Review 3"));
+  key("ArrowDown");
+  expect(selected()).toBe(button(/PLA-482/));
+  key("ArrowDown");
+  expect(expanded()).toEqual([triangle("Wire retry into webhook sender")]);
+  key("ArrowLeft");
+  key("ArrowDown");
+  expect(expanded()).toEqual([]);
+});
+
+test("moving the pointer opens and closes nothing", async () => {
+  await setup();
+  const pair = [triangle(title), triangle(failingTitle)];
+  for (const item of pair) fireEvent.click(item);
+  for (const row of screen.getAllByRole("button", { name: /^Details of / })) {
+    fireEvent.pointerMove(row);
+    expect(expanded()).toEqual(pair);
+  }
+  fireEvent.click(pair[0]);
+  expect(expanded()).toEqual([pair[1]]);
+  expect(scroll).not.toHaveBeenCalled();
+});
+
+test("the pointer keeps the row the keyboard opened", async () => {
+  await setup();
+  key("ArrowRight");
+  fireEvent.pointerMove(button(/^Handle expired sessions /));
+  expect(expanded()).toEqual([triangle(title)]);
+  key("ArrowDown");
+  expect(expanded()).toEqual([triangle(title)]);
+});
+
+test("the active title reports disclosure and Enter opens the row target", async () => {
+  const open = vi.spyOn(await setup(), "openTarget");
+  const active = document.getElementById(input().getAttribute("aria-activedescendant") ?? "");
+  expect(active).toBe(button(/^Fix token refresh race /));
+  expect(active?.getAttribute("aria-expanded")).toBe("false");
+  key("ArrowRight");
+  expect(active?.getAttribute("aria-expanded")).toBe("true");
+  key("ArrowLeft");
+  expect(active?.getAttribute("aria-expanded")).toBe("false");
+  await act(async () => {
+    key("Enter");
+  });
+  expect(open).toHaveBeenCalledExactlyOnceWith(`${url}#pullrequestreview-2201`);
+});
+
+test("Enter opens the selected detail", async () => {
+  const open = vi.spyOn(await setup(), "openTarget");
+  key("ArrowRight");
+  key("ArrowRight");
+  key("ArrowDown");
+  await act(async () => {
+    key("Enter");
+  });
+  expect(open).toHaveBeenCalledExactlyOnceWith(`${url}#pullrequestreview-2201`);
+});
+
+test("a new state keeps rows open and the selected detail", async () => {
+  const client = await setup();
+  key("ArrowRight");
+  key("ArrowRight");
+  act(() => client.pushPanelState(structuredClone(fixtures.panel)));
+  expect(expanded()).toEqual([triangle(title)]);
+  expect(selected()).toBe(button("acme/api #1412 yours"));
+});
+
+test("losing the selected detail's pull request selects the first row", async () => {
+  const client = await setup();
+  key("ArrowRight");
+  key("ArrowRight");
+  expect(selected()).toBe(button("acme/api #1412 yours"));
+  const tree = structuredClone(fixtures.trees.byRepository);
+  tree.toDo[1].entries.shift();
+  tree.toDo[1].count--;
+  act(() => client.pushPanelState({ ...fixtures.panel, tree }));
+  expect(selected()?.textContent).toContain("Add audit log export");
+  key("ArrowDown");
+  expect(selected()).toBe(button(/PLA-482/));
+});
+
+test("focus closes every row", async () => {
+  await setup();
+  key("ArrowRight");
+  expect(expanded()).toEqual([triangle(title)]);
+  fireEvent.focus(window);
+  expect(expanded()).toEqual([]);
+});
+
+test("search arrows open, enter, leave and close a row at the query boundaries", async () => {
+  await setup();
+  key("f", { ctrlKey: true });
+  type("retry");
+  const row = selected();
+  input().setSelectionRange(5, 5);
+  expect(key("ArrowRight")).toBe(false);
+  expect(expanded()).toHaveLength(1);
+  expect(selected()).toBe(row);
+  expect(key("ArrowRight")).toBe(false);
+  expect(selected()).toBe(button("acme/platform #903"));
+  expect(key("ArrowRight")).toBe(true);
+  expect(key("ArrowLeft")).toBe(true);
+  input().setSelectionRange(0, 0);
+  expect(key("ArrowLeft")).toBe(false);
+  expect(selected()).toBe(row);
+  expect(key("ArrowLeft")).toBe(false);
+  expect(expanded()).toHaveLength(0);
+});
+
+test("search leaves caret movement and text selection to the input", async () => {
+  await setup();
+  key("f", { ctrlKey: true });
+  type("retry");
+  for (const arrow of ["ArrowLeft", "ArrowRight"]) {
+    input().setSelectionRange(2, 2);
+    expect(key(arrow)).toBe(true);
+    input().setSelectionRange(0, 5);
+    expect(key(arrow)).toBe(true);
+    const edge = arrow === "ArrowRight" ? 5 : 0;
+    input().setSelectionRange(edge, edge);
+    for (const modifier of ["shiftKey", "altKey", "ctrlKey", "metaKey"]) {
+      expect(key(arrow, { [modifier]: true })).toBe(true);
+    }
+  }
+  expect(expanded()).toHaveLength(0);
+  key("ArrowUp");
+  expect(selected()).toBe(button(/PLA-482/));
+  expect(key("ArrowRight")).toBe(true);
+  input().setSelectionRange(0, 0);
+  expect(key("ArrowLeft")).toBe(true);
+});
+
+test("Left preserves a manually opened row while search holds it open", async () => {
+  const client = await setup();
+  fireEvent.click(triangle(title));
+  key("f", { ctrlKey: true });
+  const tree = structuredClone(fixtures.panel.tree);
+  const fix = tree.toDo[0].entries[0];
+  if (fix.kind !== "row") throw Error("Expected a row");
+  fix.row.detailsMatched = true;
+  act(() => client.pushPanelState({ ...fixtures.panel, tree, query: "ken" }));
+  input().setSelectionRange(0, 0);
+  expect(key("ArrowLeft")).toBe(false);
+  act(() => client.pushPanelState({ ...fixtures.panel, query: "fix" }));
+  expect(expanded()).toEqual([triangle(title)]);
+});
+
+test("search holds a row open while its details match", async () => {
+  const client = await setup();
+  key("f", { ctrlKey: true });
+  function push(query: string, detailsMatched: boolean) {
+    const tree = structuredClone(fixtures.panel.tree);
+    const fix = tree.toDo[0].entries[0];
+    if (fix.kind !== "row") throw Error("Expected a row");
+    fix.row.detailsMatched = detailsMatched;
+    act(() => client.pushPanelState({ ...fixtures.panel, tree, query }));
+  }
+  fireEvent.click(triangle(failingTitle));
+  push("ken", true);
+  expect(expanded()).toEqual([triangle(title), triangle(failingTitle)]);
+  fireEvent.click(triangle(title));
+  expect(expanded()).toEqual([triangle(title), triangle(failingTitle)]);
+  key("ArrowDown");
+  expect(selected()).toBe(button("acme/api #1412 yours"));
+  push("fix", false);
+  expect(expanded()).toEqual([triangle(failingTitle)]);
+});
+
+test("search leaves the rows the viewer opened alone", async () => {
+  await setup();
+  fireEvent.click(triangle(failingTitle));
+  key("f", { ctrlKey: true });
+  key("ArrowDown");
+  key("ArrowDown");
+  key("ArrowDown");
+  expect(selected()?.textContent).toContain("integration");
+  key("Escape");
+  expect(expanded()).toEqual([triangle(failingTitle)]);
+});
+
+test.each(["Escape", "field", "no match", "blur"])(
+  "%s restores rows opened and closed during search",
+  async (route) => {
+    await setup();
+    fireEvent.click(triangle(title));
+    key("f", { ctrlKey: true });
+    fireEvent.click(triangle(title));
+    fireEvent.click(triangle(failingTitle));
+    type("retry");
+    type("");
+    expect(expanded()).toEqual([triangle(failingTitle)]);
+    if (route === "field") fireEvent.click(button("Close search"));
+    else if (route === "no match") {
+      type("x");
+      fireEvent.click(screen.getAllByRole("button", { name: "Close search" })[1]);
+    } else if (route === "blur") fireEvent.blur(window);
+    else key("Escape");
+    expect(expanded()).toEqual([triangle(title)]);
+    fireEvent.focus(window);
+    expect(expanded()).toEqual([]);
+  },
+);
+
+test("closing search selects the second row when its selected detail disappears", async () => {
+  await setup();
+  key("ArrowDown");
+  const second = selected();
+  key("f", { ctrlKey: true });
+  key("ArrowRight");
+  key("ArrowRight");
+  expect(selected()).not.toBe(second);
+  key("Escape");
+  expect(selected()).toBe(second);
+});
+
+test("closing search resumes opening rows across headings", async () => {
+  await setup();
+  key("ArrowRight");
+  key("ArrowDown");
+  key("ArrowDown");
+  key("f", { ctrlKey: true });
+  key("ArrowDown");
+  key("Escape");
+  expect(selected()).toBe(button(/PLA-482/));
+  key("ArrowDown");
+  expect(expanded()).toEqual([triangle("Wire retry into webhook sender")]);
 });

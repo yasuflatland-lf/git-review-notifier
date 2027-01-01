@@ -87,9 +87,7 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
     )
     .unwrap();
     let status = StatusLine::new(
-        MergeReadiness::Ready {
-            non_required_check_failed: true,
-        },
+        MergeReadiness::Blocked(Blockers::new(vec![Blocker::Conflict]).unwrap()),
         target(),
     );
     let row = Row::new(
@@ -101,10 +99,21 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
         target(),
     )
     .with_viewer_authored(ViewerAuthored::Yes)
-    .with_sequence(Some(Sequence::new(2, Some(3)).unwrap()))
-    .with_actor_lines(vec![line])
-    .with_status_line(Some(status));
+    .with_sequence(Some(Sequence::new(2, Some(3)).unwrap()));
+    let reply = row
+        .clone()
+        .with_lines(vec![line.clone()], None, Timestamp::new(42));
     let url = target().as_str().to_owned();
+    assert_eq!(
+        json!(RowDto::from(&reply))["summary"],
+        json!({
+            "signal": {"kind": "replied", "unansweredComments": 2},
+            "blockers": [],
+            "lead": {"text": "ken", "ranges": []},
+            "others": 0, "time": 1234567890123_i64, "url": url
+        })
+    );
+    let row = row.with_lines(vec![line], Some(status), Timestamp::new(42));
     let entry = Entry::Row(Box::new(row.clone()));
     assert_eq!(
         json!(EntryDto::from(&entry)),
@@ -137,9 +146,17 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
                     "time": 1234567890123_i64,
                     "url": url
                 }],
+                "showReference": false,
+                "detailsMatched": false,
+                "summary": {
+                    "signal": {"kind": "replied", "unansweredComments": 2},
+                    "blockers": [{"kind":"conflict"}],
+                    "lead": {"text": "ken", "ranges": []},
+                    "others": 0, "time": 1234567890123_i64, "url": url
+                },
                 "statusLine": {
                     "url": url,
-                    "readiness": {"kind": "ready", "nonRequiredCheckFailed": true}
+                    "readiness": {"kind":"blocked", "blockers":[{"kind":"conflict"}]}
                 }
             }
         })

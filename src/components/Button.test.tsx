@@ -22,6 +22,7 @@ test("the current navigation item uses the row selection instead of the primary 
   );
   const classes = [...screen.getByRole("button").classList];
   expect(classes).toContain("bg-row-selected-bg");
-  expect(classes).toContain("text-row-selected-text");
+  expect(classes).toContain("text-row-primary-text");
+  expect(classes).toContain("[&>svg]:text-row-secondary-text");
   expect(classes).not.toContain("bg-button-primary-bg");
 });

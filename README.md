@@ -20,8 +20,8 @@ The number in your tray is how many GitHub pull requests are waiting for you. No
 git-review-notifier is a desktop tray app for macOS, Windows, and Linux. It watches pull requests you opened, were asked to review, or have already reviewed. It shows who did what and what you need to do next.
 
 <p>
-  <img src="docs/screenshots/panel.png" width="49%" alt="Panel in light mode. To do shows 7 PRs. Watching has a new-activity dot. In Reply or fix, one PR has a change request and replies, and another has failed checks before approval. Review shows the collapsed PLA-482 group. One PR in Approved has failed checks.">
-  <img src="docs/screenshots/panel-dark.png" width="49%" alt="Panel in dark mode. To do shows 7 PRs. Watching has a new-activity dot. In Reply or fix, one PR has a change request and replies, and another has failed checks before approval. Review shows the collapsed PLA-482 group. One PR in Approved has failed checks.">
+  <img src="docs/screenshots/panel.png" width="49%" alt="Panel in light mode. To do shows 7 PRs. Watching has a new-activity dot. In Reply or fix, the first row is open. Below the repository and PR number, separate lines show mika's change request and ken's replies. Closed rows show a one-line summary below each title. The second PR has failed checks before approval. Review shows the collapsed PLA-482 group. One PR in Approved has failed checks.">
+  <img src="docs/screenshots/panel-dark.png" width="49%" alt="Panel in dark mode. To do shows 7 PRs. Watching has a new-activity dot. In Reply or fix, the first row is open. Below the repository and PR number, separate lines show mika's change request and ken's replies. Closed rows show a one-line summary below each title. The second PR has failed checks before approval. Review shows the collapsed PLA-482 group. One PR in Approved has failed checks.">
 </p>
 
 <img src="docs/screenshots/notifications.png" width="520" alt="A menu bar bell with a count of 4, and below it four notifications: a review request, a reply, an approval, and a pull request that became ready to merge">
@@ -65,7 +65,8 @@ The "To do" tab shows pull requests that count toward the tray number, and "Watc
 | Replies to your review | Other people's pull requests with a reply waiting for you in a review thread                               | No                                               |
 | Team requests          | Pull requests that ask your team for a review                                                              | No                                               |
 
-- Click a title to open the pull request in your browser, a person to go to their comment or review, or a failed check to see its result.
+- Each row shows a title and a one-line summary. Click the row to open the review that requested changes, the unanswered comment, or the failed check. Otherwise, the pull request opens in your browser.
+- Click the triangle or press Right to show details below the row. You can click the repository and pull request number, each person's line, or the merge status.
 - Start typing to search both tabs. When search is closed, press Tab or Shift+Tab to switch between "To do" and "Watching". Choose "For you" or "By repository" under "Panel sections" in General settings.
 - Notifications say who did what and where the pull request stands now, for example "mika approved" and "Ready to merge". Several events on one pull request arrive as one notification.
 - You get a notification when another person or a bot merges your pull request or when someone else closes it without merging. Merge notifications also cover other people's pull requests in "Review" or "Replies to your review". Merged pull requests have no row. Your own merges and closes are silent, even when GitHub merges the PR for you after you turn on auto-merge.

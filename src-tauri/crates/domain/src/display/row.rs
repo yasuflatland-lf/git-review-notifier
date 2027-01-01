@@ -81,7 +81,7 @@ pub(super) fn build_row(
     let number = format!("#{}", reference.number());
     let category = item.attention.category();
     let lines = actor_lines(input, pr, category);
-    let status = status_line(item, lines.is_empty());
+    let status = status_line(item, input.bots);
     let names: Vec<_> = lines
         .iter()
         .flat_map(ActorLine::actors)
@@ -126,18 +126,24 @@ pub(super) fn build_row(
             input.viewer,
         )))
         .with_sequence(found.and_then(|m| m.sequence))
-        .with_actor_lines(lines)
-        .with_status_line(status),
+        .with_lines(lines, status, pr.updated_at()),
     )
 }
 
-fn status_line(item: &DisplayItem<'_>, no_actors: bool) -> Option<StatusLine> {
+fn status_line(item: &DisplayItem<'_>, bots: &crate::identity::KnownBots) -> Option<StatusLine> {
     let readiness = match item.attention.category() {
-        AttentionCategory::Approved => item.readiness.clone(),
-        AttentionCategory::Respond if no_actors => {
+        AttentionCategory::Approved
+        | AttentionCategory::Review
+        | AttentionCategory::TeamRequest => item.readiness.clone(),
+        AttentionCategory::Respond
+            if attention::standing_approvals(item.pull_request, bots).is_empty() =>
+        {
             MergeReadiness::Blocked(early_blockers(item.pull_request, item.readiness)?)
         }
-        _ => return None,
+        AttentionCategory::Respond if matches!(item.readiness, MergeReadiness::Blocked(_)) => {
+            item.readiness.clone()
+        }
+        AttentionCategory::Respond | AttentionCategory::ReviewFollowUp => return None,
     };
     let target = readiness.open_target(item.pull_request).clone();
     Some(StatusLine::new(readiness, target))

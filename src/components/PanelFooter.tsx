@@ -37,12 +37,12 @@ export function PanelFooter({
       <Button variant="ghost" size="sm" onClick={onRefresh}>
         <RefreshCw aria-hidden />
         {t("panel.refresh")}
-        <kbd className="font-sans text-row-faint-text">{shortcuts.refresh}</kbd>
+        <kbd className="font-sans text-row-secondary-text">{shortcuts.refresh}</kbd>
       </Button>
       <Button variant="ghost" size="sm" onClick={onSettings}>
         <Settings aria-hidden />
         {t("panel.settings")}
-        <kbd className="font-sans text-row-faint-text">{shortcuts.settings}</kbd>
+        <kbd className="font-sans text-row-secondary-text">{shortcuts.settings}</kbd>
       </Button>
     </footer>
   );

@@ -5,7 +5,7 @@ import { displayTree } from "@/testing/listArbitraries";
 import { currentSelection, nextSelection } from "./nextSelection";
 
 const list = fc.tuple(displayTree(), fc.boolean()).map(([tree, banner]) => {
-  const ids = selectableIds(tree);
+  const ids = selectableIds(tree, () => true);
   if (banner) ids.unshift("banner");
   return ids;
 });

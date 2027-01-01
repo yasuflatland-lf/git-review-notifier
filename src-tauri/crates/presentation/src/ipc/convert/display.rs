@@ -1,10 +1,13 @@
 use crate::ipc::dto::{
     ActorActivityDto, ActorDto, ActorLineDto, BlockerDto, DisplayTreeDto, EntryDto, GroupDto,
-    MergeReadinessDto, PullRequestRefDto, RepositoryNameDto, RowDto, SectionDto, SectionKeyDto,
-    SequenceDto, StatusLineDto,
+    MergeReadinessDto, PullRequestRefDto, RepositoryNameDto, RowDto, RowSignalDto, RowSummaryDto,
+    SectionDto, SectionKeyDto, SequenceDto, StatusLineDto,
 };
 use grn_domain::{
-    display::{ActorActivity, ActorLine, DisplayTree, Entry, Group, Row, Section, StatusLine},
+    display::{
+        ActorActivity, ActorLine, DisplayTree, Entry, Group, Row, RowSignal, RowSummary, Section,
+        StatusLine,
+    },
     grouping::Sequence,
     identity::{Actor, PullRequestRef, RepositoryName},
     marked_text::MarkedText,
@@ -67,6 +70,36 @@ impl From<&Row> for RowDto {
             sequence: value.sequence().as_ref().map(Into::into),
             actor_lines: value.actor_lines().iter().map(Into::into).collect(),
             status_line: value.status_line().map(Into::into),
+            summary: value.summary().map(Into::into),
+            show_reference: value.show_reference(),
+            details_matched: value.details_matched(),
+        }
+    }
+}
+
+impl From<&RowSummary> for RowSummaryDto {
+    fn from(value: &RowSummary) -> Self {
+        Self {
+            signal: match value.signal() {
+                RowSignal::Status(readiness) => RowSignalDto::Status {
+                    readiness: readiness.into(),
+                },
+                RowSignal::ChangesRequested => RowSignalDto::ChangesRequested,
+                RowSignal::Replied {
+                    unanswered_comments,
+                } => RowSignalDto::Replied {
+                    unanswered_comments: *unanswered_comments,
+                },
+                RowSignal::ReviewRequested(from) => {
+                    RowSignalDto::ReviewRequested { from: from.into() }
+                }
+                RowSignal::Approved => RowSignalDto::Approved,
+            },
+            blockers: value.blockers().iter().map(Into::into).collect(),
+            lead: value.lead().map(|(_, name)| name.into()),
+            others: value.others(),
+            time: value.time().millis(),
+            url: value.target().as_str().into(),
         }
     }
 }

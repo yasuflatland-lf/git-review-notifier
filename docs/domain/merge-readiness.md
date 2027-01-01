@@ -3,8 +3,11 @@ type: Domain Rule
 title: Merge readiness
 description: Blockers before approval and how the app decides whether an approved pull request can merge.
 tags: [domain, merge, checks]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-30T04:56:01Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T01:15:56Z" }
 sources:
+  - id: row-summary
+    resource: Design session with the user (2027-01-01)
+    title: Pull request summaries and details
   - id: issue-321
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/321
     title: Show failed checks and conflicts on the viewer's pull requests before approval
@@ -19,7 +22,7 @@ sources:
     title: GitHub GraphQL API reference, Pulls
 ---
 
-Merge readiness describes whether a pull request in the "Approved" category of the [Attention rules](attention.md) can be merged now. It has three values. The user decided that the app announces an approval as soon as one arrives and, when GitHub does not consider the pull request mergeable, shows the reason too.[^design-session]
+Merge readiness describes whether a pull request can be merged now. The [panel](../ui/panel.md#status-line) shows it for approved pull requests and personal and team review requests. On a "Reply or fix" row with a standing approval, it shows only a blocked result.[^row-summary] It has three values. The user decided that the app announces an approval as soon as one arrives and, when GitHub does not consider the pull request mergeable, shows the reason too.[^design-session]
 
 | Value | Meaning | Counted |
 |---|---|---|
@@ -27,7 +30,7 @@ Merge readiness describes whether a pull request in the "Approved" category of t
 | Blocked | Stopped by a reason the viewer can fix (a blocker) | Yes |
 | Waiting | Stopped by a reason the viewer cannot fix (a wait reason) | No |
 
-Blocked pull requests are counted because the viewer acts next. Waiting pull requests depend on someone else's approval or on checks finishing, so they are shown and left out of the count.
+The count column applies only to the "Approved" category of the [attention rules](attention.md). In that category, blocked pull requests are counted because the viewer acts next. Waiting pull requests depend on someone else's approval or on checks finishing, so they are shown and left out of the count.
 
 # Blockers before approval
 
@@ -79,3 +82,5 @@ When the detailed merge state is `UNSTABLE`, GitHub considers the pull request m
 [^gh-graphql-pulls]: GitHub GraphQL API reference, Pulls
 [^gh-commits]: GitHub GraphQL API reference, Commits
 [^issue-321]: Blockers before approval, issue #321
+
+[^row-summary]: Design session with the user (2027-01-01)

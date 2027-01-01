@@ -3,8 +3,11 @@ type: UI Spec
 title: Panel
 description: The list that opens from the tray icon, with its two tabs, row layout, interactions, and states.
 tags: [ui, panel, interaction]
-generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T07:49:25Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T01:21:09Z" }
 sources:
+  - id: row-summary
+    resource: Design session with the user (2027-01-01)
+    title: What a row summarizes and where it opens
   - id: issue-323
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/323
     title: Fetch the open pull requests the viewer reviewed
@@ -34,26 +37,40 @@ The panel is a small list that opens when the viewer clicks the [Tray icon](tray
 
 ```
 +------------------------------------------+
-| [ To do 5 ] [ Watching • ]           (Q) |  tabs and search button
+| [ To do 6 ] [ Watching • ]           (Q) |  tabs and search button
 +------------------------------------------+
 | Version 0.3.0 is available.   [Download] |  banner, when present
 +------------------------------------------+
-| Reply or fix                           1 |  section heading and count
-|  Fix token refresh race           5m ago |  pull request row
-|  acme/api #1412                          |
-|   (MK) mika  [Changes requested]  5m ago |  actor line
-|   (KN) ken   [Replied 2] "Can this..." 18m|
+| v Reply or fix                         2 |
+|  > Handle expired sessions               |  closed row
+|    Replied 2  ken (x)             2m ago |  blocker mark
+|  v Fix token refresh race                |  open row
+|    Changes requested  mika and 1 more 5m |
+|    acme/api #1412 · yours                |  reference
+|    (KN) ken   Replied 2 "Can..."  5m ago |  newest actor line
+|    (MK) mika  Changes requested  18m ago |
+|    Checks failed: lint                   |  status line
 +------------------------------------------+
-| Review                                 3 |
-|  PLA-482                   acme/platform |  group heading
-|   3/3 Wire retry into webhook sender     |
-|   2/3 Add retry policy type              |
-|   1/3 Extract backoff helper             |
+| v Review                               3 |
+|  v PLA-482 3               acme/platform |  group heading
+|    > 3/3 Add retry policy                |
+|      Review requested  sora       1h ago |
+|      acme/platform #903                  |  same title
+|    > 2/3 Add retry policy                |
+|      Review requested  sora       1h ago |
+|      acme/platform #902                  |
+|    v 1/3 Extract backoff helper          |
+|      Review requested  sora       1h ago |
+|      acme/platform #901                  |
+|      (SO) sora  Review requested  1h ago |
+|      Checks running                      |  review status
 +------------------------------------------+
-| Approved                               1 |
-|  Bump retry default to 3                 |
-|   (MK) mika  [Approved]                  |
-|   Ready to merge                         |  status line
+| v Approved                             1 |
+|  v Bump retry default to 3               |
+|    Ready to merge  mika and 1 more 2h ago|
+|    acme/api #1398 · yours                |
+|    (MK)(KN) mika, ken  Approved   2h ago |
+|    Ready to merge                        |  status line
 +------------------------------------------+
 | Updated 1m ago     Refresh ^R  Settings ^, |  footer
 +------------------------------------------+
@@ -104,6 +121,8 @@ The field opens and closes like this.
 - While the field is open, the list shows "To do" sections followed by "Watching" sections, even before the viewer types. The match count covers both tabs. Closing search restores the selected tab (designer's call).
 - The field also closes when the panel closes. A query left behind would hide pull requests the next time the panel opens.
 
+When search opens, it remembers which rows are open. Closing search by any means restores each row to its earlier state.[^row-summary] If Up and Down opened each row as the viewer moved before search, they do so again after search closes. Changing or clearing the query leaves the viewer's choices in search intact (designer's call).
+
 The field shows each edit immediately, even if an earlier query is still in flight. When an input method starts composing, the same input opens and keeps focus. The input method handles the keys until it commits the text. Only then does the panel send the query (designer's call).
 
 A query matches like this.
@@ -111,6 +130,7 @@ A query matches like this.
 - A pull request matches when every word of the query appears in its full title, its repository name, its number written as `#1412`, or a login on one of its actor lines (designer's call). Case is ignored. A group key is part of the title, so `PLA-482` finds the group.
 - Search works in both views. Sections and groups with no match are hidden, and a section heading counts the matches.
 - Collapsed sections and groups are shown expanded while the field holds a query. Clicking a heading during a search leaves it expanded and preserves its saved state (designer's call).
+- Search holds a row open only when the details match and the closed row shows no match. While search holds it open, the triangle and Left leave its previous state intact. The panel remembers only the viewer's choices. When the match goes away, the row returns to the state the viewer chose during search (designer's call).
 - The matched text is highlighted in the title, the reference, and the actor name.
 - The panel highlights every occurrence of every query word. Highlights that overlap or touch join into one (designer's call).
 - The query leaves the tray count and the "To do" badge unchanged.
@@ -121,23 +141,57 @@ The match rule lives in the domain layer. The screen sends the query and receive
 
 # Row
 
-A row is one pull request.[^design-session] It has these elements.
+A row is one pull request.[^design-session] A closed row shows the full title if it contains a search highlight.[^row-summary] The title wraps as needed. Otherwise it stays on one line with an ellipsis if it does not fit (designer's call). The summary sits below the title. The summary keeps the time visible and shortens the label and name as needed.[^row-summary]
+
+When two or more rows show the same title, each closed row shows its reference below the summary. The reference wraps as needed.[^row-summary] Compare the exact title text after removing the group pattern, without the sequence. Use the rows left after search, including rows under collapsed headings. Compare within each tab in "For you" and within each repository section of that tab in "By repository" (designer's call).
+
+The triangle sits to the left of the first line of the title (designer's call). An open row shows the full title. Its reference, actor lines and status line follow the summary, aligned with the title on the same soft background.[^row-summary]
+
+A closed row is at least 55px tall. A hairline starts 26px from the left edge between adjacent rows. It disappears when either row is selected or open.
 
 | Element | Content | Shown when |
 |---|---|---|
 | Title | The pull request title. Inside a group, the text the pattern matched is left out, because the group heading and the sequence already show it. | Always |
-| Reference | Repository name and pull request number. The viewer's own pull requests add "yours". | Always. The repository name appears in the "For you" view only. |
-| Sequence | `2/3` | The row is in a group, or it stands alone and has a sequence |
-| Actor line | The actor's avatar, name, action badge, excerpt, and time | One line per actor, newest first. "Actor lines" below says who gets a line. |
-| Status line | [Merge readiness](../domain/merge-readiness.md) or blockers before approval | The row is in "Approved" or in "Reply or fix" with no unanswered activity |
-| New-activity dot | A mark that an event arrived since the panel was last closed | The row has such an event |
-| Muted mark | A small bell with a stroke through it, after the reference | The repository is muted. In the "By repository" view the mark is on the section heading. |
+| Summary | Action or status, names when present and time | Always in the panel |
+| Reference | Repository name and pull request number. The viewer's own pull requests add "yours". | Once in the details when open, or below the summary when closed and the title repeats. The repository name appears in the "For you" view only. |
+| Sequence | Plain text before the title, such as `2/3` | The row is in a group, or it stands alone and has a sequence |
+| Actor line | The actor's avatar, name, action badge, excerpt, and time | In the details, newest first. "Actor lines" below says who gets a line. |
+| Status line | [Merge readiness](../domain/merge-readiness.md) or blockers before approval | In the details of approved pull requests, personal and team requests, and blocked "Reply or fix" rows |
+| Blocker mark | One red circle with an X after the names | A closed "Reply or fix" row has both unanswered activity and blockers |
+| New-activity dot | A dot after the time because the triangle takes the left column (designer's call) | An event arrived since the panel was last closed |
+| Muted mark | A small bell with a stroke through it, after the names in the summary | The repository is muted. In the "By repository" view the mark is on the section heading. |
 
 Inside a group, the row title has no leading or trailing whitespace after the matched text is left out. If the match starts the title or follows whitespace, any whitespace just after the match is also left out. If nothing remains, the row shows the full title (designer's call).
 
+# Row summary
+
+The domain builds a summary for each panel row.[^row-summary] Rows in the settings preview have no summary. Unanswered activity or a review request takes priority over the status in the details (designer's call).
+
+| Row | Label | Names | Time | Target |
+|---|---|---|---|---|
+| Ready status | "Ready to merge" | Approvers | Latest approval | Pull request |
+| Blocked status | Blockers without check names | None | Last update | Status line target |
+| Waiting status | Wait reasons | None | Last update | Pull request |
+| Unanswered activity or review follow-up | "Changes requested" or "Replied" with the count | Person on the chosen line | Newest activity | Chosen line's target |
+| Review or team request | "Review requested" or "Review requested from your team" | Author | Last update | Pull request |
+
+A change request takes priority over a newer reply. Among lines with the same action, the newest wins (designer's call). The chosen line supplies the label, name and target. The first actor line supplies the time, even when it is a newer reply from someone else.[^row-summary]
+
+When several people are involved, the summary names the person on the chosen line or the latest approver and counts everyone else, as in "mika and 1 more". Only a ready status names approvers and uses the latest approval time. Blocked and waiting summaries show the pull request's last update.[^row-summary] A failed non-required check leaves the ready label unchanged.
+
+A closed row with unanswered activity and blockers shows one red mark after the names. Its label lists the short reasons, such as "Conflicts · Checks failed" (designer's call). Review requests and status summaries never add this mark.[^row-summary]
+
+A highlight in the title, the summary name or a reference shown while closed keeps search from holding the row open. Otherwise a highlighted reference or actor name in the details holds it open. This includes approvers omitted from the summary (designer's call). In "By repository", the reference contains only the pull request number.
+
+# Status line
+
+The status line follows the actor lines. It names failed checks and includes the note about a failed non-required check when applicable. An "Approved" row, a personal review request and a team request each show the evaluated [merge readiness](../domain/merge-readiness.md), whether ready, blocked or waiting. A review follow-up has no status line.[^row-summary]
+
+A "Reply or fix" row shows a status line only when blocked, even if someone has left unanswered activity.[^row-summary] Without a standing approval, use [blockers before approval](../domain/merge-readiness.md#blockers-before-approval).[^issue-321] With a standing approval, use only blockers from the evaluated merge readiness. When there is no unanswered activity, the row has no actor lines and the blockers provide the summary (designer's call).
+
 # Actor lines
 
-A "Reply or fix" row with no unanswered activity shows its blockers on the status line and has no actor lines.[^issue-321] When there is unanswered activity, the row shows the actors and omits the status line.
+In the details, an icon and colored text identify each action and status.
 
 Actor lines are built from the current snapshot. They do not depend on which events the app happened to observe, so the panel looks the same after a restart.
 
@@ -157,11 +211,19 @@ In an "Approved" row, the avatars overlap. Names appear in order of approval, ne
 
 The count in a "Replied" notification is different: it is the number of comments new in that sync. [Notifications](notifications.md) defines it.
 
+# Opening a row
+
+Click the triangle to show or hide the details. Several rows can stay open at once.[^row-summary] A sync keeps them open. The panel never saves which rows are open and closes them all each time the window gains focus (designer's call).
+
+Outside search, Up and Down close the row the viewer leaves and open each row they reach, even across section and group headings. This starts when the viewer leaves an open row and stops when they close one with Left. Selecting an item with the pointer also stops it and leaves all open rows in place.
+
 # What a click does
 
 | Click target | Result |
 |---|---|
-| The title, or empty space in the row | Opens the pull request in the browser |
+| The triangle | Shows or hides the details unless search holds the row open |
+| The title, summary, closed reference or empty space beside them | Opens the target in [Row summary](#row-summary) in the browser[^row-summary] |
+| The reference in the details | Opens the pull request in the browser |
 | An actor line | Opens that person's comment or review in the browser[^design-session] |
 | A status line with failed checks, even when there is also a conflict (designer's call) | Opens the first failed check, or the pull request's checks tab when the check's page is on another host |
 | Any other status line | Opens the pull request |
@@ -183,17 +245,24 @@ The panel ignores repeated Enter events and further attempts to open a target wh
 | The shortcut set in settings | Opens or closes the panel from any app |
 | Any character | Opens the search field and types into it |
 | Ctrl or Command with F | Opens the search field |
-| Up, Down | Moves through the banner button, section headings, group headings, rows, actor lines, and status lines |
-| Enter | Opens the selected row, actor line or status line. Activates the selected banner button. Does nothing on a heading (designer's call). |
+| Up, Down on a row, heading or banner button | Moves among those items, skipping details. Leaving an [open row](#opening-a-row) opens the next row reached. |
+| Up, Down in the details | Moves among the reference, actor lines and status line. Stops at either end. |
+| Up, Down while search is open | Moves through the banner button, headings, rows and all visible details without opening or closing rows (designer's call). |
+| Enter | Opens the same target as a click on the selected row or detail. Activates the selected banner button. Does nothing on a heading (designer's call). |
 | Tab or Shift+Tab | Switches tabs without moving focus. Does nothing while search is open (designer's call) |
-| Left, Right | Collapses or expands the selected section or group while the search field is closed. While it is open they move the caret. |
+| Right on a row | Opens the row. If it is already open, selects the reference. |
+| Left in the details or on an open row | Returns to the row from its details. On the row itself, closes it. |
+| Left, Right on a heading | Collapses or expands the selected section or group. |
+| Right at the end of the query | With a row selected, opens it or selects its reference if already open (designer's call). |
+| Left at the start of the query | Returns from a detail to its row. On a row, closes it unless search holds it open (designer's call). |
+| Left, Right while search is open | The two actions above apply only with no modifier and no text selected. In all other cases, including on headings, the field handles the arrow key (designer's call). |
 | Ctrl or Command with R | Refresh |
 | Ctrl or Command with comma | Opens settings |
 | Esc | Closes the search field when it is open. Otherwise closes the panel. |
 
-When the panel opens, the search field is closed and the first row is selected. Up and Down move the selection whether the field is open or closed. The panel scrolls the selected item into view when Up or Down moves the selection (designer's call).
+When the panel opens, the search field is closed and the first row is selected. Up and Down move the selection whether the field is open or closed. Keyboard navigation scrolls the selected item into view. For an open row, this includes the whole card, even when Right has just opened it. Selecting a detail reveals only that detail. Pointer selection never scrolls the list (designer's call).
 
-The pointer and keys move the same selection. A state update or tab change keeps the selection if the item is still visible. Otherwise the panel selects the first visible pull request row as soon as one is available. Each time the window gains focus, selection starts again on that first row (designer's call).
+The pointer and keys move the same selection. A state update or tab change keeps the selection if the item is still visible. If closing search hides the selected detail, the panel selects its row when that row is visible. In other cases where the selection disappears, the panel selects the first visible pull request row as soon as one is available. Each time the window gains focus, selection starts again on that first row (designer's call).
 
 The focused search input points to the selected item so a screen reader can follow the selection. If the viewer presses a key again before the app responds, the key acts on the last request (designer's call).
 
@@ -235,3 +304,4 @@ A row gets the dot when an event arrived after the panel was last closed. The do
 [^issue-322]: Review follow-up, issue #322
 [^review-follow-up]: User decisions on review follow-up
 [^issue-323]: Fetch the open pull requests the viewer reviewed, issue #323
+[^row-summary]: Design session with the user (2027-01-01)

@@ -67,14 +67,25 @@ test("slot chips use review-requested blue at 16% in both appearances", () => {
   }
 });
 
+test("the panel surface is opaque in both appearances", () => {
+  for (const [meanings, value] of [
+    [light, "#f8f8fa"],
+    [dark, "#1e1f22"],
+  ] as const) {
+    const surface = color("color-panel-bg", { ...raw, ...meanings, ...theme });
+    expect(surface).toEqual(color("x", { x: value }));
+  }
+  expect(css).not.toContain("backdrop-filter");
+});
+
 test("the settings window selects in gray and keeps each part's normal color", () => {
+  expect(theme["color-pattern-row-selected-bg"]).toBe("var(--neutral-selected)");
   expect(light["neutral-selected"]).toBe("var(--raw-gray-200)");
   expect(dark["neutral-selected"]).toBe("var(--raw-gray-700)");
   expect(settings).toEqual({
     "color-card-bg": "var(--card)",
+    "color-button-pressed-bg": "var(--settings-pressed)",
     "color-row-selected-bg": "var(--neutral-selected)",
-    "color-row-selected-text": "var(--foreground)",
-    "color-row-selected-secondary-text": "var(--text-secondary)",
     "color-row-selection-ring": "var(--separator)",
   });
 });
@@ -86,11 +97,13 @@ test("cards are white only in the light settings window", () => {
 });
 
 test("an open list keeps the accent highlight", () => {
-  expect(theme["color-select-item-active-bg"]).toBe("var(--selected)");
-  expect(settings).not.toHaveProperty("selected");
+  expect(theme["color-select-item-active-bg"]).toBe("var(--primary)");
+  expect(theme["color-select-item-active-text"]).toBe("var(--on-primary)");
+  expect(theme["color-select-item-ring"]).toBe("var(--on-primary-ring)");
+  expect(theme["color-button-primary-bg"]).toBe("var(--primary)");
 });
 
-test("the body leaves the desktop visible through translucent surfaces", () => {
+test("the body paints no background", () => {
   const body = css.match(/body\s*\{([^}]+)\}/)?.[1];
   expect(body).toBeDefined();
   expect(body).not.toMatch(/bg-|background/);
@@ -102,10 +115,22 @@ test("pressed buttons use the appearance-specific fill", () => {
   expect(dark.pressed).toBe("var(--raw-white-a30)");
 });
 
-test("the selected avatar mixes white into an opaque selection fill", () => {
-  expect(theme["color-avatar-selected-bg"]).toBe(
-    "color-mix(in srgb, var(--on-selected) 12%, var(--selected))",
-  );
+test("selection is a pale fill with a blue ring", () => {
+  const value = (key: string, meanings: Record<string, string>) =>
+    color(key, { ...raw, ...meanings, ...theme });
+  for (const [meanings, fill, ring] of [
+    [light, "#dce6f6", "#0b5fd9"],
+    [dark, "#183560", "#77adff"],
+  ] as const) {
+    expect(value("color-row-selected-bg", meanings)).toEqual(color("x", { x: fill }));
+    expect(value("color-row-selection-ring", meanings)).toEqual(color("x", { x: ring }));
+  }
+});
+
+test("avatar initials keep their usual colors on selection", () => {
+  expect(theme["color-avatar-bg"]).toBe("var(--muted)");
+  expect(theme["color-avatar-text"]).toBe("var(--foreground)");
+  expect(theme).not.toHaveProperty("color-avatar-selected-bg");
 });
 
 test("dark tabs use a valid transparent shadow in the shadow list", () => {
@@ -124,11 +149,8 @@ test("actions and blocked status keep their mock colors", () => {
     expect(dark[meaning]).toBe(`var(--raw-${night})`);
   }
   for (const [key, value] of Object.entries(theme)) {
-    const match = key.match(/^color-action-badge-(?!selected-)(.+)-(text|bg|ring)$/);
-    if (!match) continue;
-    const [, action, part] = match;
-    const suffix = part === "text" ? "" : part === "bg" ? "-fill" : "-ring";
-    expect(value, key).toBe(`var(--action-${action}${suffix})`);
+    const match = key.match(/^color-action-badge-(.+)-text$/);
+    if (match) expect(value, key).toBe(`var(--action-${match[1]})`);
   }
 });
 
@@ -148,13 +170,7 @@ test("reduced motion disables animations and transitions", () => {
 });
 
 test("Tailwind generates every component and part utility and omits default scales and private colors", () => {
-  const [block, normal, blur] = compiler.candidatesToCss([
-    "[&>div]:block!",
-    "font-normal",
-    "backdrop-blur-21",
-  ]);
-  expect(theme["blur-21"]).toBe("var(--spacing-21)");
-  expect(blur).toContain("blur(var(--blur-21))");
+  const [block, normal] = compiler.candidatesToCss(["[&>div]:block!", "font-normal"]);
   expect(block).toContain("display: block !important");
   expect(normal).toContain("font-weight: var(--font-weight-normal)");
   const names = sourceCandidates(["tsx"]).filter(
@@ -220,53 +236,30 @@ function luminance(rgb: number[]) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-// Each stack starts on the mock's opaque page, underneath the translucent panel.
 const panel = ["panel-bg"];
 const solid = ["panel-solid-bg"];
 const section = [...panel, "section-header-bg"];
 const soft = [...panel, "row-soft-bg"];
 const selected = [...panel, "row-selected-bg"];
-const card = [...solid, "row-soft-bg"];
-const pattern = [...card, "pattern-row-selected-bg"];
-const onRows = (fill: string) => [
-  [...panel, fill],
-  [...soft, fill],
-];
-const row = [panel, solid, soft, ...onRows("search-highlight-bg")];
+function rowSurfaces(rows: string[][], extra: string[][] = []) {
+  const text = [...rows, ...extra, ...rows.map((row) => [...row, "search-highlight-bg"])];
+  return {
+    "row-primary": text,
+    "row-secondary": text,
+    "action-badge-review-requested": rows,
+    "action-badge-approved": rows,
+    "action-badge-replied": rows,
+    "action-badge-changes-requested": rows,
+    "status-line-ready": rows,
+    "status-line-blocked": rows,
+    "status-line-detail": rows,
+    "status-line-waiting": rows,
+    avatar: rows.map((row) => [...row, "avatar-bg"]),
+  };
+}
+
 const surfaces: Record<string, string[][]> = {
-  "row-primary": [...row, section, pattern],
-  "row-secondary": [...row, section],
-  "row-faint": row,
-  "row-selected": [
-    selected,
-    [...selected, "search-selected-highlight-bg"],
-    [...selected, "avatar-selected-bg"],
-  ],
-  "row-selected-secondary": [
-    selected,
-    [...selected, "search-selected-highlight-bg"],
-    [...selected, "status-line-selected-bg"],
-  ],
-  "action-badge-review-requested": [panel, soft],
-  "action-badge-approved": onRows("action-badge-approved-bg"),
-  "action-badge-replied": onRows("action-badge-replied-bg"),
-  "action-badge-changes-requested": onRows("action-badge-changes-requested-bg"),
-  "action-badge-selected": [selected, [...selected, "action-badge-selected-bg"]],
-  "action-badge-selected-changes-requested": [
-    [...selected, "action-badge-selected-changes-requested-bg"],
-  ],
-  "status-line-ready": onRows("status-line-ready-bg"),
-  "status-line-blocked": onRows("status-line-blocked-bg"),
-  "status-line-detail": [...onRows("status-line-blocked-bg"), ...onRows("status-line-ready-bg")],
-  "status-line-waiting": [panel, soft],
-  "status-line-selected": [[...selected, "status-line-selected-bg"]],
-  "sequence-tag": onRows("sequence-tag-bg"),
-  "sequence-tag-selected": [[...selected, "sequence-tag-selected-bg"]],
-  "count-pill": [
-    [...panel, "count-pill-bg"],
-    [...section, "count-pill-bg"],
-  ],
-  "count-pill-selected": [[...selected, "count-pill-selected-bg"]],
+  ...rowSurfaces([panel, soft, selected], [solid, section]),
   input: [
     [...panel, "input-bg"],
     [...solid, "input-bg", "pattern-field-slot-bg"],
@@ -274,15 +267,15 @@ const surfaces: Record<string, string[][]> = {
   "input-placeholder": [[...panel, "input-bg"]],
   tabs: [[...panel, "tabs-bg"]],
   "tabs-active": [[...panel, "tabs-bg", "tabs-active-bg"]],
-  avatar: [[...panel, "avatar-bg"]],
   alert: [[...panel, "alert-bg"]],
   "alert-failure": [[...panel, "alert-failure-bg"]],
-  failure: [solid, card, panel],
+  failure: [solid, [...solid, "card-bg"], panel],
   success: [solid],
   select: [[...panel, "select-bg"], ["select-menu-bg"]],
   "select-label": [[...panel, "select-bg"], ["select-menu-bg"]],
   "select-item-active": [["select-menu-bg", "select-item-active-bg"]],
   button: [
+    selected,
     [...panel, "button-bg"],
     [...panel, "button-hover-bg"],
     [...panel, "button-pressed-bg"],
@@ -292,58 +285,30 @@ const surfaces: Record<string, string[][]> = {
   "button-primary": [[...panel, "button-primary-bg"]],
 };
 
-// Keep the approved colors until the designer supplies accessible replacements.
-const mockContrastExceptions: Record<string, string> = {
-  "light row-faint panel-bg search-highlight-bg": "4.00",
-  "light row-faint panel-bg row-soft-bg search-highlight-bg": "3.88",
-  "light row-selected panel-bg row-selected-bg search-selected-highlight-bg": "3.26",
-  "light row-selected-secondary panel-bg row-selected-bg search-selected-highlight-bg": "2.83",
-  "light row-selected-secondary panel-bg row-selected-bg status-line-selected-bg": "3.35",
-  "light action-badge-approved panel-bg row-soft-bg action-badge-approved-bg": "4.19",
-  "light action-badge-selected panel-bg row-selected-bg action-badge-selected-bg": "3.96",
-  "light status-line-ready panel-bg row-soft-bg status-line-ready-bg": "4.37",
-  "light status-line-selected panel-bg row-selected-bg status-line-selected-bg": "3.96",
-  "light sequence-tag-selected panel-bg row-selected-bg sequence-tag-selected-bg": "3.96",
-  "light count-pill-selected panel-bg row-selected-bg count-pill-selected-bg": "3.96",
-  "dark row-secondary panel-bg search-highlight-bg": "4.39",
-  "dark row-secondary panel-bg row-soft-bg search-highlight-bg": "3.94",
-  "dark row-faint panel-bg search-highlight-bg": "3.28",
-  "dark row-faint panel-bg row-soft-bg search-highlight-bg": "3.00",
-  "dark row-selected panel-bg row-selected-bg search-selected-highlight-bg": "3.26",
-  "dark row-selected-secondary panel-bg row-selected-bg search-selected-highlight-bg": "2.83",
-  "dark row-selected-secondary panel-bg row-selected-bg status-line-selected-bg": "3.35",
-  "dark action-badge-selected panel-bg row-selected-bg action-badge-selected-bg": "3.96",
-  "dark status-line-selected panel-bg row-selected-bg status-line-selected-bg": "3.96",
-  "dark sequence-tag-selected panel-bg row-selected-bg sequence-tag-selected-bg": "3.96",
-  "dark count-pill-selected panel-bg row-selected-bg count-pill-selected-bg": "3.96",
-};
-
 /** Contrast below 4.5:1 for each text color on its stacks of backgrounds, in both appearances. */
 function contrastFailures(
   textSurfaces: Record<string, string[][]>,
   overrides: Record<string, string> = {},
 ) {
-  const desktop = { light: "#e9ebee", dark: "#0b0d0f" };
   const failures: Record<string, string> = {};
   for (const [mode, meanings] of Object.entries({ light, dark })) {
     const tokens = { ...raw, ...meanings, ...theme, ...overrides };
-    const page = color(mode, desktop).rgb;
     const paint = (name: string) => color(`color-${name}`, tokens);
     for (const [text, backgrounds] of Object.entries(textSurfaces)) {
       for (const layers of backgrounds) {
-        const surface = layers.map(paint).reduce(over, page);
+        const surface = layers.map(paint).reduce(over, [0, 0, 0]);
         const a = luminance(surface);
         const b = luminance(over(surface, paint(`${text}-text`)));
         const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
         expect(Number.isFinite(ratio)).toBe(true);
-        if (ratio < 4.5) failures[`${mode} ${text} ${layers.join(" ")}`] = ratio.toFixed(2);
+        if (ratio < 4.5) failures[`${mode} ${text} ${layers.join(" ")}`] = ratio.toFixed(6);
       }
     }
   }
   return failures;
 }
 
-test("every component text color meets 4.5:1 or matches a measured mock exception", () => {
+test("every component text color meets 4.5:1 on the default surfaces", () => {
   expect(
     Object.keys(theme)
       .filter((k) => k.endsWith("-text"))
@@ -353,64 +318,47 @@ test("every component text color meets 4.5:1 or matches a measured mock exceptio
       .map((k) => `color-${k}-text`)
       .sort(),
   );
-  expect(contrastFailures(surfaces)).toEqual(mockContrastExceptions);
+  expect(contrastFailures(surfaces)).toEqual({});
 });
 
-test("in the settings window a gray row changes only the colors that window redefines", () => {
+test("selection leaves row contents in their normal colors", () => {
   const candidates = sourceCandidates(["ts", "tsx"]);
-  const used = (variant: string) =>
-    compiler
-      .candidatesToCss(candidates.filter((name) => name.startsWith(variant)))
-      .flatMap((rule) => [...(rule ?? "").matchAll(/var\(--(color-[\w-]+)\)/g)])
-      .map(([, key]) => key);
-  expect(used("in-data-selected:").length).toBeGreaterThan(0);
-  for (const key of used("in-data-selected:")) expect(settings).toHaveProperty(key);
-  expect(used("on-accent:")).toContain("color-action-badge-selected-text");
-  const [rule] = compiler.candidatesToCss(["on-accent:bg-action-badge-selected-bg"]);
-  expect(rule).toContain(':root:not([data-window="settings"]) [data-selected]');
+  expect(candidates.filter((name) => name.startsWith("in-data-selected:"))).toEqual([]);
 });
 
-// The designer keeps the badge and status colors on gray rows.
-const grayContrastExceptions: Record<string, string> = {
-  "light action-badge-approved panel-solid-bg card-bg row-selected-bg action-badge-approved-bg":
-    "3.80",
-  "light action-badge-replied panel-solid-bg card-bg row-selected-bg action-badge-replied-bg":
-    "4.40",
-  "light status-line-ready panel-solid-bg card-bg row-selected-bg status-line-ready-bg": "3.96",
-  "light status-line-waiting panel-solid-bg card-bg row-selected-bg": "4.42",
-  "dark status-line-waiting panel-solid-bg card-bg row-selected-bg": "4.29",
-  "light status-line-blocked panel-solid-bg card-bg row-selected-bg status-line-blocked-bg": "4.10",
-  "dark action-badge-approved panel-solid-bg card-bg row-selected-bg action-badge-approved-bg":
-    "4.40",
-  "dark action-badge-replied panel-solid-bg card-bg row-selected-bg action-badge-replied-bg":
-    "3.88",
-  "dark status-line-blocked panel-solid-bg card-bg row-selected-bg status-line-blocked-bg": "3.77",
-};
-
-test("the on-gray variant reaches the selected element in the settings window only", () => {
-  const [rule] = compiler.candidatesToCss(["on-gray:text-status-line-ready-text"]);
-  expect(rule).toContain(':root[data-window="settings"] [data-selected]');
-});
-
-test("text on a gray row in the settings window meets 4.5:1 or matches a measured exception", () => {
-  const gray = ["panel-solid-bg", "card-bg", "row-selected-bg"];
-  const pill = (name: string) => [[...gray, `${name}-bg`]];
+test("settings text meets 4.5:1 in both appearances", () => {
+  const card = [...solid, "card-bg"];
+  const gray = [...card, "row-selected-bg"];
+  const pattern = [...card, "pattern-row-selected-bg"];
+  const sidebar = [...solid, "row-soft-bg"];
+  const search = [...solid, "input-bg"];
+  const field = [...card, "input-bg"];
+  const banner = [...solid, "alert-failure-bg"];
+  const preview = [card, gray, [...card, "search-highlight-bg"], [...gray, "search-highlight-bg"]];
+  const defaultButtons = [solid, card, banner];
+  // Sidebar and pattern buttons use the default fill on hover.
+  const buttonBases = [...defaultButtons, sidebar, pattern];
   expect(
     contrastFailures(
       {
-        "row-selected": [gray, [...gray, "search-highlight-bg"]],
-        "row-selected-secondary": [gray],
-        "action-badge-review-requested": [gray],
-        "action-badge-approved": pill("action-badge-approved"),
-        "action-badge-replied": pill("action-badge-replied"),
-        "action-badge-changes-requested": pill("action-badge-changes-requested"),
-        "status-line-ready": [gray, ...pill("status-line-ready")],
-        "status-line-blocked": [gray, ...pill("status-line-blocked")],
-        "status-line-waiting": [gray],
-        "sequence-tag": pill("sequence-tag"),
-        "count-pill": pill("count-pill"),
+        "row-primary": [solid, sidebar, [...sidebar, "row-selected-bg"], pattern, ...preview],
+        "row-secondary": [solid, search, ...preview],
+        avatar: [[...card, "avatar-bg"]],
+        input: [search, field, [...field, "pattern-field-slot-bg"]],
+        "input-placeholder": [search],
+        failure: [solid, card],
+        "alert-failure": [banner],
+        success: [card],
+        button: [
+          ...buttonBases.map((base) => [...base, "button-bg"]),
+          ...defaultButtons.map((base) => [...base, "button-hover-bg"]),
+          ...buttonBases.map((base) => [...base, "button-pressed-bg"]),
+        ],
+        "button-primary": [[...card, "button-primary-bg"]],
+        select: [[...card, "select-bg"], ["select-menu-bg"]],
+        "select-item-active": [["select-menu-bg", "select-item-active-bg"]],
       },
       settings,
     ),
-  ).toEqual(grayContrastExceptions);
+  ).toEqual({});
 });

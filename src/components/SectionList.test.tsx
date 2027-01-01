@@ -5,7 +5,7 @@ import { createTranslator } from "@/i18n";
 import type { DisplayTreeDto } from "@/ipc/generated/DisplayTreeDto";
 import { displayTree } from "@/testing/listArbitraries";
 import { listFixtures, now } from "@/testing/listFixtures";
-import { actorId, repositoryName, rowId, statusId } from "./rowIds";
+import { actorId, referenceId, repositoryName, rowId, statusId } from "./rowIds";
 import { SectionList, selectableIds } from "./SectionList";
 
 function renderTree(tree: DisplayTreeDto) {
@@ -13,6 +13,8 @@ function renderTree(tree: DisplayTreeDto) {
   const { unmount } = render(
     <SectionList
       tree={tree}
+      isOpen={() => true}
+      onToggleDetails={vi.fn()}
       selectedId={null}
       onSelect={onSelect}
       onToggle={vi.fn()}
@@ -29,7 +31,10 @@ test("moving the pointer over every button selects the selectable ids in order",
       const { onSelect, unmount } = renderTree(tree);
       try {
         for (const button of screen.queryAllByRole("button")) fireEvent.pointerMove(button);
-        expect(onSelect.mock.calls).toEqual(selectableIds(tree).map((id) => [id]));
+        const ids = selectableIds(tree, () => true);
+        expect(onSelect.mock.calls).toEqual(
+          ids.flatMap((id, i) => (ids[i + 1] === referenceId(id) ? [[id], [id]] : [[id]])),
+        );
       } finally {
         unmount();
       }
@@ -77,7 +82,7 @@ test("skips collapsed children and toggles by key, even with a different display
   if (entry.kind !== "group") throw Error("Expected a group");
   entry.group.collapsed = true;
   entry.group.label = "PLA";
-  const ids = selectableIds(tree);
+  const ids = selectableIds(tree, () => true);
   expect(ids).toEqual([
     "category:toDo:review",
     "group:category:toDo:review:PLA-482",
@@ -87,6 +92,8 @@ test("skips collapsed children and toggles by key, even with a different display
   render(
     <SectionList
       tree={tree}
+      isOpen={() => true}
+      onToggleDetails={vi.fn()}
       selectedId={ids[1]}
       onSelect={vi.fn()}
       onToggle={onToggle}
@@ -130,25 +137,37 @@ function rows(tree: DisplayTreeDto, visibleOnly: boolean) {
 function visibleRowIds(tree: DisplayTreeDto) {
   return rows(tree, true).flatMap((row) => {
     const id = rowId(row);
-    const ids = [id, ...row.actorLines.map((line) => actorId(id, line))];
+    if (!row.summary) return [id];
+    const ids = [id, referenceId(id), ...row.actorLines.map((line) => actorId(id, line))];
     if (row.statusLine) ids.push(statusId(id));
     return ids;
   });
 }
 
+test("closed rows keep their place and skip their details", () => {
+  const { trees, fix, failing } = listFixtures();
+  const ids = selectableIds(trees.forYou, (row) => row === failing);
+  expect(ids.slice(1, 5)).toEqual([
+    rowId(fix),
+    rowId(failing),
+    referenceId(rowId(failing)),
+    statusId(rowId(failing)),
+  ]);
+});
+
 test("selectable ids are unique", () => {
   return fc.assert(
     fc.property(displayTree(), (tree) => {
-      const ids = selectableIds(tree);
+      const ids = selectableIds(tree, () => true);
       expect(new Set(ids).size).toBe(ids.length);
     }),
   );
 });
 
-test("counts only visible headings, rows, actor lines and status lines", () => {
+test("counts only visible headings, rows, references, actor lines and status lines", () => {
   return fc.assert(
     fc.property(displayTree(), (tree) => {
-      const ids = selectableIds(tree);
+      const ids = selectableIds(tree, () => true);
       const sections = [...tree.toDo, ...tree.watching];
       let groups = 0;
       for (const section of sections) {
@@ -166,10 +185,10 @@ test("counts only visible headings, rows, actor lines and status lines", () => {
   );
 });
 
-test("keeps section order and puts actor lines then status immediately after each row", () => {
+test("keeps section order and puts the reference, actor lines then status immediately after each row", () => {
   return fc.assert(
     fc.property(displayTree(), (tree) => {
-      const ids = selectableIds(tree);
+      const ids = selectableIds(tree, () => true);
       const headings = sectionsWithIds(tree).map(({ id }) => id);
       expect(
         ids.filter((id) => id.startsWith("category:") || id.startsWith("repository:")),
@@ -178,7 +197,9 @@ test("keeps section order and puts actor lines then status immediately after eac
         const id = rowId(row);
         const index = ids.indexOf(id);
         expect(index).toBeGreaterThanOrEqual(0);
-        const lines = row.actorLines.map((line) => actorId(id, line));
+        const lines = row.summary
+          ? [referenceId(id), ...row.actorLines.map((line) => actorId(id, line))]
+          : [];
         if (row.statusLine) lines.push(statusId(id));
         expect(ids.slice(index + 1, index + 1 + lines.length)).toEqual(lines);
       }
@@ -199,7 +220,7 @@ test("reversing every row's actor lines preserves the set of ids", () => {
       }
       const reversed = structuredClone(tree);
       for (const row of rows(reversed, false)) row.actorLines.reverse();
-      expect(new Set(selectableIds(reversed))).toEqual(before);
+      expect(new Set(selectableIds(reversed, () => true))).toEqual(before);
     }),
   );
 });
@@ -207,34 +228,47 @@ test("reversing every row's actor lines preserves the set of ids", () => {
 test("highlights the selected section, group, row, actor or status in the tree", () => {
   const { retry } = listFixtures();
   const tree = { ...retry.forYou, watching: [] };
-  const ids = selectableIds(tree);
-  const [section, group, row, actor] = ids;
+  const ids = selectableIds(tree, () => true);
+  const [section, group, row, reference, actor] = ids;
   const status = ids[ids.length - 1];
-  const props = { tree, onSelect: vi.fn(), onToggle: vi.fn(), onOpen: vi.fn(), now };
+  const props = {
+    tree,
+    isOpen: () => true,
+    onToggleDetails: vi.fn(),
+    onSelect: vi.fn(),
+    onToggle: vi.fn(),
+    onOpen: vi.fn(),
+    now,
+  };
   const { rerender } = render(<SectionList {...props} selectedId={section} />);
   const button = (name: string | RegExp) => screen.getByRole("button", { name });
   expect(button("Review 2").hasAttribute("data-selected")).toBe(true);
   rerender(<SectionList {...props} selectedId={group} />);
   expect(button("PLA-482 2 acme/platform").hasAttribute("data-selected")).toBe(true);
   rerender(<SectionList {...props} selectedId={row} />);
-  expect(button("Wire retry into webhook sender").closest("[data-selected]")).not.toBeNull();
+  expect(button(/^3\/3 Wire retry into webhook sender/).closest("[data-selected]")).not.toBeNull();
+  rerender(<SectionList {...props} selectedId={reference} />);
+  expect(button(listFixtures().wire.reference.text).hasAttribute("data-selected")).toBe(true);
   rerender(<SectionList {...props} selectedId={actor} />);
   expect(button(/sora Review requested Wire/).hasAttribute("data-selected")).toBe(true);
   rerender(<SectionList {...props} selectedId={status} />);
-  expect(button(/Ready to merge/).hasAttribute("data-selected")).toBe(true);
+  expect(button("Ready to merge").hasAttribute("data-selected")).toBe(true);
 });
 
 test("a Reply or fix row without actors selects and opens its failed check", () => {
   const { trees, failing } = listFixtures();
   const tree = trees.forYou;
-  const ids = selectableIds(tree);
+  const ids = selectableIds(tree, () => true);
   const id = rowId(failing);
   expect(failing.actorLines).toEqual([]);
-  expect(ids[ids.indexOf(id) + 1]).toBe(statusId(id));
+  expect(ids[ids.indexOf(id) + 1]).toBe(referenceId(id));
+  expect(ids[ids.indexOf(id) + 2]).toBe(statusId(id));
   const onOpen = vi.fn();
   render(
     <SectionList
       tree={tree}
+      isOpen={() => true}
+      onToggleDetails={vi.fn()}
       selectedId={statusId(id)}
       onSelect={vi.fn()}
       onToggle={vi.fn()}
