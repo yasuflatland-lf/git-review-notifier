@@ -33,6 +33,8 @@
   "row.yours": "yours",
   "row.muted": "Muted (no notifications, not counted)",
   "row.new_activity": "New activity",
+  "row.progress_merged": "{done} of {total} merged",
+  "row.progress_reviewed": "{done} of {total} reviewed",
   "row.approvers": "{first}, {next}",
   "action.review_requested": "Review requested",
   "action.changes_requested": "Changes requested",
