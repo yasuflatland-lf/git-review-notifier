@@ -4,12 +4,12 @@ import { useT } from "@/i18n";
 import type { RowDto } from "@/ipc/generated/RowDto";
 import { cn } from "@/lib/class-names";
 import { ActorActionLine } from "./ActorActionLine";
-import { pressed, selection } from "./listStyles";
+import { pressed, selection, selectionFill, selectionRing } from "./listStyles";
 import { MarkedText } from "./MarkedText";
 import { NewDot } from "./NewDot";
 import { RowSummary } from "./RowSummary";
 import { RowTime } from "./RowTime";
-import { actorId, referenceId, rowId, statusId } from "./rowIds";
+import { actorId, detailIds, referenceId, rowId, statusId } from "./rowIds";
 import { SequenceTag } from "./SequenceTag";
 import { StatusLine } from "./StatusLine";
 
@@ -42,6 +42,8 @@ export function PullRequestRow({
   const selected = selectedPart === id;
   const { summary } = row;
   const expanded = open && !!summary;
+  const showCardRing =
+    expanded && (selected || (selectedPart !== null && detailIds(row).includes(selectedPart)));
   const wrapTitle = summary && (expanded || row.title.ranges.length > 0);
   const reference = referenceId(id);
   const showReference = row.showReference && !expanded;
@@ -96,7 +98,7 @@ export function PullRequestRow({
         data-selected={selected || undefined}
         className={cn(
           "relative min-h-55 rounded-8 p-8",
-          selected && selection,
+          selected && (expanded ? selectionFill : selection),
           faded && !selected && !expanded && "row-faded",
         )}
       >
@@ -196,6 +198,13 @@ export function PullRequestRow({
           })}
           {row.statusLine && <StatusLine status={row.statusLine} {...lineProps(statusId(id))} />}
         </div>
+      )}
+      {showCardRing && (
+        <span
+          aria-hidden="true"
+          data-slot="card-ring"
+          className={cn("row-target pointer-events-none", selectionRing)}
+        />
       )}
     </div>
   );

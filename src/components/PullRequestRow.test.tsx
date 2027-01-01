@@ -1,8 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { listFixtures, now } from "@/testing/listFixtures";
+import { selection, selectionFill, selectionRing } from "./listStyles";
 import { PullRequestRow } from "./PullRequestRow";
-import { actorId, rowId, statusId } from "./rowIds";
+import { actorId, detailIds, rowId, statusId } from "./rowIds";
 
 test("a closed row shows its summary and opens the summary's target", () => {
   const { fix } = listFixtures();
@@ -215,6 +216,55 @@ test("selects the line with a soft row fill and opens only the failed check", ()
   expect(status.hasAttribute("data-selected")).toBe(false);
   expect(screen.getByText(blocked.title.text).closest("[data-selected]")).toBeTruthy();
   expect(container.querySelector('[data-slot="indent"]')).toBeTruthy();
+});
+
+const cardRing = (container: HTMLElement) => container.querySelector('[data-slot="card-ring"]');
+const selectedTitle = (text: string) => screen.getByText(text).closest("[data-selected]");
+
+test("a ring surrounds the open card while its title or a detail is selected", () => {
+  const { blocked } = listFixtures();
+  const onSelect = vi.fn();
+  const props = { open: true, row: blocked, indent: true, now, onOpen: vi.fn(), onSelect };
+  const { container, rerender } = render(
+    <PullRequestRow {...props} selectedPart={rowId(blocked)} />,
+  );
+  const ring = cardRing(container);
+  expect(ring).toBe(container.firstElementChild?.lastElementChild);
+  expect(ring?.getAttribute("aria-hidden")).toBe("true");
+  expect(ring?.classList).toContain("row-target");
+  expect(ring?.classList).toContain("pointer-events-none");
+  expect(ring?.className).toContain(selectionRing);
+  const title = selectedTitle(blocked.title.text);
+  expect(title?.classList).toContain(selectionFill);
+  for (const token of selectionRing.split(" ")) expect(title?.classList).not.toContain(token);
+
+  for (const part of detailIds(blocked)) {
+    rerender(<PullRequestRow {...props} selectedPart={part} />);
+    expect(cardRing(container), part).toBeTruthy();
+    const detail = container.querySelector("button[data-selected]");
+    if (!detail) throw Error(`Missing selected detail ${part}`);
+    expect(detail.className, part).toContain(selection);
+    fireEvent.pointerMove(detail);
+    expect(onSelect).toHaveBeenLastCalledWith(part);
+  }
+});
+
+test("only an open row that holds the selection has the card ring", () => {
+  const { blocked } = listFixtures();
+  const row = { ...blocked, pullRequest: { ...blocked.pullRequest, number: 1 } };
+  const other = { ...blocked, pullRequest: { ...blocked.pullRequest, number: 12 } };
+  const id = rowId(row);
+  const props = { row, indent: false, now, onOpen: vi.fn() };
+  const { container, rerender } = render(<PullRequestRow {...props} open selectedPart={null} />);
+  expect(cardRing(container)).toBeNull();
+  rerender(<PullRequestRow {...props} open selectedPart={rowId(other)} />);
+  expect(cardRing(container)).toBeNull();
+  rerender(<PullRequestRow {...props} selectedPart={id} />);
+  expect(cardRing(container)).toBeNull();
+  expect(selectedTitle(row.title.text)?.className).toContain(selection);
+  rerender(<PullRequestRow {...props} row={{ ...row, summary: null }} open selectedPart={id} />);
+  expect(cardRing(container)).toBeNull();
+  expect(selectedTitle(row.title.text)?.className).toContain(selection);
 });
 
 test("selects a team request or its actor line", () => {

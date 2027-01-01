@@ -3,8 +3,11 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T05:58:30Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T08:01:28Z" }
 sources:
+  - id: open-row-highlight
+    resource: Design session with the user (2027-01-01)
+    title: User decision on the highlight of an open row
   - id: issue-523
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/523
     title: "[6/6] Add the fading setting to General settings"
@@ -246,7 +249,7 @@ A `Tag` is 20 tall, also when it holds an icon alone. Its corner radius is 13, i
 These are acceptance criteria.
 
 - Every action can be done with the keyboard alone. [Panel](panel.md) lists the keys.
-- The selected element is recognizable by something other than hue: a filled background with an inner ring.
+- The selected element is recognizable by something other than hue: a filled background with an inner ring. In an open row whose title is selected, the ring surrounds the whole card.[^open-row-highlight]
 - The group heading button reads the pie label, group key, count tag and repository name in that order, with a space between parts. It skips absent parts (designer's call).
 - The panel title button includes the sequence and the blocker, muted and new-activity marks in its accessible name.[^row-summary] It uses `aria-labelledby` to read the parts present in this order (designer's call). The sequence comes first, followed by the title, action or status, name, blocker mark, muted mark, time and new-activity mark. A row flagged to show its reference adds it last, including "yours" when applicable. The blocker mark has the image role and uses the short blocker labels joined with `status.join` (designer's call).[^row-summary] On rows with a summary, both the title button and the triangle report whether the details are open. The triangle has its own name. Its target is 26px wide and spans the height of the closed row.
 - A screen reader reads actor, action, title, then time on each actor line. For example, it reads "mika, changes requested, Fix token refresh race, 5m" (designer's call).
@@ -275,6 +278,7 @@ These are acceptance criteria.
 [^row-tags]: Design session with the user (2027-01-01)
 [^issue-497]: User request for a series progress pie, 2027-01-01, issue #497
 [^faded-rows]: Design session with the user (2027-01-01)
+[^open-row-highlight]: Design session with the user (2027-01-01)
 [^issue-522]: Fade old rows in the panel, issue #522
 [^number-toggle]: User decision to pair a typed number with a switch, 2027-01-01
 [^issue-520]: Number field and switch in a settings row, issue #520
