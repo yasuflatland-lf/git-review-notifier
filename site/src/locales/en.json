@@ -12,7 +12,7 @@
     "headline": ["Get PR notifications", "by project."],
     "intro": "Bring pull requests from different GitHub repositories together in one place, grouped by project.",
     "how": "How it works",
-    "panel": "The macOS panel shows 7 PRs in To do. Watching has a new-activity dot. In Reply or fix, the first row is open. Below the repository and PR number, separate lines show mika's change request and ken's replies. Closed rows show a one-line summary below each title. The second PR has failed checks before approval. Review shows the collapsed PLA-482 group. One PR in Approved has failed checks."
+    "panel": "The macOS panel shows 7 PRs in To do. Dots mark new activity on Watching and the first row. Each title line ends with a time like 5m. Below each title is an action or status tag, sometimes with a people tag like “mika +1”. In Reply or fix, the open row shows acme/api #1412, then mika's change request and ken's replies on separate lines. The next PR and one in Approved failed checks. In Review, the collapsed PLA-482 heading has a “3 PRs” tag and an empty progress ring showing that none have been reviewed yet."
   },
   "downloads": {
     "title": "Download",
