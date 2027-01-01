@@ -3,8 +3,14 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T02:40:20Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T05:13:43Z" }
 sources:
+  - id: fading
+    resource: Design session with the user (2027-01-01)
+    title: User decisions on fading of old rows
+  - id: issue-519
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/519
+    title: "[2/6] Store when old rows fade per account"
   - id: issue-481
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/481
     title: "[2/7] Store the dark appearance levels per account"
@@ -218,6 +224,8 @@ The domain and application layers pass values and a `Locale`. [Layers](../archit
 | `View` | For you, or by repository | None |
 | `AppearanceLevel` | A whole number | From 0 to 100 inclusive.[^issue-481] |
 | `DarkAppearance` | One `AppearanceLevel` for the background and one for the text | Both default to 50.[^issue-481] |
+| `FadeDays` | A whole number of days without activity | From 1 to 365 inclusive (designer's call). The viewer types the number.[^fading] |
+| `Fading` | `On` or `Off`, each with a `FadeDays` | Rows fade after that number of days without activity, and fading can be switched off.[^fading] Off keeps the number for the next time.[^issue-519] The default is on at 30 days (designer's call). |
 | `Shortcut` | A key combination | At least one modifier and one non-modifier key. `Shortcut` stores the key by position without the `Key` or `Digit` prefix and gives the label printed on a US keyboard.[^issue-402] |
 | `CollapseKey` | A `SectionKey` alone or a `SectionKey` with a `GroupKey` for a group inside that section | None |
 | `CollapseState` | The sections and groups the viewer collapsed, each named by a `CollapseKey` | No key appears twice |
@@ -229,9 +237,11 @@ Two things have an identity and change over time.
 | Aggregate | Identity | Holds | Changed by |
 |---|---|---|---|
 | Tracked pull requests | `Account` | The latest `Snapshot`, the time the panel was last closed, and for each pull request its last evaluated `MergeReadiness` and the time of the latest sync that detected activity on it | A sync, closing the panel |
-| Settings | `Account` | The ordered list of `PatternRule`, the `MutedRepositories`, `KnownBots`, `LanguagePreference`, `DarkAppearance`, `View`, `CollapseState`, launch at login and a `Shortcut` when set | The settings screen, the panel and sync |
+| Settings | `Account` | The ordered list of `PatternRule`, the `MutedRepositories`, `KnownBots`, `LanguagePreference`, `DarkAppearance`, `Fading`, `View`, `CollapseState`, launch at login and a `Shortcut` when set | The settings screen, the panel and sync |
 
 If the settings file omits `dark_appearance`, the app uses the defaults without logging a warning. If either level falls outside the allowed range, the app logs a warning and uses the defaults for both. In either case, it keeps the account's other settings.[^issue-481]
+
+The version 1 settings file stores `fading` as an object with `on` and `days`. If `fading` is absent, the app uses the default without a warning. If `days` is out of range, the app logs one warning and uses the default number of days. It keeps the saved `on` value. Both cases preserve all other settings, including patterns.[^issue-519]
 
 The tracked pull requests aggregate records a sync only when the snapshot's `Viewer` matches the aggregate's `Account`. Otherwise, the aggregate stays unchanged (designer's call).
 
@@ -306,3 +316,5 @@ These functions take value objects and return value objects. A function that nee
 
 [^row-summary]: Design session with the user (2027-01-01)
 [^issue-481]: Store the dark appearance levels per account, issue #481
+[^fading]: User decisions on fading of old rows, 2027-01-01
+[^issue-519]: Store when old rows fade per account, issue #519

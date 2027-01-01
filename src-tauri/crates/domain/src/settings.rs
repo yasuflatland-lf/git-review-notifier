@@ -1,6 +1,7 @@
 use crate::{
     appearance::DarkAppearance,
     attention::MutedRepositories,
+    fading::Fading,
     grouping::{GroupKey, PatternList, PatternRule},
     identity::{Account, ActorKind, Host, KnownBots, Login, RepositoryName},
     language::LanguagePreference,
@@ -170,6 +171,7 @@ pub struct Settings {
     known_bots: KnownBots,
     language: LanguagePreference,
     dark_appearance: DarkAppearance,
+    fading: Fading,
     view: View,
     collapse_state: CollapseState,
     launch_at_login: bool,
@@ -185,6 +187,7 @@ pub struct SettingsParts {
     pub known_bots: KnownBots,
     pub language: LanguagePreference,
     pub dark_appearance: DarkAppearance,
+    pub fading: Fading,
     pub view: View,
     pub collapse_state: CollapseState,
     pub launch_at_login: bool,
@@ -202,6 +205,7 @@ impl Settings {
             known_bots,
             language,
             dark_appearance,
+            fading,
             view,
             collapse_state,
             launch_at_login,
@@ -214,6 +218,7 @@ impl Settings {
             known_bots,
             language,
             dark_appearance,
+            fading,
             view,
             collapse_state,
             launch_at_login,
@@ -229,6 +234,7 @@ impl Settings {
             known_bots: KnownBots::default(),
             language: LanguagePreference::MatchSystem,
             dark_appearance: DarkAppearance::default(),
+            fading: Fading::default(),
             view: View::ForYou,
             collapse_state: CollapseState::default(),
             launch_at_login: true,
@@ -290,6 +296,10 @@ impl Settings {
         self.dark_appearance = appearance;
     }
 
+    pub fn set_fading(&mut self, fading: Fading) {
+        self.fading = fading;
+    }
+
     pub fn set_view(&mut self, view: View) {
         self.view = view;
     }
@@ -324,6 +334,10 @@ impl Settings {
 
     pub fn dark_appearance(&self) -> DarkAppearance {
         self.dark_appearance
+    }
+
+    pub fn fading(&self) -> Fading {
+        self.fading
     }
 
     pub fn view(&self) -> View {

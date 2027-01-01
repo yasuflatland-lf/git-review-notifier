@@ -7,6 +7,7 @@ pub mod attention;
 pub mod departure;
 pub mod display;
 pub mod error;
+pub mod fading;
 pub mod grouping;
 pub mod identity;
 pub mod language;

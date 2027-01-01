@@ -6,6 +6,7 @@ use grn_application::{
 use grn_domain::{
     appearance::{AppearanceLevel, DarkAppearance},
     attention::AttentionCategory,
+    fading::{FadeDays, Fading},
     grouping::{GroupKey, PatternKind, PatternList, PatternRule},
     identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
     language::{LanguagePreference, Locale, ShippedLocales},
@@ -361,6 +362,52 @@ async fn settings_saved_without_dark_appearance_keep_everything_else() {
     let _capture = capture_warnings(&log);
     assert_eq!(store.load(&a).await.unwrap(), Some(preferences(&a)));
     assert_eq!(fs::read_to_string(log).unwrap(), "");
+}
+
+#[tokio::test]
+async fn settings_saved_without_fading_keep_everything_else() {
+    let temp = tempdir().unwrap();
+    let a = account("a");
+    let store = FileSettingsStore::new(temp.path().into(), shipped());
+    let path = account_file::path(temp.path(), "settings", &a);
+    fs::write(&path, include_str!("../fixtures/settings-v1.json")).unwrap();
+    let log = temp.path().join("warnings");
+    let _capture = capture_warnings(&log);
+    let loaded = store.load(&a).await.unwrap().unwrap();
+    assert_eq!(loaded.fading(), Fading::default());
+    assert_eq!(loaded, preferences(&a));
+    assert_eq!(fs::read_to_string(log).unwrap(), "");
+}
+
+#[tokio::test]
+async fn out_of_range_fade_days_fall_back_to_the_default() {
+    let temp = tempdir().unwrap();
+    let a = account("a");
+    let store = FileSettingsStore::new(temp.path().into(), shipped());
+    let path = account_file::path(temp.path(), "settings", &a);
+    let mut expected = preferences(&a);
+    store.save(&expected).await.unwrap();
+    let mut file = read(&path);
+    assert_eq!(file["version"], 1);
+    assert_eq!(file["data"]["fading"], json!({"on": true, "days": 30}));
+    let log = temp.path().join("warnings");
+    let _capture = capture_warnings(&log);
+    let mut warnings = 0;
+    for on in [false, true] {
+        expected.set_fading(Fading::new(on, FadeDays::new(30).unwrap()));
+        for days in [-1, 0, 366, 70000] {
+            file["data"]["fading"] = json!({"on": on, "days": days});
+            write(&path, &file);
+            let loaded = store.load(&a).await.unwrap().unwrap();
+            assert_eq!(loaded.fading().is_on(), on);
+            assert_eq!(loaded, expected);
+            warnings += 1;
+            assert_eq!(
+                fs::read_to_string(&log).unwrap().matches("WARN").count(),
+                warnings
+            );
+        }
+    }
 }
 
 #[tokio::test]
