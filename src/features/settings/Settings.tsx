@@ -7,12 +7,14 @@ import { useIpc } from "@/ipc/IpcProvider";
 import { observe } from "@/ipc/observe";
 import { cn } from "@/lib/class-names";
 import { underTitleBar } from "@/lib/title-bar";
+import { useDarkAppearance } from "@/lib/useDarkAppearance";
 import { PatternsProvider } from "./grouping/PatternsProvider";
 import { pages, type SettingsPageId } from "./pages";
 
 export function Settings({ initialPage = "grouping" }: { initialPage?: SettingsPageId }) {
   const client = useIpc();
   const [state, setState] = useState<SettingsStateDto>();
+  useDarkAppearance(state?.darkAppearance);
   const [page, setPage] = useState(() => pages.find(({ id }) => id === initialPage) ?? pages[0]);
 
   useEffect(

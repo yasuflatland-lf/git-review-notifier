@@ -7,6 +7,7 @@ const badgeVariants = cva("inline-flex items-center gap-3 text-11 [&>svg]:size-b
     variant: {
       default: "tabular-nums text-row-secondary-text",
       plain: "font-semibold",
+      tag: "max-w-full min-h-tag whitespace-nowrap rounded-13 border border-tag-border font-normal text-tag-text [&>svg]:shrink-0",
     },
   },
   defaultVariants: { variant: "default" },

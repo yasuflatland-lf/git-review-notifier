@@ -49,6 +49,37 @@ export function formatRelativeTime(then: number, now: number, t: Translator): st
   return t("time.day", { count: Math.floor(hours / 24) });
 }
 
+export function formatRowTime(
+  then: number,
+  now: number,
+  t: Translator,
+  locale: string,
+  timeZone?: string,
+): string {
+  const minutes = Math.floor((now - then) / 60_000);
+  if (minutes < 1) return t("time.now");
+  if (minutes < 60) return t("time.short_minute", { count: minutes });
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return t("time.short_hour", { count: hours });
+  if (hours < 180 * 24) {
+    return new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", timeZone }).format(
+      then,
+    );
+  }
+  return new Intl.DateTimeFormat(locale, { year: "numeric", month: "short", timeZone }).format(
+    then,
+  );
+}
+
+export function formatFullTime(time: number, locale: string, timeZone?: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeStyle: "short",
+    hourCycle: "h23",
+    timeZone,
+  }).format(time);
+}
+
 export function formatClockTime(time: number, locale: string) {
   return new Intl.DateTimeFormat(locale, {
     hourCycle: "h23",
