@@ -48,3 +48,36 @@ it("shares the mock language across windows and reloads", async ({ onTestFinishe
   expect((await panel.panelState()).locale).toBe(createFixtures(now).settings.locale);
   expect((await new MockClient(now).settingsState()).language).toEqual({ kind: "matchSystem" });
 });
+
+it("shares dark appearance across mock windows and reloads", async ({ onTestFinished }) => {
+  const key = "grn.mock.dark-appearance";
+  vi.stubEnv("VITE_IPC", "mock");
+  onTestFinished(() => {
+    vi.unstubAllEnvs();
+    localStorage.removeItem(key);
+  });
+  const panel = new MockClient(now);
+  const settings = new MockClient(now);
+  const changed = vi.fn();
+  const updated = vi.fn();
+  onTestFinished(panel.onPanelState(changed));
+  onTestFinished(panel.onSettingsState(updated));
+  expect((await panel.panelState()).darkAppearance).toEqual({ background: 50, text: 50 });
+  const darkAppearance = { background: 10, text: 90 };
+  await settings.setDarkAppearance(darkAppearance);
+  expect((await settings.panelState()).darkAppearance).toEqual(darkAppearance);
+  expect(await settings.settingsState()).toMatchObject({
+    darkAppearance,
+    defaultDarkAppearance: { background: 50, text: 50 },
+  });
+  window.dispatchEvent(new StorageEvent("storage", { key, newValue: localStorage.getItem(key) }));
+  expect(changed).toHaveBeenCalledWith(expect.objectContaining({ darkAppearance }));
+  expect(updated).toHaveBeenCalledWith(expect.objectContaining({ darkAppearance }));
+  const reloaded = new MockClient(now);
+  expect((await reloaded.panelState()).darkAppearance).toEqual(darkAppearance);
+  await panel.logOut();
+  expect((await panel.panelState()).darkAppearance).toEqual({ background: 50, text: 50 });
+  await panel.loginWithToken("test");
+  expect((await panel.panelState()).darkAppearance).toEqual(darkAppearance);
+  expect((await reloaded.settingsState()).darkAppearance).toEqual(darkAppearance);
+});

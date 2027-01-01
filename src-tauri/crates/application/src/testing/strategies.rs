@@ -1,6 +1,7 @@
 use super::{READY, request, with_requests};
 use crate::session::Session;
 use grn_domain::{
+    appearance::{AppearanceLevel, DarkAppearance},
     grouping::{PatternKind, PatternList, PatternRule},
     identity::RepositoryName,
     pull_request::ReviewRequestTarget,
@@ -104,6 +105,7 @@ pub(crate) fn runtime() -> tokio::runtime::Runtime {
 
 #[derive(Clone, Debug)]
 pub(crate) enum SettingsChange {
+    DarkAppearance(DarkAppearance),
     View(View),
     Muted(RepositoryName, bool),
     Collapsed(CollapseKey, bool),
@@ -113,6 +115,12 @@ pub(crate) enum SettingsChange {
 
 pub(crate) fn settings_change() -> impl Strategy<Value = SettingsChange> {
     prop_oneof![
+        (0..=100u8, 0..=100u8).prop_map(|(background, text)| SettingsChange::DarkAppearance(
+            DarkAppearance::new(
+                AppearanceLevel::new(background).unwrap(),
+                AppearanceLevel::new(text).unwrap()
+            )
+        )),
         select(vec![View::ForYou, View::ByRepository]).prop_map(SettingsChange::View),
         (repository(), any::<bool>()).prop_map(|(repo, muted)| SettingsChange::Muted(repo, muted)),
         (repository(), any::<bool>()).prop_map(|(repo, collapsed)| {

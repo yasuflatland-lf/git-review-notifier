@@ -17,6 +17,7 @@ impl From<&PanelState> for PanelStateDto {
             account: value.account.as_ref().map(Into::into),
             avatar_url: value.avatar_url.clone(),
             query: value.query.words().join(" "),
+            dark_appearance: value.dark_appearance.into(),
             badge: value.badge.count(),
             tree: (&value.tree).into(),
             sync: (&value.sync).into(),

@@ -19,6 +19,26 @@ use proptest::prelude::*;
 use serde_json::json;
 use std::time::Duration;
 
+fn appearance() -> grn_domain::appearance::DarkAppearance {
+    use grn_domain::appearance::{AppearanceLevel, DarkAppearance};
+    DarkAppearance::new(
+        AppearanceLevel::new(10).unwrap(),
+        AppearanceLevel::new(90).unwrap(),
+    )
+}
+
+#[test]
+fn panel_includes_the_dark_appearance() {
+    let session = Session::new(ShippedLocales::new(vec!["en".into()]).unwrap());
+    let locale = Locale::new("en", session.shipped_locales()).unwrap();
+    let mut panel = grn_application::build_display::panel_state(&session, &locale);
+    panel.dark_appearance = appearance();
+    assert_eq!(
+        json!(PanelStateDto::from(&panel))["darkAppearance"],
+        json!({"background":10,"text":90})
+    );
+}
+
 fn host() -> Host {
     Host::new("github.com").unwrap()
 }
@@ -291,6 +311,7 @@ fn settings_state_preserves_preferences_and_account() {
     settings.record_bot(trusted.clone());
     settings.set_bot_treatment(&trusted, true).unwrap();
     settings.record_bot(Login::new("checker").unwrap());
+    settings.set_dark_appearance(appearance());
     settings.set_language(LanguagePreference::Explicit(locale.clone()));
     settings.set_view(View::ByRepository);
     settings.set_launch_at_login(false);
@@ -325,6 +346,8 @@ fn settings_state_preserves_preferences_and_account() {
                 {"kind":"fillInTemplate","source":"OPS-{id}","enabled":false}
             ],
             "knownBots":[{"login":"builder","trusted":true},{"login":"checker","trusted":false}],
+            "darkAppearance":{"background":10,"text":90},
+            "defaultDarkAppearance":{"background":50,"text":50},
             "language":{"kind":"explicit","locale":"ja"},
             "view":"byRepository",
             "launchAtLogin":false,
@@ -756,6 +779,7 @@ proptest! {
     fn the_search_query_survives_the_trip_to_the_screen(text in text()) {
         let locales = ShippedLocales::new(vec!["en".into()]).unwrap();
         let state = PanelState {
+            dark_appearance: Default::default(),
             locale: Locale::new("en", &locales).unwrap(),
             access: PanelAccess::Login(LoginState::Idle),
             account: None,

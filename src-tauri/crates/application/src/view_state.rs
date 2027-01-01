@@ -1,5 +1,6 @@
 use crate::session::{LoginState, SyncStatus};
 use grn_domain::{
+    appearance::DarkAppearance,
     attention::BadgeCount,
     display::DisplayTree,
     identity::Account,
@@ -12,6 +13,7 @@ use grn_domain::{
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PanelState {
     pub locale: Locale,
+    pub dark_appearance: DarkAppearance,
     pub access: PanelAccess,
     /// Present when logged in, including while the panel shows the Done screen.
     pub account: Option<Account>,

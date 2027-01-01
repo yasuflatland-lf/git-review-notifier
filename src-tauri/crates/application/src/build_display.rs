@@ -62,6 +62,9 @@ fn panel_from(
     };
     PanelState {
         locale: locale.clone(),
+        dark_appearance: signed_in
+            .map(|s| s.settings().dark_appearance())
+            .unwrap_or_default(),
         access,
         account: signed_in.map(|s| s.account().clone()),
         avatar_url: signed_in.and_then(|s| s.avatar_url()).map(str::to_owned),
@@ -261,6 +264,24 @@ mod tests {
         assert_eq!(panel(&session).update.as_ref(), Some(&latest));
         session.set_running_version(Some(latest));
         assert_eq!(panel(&session).update, None);
+    }
+
+    #[test]
+    fn panel_uses_the_viewers_dark_appearance_until_logout() {
+        use grn_domain::appearance::{AppearanceLevel, DarkAppearance};
+        let mut session = signed_in();
+        let appearance = DarkAppearance::new(
+            AppearanceLevel::new(10).unwrap(),
+            AppearanceLevel::new(90).unwrap(),
+        );
+        session
+            .signed_in_mut()
+            .unwrap()
+            .settings_mut()
+            .set_dark_appearance(appearance);
+        assert_eq!(panel(&session).dark_appearance, appearance);
+        session.log_out();
+        assert_eq!(panel(&session).dark_appearance, DarkAppearance::default());
     }
 
     #[test]
