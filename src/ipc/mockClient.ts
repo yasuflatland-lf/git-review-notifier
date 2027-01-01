@@ -39,6 +39,40 @@ function sharedSetting(key: string, apply: (value: string | null) => void) {
   };
 }
 
+function sharedJsonSetting<T>(
+  key: string,
+  isValid: (value: unknown) => value is T,
+  apply: (value: T) => void,
+): { restore(): void; save(value: T): void; listen(): void; stop(): void } {
+  const setting = sharedSetting(key, (text) => {
+    if (text === null) return;
+    let value: unknown;
+    try {
+      value = JSON.parse(text);
+    } catch {
+      return;
+    }
+    if (isValid(value)) apply(value);
+  });
+  return {
+    ...setting,
+    save(value) {
+      setting.save(JSON.stringify(value));
+    },
+  };
+}
+
+function isDarkAppearance(value: unknown): value is DarkAppearanceDto {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "background" in value &&
+    typeof value.background === "number" &&
+    "text" in value &&
+    typeof value.text === "number"
+  );
+}
+
 function sameRepository(a: RepositoryNameDto, b: RepositoryNameDto) {
   return a.owner === b.owner && a.name === b.name;
 }
@@ -79,18 +113,11 @@ export class MockClient implements IpcClient {
     if (locale === null) this.applyLanguage({ kind: "matchSystem" });
     else if (catalogs.has(locale)) this.applyLanguage({ kind: "explicit", locale });
   });
-  private readonly appearance = sharedSetting("grn.mock.dark-appearance", (value) => {
-    if (value === null) return;
-    let appearance: DarkAppearanceDto;
-    try {
-      appearance = JSON.parse(value);
-    } catch {
-      return;
-    }
-    if (typeof appearance?.background === "number" && typeof appearance.text === "number") {
-      this.applyDarkAppearance(appearance);
-    }
-  });
+  private readonly appearance = sharedJsonSetting(
+    "grn.mock.dark-appearance",
+    isDarkAppearance,
+    (value) => this.applyDarkAppearance(value),
+  );
   private readonly sharedSettings = [this.view, this.language, this.appearance];
   private readonly fixtures;
   private panel: PanelStateDto;
@@ -270,7 +297,7 @@ export class MockClient implements IpcClient {
   }
 
   async setDarkAppearance(appearance: DarkAppearanceDto) {
-    this.appearance.save(JSON.stringify(appearance));
+    this.appearance.save(appearance);
     this.applyDarkAppearance(appearance);
   }
 

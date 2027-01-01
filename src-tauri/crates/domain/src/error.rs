@@ -1,6 +1,6 @@
 use crate::{
     activity::ActivityError, appearance::AppearanceError, attention::AttentionError,
-    display::DisplayError, grouping::GroupingError, identity::IdentityError,
+    display::DisplayError, fading::FadingError, grouping::GroupingError, identity::IdentityError,
     language::LanguageError, marked_text::MarkedTextError, merge_readiness::MergeReadinessError,
     open_target::OpenTargetError, pull_request::PullRequestError, settings::SettingsError,
     tracking::TrackingError, update::UpdateError,
@@ -30,6 +30,8 @@ pub enum ValueError {
     Language(#[from] LanguageError),
     #[error(transparent)]
     Appearance(#[from] AppearanceError),
+    #[error(transparent)]
+    Fading(#[from] FadingError),
     #[error(transparent)]
     Settings(#[from] SettingsError),
     #[error(transparent)]
