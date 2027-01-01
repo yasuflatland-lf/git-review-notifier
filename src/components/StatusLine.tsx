@@ -19,6 +19,11 @@ const colors = {
   blocked: "bg-status-line-blocked-bg text-status-line-blocked-text",
   waiting: "text-status-line-waiting-text",
 };
+const grayText = {
+  ready: "on-gray:text-status-line-ready-text",
+  blocked: "on-gray:text-status-line-blocked-text",
+  waiting: "on-gray:text-status-line-waiting-text",
+};
 const waits = {
   moreApprovalsNeeded: "status.wait.more_approvals_needed",
   checksRunning: "status.wait.checks_running",
@@ -82,7 +87,7 @@ export function StatusLine({ status: { readiness, url }, selected, onOpen, onSel
         pressed,
         kind === "ready" ? "text-13" : "text-11",
         kind !== "waiting" && "font-semibold",
-        selected ? selection : colors[kind],
+        selected ? cn(selection, grayText[kind]) : colors[kind],
         "on-accent:bg-status-line-selected-bg on-accent:text-status-line-selected-text on-accent:inset-ring-1 on-accent:inset-ring-status-line-selected-ring",
       )}
     >

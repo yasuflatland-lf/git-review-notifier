@@ -14,3 +14,8 @@ test("keeps the title and tools in the header and the content after it", () => {
   rerender(<SettingsPage title="General">Settings</SettingsPage>);
   expect(header?.textContent).toBe("General");
 });
+
+test("double-clicking the title to zoom the window does not select its text", () => {
+  render(<SettingsPage title="General">content</SettingsPage>);
+  expect(screen.getByRole("heading", { name: "General" }).classList).toContain("select-none");
+});

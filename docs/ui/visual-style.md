@@ -132,6 +132,7 @@ Inside a selected row in the panel the badges turn white on the accent fill, wit
 | Settings sidebar item | 34 tall. The first one is under the top strip on macOS, and 13 below the title bar elsewhere. | Outside macOS it shares a center line with the page title |
 | Settings title row | 34 tall, with 13 above | The search field opens inside it, so the list does not move |
 | Settings row | 34 with one line of text, 55 with two | 1 to the golden ratio |
+| Settings row with a text field | As tall as its content, with 8 above and below. The name and the field start at the top. | The field stays in place when a reason appears under it |
 | Control inside a settings row | 24 tall at most, and 21 for a switch | A row keeps its height whatever control it holds |
 | Corner radius | 13 for the panel and windows, 8 for rows and fields, 5 for small controls, 3 for tags | |
 | Motion | 89ms and 144ms. None when the OS asks for reduced motion. | |
@@ -152,7 +153,7 @@ The settings window follows the same rule with its own levels. The body starts 1
 
 Outside the settings window, a selected element is filled with the accent color, has a 1px inner ring, and draws its text in white. The pointer moves the selection as it does in a native menu, so hovering and keyboard selection look the same. When an actor line or a status line inside a row is selected, the line takes the accent fill and its row takes a faint fill.
 
-The settings window selects in gray, as macOS settings screens do.[^macos-settings] The current sidebar item, the selected pattern, and the row under the pointer in the result area take an opaque gray fill, and their text and badges keep their normal colors. The highlighted option in an open list keeps the accent fill and white text, as in a macOS menu (designer's call). Blue is otherwise left to switches, primary buttons, links, and focus rings. Cards in this window are white in light appearance.
+The settings window selects in gray, as macOS settings screens do.[^macos-settings] The current sidebar item, the selected pattern, and the row under the pointer in the result area take an opaque gray fill, and their text and badges keep their normal colors. A status line under the pointer takes the same gray fill and keeps the color of its state. The highlighted option in an open list keeps the accent fill and white text, as in a macOS menu (designer's call). Blue is otherwise left to switches, primary buttons, links, and focus rings. Cards in this window are white in light appearance.
 
 Pressed default and ghost buttons use a 16% black fill in light appearance and a 30% white fill in dark appearance (designer's call). The default button keeps its border, and the ghost button uses the default button's text color. A pressed primary button has a 30% white inner ring.
 

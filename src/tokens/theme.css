@@ -314,6 +314,9 @@
 /* Parts of a selected row change color only on the accent fill. */
 @custom-variant on-accent (:where(:root:not([data-window="settings"]) [data-selected]) &);
 
+/* A selected element keeps its own text color on the gray fill of the settings window. */
+@custom-variant on-gray (&:where(:root[data-window="settings"] [data-selected]));
+
 /* The settings window selects in gray, so each part keeps its normal color. */
 :root[data-window="settings"] {
   --color-card-bg: var(--card);

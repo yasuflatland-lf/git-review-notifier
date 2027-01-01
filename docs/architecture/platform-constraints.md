@@ -116,7 +116,7 @@ Only macOS 27.2.1 was tested. Notification Center accepted notifications with al
 
 | Capability | What was confirmed |
 |---|---|
-| Page drawn under the title bar | Tauri offers the overlay title bar on macOS only. The page must mark the areas that drag the window. Tauri documents that such a window cannot be dragged while it is in the background, and that the height of the title bar differs between macOS versions.[^tauri-title-bar] In full screen, macOS shows its title bar over the top of the page while the pointer is at the top edge.[^macos-settings-test] |
+| Page drawn under the title bar | Tauri offers the overlay title bar on macOS only. The page must mark the areas that drag the window. Tauri documents that such a window cannot be dragged while it is in the background, and that the height of the title bar differs between macOS versions.[^tauri-title-bar] A double-click on a marked area zoomed the window and a second one restored it, tried with simulated pointer events. Dragging with a real pointer is untried. In full screen, macOS shows its title bar over the top of the page while the pointer is at the top edge.[^macos-settings-test] |
 | Global shortcut | The platform table lists macOS, Windows, and Linux. Wayland is not stated.[^tauri-global-shortcut] |
 | Launch at login | The platform table lists macOS, Windows, and Linux. The mechanism is not stated.[^tauri-autostart] |
 | Opening a URL in the default browser | A plugin exists for it, and a permission can limit which URLs it opens.[^tauri-opener] |

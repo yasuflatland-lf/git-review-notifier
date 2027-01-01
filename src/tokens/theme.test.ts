@@ -377,6 +377,8 @@ const grayContrastExceptions: Record<string, string> = {
   "light action-badge-replied panel-solid-bg card-bg row-selected-bg action-badge-replied-bg":
     "4.40",
   "light status-line-ready panel-solid-bg card-bg row-selected-bg status-line-ready-bg": "3.96",
+  "light status-line-waiting panel-solid-bg card-bg row-selected-bg": "4.42",
+  "dark status-line-waiting panel-solid-bg card-bg row-selected-bg": "4.29",
   "light status-line-blocked panel-solid-bg card-bg row-selected-bg status-line-blocked-bg": "4.10",
   "dark action-badge-approved panel-solid-bg card-bg row-selected-bg action-badge-approved-bg":
     "4.40",
@@ -384,6 +386,11 @@ const grayContrastExceptions: Record<string, string> = {
     "3.88",
   "dark status-line-blocked panel-solid-bg card-bg row-selected-bg status-line-blocked-bg": "3.77",
 };
+
+test("the on-gray variant reaches the selected element in the settings window only", () => {
+  const [rule] = compiler.candidatesToCss(["on-gray:text-status-line-ready-text"]);
+  expect(rule).toContain(':root[data-window="settings"] [data-selected]');
+});
 
 test("text on a gray row in the settings window meets 4.5:1 or matches a measured exception", () => {
   const gray = ["panel-solid-bg", "card-bg", "row-selected-bg"];
@@ -397,8 +404,9 @@ test("text on a gray row in the settings window meets 4.5:1 or matches a measure
         "action-badge-approved": pill("action-badge-approved"),
         "action-badge-replied": pill("action-badge-replied"),
         "action-badge-changes-requested": pill("action-badge-changes-requested"),
-        "status-line-ready": pill("status-line-ready"),
-        "status-line-blocked": pill("status-line-blocked"),
+        "status-line-ready": [gray, ...pill("status-line-ready")],
+        "status-line-blocked": [gray, ...pill("status-line-blocked")],
+        "status-line-waiting": [gray],
         "sequence-tag": pill("sequence-tag"),
         "count-pill": pill("count-pill"),
       },

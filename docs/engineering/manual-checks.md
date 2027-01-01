@@ -167,7 +167,7 @@ Record OS limitations in [Platform constraints](../architecture/platform-constra
 | 7. Launch at login | [Settings](../ui/settings.md#general) | None |
 | 8. Keyboard and screen reader | [Panel](../ui/panel.md#keyboard) | None |
 | 9. Motion and text size | [Shared components](../ui/components.md#accessibility) | None |
-| 10. Appearance | [Visual style](../ui/visual-style.md#reference-mock) | None |
+| 10. Appearance | [Visual style](../ui/visual-style.md#reference-mock) | Moving the macOS settings window while it is in the background; The OS title bar of the settings window on Windows and Linux |
 | 11. Screen restrictions | [Layers](../architecture/layers.md#what-the-screens-may-load-and-call) | The app's own origin; The `ipc:` scheme in WebKitGTK; GitHub avatar host |
 | 12. Update notice | [Update check](../architecture/update-check.md) | None |
 | Wake and network return | [Sync strategy](../architecture/sync-strategy.md#triggers) | Wake and network return |

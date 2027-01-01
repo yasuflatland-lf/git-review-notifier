@@ -58,6 +58,7 @@ export function GroupingPage({ state }: PageProps) {
             <SettingsRow
               label={t("settings.grouping.format")}
               description={t("settings.grouping.hint")}
+              variant="field"
             >
               <div className="min-w-1 flex-1">
                 <PatternField
