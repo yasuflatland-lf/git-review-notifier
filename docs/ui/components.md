@@ -5,6 +5,9 @@ description: The parts the screens are built from, design tokens, and accessibil
 tags: [ui, components, design-tokens, accessibility]
 generated: { by: "codex/gpt-6", at: "2027-01-01T02:31:21Z" }
 sources:
+  - id: issue-494
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/494
+    title: "[1/8] Add the short time format for rows"
   - id: issue-495
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/495
     title: "[2/8] Add the row tag to the shared components"
@@ -62,6 +65,7 @@ The screens are assembled from a small set of shared components. The same look a
 | `PullRequestRow` | A title with an optional sequence, a summary and a triangle. A flagged reference wraps below the closed summary. An open row shows the reference once in the details, followed by actor lines and any status line (designer's call).[^row-summary] | Row data, open state, selection and handlers | The panel and the result area in settings |
 | `RowSummary` | The action or status, optional name and count of other people, blocker mark, muted mark, time and new-activity dot | Row data, current time and the ID for the accessible name | Inside `PullRequestRow` |
 | `ActorActionLine` | An actor line with avatar, name, action badge, excerpt, and time | `Actor`, `Action`, count, excerpt, time | Inside `PullRequestRow` |
+| `RowTime` | The short time of a row or an actor line[^issue-494] | The time and the current time | No screen yet |
 | `ActionBadge` | The label for an action | An actor line or summary signal with the action kind, review request target or reply count | Inside `ActorActionLine` and `RowSummary` |
 | `BlockerMark` | One red `CircleX` after the names on a closed row. It keeps the summary icon size and never shrinks (designer's call). | Blockers and the ID for the accessible name | Inside `RowSummary` |
 | `StatusLine` | The [status line](panel.md#status-line) with merge readiness or blockers before approval | `MergeReadiness` | Inside `PullRequestRow` |
@@ -218,4 +222,5 @@ These are acceptance criteria.
 [^issue-400]: User decision to show launch at login and pattern save failures with `RowFailure`, 2026-12-31, issue #400
 [^row-summary]: Design session with the user (2027-01-01)
 [^issue-482]: Add a slider row and a warning line to the shared components, issue #482
+[^issue-494]: Add the short time format for rows, issue #494
 [^issue-495]: User decision on the look of the row tag, 2027-01-01, and its sizes, issue #495

@@ -6,7 +6,9 @@ import ja from "../../locales/ja.json";
 import {
   createTranslator,
   formatClockTime,
+  formatFullTime,
   formatRelativeTime,
+  formatRowTime,
   formatUpdate,
   I18nProvider,
   languages,
@@ -274,6 +276,41 @@ it.each([
 ] as const)("formats %i milliseconds", (elapsed, expected) => {
   const now = 1_700_000_000_000;
   expect(formatRelativeTime(now - elapsed, now, t)).toBe(expected);
+});
+
+const rowNow = Date.parse("2027-01-01T12:00:00Z");
+const minute = 60_000;
+const hour = 60 * minute;
+const day = 24 * hour;
+
+it.each([
+  ["en", -minute, "now"],
+  ["en", 30_000, "now"],
+  ["en", 5 * minute, "5m"],
+  ["en", 59 * minute + 59_000, "59m"],
+  ["en", 60 * minute, "1h"],
+  ["en", 23 * hour + 59 * minute, "23h"],
+  ["en", day, "Dec 31"],
+  ["en", 179 * day, "Jul 6"],
+  ["en", 180 * day, "Jul 2026"],
+  ["ja", 5 * minute, "5分"],
+  ["ja", 2 * hour, "2時間"],
+  ["ja", day, "12月31日"],
+  ["ja", 180 * day, "2026年7月"],
+] as const)("formats the row time in %s after %i ms as %s", (tag, age, expected) => {
+  expect(formatRowTime(rowNow - age, rowNow, createTranslator(tag), tag, "UTC")).toBe(expected);
+});
+
+it("shows the row date in the requested time zone", () => {
+  const then = Date.parse("2026-12-31T23:30:00Z");
+  const now = Date.parse("2027-01-02T00:00:00Z");
+  expect(formatRowTime(then, now, t, "en", "Asia/Tokyo")).toBe("Jan 1");
+});
+
+it("shows midnight as 00:00 in the full time", () => {
+  expect(formatFullTime(Date.parse("2027-01-01T00:00:00Z"), "en", "UTC")).toBe(
+    "Jan 1, 2027, 00:00",
+  );
 });
 
 function Label() {
