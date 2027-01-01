@@ -12,7 +12,7 @@ export function EmptyState({ text, button, detail, icon }: Props) {
   return (
     <div className="flex flex-col items-center gap-5 px-21 py-55 wrap-anywhere text-center text-15 font-semibold text-row-primary-text">
       {icon === "check" && (
-        <CircleCheck aria-hidden className="mb-8 size-34 text-status-line-ready-text" />
+        <CircleCheck aria-hidden className="mb-8 size-34 text-status-line-ready-icon" />
       )}
       {icon === "search" && <Search aria-hidden className="mb-8 size-34 text-row-secondary-text" />}
       {text}
