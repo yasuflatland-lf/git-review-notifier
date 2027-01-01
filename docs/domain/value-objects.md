@@ -3,8 +3,11 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T01:15:56Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T01:45:21Z" }
 sources:
+  - id: issue-481
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/481
+    title: "[2/7] Store the dark appearance levels per account"
   - id: row-summary
     resource: Design session with the user (2027-01-01)
     title: Pull request summaries and details
@@ -210,6 +213,8 @@ The domain and application layers pass values and a `Locale`. [Layers](../archit
 | Type | Contents | Invariant |
 |---|---|---|
 | `View` | For you, or by repository | None |
+| `AppearanceLevel` | A whole number | From 0 to 100 inclusive.[^issue-481] |
+| `DarkAppearance` | One `AppearanceLevel` for the background and one for the text | Both default to 50.[^issue-481] |
 | `Shortcut` | A key combination | At least one modifier and one non-modifier key. `Shortcut` stores the key by position without the `Key` or `Digit` prefix and gives the label printed on a US keyboard.[^issue-402] |
 | `CollapseKey` | A `SectionKey` alone or a `SectionKey` with a `GroupKey` for a group inside that section | None |
 | `CollapseState` | The sections and groups the viewer collapsed, each named by a `CollapseKey` | No key appears twice |
@@ -221,7 +226,9 @@ Two things have an identity and change over time.
 | Aggregate | Identity | Holds | Changed by |
 |---|---|---|---|
 | Tracked pull requests | `Account` | The latest `Snapshot`, the time the panel was last closed, and for each pull request its last evaluated `MergeReadiness` and the time of the latest sync that detected activity on it | A sync, closing the panel |
-| Settings | `Account` | The ordered list of `PatternRule`, the `MutedRepositories`, `KnownBots`, `LanguagePreference`, `View`, `CollapseState`, launch at login and a `Shortcut` when set | The settings screen, the panel and sync |
+| Settings | `Account` | The ordered list of `PatternRule`, the `MutedRepositories`, `KnownBots`, `LanguagePreference`, `DarkAppearance`, `View`, `CollapseState`, launch at login and a `Shortcut` when set | The settings screen, the panel and sync |
+
+If the settings file omits `dark_appearance`, the app uses the defaults without logging a warning. If either level falls outside the allowed range, the app logs a warning and uses the defaults for both. In either case, it keeps the account's other settings.[^issue-481]
 
 The tracked pull requests aggregate records a sync only when the snapshot's `Viewer` matches the aggregate's `Account`. Otherwise, the aggregate stays unchanged (designer's call).
 
@@ -294,3 +301,4 @@ These functions take value objects and return value objects. A function that nee
 [^issue-404]: Derive the DTO and store copies of domain enums from one macro, issue #404
 
 [^row-summary]: Design session with the user (2027-01-01)
+[^issue-481]: Store the dark appearance levels per account, issue #481
