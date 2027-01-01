@@ -4,8 +4,14 @@ title: Manual checks
 description: How to check the app by hand on macOS, Windows, and Linux and record the results.
 tags: [engineering, testing, platform]
 status: draft
-generated: { by: "codex/gpt-6", at: "2027-01-01T02:09:30Z" }
+generated: { by: "codex/gpt-6", at: "2027-01-01T04:20:20Z" }
 sources:
+  - id: row-tags
+    resource: Design session with the user (2027-01-01)
+    title: User decisions on row tags and the short time
+  - id: group-heading
+    resource: Design session with the user (2027-01-01)
+    title: Progress pie and count tag on group headings
   - id: issue-485
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/485
     title: User decision on dark appearance sliders and the contrast warning (2027-01-01)
@@ -143,7 +149,7 @@ Restore normal text size. Run these checks in light and dark mode. Compare notif
 
 In dark appearance, open Settings and select General. Drag both sliders and check that the colors follow the thumbs. Move the background to the lightest end and check for a warning. Release the sliders and note both levels. Open the panel and check its colors. Restart the app and check that both levels and the panel colors persist. Switch the OS to light appearance and move both sliders again. Check that the light colors stay the same in both windows. Choose "Reset to default" and check that both sliders return to 50.[^issue-485]
 
-In the panel, move the pointer and use the arrow keys. Check for a pale blue fill and blue inner ring on the opaque panel. Open a row and check its summary and details. Actions, statuses and counts should have plain labels.[^panel-first-look]
+In the panel, move the pointer and use the arrow keys. Check for a pale blue fill and blue inner ring on the opaque panel.[^panel-first-look] Check for separate rounded tags around the action or status, the name and any blocker icon in the row summary. Open the row. In the details, actions and statuses should have icons and plain labels without tags. Only the icons should carry the action or status color.[^row-tags] Group counts should appear in tags and section counts as plain text.[^group-heading]
 
 In Settings, check the 15px page titles, section headings and white cards in light mode. Select a sidebar item and a pattern, then point at a result row. Each should have a gray fill. In both windows, check that selection leaves text, icons, avatars, counts, sequences and highlights unchanged. Open a select menu and check for an accent fill, white text and a white inner ring on the highlighted option. Primary buttons should keep the accent fill.[^macos-settings]
 
@@ -213,6 +219,8 @@ Use the running app with sample data for the README and product site.[^issue-326
 
 `docs/screenshots/notifications.png` illustrates OS notifications. Do not capture it from the browser. A person at a Mac takes any capture that needs the native window or an OS notification. List those captures in the pull request.
 
+[^row-tags]: User decisions on row tags and the short time
+[^group-heading]: Progress pie and count tag on group headings
 [^issue-485]: User decision on dark appearance sliders and the contrast warning, issue #485, 2027-01-01
 [^panel-first-look]: User decisions on the panel's first look
 [^macos-settings]: User decision on the macOS look of the settings window
