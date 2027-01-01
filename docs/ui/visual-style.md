@@ -3,8 +3,11 @@ type: UI Spec
 title: Visual style
 description: The spacing scale, type scale, proportions, and emphasis levels that every screen uses.
 tags: [ui, design-tokens, spacing, typography]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T01:24:42Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T01:45:47Z" }
 sources:
+  - id: issue-482
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/482
+    title: "[3/7] Add a slider row and a warning line to the shared components"
   - id: settings-contrast
     resource: Design session with the user (2027-01-01)
     title: User request for text contrast in the settings window
@@ -139,6 +142,7 @@ Color is never the only signal. Every action and status has an icon and a label.
 | Settings row | 34 with one line of text, 55 with two | 1 to the golden ratio |
 | Settings row with a text field | As tall as its content, with 8 above and below. The name and the field start at the top. | The field stays in place when a reason appears under it |
 | Control inside a settings row | 24 tall at most, and 21 for a switch | A row keeps its height whatever control it holds |
+| Settings slider | 144 wide with a hit area 21 tall. The track is 3 tall. The round thumb is 13 across and has the same shadow as the switch thumb.[^issue-482] | |
 | Corner radius | 13 for the panel and windows, 8 for rows and fields, 5 for small controls, 3 for tags | |
 | Motion | 89ms and 144ms. None when the OS asks for reduced motion. | The row triangle turns in 89ms. Details appear and disappear immediately.[^panel-first-look] |
 
@@ -165,7 +169,7 @@ In the panel, the pointer and keyboard select a row, heading, reference, actor l
 
 Settings text must reach a contrast ratio of at least 4.5 to 1 against its background in both light and dark mode.[^settings-contrast]
 
-Like macOS settings screens, the settings window uses gray for selection. The current sidebar item, the selected pattern, and the result row or status line under the pointer have an opaque fill of `#dfdfe1` in light mode and `#3b3c3f` in dark mode. Row rings use the separator color. Cards are white in light mode. Outside select menus, the settings window reserves blue for switches, primary buttons, links, and focus rings.[^macos-settings]
+Like macOS settings screens, the settings window uses gray for selection. The current sidebar item, the selected pattern, and the result row or status line under the pointer have an opaque fill of `#dfdfe1` in light mode and `#3b3c3f` in dark mode. Row rings use the separator color. Cards are white in light mode. Outside select menus, the settings window reserves blue for switches, the filled part of a slider, primary buttons, links, and focus rings.[^macos-settings][^issue-482]
 
 In both windows, text, icons, avatars, sequences, counts and search highlights keep their colors. Actions and statuses have plain labels without pills or tinted bars.[^panel-first-look][^macos-settings]
 
@@ -192,3 +196,4 @@ The OS draws the tray icon, the tray menu, notifications, and window title bars.
 [^macos-settings]: User decision on the macOS look of the settings window
 [^login-spacing]: User decision on login screen spacing
 [^hig-accessibility]: Apple Human Interface Guidelines, Accessibility
+[^issue-482]: Add a slider row and a warning line to the shared components, issue #482
