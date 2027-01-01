@@ -62,6 +62,7 @@ fn panel_from(
                 muted: settings.muted_repositories(),
                 collapse: settings.collapse_state(),
                 view: settings.view(),
+                fading: settings.fading(),
                 query: current.query(),
             });
             (settings.view(), tree)
@@ -303,6 +304,27 @@ mod tests {
         assert_eq!(panel(&session).update.as_ref(), Some(&latest));
         session.set_running_version(Some(latest));
         assert_eq!(panel(&session).update, None);
+    }
+
+    #[test]
+    fn panel_rows_use_the_saved_fading_setting() {
+        use grn_domain::fading::{FadeDays, Fading};
+        let mut session = with_request("lee", false);
+        for fading in [Fading::On(FadeDays::MIN), Fading::Off(FadeDays::MIN)] {
+            session
+                .signed_in_mut()
+                .unwrap()
+                .settings_mut()
+                .set_fading(fading);
+            let state = panel(&session);
+            let [Entry::Row(row)] = state.tree.to_do()[0].entries() else {
+                panic!("Expected one review request");
+            };
+            assert_eq!(
+                row.fades_at(),
+                fading.fades_at(row.summary().unwrap().time())
+            );
+        }
     }
 
     #[test]

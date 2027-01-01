@@ -11,6 +11,7 @@ use grn_domain::{
         ActorActivity, DisplayInput, DisplayItem, DisplayTree, Entry, Row, RowSignal, build,
         preview_rows,
     },
+    fading::{FadeDays, Fading},
     grouping::{
         GroupKey, PatternKind, PatternRule, PreviewGroup, PreviewMember, ProgressKind, Sequence,
         SeriesProgress, SeriesProgressIndex, apply_patterns, series_progress,
@@ -53,14 +54,21 @@ fn patterns() -> [PatternRule; 2] {
 }
 
 fn tree(items: &[DisplayItem<'_>], view: View, query: &str) -> DisplayTree {
-    tree_with_progress(items, view, query, &SeriesProgressIndex::default())
+    tree_with_options(
+        items,
+        view,
+        query,
+        &SeriesProgressIndex::default(),
+        Fading::default(),
+    )
 }
 
-fn tree_with_progress(
+fn tree_with_options(
     items: &[DisplayItem<'_>],
     view: View,
     query: &str,
     progress: &SeriesProgressIndex,
+    fading: Fading,
 ) -> DisplayTree {
     let patterns = patterns();
     let collapse = CollapseState::new(vec![
@@ -84,6 +92,7 @@ fn tree_with_progress(
         bots: &KnownBots::new(vec![(login("ci[bot]"), true)]).unwrap(),
         patterns: &patterns,
         progress,
+        fading,
         muted: &MutedRepositories::new(vec![(host(), repository("silent"))]).unwrap(),
         collapse: &collapse,
         view,
@@ -157,6 +166,7 @@ fn preview_rows_reuse_the_panel_row_rules() {
     assert_eq!(preview.rows.len(), 2);
     for row in &preview.rows {
         assert!(row.summary().is_none());
+        assert_eq!(row.fades_at(), None);
         assert!(!row.details_matched());
     }
 
@@ -291,6 +301,66 @@ fn change_and_reply() -> PullRequestSnapshot {
             vec![opinion("zoe", "zoe", 2, ReviewVerdict::ChangesRequested)],
         )
         .with_comments(vec![review_thread("reply", "ann", 9, "later")], vec![])
+}
+
+#[test]
+fn rows_fade_from_the_time_shown_in_the_summary() {
+    let activity = change_and_reply();
+    let review = pull_request("api", 2, "lee", "Fix", 100);
+    let approved = pull_request("api", 3, "sora", "Fix", 100).with_reviews(
+        vec![],
+        vec![opinion("ann", "ann", 7, ReviewVerdict::Approved)],
+    );
+    let conflict = blocked(vec![Blocker::Conflict]);
+    let checks = waiting(vec![WaitReason::ChecksRunning]);
+    for (row, time) in [
+        (item(&activity, Respond, true), 9),
+        (item(&review, Review, true), 100),
+        (item(&approved, Approved, true), 7),
+        (
+            DisplayItem {
+                readiness: &conflict,
+                ..item(&approved, Approved, true)
+            },
+            100,
+        ),
+        (
+            DisplayItem {
+                readiness: &checks,
+                ..item(&approved, Approved, false)
+            },
+            100,
+        ),
+    ] {
+        let result = tree(&[row], ForYou, "");
+        assert_eq!(
+            first(&result).fades_at(),
+            Some(Timestamp::new(time + 30 * 86_400_000))
+        );
+    }
+}
+
+#[test]
+fn rows_do_not_fade_when_disabled_new_or_in_search_results() {
+    let request = change_and_reply();
+    let row = item(&request, Respond, true);
+    for (fading, new, query) in [
+        (Fading::Off(FadeDays::MIN), false, ""),
+        (Fading::default(), true, ""),
+        (Fading::default(), false, "Fix"),
+    ] {
+        let result = tree_with_options(
+            &[DisplayItem {
+                has_new_activity: new,
+                ..row.clone()
+            }],
+            ForYou,
+            query,
+            &SeriesProgressIndex::default(),
+            fading,
+        );
+        assert_eq!(first(&result).fades_at(), None);
+    }
 }
 
 #[test]
@@ -685,7 +755,7 @@ fn groups_use_the_series_progress_for_the_visible_authors() {
         let requests = items.iter().map(|item| item.pull_request.clone()).collect();
         let snapshot = Snapshot::new(Timestamp::new(20), viewer("sora"), requests).unwrap();
         let progress = series_progress(&patterns(), &snapshot);
-        let result = tree_with_progress(items, ByRepository, query, &progress);
+        let result = tree_with_options(items, ByRepository, query, &progress, Fading::default());
         let [Entry::Group(group)] = result.to_do()[0].entries() else {
             panic!("Expected one group")
         };
@@ -907,7 +977,11 @@ fn display_case() -> impl Strategy<Value = DisplayCase> {
 }
 
 impl DisplayCase {
-    fn build(&self, query: &str) -> (BTreeMap<&PullRequestRef, Attention>, DisplayTree) {
+    fn build(
+        &self,
+        query: &str,
+        fading: Fading,
+    ) -> (BTreeMap<&PullRequestRef, Attention>, DisplayTree) {
         let evaluated =
             strategies::evaluated(&self.snapshot, &self.bots, &self.muted, &self.readiness);
         let items: BTreeMap<_, _> = evaluated
@@ -934,6 +1008,7 @@ impl DisplayCase {
             muted: &self.muted,
             collapse: &CollapseState::default(),
             view: self.view,
+            fading,
             query: &SearchQuery::parse(query),
         });
         let input = items
@@ -958,11 +1033,30 @@ proptest! {
     #![proptest_config(strategies::config())]
 
     #[test]
+    fn fading_preserves_sections_order_and_counts(case in display_case(), days in FadeDays::MIN.value()..=FadeDays::MAX.value()) {
+        let days = FadeDays::new(days).unwrap();
+        let (_, on) = case.build("", Fading::On(days));
+        let (_, off) = case.build("", Fading::Off(days));
+        for (a, b) in [(on.to_do(), off.to_do()), (on.watching(), off.watching())] {
+            prop_assert_eq!(a.len(), b.len());
+            for (left, right) in a.iter().zip(b) {
+                prop_assert_eq!(left.key(), right.key());
+                prop_assert_eq!(left.count(), right.count());
+                prop_assert_eq!(left.entries().len(), right.entries().len());
+                for (first, second) in left.entries().iter().zip(right.entries()) {
+                    let refs = rows(first).iter().map(Row::pull_request);
+                    prop_assert!(refs.eq(rows(second).iter().map(Row::pull_request)));
+                }
+            }
+        }
+    }
+
+    #[test]
     fn the_display_tree_keeps_its_structure(
         case in display_case(),
         query in proptest::sample::select(vec!["", "p-1", "fix", "ken", "#1", "acme/api", "a"]),
     ) {
-        let (input, tree) = case.build(query);
+        let (input, tree) = case.build(query, Fading::default());
         let mut shown = BTreeSet::new();
         let time = |row: &Row| row.activity_time()
             .unwrap_or_else(|| case.snapshot.pull_requests()[row.pull_request()].updated_at());
@@ -1038,7 +1132,7 @@ proptest! {
         case in display_case(),
         query in prop_oneof![strategies::word(), strategies::word().prop_filter("short word", |s| s.chars().count() == 1)],
     ) {
-        let (input, tree) = case.build(&query);
+        let (input, tree) = case.build(&query, Fading::default());
         let shown = row_references(&tree);
         prop_assert_eq!(tree.match_count(), Some(shown.len() as u32));
         prop_assert!(shown.iter().all(|reference| input.contains_key(reference)));

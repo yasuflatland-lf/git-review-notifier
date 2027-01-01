@@ -4,8 +4,11 @@ title: Manual checks
 description: How to check the app by hand on macOS, Windows, and Linux and record the results.
 tags: [engineering, testing, platform]
 status: draft
-generated: { by: "codex/gpt-6", at: "2027-01-01T04:20:20Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T05:30:56Z" }
 sources:
+  - id: issue-522
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/522
+    title: "[5/6] Fade old rows in the panel"
   - id: row-tags
     resource: Design session with the user (2027-01-01)
     title: User decisions on row tags and the short time
@@ -151,6 +154,8 @@ In dark appearance, open Settings and select General. Drag both sliders and chec
 
 In the panel, move the pointer and use the arrow keys. Check for a pale blue fill and blue inner ring on the opaque panel.[^panel-first-look] Check for separate rounded tags around the action or status, the name and any blocker icon in the row summary. Open the row. In the details, actions and statuses should have icons and plain labels without tags. Only the icons should carry the action or status color.[^row-tags] Group counts should appear in tags and section counts as plain text.[^group-heading]
 
+In both light and dark appearance, clear the search field and find a closed row without a new-activity dot whose shown time is older than the fade setting. Check that the row is [faded](../ui/panel.md#faded-rows).[^issue-522] Select it and check that it looks normal. Open it, move the selection elsewhere and check that it still looks normal. Close it and move the selection away to see it fade again (designer's call).
+
 In Settings, check the 15px page titles, section headings and white cards in light mode. Select a sidebar item and a pattern, then point at a result row. Each should have a gray fill. In both windows, check that selection leaves text, icons, avatars, counts, sequences and highlights unchanged. Open a select menu and check for an accent fill, white text and a white inner ring on the highlighted option. Primary buttons should keep the accent fill.[^macos-settings]
 
 On macOS, check that the sidebar reaches the top of the window and that the window buttons are level with the page title. Drag the window by the top of the sidebar, then by the page title. Double-click each and expect the window to zoom. Under Muted, type in the search field and select its text with the pointer. Expect the window to stay still. Enter and leave full screen and check that the window buttons return to their place. Put another window in front, then drag Settings from behind it and record whether it moves. On Windows and Linux, check that the OS title bar is there and that the sidebar starts below it.
@@ -229,3 +234,4 @@ Use the running app with sample data for the README and product site.[^issue-326
 [^optional-checks]: User decision that a release does not need the manual checks
 [^issue-159]: Content security policy and a narrower capability for the screens, issue #159
 [^issue-338]: Switch the update check on, issue #338
+[^issue-522]: Fade old rows in the panel, issue #522

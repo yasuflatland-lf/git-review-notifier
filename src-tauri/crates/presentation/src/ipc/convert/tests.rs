@@ -148,6 +148,7 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
                 "title": {"text": "é🚀 test", "ranges": [{"start": 1, "end": 3}, {"start": 4, "end": 8}]},
                 "reference": {"text": "#1", "ranges": []},
                 "newActivity": true,
+                "fadesAt": null,
                 "muted": true,
                 "viewerAuthored": true,
                 "url": url,
@@ -188,6 +189,15 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
         NewActivity::No,
         Muted::No,
         OpenTarget::new("https://github.com/acme/api/pull/2", &host()).unwrap(),
+    );
+    let fading = grn_domain::fading::Fading::default();
+    let dated = second
+        .clone()
+        .with_lines(row.actor_lines().to_vec(), None, Timestamp::new(42))
+        .with_fading(fading);
+    assert_eq!(
+        json!(RowDto::from(&dated))["fadesAt"],
+        1234567890123_i64 + 30 * 86_400_000
     );
     let key = GroupKey::new("[PLA-1".into()).unwrap();
     let rows = vec![row, second];

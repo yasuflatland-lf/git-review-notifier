@@ -34,6 +34,7 @@ test("groups show labels, tinted title ranges and an unmatched count", () => {
               actorLines: [],
               statusLine: null,
               summary: null,
+              fadesAt: null,
               showReference: false,
               detailsMatched: false,
             },

@@ -3,8 +3,11 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T05:51:23Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T05:55:10Z" }
 sources:
+  - id: issue-522
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/522
+    title: "[5/6] Fade old rows in the panel"
   - id: faded-rows
     resource: Design session with the user (2027-01-01)
     title: User decisions on faded rows and contrast in dark appearance
@@ -130,6 +133,8 @@ The screens are assembled from a small set of shared components. The same look a
 The type names in the "Receives" column are fields of the display tree. They are transfer types generated from the Rust definitions and named after the value objects they carry. The value objects themselves never reach the screen.
 
 The panel passes the selected tab's sections to `SectionList`, or both lists while search is open. Heading IDs include the tab so the same heading can appear twice. The only difference between the views is how the domain layer cuts sections when it builds the tree. The screen code has no branch per view.
+
+`SectionList` compares each row's optional fade time with the current time used for the short time. It sets `faded` when the current time reaches or passes the fade time.[^issue-522]
 
 # Behavior of the controls
 
@@ -267,5 +272,6 @@ These are acceptance criteria.
 [^row-tags]: Design session with the user (2027-01-01)
 [^issue-497]: User request for a series progress pie, 2027-01-01, issue #497
 [^faded-rows]: Design session with the user (2027-01-01)
+[^issue-522]: Fade old rows in the panel, issue #522
 [^number-toggle]: User decision to pair a typed number with a switch, 2027-01-01
 [^issue-520]: Number field and switch in a settings row, issue #520
