@@ -1,5 +1,7 @@
 @import "tailwindcss" source("../");
 
+@custom-variant light (@media (prefers-color-scheme: light));
+
 @theme static {
   --*: initial;
   --spacing-1: 1px;
@@ -325,7 +327,7 @@
 }
 
 @utility row-faded {
-  @media (prefers-color-scheme: light) {
+  @variant light {
     --color-row-primary-text: var(--text-faint);
     --color-row-secondary-text: var(--text-faint);
     --color-tag-text: var(--text-faint);
@@ -340,7 +342,7 @@
     color: var(--color-row-primary-text);
   }
 
-  @media (prefers-color-scheme: dark) {
+  @variant dark {
     opacity: 50%;
   }
 }
