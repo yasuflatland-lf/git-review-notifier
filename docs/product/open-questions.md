@@ -3,7 +3,7 @@ type: Open Questions
 title: Open questions
 description: Facts to confirm at the start of implementation and decisions not yet made.
 tags: [product, risk]
-generated: { by: "codex/gpt-6", at: "2027-01-01T11:01:29Z" }
+generated: { by: "codex/gpt-6", at: "2027-01-01T11:12:40Z" }
 sources:
   - id: gh-oauth-authorizing
     resource: https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps
@@ -11,15 +11,6 @@ sources:
   - id: gh-app-refresh
     resource: https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/refreshing-user-access-tokens
     title: GitHub Docs, Refreshing user access tokens
-  - id: sonar-project-analysis
-    resource: SonarQube Cloud API and organization page (2026-12-30)
-    title: Pull request quality gate results and organization plan
-  - id: sonar-automatic-analysis
-    resource: https://docs.sonarsource.com/sonarqube-cloud/analyzing-source-code/automatic-analysis.md
-    title: SonarQube Cloud documentation, Automatic analysis
-  - id: sonar-subscription-plans
-    resource: https://docs.sonarsource.com/sonarqube-cloud/administering-sonarcloud/managing-subscription/subscription-plans.md
-    title: SonarQube Cloud documentation, Subscription plans
 ---
 
 This document lists what the specification states without confirmation and what nobody has decided yet. When an item is settled, write the result into the document it belongs to and delete the row here.
@@ -50,7 +41,7 @@ This document lists what the specification states without confirmation and what 
 | Which account GitHub records as author when someone other than the suggestion's writer presses "Commit suggestion" | Not tried. The same account wrote and committed the suggestion. |
 | Whether a summary-only review from someone other than the pull request author changes `updatedAt` and leaves `totalCommentsCount` unchanged | Not tried. The pull request author submitted both reviews. |
 | Whether and when `totalCommentsCount` counts a review summary | Inferred from the [single-account checks](../architecture/github-integration.md#observed-github-behavior). The count stayed unchanged through reads about 130 and 300 seconds after the two summary-only reviews. After a line comment followed each one, the count read one higher than the number of issue and review comments, so GitHub appears to count the summary later (inferred). |
-| Whether the Sonar way coverage condition fails a pull request with 20 or more new lines | Unconfirmed. The gate results for the two pull requests analyzed so far listed no coverage or duplication condition.[^sonar-project-analysis] Automatic Analysis does not support coverage.[^sonar-automatic-analysis] If the coverage condition fails, removing it requires a custom quality gate. The organization uses the Free plan.[^sonar-project-analysis] Only the Team and Enterprise plans list custom quality gates.[^sonar-subscription-plans] Check the quality gate result for the first pull request with 20 or more new lines. See [Code quality](../engineering/ci.md#code-quality). |
+| SonarQube Cloud coverage | After enabling the [CI scan](../engineering/ci.md#code-quality), check that the main branch shows coverage for both TypeScript and Rust. Check the Sonar way coverage condition on the first pull request with at least 20 new lines. |
 
 # Not yet decided
 
@@ -69,6 +60,3 @@ This document lists what the specification states without confirmation and what 
 
 [^gh-oauth-authorizing]: GitHub Docs, Authorizing OAuth apps
 [^gh-app-refresh]: GitHub Docs, Refreshing user access tokens
-[^sonar-project-analysis]: Pull request quality gate results and organization plan
-[^sonar-automatic-analysis]: SonarQube Cloud documentation, Automatic analysis
-[^sonar-subscription-plans]: SonarQube Cloud documentation, Subscription plans
