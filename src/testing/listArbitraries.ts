@@ -108,6 +108,7 @@ export function displayTree(): fc.Arbitrary<DisplayTreeDto> {
                   label: groupKey,
                   repository: key.kind === "category" ? repository : null,
                   count: rows.length,
+                  progress: null,
                   collapsed: collapsed(`${id}:${groupKey}`, entry.collapsed),
                   rows,
                 },

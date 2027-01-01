@@ -7,6 +7,7 @@ use crate::{
 use grn_domain::{
     attention::{self, BadgeCount},
     display::{self, DisplayInput, DisplayItem, DisplayTree},
+    grouping::series_progress,
     identity::{PullRequestRef, Viewer},
     language::Locale,
     search::SearchQuery,
@@ -46,11 +47,18 @@ fn panel_from(
         Some(current) => {
             let settings = current.settings();
             let account = current.account();
+            let progress = current
+                .tracked()
+                .snapshot()
+                .filter(|_| !current.truncated())
+                .map(|snapshot| series_progress(settings.patterns(), snapshot))
+                .unwrap_or_default();
             let tree = display::build(&DisplayInput {
                 items,
                 viewer: &Viewer::new(account.clone()),
                 bots: settings.known_bots(),
                 patterns: settings.patterns(),
+                progress: &progress,
                 muted: settings.muted_repositories(),
                 collapse: settings.collapse_state(),
                 view: settings.view(),
@@ -120,12 +128,12 @@ mod tests {
         session::SyncFailure,
         testing::{
             Doubles, READY, ScreenEventsCall, panel, repository, request, signed_in, with_request,
-            with_requests,
+            with_requests, with_review_requests,
         },
     };
     use grn_domain::{
         display::Entry,
-        grouping::{PatternKind, PatternList, PatternRule},
+        grouping::{PatternKind, PatternList, PatternRule, ProgressKind, SeriesProgress},
         identity::{Actor, ActorKind, Host, Login},
         language::{LanguagePreference, ShippedLocales},
         merge_readiness::{Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
@@ -160,6 +168,35 @@ mod tests {
         let tray = tray_state(&session);
         assert_eq!(tray.badge.count(), 0);
         assert!(tray.new_activity);
+    }
+
+    #[test]
+    fn panel_reports_series_progress_only_for_a_complete_snapshot() {
+        let mut session = with_review_requests(
+            "lee",
+            false,
+            &[(repository(), "P-1 First"), (repository(), "P-1 Second")],
+        );
+        let pattern = PatternRule::new(PatternKind::FillInTemplate, "P-{id}".into(), true);
+        let current = session.signed_in_mut().unwrap();
+        current
+            .settings_mut()
+            .set_patterns(PatternList::new(vec![pattern]).unwrap());
+        current.set_query(SearchQuery::parse("First"));
+
+        let progress = |session: &Session| {
+            let state = panel(session);
+            let [Entry::Group(group)] = state.tree.to_do()[0].entries() else {
+                panic!("Expected one group");
+            };
+            group.progress()
+        };
+        assert_eq!(
+            progress(&session),
+            Some(SeriesProgress::new(ProgressKind::Reviewed, 0, 2).unwrap())
+        );
+        session.signed_in_mut().unwrap().set_truncated(true);
+        assert_eq!(progress(&session), None);
     }
 
     #[test]

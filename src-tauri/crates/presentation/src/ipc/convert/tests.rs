@@ -6,7 +6,7 @@ use grn_domain::settings::Settings;
 use grn_domain::{
     attention::Muted,
     display::{Collapsed, NewActivity, ViewerAuthored},
-    grouping::{GroupKey, PatternList},
+    grouping::{GroupKey, PatternList, ProgressKind, SeriesProgress},
     identity::{ActorKind, Host, Login},
     language::{Locale, ShippedLocales},
     marked_text::MarkedText,
@@ -191,9 +191,31 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
     );
     let key = GroupKey::new("[PLA-1".into()).unwrap();
     let rows = vec![row, second];
-    let group = Group::new(key.clone(), None, rows.clone(), Collapsed::Yes).unwrap();
+    let group = Group::new(key.clone(), None, rows.clone(), Collapsed::Yes, None).unwrap();
     assert!(GroupDto::from(&group).repository.is_none());
-    let group = Group::new(key, Some(repository()), rows, Collapsed::Yes).unwrap();
+    assert_eq!(
+        json!(GroupDto::from(&group)).get("progress"),
+        Some(&json!(null))
+    );
+    for (kind, name) in [
+        (ProgressKind::Merged, "merged"),
+        (ProgressKind::Reviewed, "reviewed"),
+    ] {
+        let progress = SeriesProgress::new(kind, 1, 3).unwrap();
+        let group = Group::new(
+            key.clone(),
+            None,
+            rows.clone(),
+            Collapsed::Yes,
+            Some(progress),
+        )
+        .unwrap();
+        assert_eq!(
+            json!(GroupDto::from(&group))["progress"],
+            json!({"kind": name, "done": 1, "total": 3})
+        );
+    }
+    let group = Group::new(key, Some(repository()), rows, Collapsed::Yes, None).unwrap();
     let entry = json!(EntryDto::from(&Entry::Group(group)));
     assert_eq!(entry["kind"], "group");
     assert_eq!(entry["group"]["key"], "[PLA-1");
