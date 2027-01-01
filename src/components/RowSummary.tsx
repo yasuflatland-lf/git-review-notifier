@@ -19,7 +19,14 @@ export function RowSummary({
   const t = useT();
   if (!row.summary) return null;
   const { signal, lead, others, blockers } = row.summary;
-  const name = lead && <MarkedText key="name" text={lead} />;
+  const name = lead && (
+    <span key="name" className="truncate">
+      <MarkedText text={lead} />
+    </span>
+  );
+  const people = others
+    ? messageSlots(t("row.more_people", { count: others }), { "{name}": name })
+    : name;
   return (
     <div className="mt-3 flex items-center gap-5 text-11 text-row-secondary-text">
       {!expanded && blockers.length > 0 && (
@@ -36,11 +43,8 @@ export function RowSummary({
       </Tag>
       {lead && (
         <Tag shrink id={`${id}-actor`}>
-          <span className="truncate">
-            {others
-              ? messageSlots(t("row.more_people", { count: others }), { "{name}": name })
-              : name}
-          </span>
+          {/* Unbreakable text runs keep their full width, so only the name shrinks. */}
+          <span className="flex min-w-0 overflow-hidden whitespace-pre">{people}</span>
         </Tag>
       )}
       {row.muted && <MutedMark id={`${id}-muted`} />}

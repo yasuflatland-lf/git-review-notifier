@@ -27,8 +27,13 @@ test("the blocker comes first only when closed, followed by status, people and t
   expect(status.querySelector(".truncate")?.textContent).toBe("Changes requested");
   expect(people.classList).toContain("min-w-0");
   expect(people.id).toBe("fix-actor");
-  expect(people.querySelector(".truncate")?.textContent).toBe("mika +1");
-  expect(people.querySelector("mark")?.textContent).toBe("mi");
+  expect(people.textContent).toBe("mika +1");
+  const name = people.querySelector(".truncate");
+  expect(name?.textContent).toBe("mika");
+  expect(name?.nextSibling?.nodeType).toBe(Node.TEXT_NODE);
+  expect(name?.nextSibling?.textContent).toBe(" +1");
+  expect(name?.parentElement?.classList).toContain("whitespace-pre");
+  expect(name?.querySelector("mark")?.textContent).toBe("mi");
   rerender(<RowSummary row={fix} id="fix" expanded />);
   expect(tags().map((tag) => tag.textContent)).toEqual(["Changes requested", "mika +1"]);
   expect(screen.queryByRole("img", { name: "Conflicts" })).toBeNull();
@@ -54,6 +59,7 @@ test("ready omits the non-required check note", () => {
 });
 
 test.each([
+  ["en", "mika", 0],
   ["en", "mika +1", 1],
   ["ja", "mika ほか1人", 1],
   ["en", "mika +11", 11],
@@ -67,5 +73,7 @@ test.each([
       <RowSummary row={ready} id="ready" />
     </I18nProvider>,
   );
-  screen.getByText(text);
+  const people = document.getElementById("ready-actor");
+  expect(people?.textContent).toBe(text);
+  expect(people?.querySelector(".truncate")?.textContent).toBe("mika");
 });
