@@ -1,7 +1,10 @@
 import { type RefObject, useId, useLayoutEffect, useRef, useState } from "react";
+import { detailIds, rowId } from "@/components/rowIds";
 import { type SectionLists, selectableIds } from "@/components/SectionList";
 import type { CollapseKeyDto } from "@/ipc/generated/CollapseKeyDto";
+import type { RowDto } from "@/ipc/generated/RowDto";
 import { currentSelection, nextSelection } from "./nextSelection";
+import { allClosed, closeRow, openRow, settle, step, toggleRow } from "./rowDisclosure";
 
 export function useSelection(
   tree: SectionLists,
@@ -11,7 +14,15 @@ export function useSelection(
 ) {
   const prefix = useId();
   const list = useRef<HTMLDivElement>(null);
-  const ids = selectableIds(tree);
+  const [state, setState] = useState(allClosed);
+  function isOpen(row: RowDto) {
+    return state.open.has(rowId(row)) || row.detailsMatched;
+  }
+  const rows = new Map<string, RowDto>();
+  const ids = selectableIds(tree, (row) => {
+    rows.set(rowId(row), row);
+    return isOpen(row);
+  });
   if (bannerId) ids.unshift(bannerId);
   const [selected, select] = useState(() => currentSelection(ids, null));
   const selectedId = currentSelection(ids, selected);
@@ -43,15 +54,62 @@ export function useSelection(
     }
   });
 
-  function move(step: number) {
-    const next = nextSelection(ids, selectedId, step);
-    if (next !== selectedId) {
-      reveal.current = true;
-      select(next);
+  function revealSelection(next: string | null) {
+    if (next === selectedId) return;
+    reveal.current = true;
+    select(next);
+  }
+
+  function point(id: string) {
+    setState(settle);
+    select(id);
+  }
+
+  function toggleDetails(id: string) {
+    if (!rows.get(id)?.detailsMatched) setState(toggleRow(state, id));
+  }
+
+  function detailRow() {
+    if (!selectedId || rows.has(selectedId)) return;
+    for (const row of rows.values()) {
+      if (isOpen(row) && detailIds(row).includes(selectedId)) return row;
     }
   }
 
+  function move(delta: number, searching: boolean) {
+    if (searching) {
+      setState(settle);
+      return revealSelection(nextSelection(ids, selectedId, delta));
+    }
+    const parent = detailRow();
+    if (parent) return revealSelection(nextSelection(detailIds(parent), selectedId, delta));
+    const main = selectableIds(tree, () => false);
+    if (bannerId) main.unshift(bannerId);
+    const next = nextSelection(main, selectedId, delta);
+    const from = selectedId && rows.has(selectedId) ? selectedId : null;
+    const to = next && rows.has(next) ? next : null;
+    setState(step(state, from, to));
+    revealSelection(next);
+  }
+
+  function left() {
+    const parent = detailRow();
+    if (parent) return revealSelection(rowId(parent));
+    if (selectedId && rows.has(selectedId)) setState(closeRow(state, selectedId));
+    else expand(false);
+  }
+
+  function right() {
+    const row = selectedId && rows.get(selectedId);
+    if (!row) return expand(true);
+    const [first] = detailIds(row);
+    if (!first) return;
+    if (isOpen(row)) revealSelection(first);
+    else setState(openRow(state, rowId(row)));
+  }
+
   function reset() {
+    setState(allClosed);
     select(currentSelection(ids, null));
     scrollToTop();
   }
@@ -82,5 +140,18 @@ export function useSelection(
   function toggle(key: CollapseKeyDto) {
     onToggle(key, desired.current);
   }
-  return { toggle, list, selectedId, select, move, reset, scrollToTop, activate, expand };
+  return {
+    toggle,
+    list,
+    selectedId,
+    point,
+    move,
+    reset,
+    scrollToTop,
+    activate,
+    left,
+    right,
+    isOpen,
+    toggleDetails,
+  };
 }

@@ -119,6 +119,7 @@ test("a click opens the target and then closes the panel", async () => {
   const client = await setup();
   const closed = vi.spyOn(client, "panelClosed");
   const open = vi.spyOn(client, "openTarget");
+  key("ArrowRight");
   const targets = [
     [button(/^Fix token refresh race /), `${url}#pullrequestreview-2201`],
     [button("acme/api #1412 yours"), url],
@@ -220,9 +221,10 @@ test("Enter acts on the selection even with focus on tabs, headings or footer bu
   const openSettings = vi.spyOn(client, "openSettings");
   const tab = screen.getByRole("tab", { name: "To do 7" });
   tab.focus();
-  expect(key("ArrowDown")).toBe(false);
+  key("ArrowRight");
+  key("ArrowRight");
   expect(selected()).toBe(button("acme/api #1412 yours"));
-  key("ArrowDown");
+  expect(key("ArrowDown")).toBe(false);
   expect(selected()).toBe(button(/mika.*Changes requested/));
   await act(async () => {
     key("Enter");
@@ -232,6 +234,7 @@ test("Enter acts on the selection even with focus on tabs, headings or footer bu
   await act(async () => {
     key("Enter");
   });
+  fireEvent.click(triangle("Bump retry default to 3"));
   fireEvent.pointerMove(button("Ready to merge"));
   button(/Settings/).focus();
   await act(async () => {
@@ -393,6 +396,7 @@ test("relative times tick without IPC, including the empty state detail", async 
   vi.useFakeTimers();
   vi.setSystemTime(now);
   const client = await setup();
+  key("ArrowRight");
   expect(screen.getAllByText("5m ago")).toHaveLength(2);
   act(() => vi.advanceTimersByTime(60000));
   expect(screen.getAllByText("6m ago")).toHaveLength(2);
@@ -594,18 +598,20 @@ test("the focused input identifies the selected button across navigation and tre
     );
   }
   active(button(/^Fix token refresh race /));
-  key("ArrowDown");
+  key("ArrowRight");
+  key("ArrowRight");
   active(button("acme/api #1412 yours"));
   key("ArrowDown");
   active(button(/mika.*Changes requested/));
   key("ArrowUp");
   active(button("acme/api #1412 yours"));
-  key("ArrowUp");
+  key("ArrowLeft");
   active(button(/^Fix token refresh race /));
   key("ArrowUp");
   active(button(/Reply or fix/));
   key("ArrowUp");
   active(within(screen.getByRole("alert")).getByRole("button"));
+  fireEvent.click(triangle("Bump retry default to 3"));
   for (const name of [/PLA-482/, "Ready to merge", /^Add retry policy type /]) {
     fireEvent.pointerMove(button(name));
     active(button(name));
@@ -646,6 +652,7 @@ test("pending opens ignore clicks and Enter and still close after browser blur",
   const { finish, open, close } = pendingOpen(await setup());
   key("Enter");
   key("Enter");
+  fireEvent.click(triangle("Bump retry default to 3"));
   fireEvent.click(button("Ready to merge"));
   fireEvent.blur(window);
   expect(open).toHaveBeenCalledOnce();
@@ -866,7 +873,8 @@ test("window blur ends composition even without compositionend", async () => {
   await setup();
   fireEvent.compositionStart(input());
   fireEvent.blur(window);
-  key("ArrowDown");
+  key("ArrowRight");
+  key("ArrowRight");
   expect(selected()).toBe(button("acme/api #1412 yours"));
   key("ArrowDown");
   expect(selected()).toBe(button(/mika.*Changes requested/));
@@ -910,4 +918,146 @@ test("only the latest request settling restores the received heading state", asy
   toggleHeading();
 
   expect(collapse.mock.calls.map(([, value]) => value)).toEqual([true, false, true, true]);
+});
+
+const failingTitle = "Handle expired sessions";
+function triangle(name: string) {
+  return button(`Details of ${name}`);
+}
+function expanded() {
+  return screen.queryAllByRole("button", { name: /^Details of /, expanded: true });
+}
+
+test("Right opens a row, then enters its details, and Left goes back out", async () => {
+  await setup();
+  const row = selected();
+  expect(expanded()).toEqual([]);
+  key("ArrowRight");
+  expect(expanded()).toEqual([triangle(title)]);
+  expect(selected()).toBe(row);
+  key("ArrowRight");
+  expect(selected()).toBe(button("acme/api #1412 yours"));
+  key("ArrowUp");
+  expect(selected()).toBe(button("acme/api #1412 yours"));
+  key("ArrowDown");
+  key("ArrowDown");
+  expect(selected()).toBe(button(/^ken Replied/));
+  key("ArrowDown");
+  expect(selected()).toBe(button(/^ken Replied/));
+  key("ArrowLeft");
+  expect(selected()).toBe(row);
+  key("ArrowLeft");
+  expect(expanded()).toEqual([]);
+});
+
+test("the open row follows Up and Down until Left", async () => {
+  await setup();
+  key("ArrowRight");
+  key("ArrowDown");
+  expect(expanded()).toEqual([triangle(failingTitle)]);
+  key("ArrowDown");
+  expect(selected()).toBe(button("Review 3"));
+  key("ArrowDown");
+  expect(selected()).toBe(button(/PLA-482/));
+  key("ArrowDown");
+  expect(expanded()).toEqual([triangle("Wire retry into webhook sender")]);
+  key("ArrowLeft");
+  key("ArrowDown");
+  expect(expanded()).toEqual([]);
+});
+
+test("moving the pointer opens and closes nothing", async () => {
+  await setup();
+  const pair = [triangle(title), triangle(failingTitle)];
+  for (const item of pair) fireEvent.click(item);
+  for (const row of screen.getAllByRole("button", { name: /^Details of / })) {
+    fireEvent.pointerMove(row);
+    expect(expanded()).toEqual(pair);
+  }
+  fireEvent.click(pair[0]);
+  expect(expanded()).toEqual([pair[1]]);
+});
+
+test("the pointer keeps the row the keyboard opened", async () => {
+  await setup();
+  key("ArrowRight");
+  fireEvent.pointerMove(button(/^Handle expired sessions /));
+  expect(expanded()).toEqual([triangle(title)]);
+  key("ArrowDown");
+  expect(expanded()).toEqual([triangle(title)]);
+});
+
+test("Enter opens the selected detail", async () => {
+  const open = vi.spyOn(await setup(), "openTarget");
+  key("ArrowRight");
+  key("ArrowRight");
+  key("ArrowDown");
+  await act(async () => {
+    key("Enter");
+  });
+  expect(open).toHaveBeenCalledExactlyOnceWith(`${url}#pullrequestreview-2201`);
+});
+
+test("a new state keeps rows open and the selected detail", async () => {
+  const client = await setup();
+  key("ArrowRight");
+  key("ArrowRight");
+  act(() => client.pushPanelState(structuredClone(fixtures.panel)));
+  expect(expanded()).toEqual([triangle(title)]);
+  expect(selected()).toBe(button("acme/api #1412 yours"));
+});
+
+test("losing the selected detail's pull request selects the first row", async () => {
+  const client = await setup();
+  key("ArrowRight");
+  key("ArrowRight");
+  expect(selected()).toBe(button("acme/api #1412 yours"));
+  const tree = structuredClone(fixtures.trees.byRepository);
+  tree.toDo[1].entries.shift();
+  tree.toDo[1].count--;
+  act(() => client.pushPanelState({ ...fixtures.panel, tree }));
+  expect(selected()?.textContent).toContain("Add audit log export");
+  key("ArrowDown");
+  expect(selected()).toBe(button(/PLA-482/));
+});
+
+test("focus closes every row", async () => {
+  await setup();
+  key("ArrowRight");
+  expect(expanded()).toEqual([triangle(title)]);
+  fireEvent.focus(window);
+  expect(expanded()).toEqual([]);
+});
+
+test("search holds a row open while its details match", async () => {
+  const client = await setup();
+  key("f", { ctrlKey: true });
+  function push(query: string, detailsMatched: boolean) {
+    const tree = structuredClone(fixtures.panel.tree);
+    const fix = tree.toDo[0].entries[0];
+    if (fix.kind !== "row") throw Error("Expected a row");
+    fix.row.detailsMatched = detailsMatched;
+    act(() => client.pushPanelState({ ...fixtures.panel, tree, query }));
+  }
+  fireEvent.click(triangle(failingTitle));
+  push("ken", true);
+  expect(expanded()).toEqual([triangle(title), triangle(failingTitle)]);
+  fireEvent.click(triangle(title));
+  expect(expanded()).toEqual([triangle(title), triangle(failingTitle)]);
+  key("ArrowDown");
+  expect(selected()).toBe(button("acme/api #1412 yours"));
+  push("fix", false);
+  expect(expanded()).toEqual([triangle(failingTitle)]);
+});
+
+test("search leaves the rows the viewer opened alone", async () => {
+  await setup();
+  fireEvent.click(triangle(failingTitle));
+  key("f", { ctrlKey: true });
+  key("ArrowDown");
+  key("ArrowDown");
+  key("ArrowDown");
+  expect(selected()?.textContent).toContain("integration");
+  key("Escape");
+  expect(expanded()).toEqual([triangle(failingTitle)]);
 });

@@ -3,7 +3,7 @@ type: UI Spec
 title: Panel
 description: The list that opens from the tray icon, with its two tabs, row layout, interactions, and states.
 tags: [ui, panel, interaction]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T00:30:09Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T00:34:08Z" }
 sources:
   - id: row-summary
     resource: Design session with the user (2027-01-01)
@@ -120,6 +120,7 @@ A query matches like this.
 - A pull request matches when every word of the query appears in its full title, its repository name, its number written as `#1412`, or a login on one of its actor lines (designer's call). Case is ignored. A group key is part of the title, so `PLA-482` finds the group.
 - Search works in both views. Sections and groups with no match are hidden, and a section heading counts the matches.
 - Collapsed sections and groups are shown expanded while the field holds a query. Clicking a heading during a search leaves it expanded and preserves its saved state (designer's call).
+- When the domain flags a match in the details, the panel holds that row open. Its triangle has no effect while the match lasts. When the query changes or search closes, rows that lose the match return to their previous state (designer's call).
 - The matched text is highlighted in the title, the reference, and the actor name.
 - The panel highlights every occurrence of every query word. Highlights that overlap or touch join into one (designer's call).
 - The query leaves the tray count and the "To do" badge unchanged.
@@ -189,10 +190,17 @@ In an "Approved" row, the avatars overlap. Names appear in order of approval, ne
 
 The count in a "Replied" notification is different: it is the number of comments new in that sync. [Notifications](notifications.md) defines it.
 
+# Opening a row
+
+Click the triangle to show or hide the details. Several rows can stay open at once.[^row-summary] A sync keeps them open. The panel never saves which rows are open and closes them all each time the window gains focus (designer's call).
+
+Outside search, Up and Down close the row the viewer leaves and open each row they reach, even across section and group headings. This starts when the viewer leaves an open row and stops when they close one with Left. Selecting an item with the pointer also stops it and leaves all open rows in place.
+
 # What a click does
 
 | Click target | Result |
 |---|---|
+| The triangle | Shows or hides the details unless search holds the row open |
 | The title, summary or empty space beside them | Opens the target in [Row summary](#row-summary) in the browser[^row-summary] |
 | The reference | Opens the pull request in the browser |
 | An actor line | Opens that person's comment or review in the browser[^design-session] |
@@ -216,10 +224,15 @@ The panel ignores repeated Enter events and further attempts to open a target wh
 | The shortcut set in settings | Opens or closes the panel from any app |
 | Any character | Opens the search field and types into it |
 | Ctrl or Command with F | Opens the search field |
-| Up, Down | Moves through the banner button, section headings, group headings, rows, actor lines, and status lines |
-| Enter | Opens the selected row, actor line or status line. Activates the selected banner button. Does nothing on a heading (designer's call). |
+| Up, Down on a row, heading or banner button | Moves among those items, skipping details. Leaving an [open row](#opening-a-row) opens the next row reached. |
+| Up, Down in the details | Moves among the reference, actor lines and status line. Stops at either end. |
+| Up, Down while search is open | Moves through the banner button, headings, rows and all visible details without opening or closing rows (designer's call). |
+| Enter | Opens the same target as a click on the selected row or detail. Activates the selected banner button. Does nothing on a heading (designer's call). |
 | Tab or Shift+Tab | Switches tabs without moving focus. Does nothing while search is open (designer's call) |
-| Left, Right | Collapses or expands the selected section or group while the search field is closed. While it is open they move the caret. |
+| Right on a row | Opens the row. If it is already open, selects the reference. |
+| Left in the details or on an open row | Returns to the row from its details. On the row itself, closes it. |
+| Left, Right on a heading | Collapses or expands the selected section or group. |
+| Left, Right while search is open | Moves the caret regardless of the selection. |
 | Ctrl or Command with R | Refresh |
 | Ctrl or Command with comma | Opens settings |
 | Esc | Closes the search field when it is open. Otherwise closes the panel. |

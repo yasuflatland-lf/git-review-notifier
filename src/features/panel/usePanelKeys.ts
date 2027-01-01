@@ -43,10 +43,10 @@ export function usePanelKeys(close: () => void, controls?: Controls) {
       const { selection, input, searchOpen } = controls;
       switch (key) {
         case "ArrowDown":
-          selection.move(1);
+          selection.move(1, searchOpen);
           break;
         case "ArrowUp":
-          selection.move(-1);
+          selection.move(-1, searchOpen);
           break;
         case "Enter":
           if (!event.repeat) selection.activate();
@@ -61,7 +61,8 @@ export function usePanelKeys(close: () => void, controls?: Controls) {
             event.stopPropagation();
             return;
           }
-          selection.expand(key === "ArrowRight");
+          if (key === "ArrowRight") selection.right();
+          else selection.left();
           break;
         default:
           if (Array.from(key).length !== 1 || (searchOpen && event.target === input.current))

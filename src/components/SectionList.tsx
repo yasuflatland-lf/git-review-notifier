@@ -21,6 +21,8 @@ function sections(tree: SectionLists) {
 type Props = {
   tree: SectionLists;
   selectedId: string | null;
+  isOpen: (row: RowDto) => boolean;
+  onToggleDetails: (id: string) => void;
   onSelect: (id: string) => void;
   onOpen: (url: string) => void;
   onToggle: (key: CollapseKeyDto) => void;
@@ -44,10 +46,11 @@ function sectionId(tab: PanelTab, key: SectionKeyDto) {
 function groupId(tab: PanelTab, key: SectionKeyDto, group: string) {
   return `group:${sectionId(tab, key)}:${group}`;
 }
-export function selectableIds(tree: SectionLists) {
+export function selectableIds(tree: SectionLists, isOpen: (row: RowDto) => boolean) {
   const ids: string[] = [];
   function addRow(row: RowDto) {
-    ids.push(rowId(row), ...detailIds(row));
+    ids.push(rowId(row));
+    if (isOpen(row)) ids.push(...detailIds(row));
   }
   for (const {
     tab,
@@ -68,6 +71,8 @@ export function selectableIds(tree: SectionLists) {
 export function SectionList({
   tree,
   selectedId,
+  isOpen,
+  onToggleDetails,
   onSelect,
   onOpen,
   onToggle,
@@ -81,7 +86,8 @@ export function SectionList({
       <PullRequestRow
         key={rowId(row)}
         row={row}
-        open
+        open={isOpen(row)}
+        onToggleDetails={onToggleDetails}
         indent={indent}
         selectedPart={selectedId}
         now={now}

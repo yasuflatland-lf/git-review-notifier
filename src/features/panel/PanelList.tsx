@@ -99,7 +99,7 @@ export function PanelList({ state, now }: { state: PanelStateDto; now: number })
             label: t(banner.button.label),
             onClick: bannerClick(banner.button.action),
             selected: selection.selectedId === banner.id,
-            onSelect: () => selection.select(banner.id),
+            onSelect: () => selection.point(banner.id),
           }
         }
       />
@@ -185,7 +185,9 @@ export function PanelList({ state, now }: { state: PanelStateDto; now: number })
         tree={visible}
         now={now}
         selectedId={selection.selectedId}
-        onSelect={selection.select}
+        onSelect={selection.point}
+        isOpen={selection.isOpen}
+        onToggleDetails={selection.toggleDetails}
         before={
           <>
             {bannerRow}

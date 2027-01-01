@@ -3,7 +3,7 @@ type: UI Spec
 title: Visual style
 description: The spacing scale, type scale, proportions, and emphasis levels that every screen uses.
 tags: [ui, design-tokens, spacing, typography]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T00:18:40Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T00:33:33Z" }
 sources:
   - id: panel-first-look
     resource: Design session with the user (2027-01-01)
@@ -132,7 +132,7 @@ Color is never the only signal. Every action and status has an icon and a label.
 | Settings row | 34 with one line of text, 55 with two | 1 to the golden ratio |
 | Control inside a settings row | 24 tall at most, and 21 for a switch | A row keeps its height whatever control it holds |
 | Corner radius | 13 for the panel and windows, 8 for rows and fields, 5 for small controls, 3 for tags | |
-| Motion | 89ms and 144ms. None when the OS asks for reduced motion. | |
+| Motion | 89ms and 144ms. None when the OS asks for reduced motion. | The row triangle turns in 89ms. Details appear and disappear immediately.[^panel-first-look] |
 
 # Emphasis in the settings window
 
