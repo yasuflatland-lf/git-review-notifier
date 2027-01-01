@@ -1,5 +1,6 @@
 use crate::fixtures::*;
 use grn_domain::{
+    appearance::{AppearanceError, AppearanceLevel, DarkAppearance},
     attention::MutedRepositories,
     grouping::{PatternKind, PatternRule},
     identity::KnownBots,
@@ -20,8 +21,21 @@ fn shortcut_equality_ignores_modifier_order_and_repetition() {
 }
 
 #[test]
+fn appearance_levels_accept_zero_through_one_hundred() {
+    for value in [0, 50, 100] {
+        assert_eq!(AppearanceLevel::new(value).unwrap().value(), value);
+    }
+    assert_eq!(
+        AppearanceLevel::new(101),
+        Err(AppearanceError::LevelOutOfRange)
+    );
+}
+
+#[test]
 fn default_settings_match_the_specification() {
     let settings = Settings::default_for(account("sora"));
+    assert_eq!(settings.dark_appearance().background().value(), 50);
+    assert_eq!(settings.dark_appearance().text().value(), 50);
     assert!(settings.patterns().is_empty());
     assert!(settings.launch_at_login());
     assert!(settings.shortcut().is_none());
@@ -96,6 +110,7 @@ fn restore_keeps_patterns_as_saved() {
         muted_repositories: MutedRepositories::default(),
         known_bots: KnownBots::default(),
         language: LanguagePreference::MatchSystem,
+        dark_appearance: DarkAppearance::default(),
         view: View::ForYou,
         collapse_state: CollapseState::default(),
         launch_at_login: true,

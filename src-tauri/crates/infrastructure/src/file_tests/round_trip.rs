@@ -76,13 +76,25 @@ fn settings() -> impl Strategy<Value = Settings> {
         btree_set(repository(), 0..=3),
         btree_map(login(), any::<bool>(), 0..=3),
         language,
+        (0u8..=100, 0u8..=100),
         select(&[View::ForYou, View::ByRepository]),
         btree_set(collapse_key(), 0..=4),
         any::<bool>(),
         of(shortcut()),
     )
         .prop_map(
-            |(account, patterns, muted, bots, language, view, keys, launch_at_login, shortcut)| {
+            |(
+                account,
+                patterns,
+                muted,
+                bots,
+                language,
+                (background, text),
+                view,
+                keys,
+                launch_at_login,
+                shortcut,
+            )| {
                 Settings::restore(SettingsParts {
                     account,
                     patterns,
@@ -92,6 +104,10 @@ fn settings() -> impl Strategy<Value = Settings> {
                     .unwrap(),
                     known_bots: KnownBots::new(bots.into_iter().collect()).unwrap(),
                     language,
+                    dark_appearance: DarkAppearance::new(
+                        AppearanceLevel::new(background).unwrap(),
+                        AppearanceLevel::new(text).unwrap(),
+                    ),
                     view,
                     collapse_state: CollapseState::new(keys.into_iter().collect()).unwrap(),
                     launch_at_login,

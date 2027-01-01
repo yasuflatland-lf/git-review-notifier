@@ -2,6 +2,7 @@
 //! It depends on no Tauri, network, async runtime, or file library.
 
 pub mod activity;
+pub mod appearance;
 pub mod attention;
 pub mod departure;
 pub mod display;

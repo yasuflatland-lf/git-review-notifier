@@ -1,4 +1,5 @@
 use crate::{
+    appearance::DarkAppearance,
     attention::MutedRepositories,
     grouping::{GroupKey, PatternList, PatternRule},
     identity::{Account, ActorKind, Host, KnownBots, Login, RepositoryName},
@@ -168,6 +169,7 @@ pub struct Settings {
     muted_repositories: MutedRepositories,
     known_bots: KnownBots,
     language: LanguagePreference,
+    dark_appearance: DarkAppearance,
     view: View,
     collapse_state: CollapseState,
     launch_at_login: bool,
@@ -182,6 +184,7 @@ pub struct SettingsParts {
     pub muted_repositories: MutedRepositories,
     pub known_bots: KnownBots,
     pub language: LanguagePreference,
+    pub dark_appearance: DarkAppearance,
     pub view: View,
     pub collapse_state: CollapseState,
     pub launch_at_login: bool,
@@ -198,6 +201,7 @@ impl Settings {
             muted_repositories,
             known_bots,
             language,
+            dark_appearance,
             view,
             collapse_state,
             launch_at_login,
@@ -209,6 +213,7 @@ impl Settings {
             muted_repositories,
             known_bots,
             language,
+            dark_appearance,
             view,
             collapse_state,
             launch_at_login,
@@ -223,6 +228,7 @@ impl Settings {
             muted_repositories: MutedRepositories::default(),
             known_bots: KnownBots::default(),
             language: LanguagePreference::MatchSystem,
+            dark_appearance: DarkAppearance::default(),
             view: View::ForYou,
             collapse_state: CollapseState::default(),
             launch_at_login: true,
@@ -280,6 +286,10 @@ impl Settings {
         self.language = language;
     }
 
+    pub fn set_dark_appearance(&mut self, appearance: DarkAppearance) {
+        self.dark_appearance = appearance;
+    }
+
     pub fn set_view(&mut self, view: View) {
         self.view = view;
     }
@@ -310,6 +320,10 @@ impl Settings {
 
     pub fn language(&self) -> &LanguagePreference {
         &self.language
+    }
+
+    pub fn dark_appearance(&self) -> DarkAppearance {
+        self.dark_appearance
     }
 
     pub fn view(&self) -> View {

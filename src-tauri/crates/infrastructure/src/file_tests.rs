@@ -4,6 +4,7 @@ use grn_application::{
     ports::{SettingsStore, SnapshotStore},
 };
 use grn_domain::{
+    appearance::{AppearanceLevel, DarkAppearance},
     attention::AttentionCategory,
     grouping::{GroupKey, PatternKind, PatternList, PatternRule},
     identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
@@ -336,6 +337,64 @@ async fn settings_load_returns_none_and_preserves_the_file_when_rename_fails() {
     assert_eq!(fs::read(path).unwrap(), bytes);
 }
 
+fn capture_warnings(log: &Path) -> (tracing::subscriber::DefaultGuard, tracing::Dispatch) {
+    let subscriber = tracing_subscriber::fmt()
+        .without_time()
+        .with_ansi(false)
+        .with_writer(fs::File::create(log).unwrap())
+        .finish();
+    let guard = tracing::subscriber::set_default(subscriber);
+    // With one dispatcher, tracing can cache a warning as disabled if another
+    // test first hits its callsite on a thread without a subscriber.
+    let second = tracing::Dispatch::new(tracing::subscriber::NoSubscriber::default());
+    (guard, second)
+}
+
+#[tokio::test]
+async fn settings_saved_without_dark_appearance_keep_everything_else() {
+    let temp = tempdir().unwrap();
+    let a = account("a");
+    let store = FileSettingsStore::new(temp.path().into(), shipped());
+    let path = account_file::path(temp.path(), "settings", &a);
+    fs::write(&path, include_str!("../fixtures/settings-v1.json")).unwrap();
+    let log = temp.path().join("warnings");
+    let _capture = capture_warnings(&log);
+    assert_eq!(store.load(&a).await.unwrap(), Some(preferences(&a)));
+    assert_eq!(fs::read_to_string(log).unwrap(), "");
+}
+
+#[tokio::test]
+async fn an_out_of_range_level_falls_back_to_the_default() {
+    let temp = tempdir().unwrap();
+    let a = account("a");
+    let store = FileSettingsStore::new(temp.path().into(), shipped());
+    let mut settings = preferences(&a);
+    settings.set_dark_appearance(DarkAppearance::new(
+        AppearanceLevel::new(20).unwrap(),
+        AppearanceLevel::new(80).unwrap(),
+    ));
+    store.save(&settings).await.unwrap();
+    let path = account_file::path(temp.path(), "settings", &a);
+    let saved = read(&path);
+    assert_eq!(saved["version"], 1);
+    assert_eq!(
+        saved["data"]["dark_appearance"],
+        json!({"background": 20, "text": 80})
+    );
+    let log = temp.path().join("warnings");
+    let _capture = capture_warnings(&log);
+    for field in ["background", "text"] {
+        for value in [-1, 101, 300] {
+            let mut file = saved.clone();
+            file["data"]["dark_appearance"][field] = json!(value);
+            write(&path, &file);
+            assert_eq!(store.load(&a).await.unwrap(), Some(preferences(&a)));
+            assert_eq!(read(&path), file);
+        }
+    }
+    assert_eq!(fs::read_to_string(log).unwrap().matches("WARN").count(), 6);
+}
+
 #[tokio::test]
 async fn unshipped_or_empty_language_falls_back_to_match_system() {
     let temp = tempdir().unwrap();
@@ -587,15 +646,7 @@ async fn missing_files_are_silent_and_invalid_files_warn() {
     let settings = FileSettingsStore::new(dir.clone(), shipped());
     let snapshots = FileSnapshotStore::new(dir.clone());
     let log = temp.path().join("warnings");
-    let subscriber = tracing_subscriber::fmt()
-        .without_time()
-        .with_ansi(false)
-        .with_writer(fs::File::create(&log).unwrap())
-        .finish();
-    let _guard = tracing::subscriber::set_default(subscriber);
-    // With one dispatcher, tracing can cache a warning as disabled if another
-    // test first hits its callsite on a thread without a subscriber.
-    let _second = tracing::Dispatch::new(tracing::subscriber::NoSubscriber::default());
+    let _capture = capture_warnings(&log);
     assert_eq!(settings.load(&a).await.unwrap(), None);
     assert_eq!(settings.load_current_account().await.unwrap(), None);
     assert_eq!(snapshots.load(&a).await.unwrap(), None);
