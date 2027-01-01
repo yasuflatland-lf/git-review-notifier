@@ -112,22 +112,25 @@ pub(super) fn build_row(
     } else {
         matches.title
     };
-    Some(
-        Row::new(
-            reference.clone(),
-            title,
-            reference_text,
-            NewActivity::from(item.has_new_activity),
-            Muted::from(for_you && input.muted.contains(reference)),
-            pr.target().clone(),
-        )
-        .with_viewer_authored(ViewerAuthored::from(attention::viewer_is_author(
-            pr,
-            input.viewer,
-        )))
-        .with_sequence(found.and_then(|m| m.sequence))
-        .with_lines(lines, status, pr.updated_at()),
+    let row = Row::new(
+        reference.clone(),
+        title,
+        reference_text,
+        NewActivity::from(item.has_new_activity),
+        Muted::from(for_you && input.muted.contains(reference)),
+        pr.target().clone(),
     )
+    .with_viewer_authored(ViewerAuthored::from(attention::viewer_is_author(
+        pr,
+        input.viewer,
+    )))
+    .with_sequence(found.and_then(|m| m.sequence))
+    .with_lines(lines, status, pr.updated_at());
+    Some(if input.query.is_empty() {
+        row.with_fading(input.fading)
+    } else {
+        row
+    })
 }
 
 fn status_line(item: &DisplayItem<'_>, bots: &crate::identity::KnownBots) -> Option<StatusLine> {

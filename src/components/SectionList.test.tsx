@@ -8,22 +8,54 @@ import { listFixtures, now } from "@/testing/listFixtures";
 import { actorId, referenceId, repositoryName, rowId, statusId } from "./rowIds";
 import { SectionList, selectableIds } from "./SectionList";
 
-function renderTree(tree: DisplayTreeDto) {
+function renderTree(tree: DisplayTreeDto, open = true, currentTime = now) {
   const onSelect = vi.fn();
   const { unmount } = render(
     <SectionList
       tree={tree}
-      isOpen={() => true}
+      isOpen={() => open}
       onToggleDetails={vi.fn()}
       selectedId={null}
       onSelect={onSelect}
       onToggle={vi.fn()}
       onOpen={vi.fn()}
-      now={now}
+      now={currentTime}
     />,
   );
   return { onSelect, unmount };
 }
+
+test("a row fades at its fade time, while a row without one stays normal", () => {
+  const { trees, failing, fix } = listFixtures();
+  failing.fadesAt = now;
+  fix.fadesAt = null;
+  const before = renderTree(trees.forYou, false, now - 1);
+  expect(screen.getByText(failing.title.text).closest(".row-faded")).toBeNull();
+  before.unmount();
+  renderTree(trees.forYou, false);
+  expect(screen.getByText(failing.title.text).closest(".row-faded")).not.toBeNull();
+  expect(screen.getByText(fix.title.text).closest(".row-faded")).toBeNull();
+});
+
+test.each(["forYou", "byRepository"] as const)(
+  "only Tighten rate limit is faded in the %s sample",
+  (view) => {
+    const { trees } = listFixtures();
+    renderTree(trees[view], false);
+    const faded = document.querySelectorAll(".row-faded");
+    expect(faded).toHaveLength(1);
+    expect(screen.getByText("Tighten rate limit").closest(".row-faded")).toBe(faded[0]);
+  },
+);
+
+test("a grouped row fades independently of its heading and siblings", () => {
+  const { trees, wire } = listFixtures();
+  wire.fadesAt = now;
+  renderTree(trees.forYou, false);
+  expect(screen.getByText(wire.title.text).closest(".row-faded")).not.toBeNull();
+  expect(screen.getByText("PLA-482").closest(".row-faded")).toBeNull();
+  expect(screen.getByText("Add retry policy type").closest(".row-faded")).toBeNull();
+});
 
 test("moving the pointer over every button selects the selectable ids in order", () => {
   return fc.assert(

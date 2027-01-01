@@ -3,8 +3,11 @@ type: UI Spec
 title: Panel
 description: The list that opens from the tray icon, with its two tabs, row layout, interactions, and states.
 tags: [ui, panel, interaction]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T04:46:54Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T05:30:56Z" }
 sources:
+  - id: issue-522
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/522
+    title: "[5/6] Fade old rows in the panel"
   - id: updating-text
     resource: Design session with the user (2027-01-01)
     title: User decision on the updating text in the footer
@@ -211,6 +214,20 @@ The title line and each actor line show the same short time format.[^row-tags] R
 
 A day is 24 hours of elapsed time. Dates use the system time zone unless a time zone is supplied. Each `<time>` element has a tooltip with the date and time to the minute on a 24-hour clock. In the details, hovering over the time shows the tooltip. On the title line, the row's click target covers the time, so no tooltip appears. Clicking there opens the row's target.
 
+# Faded rows
+
+When fading is on, a row fades once the configured number of days has elapsed since the time in its summary. Rust supplies the fade time. The panel compares it with the same clock it uses for the short time, even offline.[^issue-522] The default is 30 days (designer's call).
+
+These cases determine when to use the [faded appearance](visual-style.md#faded-rows) (designer's call).
+
+| Case | Result | Why |
+|---|---|---|
+| The row has a new-activity dot | The row looks normal. | A pull request can become ready to merge today even though the row shows an older approval. |
+| The search field holds a query | All rows look normal. | Faint text makes highlighted matches harder to read. |
+| The row is in a group | Each row fades independently. The heading never fades. | Rows can have different activity times. |
+| The row has no summary, as in the settings preview | The row looks normal. | It shows no time. |
+| The row is selected or open | The row looks normal until it is both closed and unselected. | The viewer is reading it. |
+
 # Status line
 
 The status line follows the actor lines. It names failed checks and includes the note about a failed non-required check when applicable. An "Approved" row, a personal review request and a team request each show the evaluated [merge readiness](../domain/merge-readiness.md), whether ready, blocked or waiting. A review follow-up has no status line.[^row-summary]
@@ -337,3 +354,4 @@ A row gets the dot when an event arrived after the panel was last closed. The do
 [^issue-323]: Fetch the open pull requests the viewer reviewed, issue #323
 [^row-summary]: Design session with the user (2027-01-01)
 [^row-tags]: Design session with the user (2027-01-01)
+[^issue-522]: Fade old rows in the panel, issue #522

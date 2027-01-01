@@ -31,6 +31,7 @@ function row(repository: RepositoryNameDto, number: number, title: string): RowD
     actorLines: [],
     statusLine: null,
     summary: null,
+    fadesAt: null,
     showReference: false,
     detailsMatched: false,
   };
@@ -188,7 +189,11 @@ export function createTrees(now: number) {
   };
 
   const waiting = row(api, 1410, "Tighten rate limit");
-  waiting.actorLines = [line(waiting.url, 10, { kind: "approved", by: [actor("mika")] })];
+  const minutesPerDay = 24 * 60;
+  waiting.actorLines = [
+    line(waiting.url, 40 * minutesPerDay, { kind: "approved", by: [actor("mika")] }),
+  ];
+  waiting.fadesAt = now - 10 * minutesPerDay * 60000;
   waiting.statusLine = {
     url: waiting.url,
     readiness: { kind: "waiting", reasons: [{ kind: "moreApprovalsNeeded" }] },
@@ -198,7 +203,7 @@ export function createTrees(now: number) {
     signal: { kind: "status", readiness: waiting.statusLine.readiness },
     lead: null,
     others: 0,
-    time: now - 8 * 60000,
+    time: waiting.actorLines[0].time,
     url: waiting.statusLine.url,
   };
 
@@ -268,7 +273,7 @@ export function createTrees(now: number) {
         repo(api, 3, false, single(short(fix)), single(short(failing)), single(short(ready))),
       ],
       watching: [
-        repo(api, 3, false, single(short(waiting)), single(short(followUp)), single(short(team))),
+        repo(api, 3, false, single(short(followUp)), single(short(team)), single(short(waiting))),
         repo(web, 2, true, group("OPS-17", web, 2, [short(rotate), short(registry)], opsProgress)),
       ],
     },
