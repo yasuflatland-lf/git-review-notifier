@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
 import { GroupHeader } from "./GroupHeader";
 
@@ -21,7 +21,7 @@ test("draws the shared repository only when supplied", () => {
       Hidden
     </GroupHeader>,
   );
-  fireEvent.click(screen.getByRole("button", { name: "PLA-482 7" }));
+  fireEvent.click(screen.getByRole("button", { name: "PLA-482 7 PRs" }));
   expect(props.onToggle).toHaveBeenCalledOnce();
   expect(screen.queryByText("Hidden")).toBeNull();
   rerender(
@@ -29,8 +29,33 @@ test("draws the shared repository only when supplied", () => {
       Visible
     </GroupHeader>,
   );
-  const button = screen.getByRole("button", { name: "PLA-482 7 acme/api" });
+  const button = screen.getByRole("button", { name: "PLA-482 7 PRs acme/api" });
   expect(button.hasAttribute("data-selected")).toBe(true);
-  expect(button.querySelector('[data-slot="count"]')?.textContent).toBe("7");
+  expect(button.querySelector('[data-slot="tag"]')?.textContent).toBe("7 PRs");
   expect(screen.getByText("Visible")).toBeTruthy();
+});
+
+test("names the progress, key, count tag and repository in reading order", () => {
+  const props = {
+    groupKey: "PLA-482",
+    count: 3,
+    repository: { owner: "acme", name: "api" },
+    collapsed: true,
+    selected: false,
+    onToggle: vi.fn(),
+    children: "Hidden",
+  };
+  const { rerender } = render(
+    <GroupHeader {...props} progress={{ kind: "reviewed", done: 1, total: 3 }} />,
+  );
+  const button = screen.getByRole("button", { name: "1 of 3 reviewed PLA-482 3 PRs acme/api" });
+  const pie = within(button).getByRole("img", { name: "1 of 3 reviewed" });
+  expect(button.querySelector('[data-slot="tag"]')?.textContent).toBe("3 PRs");
+  expect(within(button).queryByText("3")).toBeNull();
+  fireEvent.click(pie);
+  expect(props.onToggle).toHaveBeenCalledOnce();
+
+  rerender(<GroupHeader {...props} progress={null} count={1} />);
+  const plain = screen.getByRole("button", { name: "PLA-482 1 PR acme/api" });
+  expect(within(plain).queryByRole("img")).toBeNull();
 });

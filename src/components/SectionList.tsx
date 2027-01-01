@@ -126,6 +126,7 @@ export function SectionList({
                     key={gid}
                     groupKey={group.label}
                     count={group.count}
+                    progress={group.progress}
                     repository={group.repository}
                     collapsed={group.collapsed}
                     selected={selectedId === gid}

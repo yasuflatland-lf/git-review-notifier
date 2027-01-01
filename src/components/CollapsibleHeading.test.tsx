@@ -11,6 +11,7 @@ test("draws both variants in reading order", () => {
     const { unmount } = render(
       <CollapsibleHeading
         variant={variant}
+        beforeLabel={<span>Progress</span>}
         label="Label"
         beforeCount="Before"
         count={7}
@@ -23,7 +24,10 @@ test("draws both variants in reading order", () => {
       </CollapsibleHeading>,
     );
     const heading = screen.getByRole("heading", { level });
-    const button = within(heading).getByRole("button", { name: "Label Before 7 After" });
+    const button = within(heading).getByRole("button", { name: "Progress Label Before 7 After" });
+    const progress = within(button).getByText("Progress");
+    expect(progress.previousElementSibling?.matches("svg[aria-hidden=true]")).toBe(true);
+    expect(progress.nextElementSibling).toBe(within(button).getByText("Label"));
     expect(button.getAttribute("aria-expanded")).toBe("false");
     expect(button.hasAttribute("data-selected")).toBe(true);
     fireEvent.click(button);
