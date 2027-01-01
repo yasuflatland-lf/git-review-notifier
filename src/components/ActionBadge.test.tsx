@@ -7,17 +7,21 @@ import { ActionBadge } from "./ActionBadge";
 
 const { fix, ready, wire, team } = listFixtures();
 test.each([
-  [fix.actorLines[0], "Changes requested"],
-  [ready.actorLines[0], "Approved"],
-  [wire.actorLines[0], "Review requested"],
-  [team.actorLines[0], "Review requested from your team"],
-] as const)("renders %s with its icon and label", (line, label) => {
+  [fix.actorLines[1], "Replied 2", "text-action-badge-replied-icon"],
+  [fix.actorLines[0], "Changes requested", "text-action-badge-changes-requested-icon"],
+  [ready.actorLines[0], "Approved", "text-action-badge-approved-icon"],
+  [wire.actorLines[0], "Review requested", "text-action-badge-review-requested-icon"],
+  [team.actorLines[0], "Review requested from your team", "text-row-secondary-text"],
+] as const)("renders %s with its icon and label", (line, label, color) => {
   const { container } = render(<ActionBadge line={line} />);
   const badge = container.firstElementChild;
   expect(badge?.textContent).toBe(label);
   expect(badge?.className).not.toMatch(/\bbg-|inset-ring/);
   expect(badge?.getAttribute("data-variant")).toBe("plain");
-  expect(badge?.querySelector("svg")).toBeTruthy();
+  expect(badge?.querySelector("svg")?.classList).toContain(color);
+  expect(badge?.classList).toContain("text-row-secondary-text");
+  expect(badge?.classList).toContain("font-normal");
+  expect(badge?.className).not.toContain("text-action-badge-");
 });
 
 test("a reply badge shows the number of unanswered comments", () => {
