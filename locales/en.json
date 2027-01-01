@@ -154,6 +154,14 @@
   "settings.general.panel_sections": "Panel sections",
   "settings.general.sections_for_you": "Sections follow what you need to do",
   "settings.general.sections_by_repository": "Sections follow repositories",
+  "settings.general.dark_background": "Dark mode background",
+  "settings.general.darker": "Darker",
+  "settings.general.lighter": "Lighter",
+  "settings.general.dark_text": "Dark mode text",
+  "settings.general.softer": "Softer",
+  "settings.general.sharper": "Sharper",
+  "settings.general.hard_to_read": "Some text is hard to read with this combination.",
+  "settings.general.reset_appearance": "Reset to default",
   "settings.general.launch_at_login": "Launch at login",
   "settings.general.launch_at_login_failed": "Couldn't change launch at login. The setting is unchanged.",
   "settings.general.shortcut": "Shortcut to open the panel",
@@ -230,6 +238,14 @@
     "other": "{actor} and {count} others"
   },
   "time.now": "now",
+  "time.short_minute": {
+    "one": "{count}m",
+    "other": "{count}m"
+  },
+  "time.short_hour": {
+    "one": "{count}h",
+    "other": "{count}h"
+  },
   "time.minute": {
     "one": "{count}m ago",
     "other": "{count}m ago"

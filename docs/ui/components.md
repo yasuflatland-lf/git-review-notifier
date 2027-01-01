@@ -8,6 +8,12 @@ sources:
   - id: issue-495
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/495
     title: "[2/8] Add the row tag to the shared components"
+  - id: issue-494
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/494
+    title: "[1/8] Add the short time format for rows"
+  - id: issue-485
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/485
+    title: User decision on dark appearance sliders and the contrast warning (2027-01-01)
   - id: issue-482
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/482
     title: "[3/7] Add a slider row and a warning line to the shared components"
@@ -62,6 +68,7 @@ The screens are assembled from a small set of shared components. The same look a
 | `PullRequestRow` | A title with an optional sequence, a summary and a triangle. A flagged reference wraps below the closed summary. An open row shows the reference once in the details, followed by actor lines and any status line (designer's call).[^row-summary] | Row data, open state, selection and handlers | The panel and the result area in settings |
 | `RowSummary` | The action or status, optional name and count of other people, blocker mark, muted mark, time and new-activity dot | Row data, current time and the ID for the accessible name | Inside `PullRequestRow` |
 | `ActorActionLine` | An actor line with avatar, name, action badge, excerpt, and time | `Actor`, `Action`, count, excerpt, time | Inside `PullRequestRow` |
+| `RowTime` | The short time of a row or an actor line[^issue-494] | The time and the current time | No screen yet |
 | `ActionBadge` | The label for an action | An actor line or summary signal with the action kind, review request target or reply count | Inside `ActorActionLine` and `RowSummary` |
 | `BlockerMark` | One red `CircleX` after the names on a closed row. It keeps the summary icon size and never shrinks (designer's call). | Blockers and the ID for the accessible name | Inside `RowSummary` |
 | `StatusLine` | The [status line](panel.md#status-line) with merge readiness or blockers before approval | `MergeReadiness` | Inside `PullRequestRow` |
@@ -83,14 +90,14 @@ The screens are assembled from a small set of shared components. The same look a
 | `SettingsRow` | A settings row with a name, an optional second line, an optional icon, and a control[^issue-131] | Name, second line, icon, control, variant | `ToggleRow`, `SelectRow`, `SliderRow`, the shortcut row, and the account page |
 | `FailureText` | A line of failure text under a control. It is announced as an alert unless the control already describes itself with it | Text, id, whether to announce | `RowFailure`, token login and `PatternField` |
 | `SuccessText` | A line beside a button that says a save succeeded, with a check mark. Screen readers announce it when it appears. | Text, or nothing | Settings |
-| `WarningText` | A warning in primary text with a triangle icon. Screen readers announce it when it appears.[^issue-482] | Text, or nothing | No page yet |
+| `WarningText` | A warning in primary text with a triangle icon. Screen readers announce it when it appears.[^issue-482] | Text, or nothing | General settings[^issue-485] |
 | `RowFailure` | Places a `FailureText` under a settings row to explain why its control had no effect[^issue-175] | Text | The shortcut row, the launch at login row, the pattern list, and the account page[^issue-400] |
 | `Card` | A bordered group of rows with a divider between them | Rows | Every settings page |
 | `Caption` | Explanatory text at 11 in secondary text | Text, element, weight | Settings, the login screen, and the panel |
 | `ToggleRow` | A name, an optional second line, and a switch | Name, second line, value, optional switch label | Settings |
 | `Avatar` | An account image or the uppercase first letter of the login if the image is missing or fails to load[^issue-387] | Image URL, login, size | The account page and `ActorActionLine` |
 | `SelectRow` | A name, an optional second line, and a list to choose from | Name, second line, options, value | Language and Panel sections in General |
-| `SliderRow` | A settings row with a slider between two captions on the right. The row name labels the slider.[^issue-482] | Name, start and end labels, whole number from 0 to 100, change and commit handlers, optional icon | No page yet |
+| `SliderRow` | A settings row with a slider between two captions on the right. The row name labels the slider.[^issue-482] | Name, start and end labels, whole number from 0 to 100, change and commit handlers, optional icon | General settings[^issue-485] |
 | `SettingsPage` | The frame of a settings page: a title row with optional tools, and a body that scrolls | Title, tools | Every settings page |
 | `SettingsSection` | A headed part of a settings page, with an optional note under the heading | Heading, note, content | Every settings page |
 | `TitleBarStrip` | Room for the macOS window buttons. It drags the window, and draws nothing on other systems or in the panel | Nothing | The settings sidebar, settings while they load, and `ErrorBoundary` |
@@ -201,10 +208,11 @@ These are acceptance criteria.
 - The selected element is recognizable by something other than hue: a filled background with an inner ring.
 - The panel title button includes the sequence and the blocker, muted and new-activity marks in its accessible name.[^row-summary] It uses `aria-labelledby` to read the parts present in this order (designer's call). The sequence comes first, followed by the title, action or status, name, blocker mark, muted mark, time and new-activity mark. A row flagged to show its reference adds it last, including "yours" when applicable. The blocker mark has the image role and uses the short blocker labels joined with `status.join` (designer's call).[^row-summary] On rows with a summary, both the title button and the triangle report whether the details are open. The triangle has its own name. Its target is 26px wide and spans the height of the closed row.
 - A screen reader reads actor, action, title, then time on each actor line. Example: "mika, changes requested, Fix token refresh race, 5m ago" (designer's call: the time is the short one the screen shows).
-- Text must reach 4.5:1 against its background.
+- Text must reach a contrast ratio of at least 4.5:1 in light appearance and at the default dark levels. Other dark levels can fall below that threshold. When they do, [General settings](settings.md#general) warns the viewer.[^issue-485]
 - With the OS "reduce motion" setting on, nothing animates.
 - Text size follows the OS setting. The full title and detail lines can wrap in an open row. A highlighted panel title also wraps in a closed row (designer's call).[^row-summary] The summary stays on one line and keeps the time visible.
 
+[^issue-485]: User decision on dark appearance sliders and the contrast warning, issue #485, 2027-01-01
 [^panel-first-look]: User decisions on the panel's first look
 [^macos-settings]: User decision on the macOS look of the settings window
 [^design-session]: User decisions from the design session
@@ -219,3 +227,4 @@ These are acceptance criteria.
 [^row-summary]: Design session with the user (2027-01-01)
 [^issue-482]: Add a slider row and a warning line to the shared components, issue #482
 [^issue-495]: User decision on the look of the row tag, 2027-01-01, and its sizes, issue #495
+[^issue-494]: Add the short time format for rows, issue #494
