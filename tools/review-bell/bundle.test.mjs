@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-test("the six desktop icons match the approved app artwork", () => {
+test("the site logo and desktop icons match the approved app artwork", () => {
   const result = spawnSync(process.execPath, ["bundle.mjs", "--check"], {
     cwd: import.meta.dirname,
     encoding: "utf8",

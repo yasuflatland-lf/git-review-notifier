@@ -13,9 +13,9 @@ export function reviewBellSvg(source, variant) {
   let mark = "";
   const cut = [
     [
-      / *<g fill="#101010">[\s\S]*?<\/g>\n/,
-      (group) => {
-        mark = group.replaceAll("#101010", "black");
+      / *<g fill="(#[\da-f]{6})">[\s\S]*?<\/g>\n/i,
+      (group, color) => {
+        mark = group.replaceAll(color, "black");
         return "";
       },
     ],

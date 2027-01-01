@@ -3,8 +3,11 @@ type: UI Spec
 title: Tray icon
 description: Icon states, how the count is shown, and the differences between operating systems.
 tags: [ui, tray, platform]
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-31T23:14:03Z" }
+generated: { by: "codex/gpt-6", at: "2027-01-01T10:48:38Z" }
 sources:
+  - id: logo-color
+    resource: Session with the user (2027-01-01)
+    title: User decision to match the logo background to the Download button
   - id: count-badge
     resource: Session with the user (2026-12-30)
     title: User decision to show new activity as a black circle behind the count on macOS
@@ -29,7 +32,7 @@ The tray icon sits in the macOS menu bar, the Windows notification area, and the
 
 # App icon and macOS menu bar
 
-One drawing serves the app icon and the macOS menu bar icon. The app icon is a white bell on a dark rounded square, with a pull request mark cut out of the bell and sound waves beside it. The macOS menu bar icon is the same bell without the square. The 18° tilt and the 89 to 55 ratio between the widths of the bell and the pull request mark are part of the drawing.[^icon-design]
+The app icon and site logo show a white bell on a rounded square, with a pull request mark cut out of the bell and sound waves beside it. The square and the mark match the purple of the site's Download button (`#4b1e78`).[^logo-color] The macOS menu bar icon is the same bell without the square. The 18° tilt and the 89 to 55 ratio between the widths of the bell and the pull request mark are part of the drawing.[^icon-design]
 
 The macOS menu bar icon is a template image from startup through every sync. macOS draws it white on a dark menu bar and black on a light one, so it matches the icons beside it.[^template-image] Only the transparency of the image counts, so the pull request mark is a hole in the bell. The bell and its sound waves are 20 pt wide.[^template-image]
 
@@ -80,6 +83,7 @@ The tooltip shows the full count. It stays hidden when the count is zero or the 
 
 GNOME may hide tray icons unless an extension is installed. On Linux, the first-run screen in [First run and login](onboarding.md) tells the viewer what to do when the icon is missing.
 
+[^logo-color]: User decision to match the logo background to the Download button
 [^icon-design]: User decision on the app and menu bar icon
 [^template-image]: User decision on the color and size of the macOS menu bar icon
 [^tauri-tray]: Tauri v2, System Tray
