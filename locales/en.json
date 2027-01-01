@@ -238,6 +238,14 @@
     "other": "{actor} and {count} others"
   },
   "time.now": "now",
+  "time.short_minute": {
+    "one": "{count}m",
+    "other": "{count}m"
+  },
+  "time.short_hour": {
+    "one": "{count}h",
+    "other": "{count}h"
+  },
   "time.minute": {
     "one": "{count}m ago",
     "other": "{count}m ago"
