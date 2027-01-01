@@ -12,7 +12,8 @@ use grn_domain::{
         preview_rows,
     },
     grouping::{
-        GroupKey, PatternKind, PatternRule, PreviewGroup, PreviewMember, Sequence, apply_patterns,
+        GroupKey, PatternKind, PatternRule, PreviewGroup, PreviewMember, ProgressKind, Sequence,
+        SeriesProgress, SeriesProgressIndex, apply_patterns, series_progress,
     },
     identity::{KnownBots, PullRequestRef, Viewer},
     marked_text::MarkedText,
@@ -52,6 +53,15 @@ fn patterns() -> [PatternRule; 2] {
 }
 
 fn tree(items: &[DisplayItem<'_>], view: View, query: &str) -> DisplayTree {
+    tree_with_progress(items, view, query, &SeriesProgressIndex::default())
+}
+
+fn tree_with_progress(
+    items: &[DisplayItem<'_>],
+    view: View,
+    query: &str,
+    progress: &SeriesProgressIndex,
+) -> DisplayTree {
     let patterns = patterns();
     let collapse = CollapseState::new(vec![
         CollapseKey::Section(Repository(repository("api"))),
@@ -73,6 +83,7 @@ fn tree(items: &[DisplayItem<'_>], view: View, query: &str) -> DisplayTree {
         viewer: &viewer("sora"),
         bots: &KnownBots::new(vec![(login("ci[bot]"), true)]).unwrap(),
         patterns: &patterns,
+        progress,
         muted: &MutedRepositories::new(vec![(host(), repository("silent"))]).unwrap(),
         collapse: &collapse,
         view,
@@ -649,6 +660,41 @@ fn shared_approval_line_and_status_targets() {
 }
 
 #[test]
+fn groups_use_the_series_progress_for_the_visible_authors() {
+    let mine = pull_request("api", 1, "sora", "P-1 2/3 First", 10);
+    let next = pull_request("api", 2, "sora", "P-1 3/3 Second", 10);
+    let other = pull_request("api", 3, "lee", "P-1 Third", 10).with_reviews(vec![Me], vec![]);
+    let last = pull_request("api", 4, "lee", "P-1 Fourth", 10).with_reviews(vec![Me], vec![]);
+    let merged = SeriesProgress::new(ProgressKind::Merged, 1, 3).unwrap();
+    let reviewed = SeriesProgress::new(ProgressKind::Reviewed, 0, 2).unwrap();
+
+    let authored = [item(&mine, Approved, true), item(&next, Approved, true)];
+    let reviewing = [item(&other, Review, true), item(&last, Review, true)];
+    let mixed = [item(&mine, Approved, true), item(&other, Review, true)];
+    for (items, query, expected) in [
+        (&authored, "", Some(merged)),
+        (&reviewing, "", Some(reviewed)),
+        (&reviewing, "Third", Some(reviewed)),
+        (&mixed, "", None),
+        (
+            &mixed,
+            "Third",
+            Some(SeriesProgress::new(ProgressKind::Reviewed, 0, 1).unwrap()),
+        ),
+    ] {
+        let requests = items.iter().map(|item| item.pull_request.clone()).collect();
+        let snapshot = Snapshot::new(Timestamp::new(20), viewer("sora"), requests).unwrap();
+        let progress = series_progress(&patterns(), &snapshot);
+        let result = tree_with_progress(items, ByRepository, query, &progress);
+        let [Entry::Group(group)] = result.to_do()[0].entries() else {
+            panic!("Expected one group")
+        };
+        assert_eq!(group.rows().len(), if query.is_empty() { 2 } else { 1 });
+        assert_eq!(group.progress(), expected);
+    }
+}
+
+#[test]
 fn groups_are_local_to_sections_and_search_preserves_membership() {
     let a = pull_request("a", 1, "lee", "P-1 1/2  Café", 10);
     let b = pull_request("b", 2, "lee", "P-1 2/2 Other", 30);
@@ -669,6 +715,7 @@ fn groups_are_local_to_sections_and_search_preserves_membership() {
     };
     assert!(group.collapsed());
     assert_eq!(group.key().name(), "P-1");
+    assert_eq!(group.progress(), None);
     let Entry::Row(single) = &all.watching()[0].entries()[0] else {
         panic!()
     };
@@ -883,6 +930,7 @@ impl DisplayCase {
             viewer: self.snapshot.viewer(),
             bots: &self.bots,
             patterns: &self.patterns,
+            progress: &SeriesProgressIndex::default(),
             muted: &self.muted,
             collapse: &CollapseState::default(),
             view: self.view,

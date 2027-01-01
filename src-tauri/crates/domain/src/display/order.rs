@@ -1,7 +1,9 @@
 use super::{Collapsed, DisplayTree, Entry, Group, Row, Section, row::build_row};
 use crate::{
     attention::{Attention, Muted, MutedRepositories},
-    grouping::{GroupKey, PatternRule, TitleMatch, apply_patterns, sequence_order},
+    grouping::{
+        GroupKey, PatternRule, SeriesProgressIndex, TitleMatch, apply_patterns, sequence_order,
+    },
     identity::{KnownBots, PullRequestRef, RepositoryName, Viewer},
     merge_readiness::MergeReadiness,
     pull_request::PullRequestSnapshot,
@@ -25,6 +27,7 @@ pub struct DisplayInput<'a> {
     pub viewer: &'a Viewer,
     pub bots: &'a KnownBots,
     pub patterns: &'a [PatternRule],
+    pub progress: &'a SeriesProgressIndex,
     pub muted: &'a MutedRepositories,
     pub collapse: &'a CollapseState,
     pub view: View,
@@ -201,7 +204,14 @@ fn build_entry(
             .then_with(|| b.time.cmp(&a.time))
             .then_with(|| a.row.pull_request().cmp(b.row.pull_request()))
     });
-    let members = rows.into_iter().map(|visible| visible.row).collect();
+    let members: Vec<_> = rows.into_iter().map(|visible| visible.row).collect();
+    let progress = if members.iter().all(Row::viewer_authored) {
+        input.progress.authored(&heading.key)
+    } else if members.iter().any(Row::viewer_authored) {
+        None
+    } else {
+        input.progress.reviewing(&heading.key)
+    };
     let group = if input.query.is_empty() {
         let key = CollapseKey::Group(section.clone(), heading.key.clone());
         Group::new(
@@ -209,9 +219,10 @@ fn build_entry(
             heading.shared_repository,
             members,
             is_collapsed(input, &key),
+            progress,
         )
     } else {
-        Group::filtered(heading.key, heading.shared_repository, members)
+        Group::filtered(heading.key, heading.shared_repository, members, progress)
     };
     (
         order,

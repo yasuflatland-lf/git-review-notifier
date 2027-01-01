@@ -294,7 +294,7 @@ fn group_rejects_duplicate_pull_requests() {
     let key = GroupKey::new("A1".into()).unwrap();
     let row = group_row();
     assert_eq!(
-        Group::new(key, None, vec![row.clone(), row], Collapsed::No),
+        Group::new(key, None, vec![row.clone(), row], Collapsed::No, None),
         Err(DisplayError::DuplicatePullRequest)
     );
 }
@@ -304,7 +304,7 @@ fn group_requires_two_rows() {
     let key = GroupKey::new("A1".into()).unwrap();
     for rows in [vec![], vec![group_row()]] {
         assert_eq!(
-            Group::new(key.clone(), None, rows, Collapsed::No),
+            Group::new(key.clone(), None, rows, Collapsed::No, None),
             Err(DisplayError::GroupTooSmall)
         );
     }

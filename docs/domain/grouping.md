@@ -3,11 +3,11 @@ type: Domain Rule
 title: Grouping
 description: Rules that group pull requests by a title pattern and order them by sequence number.
 tags: [domain, grouping, pattern]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T02:30:00Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T02:49:38Z" }
 sources:
   - id: series-progress
     resource: Design session with the user (2027-01-01)
-    title: User decisions on what series progress counts and when a length is required
+    title: User decisions on what series progress counts, when a length is required and where progress appears
   - id: issue-496
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/496
     title: "[3/8] Compute series progress in the domain"
@@ -101,6 +101,20 @@ The common length is the total. Subtracting the number of open pull requests fro
 A personal review request counts as requested, even if the viewer reviewed the pull request before. Without a personal request, a pull request counts as reviewed if the snapshot records the viewer's latest review. A team request alone counts toward neither number.[^issue-496]
 
 The total is requested plus reviewed. The reviewed count is the number done. If the total is zero, the key has no reviewing progress.[^issue-496]
+
+## Progress in group headings
+
+A group heading shows the progress of its series when available.[^series-progress] The visible rows determine which progress to show for the group key.
+
+| Visible rows | Progress |
+|---|---|
+| The viewer wrote every pull request | Progress on the viewer's pull requests |
+| The viewer wrote none of the pull requests | Progress on reviews of other people's pull requests |
+| The viewer wrote some but not all of the pull requests | None (designer's call) |
+
+Search filters the rows without changing the series counts. If any fetched set reaches its limit of 100 pull requests, the snapshot may be incomplete, so no group shows progress (designer's call).
+
+The app does not save whether a set reached its limit. After the app starts, no group shows progress until a sync succeeds (designer's call).
 
 # Later extension
 

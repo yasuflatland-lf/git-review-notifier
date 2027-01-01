@@ -6,6 +6,7 @@ import type { MarkedTextDto } from "../generated/MarkedTextDto";
 import type { RepositoryNameDto } from "../generated/RepositoryNameDto";
 import type { RowDto } from "../generated/RowDto";
 import type { SectionDto } from "../generated/SectionDto";
+import type { SeriesProgressDto } from "../generated/SeriesProgressDto";
 import type { ViewDto } from "../generated/ViewDto";
 
 export const api = { owner: "acme", name: "api" };
@@ -48,8 +49,12 @@ function group(
   repository: RepositoryNameDto,
   count: number,
   rows: RowDto[],
+  progress: SeriesProgressDto | null = null,
 ): EntryDto {
-  return { kind: "group", group: { key, label: key, repository, count, rows, collapsed: false } };
+  return {
+    kind: "group",
+    group: { key, label: key, repository, count, rows, collapsed: false, progress },
+  };
 }
 
 function category(
@@ -231,17 +236,19 @@ export function createTrees(now: number) {
     url: team.actorLines[0].url,
   };
 
+  const plaProgress: SeriesProgressDto = { kind: "reviewed", done: 0, total: 3 };
+  const opsProgress: SeriesProgressDto = { kind: "reviewed", done: 1, total: 3 };
   const trees: Record<ViewDto, DisplayTreeDto> = {
     forYou: {
       matchCount: null,
       watchingHasNewActivity: true,
       toDo: [
         category("respond", 2, single(fix), single(failing)),
-        category("review", 3, group("PLA-482", platform, 3, [wire, policy, extract])),
+        category("review", 3, group("PLA-482", platform, 3, [wire, policy, extract], plaProgress)),
         category("approved", 2, single(blocked), single(ready)),
       ],
       watching: [
-        category("review", 2, group("OPS-17", web, 2, [rotate, registry])),
+        category("review", 2, group("OPS-17", web, 2, [rotate, registry], opsProgress)),
         category("approved", 1, single(waiting)),
         category("reviewFollowUp", 1, single(followUp)),
         category("teamRequest", 1, single(team)),
@@ -256,13 +263,13 @@ export function createTrees(now: number) {
           4,
           false,
           single(short(blocked)),
-          group("PLA-482", platform, 3, [short(wire), short(policy), short(extract)]),
+          group("PLA-482", platform, 3, [short(wire), short(policy), short(extract)], plaProgress),
         ),
         repo(api, 3, false, single(short(fix)), single(short(failing)), single(short(ready))),
       ],
       watching: [
         repo(api, 3, false, single(short(waiting)), single(short(followUp)), single(short(team))),
-        repo(web, 2, true, group("OPS-17", web, 2, [short(rotate), short(registry)])),
+        repo(web, 2, true, group("OPS-17", web, 2, [short(rotate), short(registry)], opsProgress)),
       ],
     },
   };
@@ -275,7 +282,7 @@ export function createTrees(now: number) {
       matchCount: 4,
       watchingHasNewActivity: true,
       toDo: [
-        category("review", 2, group("PLA-482", platform, 2, [wireHit, policyHit])),
+        category("review", 2, group("PLA-482", platform, 2, [wireHit, policyHit], plaProgress)),
         category("approved", 1, single(readyHit)),
       ],
       watching: [category("teamRequest", 1, single(teamHit))],
@@ -284,7 +291,12 @@ export function createTrees(now: number) {
       matchCount: 4,
       watchingHasNewActivity: true,
       toDo: [
-        repo(platform, 2, false, group("PLA-482", platform, 2, [short(wireHit), short(policyHit)])),
+        repo(
+          platform,
+          2,
+          false,
+          group("PLA-482", platform, 2, [short(wireHit), short(policyHit)], plaProgress),
+        ),
         repo(api, 1, false, single(short(readyHit))),
       ],
       watching: [repo(api, 1, false, single(short(teamHit)))],

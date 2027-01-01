@@ -180,6 +180,23 @@ pub struct SectionDto {
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub enum ProgressKindDto {
+    Merged,
+    Reviewed,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub struct SeriesProgressDto {
+    pub kind: ProgressKindDto,
+    pub done: u32,
+    pub total: u32,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct GroupDto {
     pub key: String,
     pub label: String,
@@ -187,6 +204,7 @@ pub struct GroupDto {
     pub repository: Option<RepositoryNameDto>,
     pub collapsed: bool,
     pub rows: Vec<RowDto>,
+    pub progress: Option<SeriesProgressDto>,
 }
 
 #[derive(Clone, Serialize)]

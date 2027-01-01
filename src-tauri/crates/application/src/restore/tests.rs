@@ -2,14 +2,72 @@ use super::{restore, show_restored};
 use crate::{
     build_display,
     errors::StoreError,
+    fetched::Fetched,
     locale,
-    session::Session,
-    testing::{Doubles, ScreenEventsCall, english, fixtures, signed_in},
+    session::{Session, SyncOutcome},
+    sync,
+    testing::{
+        Doubles, ScreenEventsCall, english, fixtures, panel, repository, signed_in,
+        with_review_requests,
+    },
 };
 use grn_domain::{
+    display::Entry,
+    grouping::{PatternKind, PatternList, PatternRule, ProgressKind, SeriesProgress},
     settings::Settings,
     update::{AppVersion, UpdateState},
 };
+
+#[tokio::test]
+async fn restored_groups_show_progress_only_after_a_complete_sync() {
+    let saved = with_review_requests(
+        "lee",
+        false,
+        &[(repository(), "P-1 First"), (repository(), "P-1 Second")],
+    );
+    let current = saved.signed_in().unwrap();
+    let mut settings = current.settings().clone();
+    let pattern = PatternRule::new(PatternKind::FillInTemplate, "P-{id}".into(), true);
+    settings.set_patterns(PatternList::new(vec![pattern]).unwrap());
+    let d = Doubles::default();
+    d.settings_store
+        .load_current_account
+        .push(Ok(Some(current.account().clone())));
+    d.settings_store.load.push(Ok(Some(settings)));
+    d.snapshot_store
+        .load
+        .push(Ok(Some(current.tracked().clone())));
+    let ports = d.ports();
+    let (mut session, _) = restore(&ports, english()).await;
+    let progress = |session: &Session| {
+        let state = panel(session);
+        assert!(!state.truncated);
+        let [Entry::Group(group)] = state.tree.to_do()[0].entries() else {
+            panic!("Expected one group");
+        };
+        group.progress()
+    };
+    assert_eq!(progress(&session), None);
+
+    d.credential_store
+        .load
+        .push(Ok(Some(fixtures::credentials())));
+    d.pull_request_source.fetch.push(Ok(Fetched {
+        snapshot: saved.snapshot().unwrap().clone(),
+        departed: vec![],
+        truncated: false,
+    }));
+    let request = sync::begin(&ports, &mut session).await.unwrap();
+    let response = sync::fetch(&ports, &request).await;
+    assert_eq!(
+        sync::finish(&ports, &mut session, request, response, |_, _| None).await,
+        Some(SyncOutcome::Succeeded)
+    );
+    assert_eq!(
+        progress(&session),
+        Some(SeriesProgress::new(ProgressKind::Reviewed, 0, 2).unwrap())
+    );
+}
 
 #[tokio::test]
 async fn the_first_panel_shows_the_saved_update_with_or_without_an_account() {

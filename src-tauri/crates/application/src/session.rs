@@ -32,7 +32,7 @@ pub struct SignedIn {
     avatar_url: Option<String>,
     query: SearchQuery,
     sync: SyncStatus,
-    truncated: bool,
+    truncated: Option<bool>,
 }
 
 /// The login in progress. `LoginState` is the view of it that the panel receives.
@@ -207,7 +207,7 @@ impl SignedIn {
             avatar_url,
             query: SearchQuery::empty(),
             sync: SyncStatus::default(),
-            truncated: false,
+            truncated: None,
         }
     }
 
@@ -260,11 +260,15 @@ impl SignedIn {
     }
 
     pub fn truncated(&self) -> bool {
-        self.truncated
+        self.truncated == Some(true)
+    }
+
+    pub fn snapshot_complete(&self) -> bool {
+        self.truncated == Some(false)
     }
 
     pub fn set_truncated(&mut self, truncated: bool) {
-        self.truncated = truncated;
+        self.truncated = Some(truncated);
     }
 }
 

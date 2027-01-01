@@ -1,7 +1,7 @@
 use super::{RowSummary, summary::summarize};
 use crate::{
     attention::Muted,
-    grouping::{GroupKey, Sequence},
+    grouping::{GroupKey, Sequence, SeriesProgress},
     identity::{Actor, PullRequestRef, RepositoryName},
     marked_text::MarkedText,
     merge_readiness::MergeReadiness,
@@ -210,6 +210,7 @@ pub struct Group {
     shared_repository: Option<RepositoryName>,
     rows: Vec<Row>,
     collapsed: Collapsed,
+    progress: Option<SeriesProgress>,
 }
 
 fn check_unique_pull_requests(rows: &[Row]) -> Result<(), DisplayError> {
@@ -226,6 +227,7 @@ impl Group {
         shared_repository: Option<RepositoryName>,
         rows: Vec<Row>,
         collapsed: Collapsed,
+        progress: Option<SeriesProgress>,
     ) -> Result<Self, DisplayError> {
         if rows.len() < 2 {
             return Err(DisplayError::GroupTooSmall);
@@ -236,6 +238,7 @@ impl Group {
             shared_repository,
             rows,
             collapsed,
+            progress,
         })
     }
 
@@ -243,6 +246,7 @@ impl Group {
         key: GroupKey,
         shared_repository: Option<RepositoryName>,
         rows: Vec<Row>,
+        progress: Option<SeriesProgress>,
     ) -> Result<Self, DisplayError> {
         if rows.is_empty() {
             return Err(DisplayError::GroupTooSmall);
@@ -253,11 +257,16 @@ impl Group {
             shared_repository,
             rows,
             collapsed: Collapsed::No,
+            progress,
         })
     }
 
     pub fn key(&self) -> &GroupKey {
         &self.key
+    }
+
+    pub fn progress(&self) -> Option<SeriesProgress> {
+        self.progress
     }
 
     pub fn shared_repository(&self) -> Option<&RepositoryName> {
@@ -601,7 +610,7 @@ mod tests {
         );
         let key = GroupKey::new("A1".into()).unwrap();
         assert_eq!(
-            Group::filtered(key, None, vec![row.clone(), row]),
+            Group::filtered(key, None, vec![row.clone(), row], None),
             Err(DisplayError::DuplicatePullRequest)
         );
     }

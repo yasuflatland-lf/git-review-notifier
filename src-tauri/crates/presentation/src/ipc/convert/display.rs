@@ -1,14 +1,14 @@
 use crate::ipc::dto::{
     ActorActivityDto, ActorDto, ActorLineDto, BlockerDto, DisplayTreeDto, EntryDto, GroupDto,
-    MergeReadinessDto, PullRequestRefDto, RepositoryNameDto, RowDto, RowSignalDto, RowSummaryDto,
-    SectionDto, SectionKeyDto, SequenceDto, StatusLineDto,
+    MergeReadinessDto, ProgressKindDto, PullRequestRefDto, RepositoryNameDto, RowDto, RowSignalDto,
+    RowSummaryDto, SectionDto, SectionKeyDto, SequenceDto, SeriesProgressDto, StatusLineDto,
 };
 use grn_domain::{
     display::{
         ActorActivity, ActorLine, DisplayTree, Entry, Group, Row, RowSignal, RowSummary, Section,
         StatusLine,
     },
-    grouping::Sequence,
+    grouping::{ProgressKind, Sequence, SeriesProgress},
     identity::{Actor, PullRequestRef, RepositoryName},
     marked_text::MarkedText,
     merge_readiness::{Blocker, MergeReadiness},
@@ -163,6 +163,19 @@ impl From<&(Actor, MarkedText)> for ActorDto {
     }
 }
 
+impl From<SeriesProgress> for SeriesProgressDto {
+    fn from(value: SeriesProgress) -> Self {
+        Self {
+            kind: match value.kind() {
+                ProgressKind::Merged => ProgressKindDto::Merged,
+                ProgressKind::Reviewed => ProgressKindDto::Reviewed,
+            },
+            done: value.done(),
+            total: value.total(),
+        }
+    }
+}
+
 impl From<&Group> for GroupDto {
     fn from(value: &Group) -> Self {
         Self {
@@ -170,6 +183,7 @@ impl From<&Group> for GroupDto {
             label: value.key().display().into(),
             count: value.rows().len(),
             repository: value.shared_repository().map(Into::into),
+            progress: value.progress().map(Into::into),
             collapsed: value.collapsed(),
             rows: value.rows().iter().map(Into::into).collect(),
         }
