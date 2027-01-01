@@ -74,6 +74,19 @@ function type(text: string) {
   fireEvent.change(input(), { target: { value: text } });
 }
 
+test("the minute timer fades a row without a new panel state", async () => {
+  vi.useFakeTimers({ now });
+  const state = structuredClone(fixtures.panel);
+  const entry = state.tree.toDo[0].entries[1];
+  if (entry.kind !== "row") throw Error("Expected a row");
+  entry.row.fadesAt = now + 60_000;
+  await setup(state);
+  const row = () => screen.getByText(entry.row.title.text).closest(".row-faded");
+  expect(row()).toBeNull();
+  act(() => vi.advanceTimersByTime(60_000));
+  expect(row()).not.toBeNull();
+});
+
 test("Panel draws nothing until state arrives", async () => {
   const client = new MockClient(now);
   vi.spyOn(client, "panelState").mockReturnValue(new Promise(() => {}));

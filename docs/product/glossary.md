@@ -3,8 +3,11 @@ type: Glossary
 title: Glossary
 description: Terms shared by the screens, this specification, and the code.
 tags: [product, ubiquitous-language]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T05:13:43Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T05:30:56Z" }
 sources:
+  - id: issue-522
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/522
+    title: "[5/6] Fade old rows in the panel"
   - id: fading
     resource: Design session with the user (2027-01-01)
     title: User decisions on fading of old rows
@@ -148,6 +151,7 @@ Screen copy, specification text, and code names all use the terms in these table
 | Section key | The category or repository that identifies a section | `SectionKey` |
 | Entry | A single row or a group in a section | `Entry` |
 | Row | One pull request in the panel | `Row` |
+| Faded row | A row shown at lower contrast from its [fade time](../ui/panel.md#faded-rows) onward.[^issue-522] | `Row::fades_at` |
 | Row summary | The action or status, any names, the time and the target for the row.[^row-summary] The time appears beside the title and the tags below it.[^row-tags] | `RowSummary` |
 | Row signal | The action or status that supplies the summary label (designer's call). | `RowSignal` |
 | Details | The reference, actor lines and any status line below the summary of an open row.[^row-summary] | The reference, actor lines and status line of `Row` |
@@ -170,3 +174,4 @@ Screen copy, specification text, and code names all use the terms in these table
 [^issue-481]: Store the dark appearance levels per account, issue #481
 [^row-tags]: Design session with the user (2027-01-01)
 [^fading]: User decisions on fading of old rows, 2027-01-01
+[^issue-522]: Fade old rows in the panel, issue #522

@@ -91,6 +91,7 @@ export function SectionList({
         indent={indent}
         selectedPart={selectedId}
         now={now}
+        faded={row.fadesAt !== null && now >= row.fadesAt}
         onSelect={onSelect}
         onOpen={onOpen}
       />

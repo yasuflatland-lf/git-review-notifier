@@ -238,6 +238,7 @@ pub struct RowDto {
     pub actor_lines: Vec<ActorLineDto>,
     pub status_line: Option<StatusLineDto>,
     pub summary: Option<RowSummaryDto>,
+    pub fades_at: Option<i64>,
     pub show_reference: bool,
     pub details_matched: bool,
 }

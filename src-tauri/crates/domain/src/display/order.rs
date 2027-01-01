@@ -1,6 +1,7 @@
 use super::{Collapsed, DisplayTree, Entry, Group, Row, Section, row::build_row};
 use crate::{
     attention::{Attention, Muted, MutedRepositories},
+    fading::Fading,
     grouping::{
         GroupKey, PatternRule, SeriesProgressIndex, TitleMatch, apply_patterns, sequence_order,
     },
@@ -31,6 +32,7 @@ pub struct DisplayInput<'a> {
     pub muted: &'a MutedRepositories,
     pub collapse: &'a CollapseState,
     pub view: View,
+    pub fading: Fading,
     pub query: &'a SearchQuery,
 }
 

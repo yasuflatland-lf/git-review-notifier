@@ -21,6 +21,7 @@ type Props = {
   onOpen: (url: string) => void;
   onSelect?: (id: string) => void;
   open?: boolean;
+  faded?: boolean;
   onToggleDetails?: (id: string) => void;
 };
 
@@ -32,6 +33,7 @@ export function PullRequestRow({
   onOpen,
   onSelect,
   open = false,
+  faded = false,
   onToggleDetails,
 }: Props) {
   const t = useT();
@@ -92,7 +94,11 @@ export function PullRequestRow({
       )}
       <div
         data-selected={selected || undefined}
-        className={cn("relative min-h-55 rounded-8 p-8", selected && selection)}
+        className={cn(
+          "relative min-h-55 rounded-8 p-8",
+          selected && selection,
+          faded && !selected && !expanded && "row-faded",
+        )}
       >
         <div className={cn("flex gap-5", indent && "ml-21")}>
           {summary && <span className="w-13 shrink-0" />}

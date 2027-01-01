@@ -1,6 +1,7 @@
 use super::{RowSummary, summary::summarize};
 use crate::{
     attention::Muted,
+    fading::Fading,
     grouping::{GroupKey, Sequence, SeriesProgress},
     identity::{Actor, PullRequestRef, RepositoryName},
     marked_text::MarkedText,
@@ -301,6 +302,7 @@ pub struct Row {
     actor_lines: Vec<ActorLine>,
     status_line: Option<StatusLine>,
     summary: Option<RowSummary>,
+    fades_at: Option<Timestamp>,
     show_reference: ReferenceVisibility,
 }
 
@@ -325,6 +327,7 @@ impl Row {
             actor_lines: Default::default(),
             status_line: Default::default(),
             summary: None,
+            fades_at: None,
             show_reference: ReferenceVisibility::DetailsOnly,
         }
     }
@@ -360,6 +363,21 @@ impl Row {
             status_line,
             ..self
         }
+    }
+
+    /// Sets the time the row starts to fade. Leaves it empty when the row has no summary or has new activity.
+    pub fn with_fading(self, fading: Fading) -> Self {
+        let fades_at = if self.new_activity() {
+            None
+        } else {
+            self.summary()
+                .and_then(|summary| fading.fades_at(summary.time()))
+        };
+        Self { fades_at, ..self }
+    }
+
+    pub fn fades_at(&self) -> Option<Timestamp> {
+        self.fades_at
     }
 
     pub fn summary(&self) -> Option<&RowSummary> {
