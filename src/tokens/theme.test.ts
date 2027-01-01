@@ -258,6 +258,7 @@ function rowSurfaces(rows: string[][], extra: string[][] = []) {
   return {
     "row-primary": text,
     "row-secondary": text,
+    tag: text,
     "action-badge-review-requested": rows,
     "action-badge-approved": rows,
     "action-badge-replied": rows,

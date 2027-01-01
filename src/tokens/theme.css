@@ -186,6 +186,8 @@
   --color-row-selection-ring: var(--selection-ring);
   --color-row-primary-text: var(--foreground);
   --color-row-secondary-text: var(--text-secondary);
+  --color-tag-border: var(--border);
+  --color-tag-text: var(--text-secondary);
   --color-new-dot-bg: var(--new-activity);
   --color-search-highlight-bg: var(--search-highlight);
   --color-action-badge-review-requested-text: var(--action-review-requested);
@@ -335,6 +337,11 @@
   position: absolute;
   inset: 0;
   border-radius: var(--radius-8);
+}
+
+/* Reserve a full line and both borders even when the tag holds only an icon. */
+@utility min-h-tag {
+  min-height: calc(1lh + 2 * var(--spacing-1));
 }
 
 @utility size-badge-icon {

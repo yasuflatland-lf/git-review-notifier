@@ -5,6 +5,7 @@ import type { PanelStateDto } from "@/ipc/generated/PanelStateDto";
 import { useIpc } from "@/ipc/IpcProvider";
 import { observe } from "@/ipc/observe";
 import { send } from "@/ipc/send";
+import { useDarkAppearance } from "@/lib/useDarkAppearance";
 import { PanelList } from "./PanelList";
 import { usePanelHeight } from "./usePanelHeight";
 import { usePanelKeys } from "./usePanelKeys";
@@ -18,6 +19,7 @@ function WaitingPanel() {
 export function Panel() {
   const ipc = useIpc();
   const [state, setState] = useState<PanelStateDto>();
+  useDarkAppearance(state?.darkAppearance);
   const panel = usePanelHeight();
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
