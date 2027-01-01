@@ -126,7 +126,9 @@ Enable the OS "Reduce motion" setting. Open and close search, switch tabs, expan
 
 ## 10. Appearance
 
-Restore normal text size. Open the [reference mock](../ui/assets/prototype.html) in a browser and select the matching OS. Set both the OS and mock to light, then dark. Compare the panel, selection, badges, search highlights, settings and notifications with the mock. The mock has no login screen. Check the login screens against the sizes and colors in [Visual style](../ui/visual-style.md) (designer's call).
+Restore normal text size. Open the [reference mock](../ui/assets/prototype.html) in a browser and select the matching OS. Set both the OS and mock to light, then dark. Compare the panel, selection, badges, search highlights and notifications with the mock. The mock has no login screen, and its settings window is out of date. Check the login screens and the settings window against the sizes and colors in [Visual style](../ui/visual-style.md) (designer's call).
+
+Open Settings. On macOS, check that the sidebar reaches the top of the window and that the window buttons are level with the page title. Drag the window by the top of the sidebar, then by the page title. Double-click each and expect the window to zoom. Under Muted, type in the search field and select its text with the pointer. Expect the window to stay still. Enter and leave full screen and check that the window buttons return to their place. Put another window in front, then drag Settings from behind it and record whether it moves. On Windows and Linux, check that the OS title bar is there and that the sidebar starts below it.
 
 ## 11. Screen restrictions
 

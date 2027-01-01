@@ -76,23 +76,6 @@ test("the settings window selects in gray and keeps each part's normal color", (
     "color-row-selected-text": "var(--foreground)",
     "color-row-selected-secondary-text": "var(--text-secondary)",
     "color-row-selection-ring": "var(--separator)",
-    "color-search-selected-highlight-bg": "var(--search-highlight)",
-    "color-avatar-selected-bg": "var(--muted)",
-    "color-count-pill-selected-bg": "var(--muted)",
-    "color-count-pill-selected-text": "var(--text-secondary)",
-    "color-count-pill-selected-ring": "transparent",
-    "color-sequence-tag-selected-bg": "var(--muted)",
-    "color-sequence-tag-selected-text": "var(--text-secondary)",
-    "color-sequence-tag-selected-ring": "transparent",
-    "color-action-badge-selected-bg": "var(--muted)",
-    "color-action-badge-selected-text": "var(--foreground)",
-    "color-action-badge-selected-ring": "var(--separator)",
-    "color-action-badge-selected-changes-requested-bg": "var(--action-changes-requested-fill)",
-    "color-action-badge-selected-changes-requested-text": "var(--action-changes-requested)",
-    "color-action-badge-selected-changes-requested-ring": "var(--action-changes-requested-ring)",
-    "color-status-line-selected-bg": "var(--muted)",
-    "color-status-line-selected-text": "var(--foreground)",
-    "color-status-line-selected-ring": "var(--separator)",
   });
 });
 
@@ -373,18 +356,53 @@ test("every component text color meets 4.5:1 or matches a measured mock exceptio
   expect(contrastFailures(surfaces)).toEqual(mockContrastExceptions);
 });
 
-test("text on a gray row in the settings window meets 4.5:1 or is a pair it never draws", () => {
-  const gray = Object.fromEntries(
-    Object.entries(surfaces)
-      .filter(([text]) => text.includes("selected"))
-      .map(([text, stacks]) => [
-        text,
-        stacks.map((stack) => ["panel-solid-bg", "card-bg", ...stack.slice(1)]),
-      ]),
-  );
-  // Only panel search marks a reference line, so this pair is never drawn in settings.
-  expect(contrastFailures(gray, settings)).toEqual({
-    "dark row-selected-secondary panel-solid-bg card-bg row-selected-bg search-selected-highlight-bg":
-      "3.44",
-  });
+test("in the settings window a gray row changes only the colors that window redefines", () => {
+  const candidates = sourceCandidates(["ts", "tsx"]);
+  const used = (variant: string) =>
+    compiler
+      .candidatesToCss(candidates.filter((name) => name.startsWith(variant)))
+      .flatMap((rule) => [...(rule ?? "").matchAll(/var\(--(color-[\w-]+)\)/g)])
+      .map(([, key]) => key);
+  expect(used("in-data-selected:").length).toBeGreaterThan(0);
+  for (const key of used("in-data-selected:")) expect(settings).toHaveProperty(key);
+  expect(used("on-accent:")).toContain("color-action-badge-selected-text");
+  const [rule] = compiler.candidatesToCss(["on-accent:bg-action-badge-selected-bg"]);
+  expect(rule).toContain(':root:not([data-window="settings"]) [data-selected]');
+});
+
+// The designer keeps the badge and status colors on gray rows.
+const grayContrastExceptions: Record<string, string> = {
+  "light action-badge-approved panel-solid-bg card-bg row-selected-bg action-badge-approved-bg":
+    "3.80",
+  "light action-badge-replied panel-solid-bg card-bg row-selected-bg action-badge-replied-bg":
+    "4.40",
+  "light status-line-ready panel-solid-bg card-bg row-selected-bg status-line-ready-bg": "3.96",
+  "light status-line-blocked panel-solid-bg card-bg row-selected-bg status-line-blocked-bg": "4.10",
+  "dark action-badge-approved panel-solid-bg card-bg row-selected-bg action-badge-approved-bg":
+    "4.40",
+  "dark action-badge-replied panel-solid-bg card-bg row-selected-bg action-badge-replied-bg":
+    "3.88",
+  "dark status-line-blocked panel-solid-bg card-bg row-selected-bg status-line-blocked-bg": "3.77",
+};
+
+test("text on a gray row in the settings window meets 4.5:1 or matches a measured exception", () => {
+  const gray = ["panel-solid-bg", "card-bg", "row-selected-bg"];
+  const pill = (name: string) => [[...gray, `${name}-bg`]];
+  expect(
+    contrastFailures(
+      {
+        "row-selected": [gray, [...gray, "search-highlight-bg"]],
+        "row-selected-secondary": [gray],
+        "action-badge-review-requested": [gray],
+        "action-badge-approved": pill("action-badge-approved"),
+        "action-badge-replied": pill("action-badge-replied"),
+        "action-badge-changes-requested": pill("action-badge-changes-requested"),
+        "status-line-ready": pill("status-line-ready"),
+        "status-line-blocked": pill("status-line-blocked"),
+        "sequence-tag": pill("sequence-tag"),
+        "count-pill": pill("count-pill"),
+      },
+      settings,
+    ),
+  ).toEqual(grayContrastExceptions);
 });

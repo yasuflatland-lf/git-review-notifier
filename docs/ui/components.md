@@ -99,7 +99,7 @@ The shared controls follow these rules in the panel and settings.[^issue-27]
 - `StatusLine` uses `status.join` to append the note about a failed non-required check to "Ready to merge" and to separate multiple blockers or reasons for waiting (designer's call).
 - The tokens below map actions and merge readiness to colors in one place. No component contains a color value.
 - A clickable element has two looks: selected and pressed. Hovering selects, as [Visual style](visual-style.md) describes.
-- An element inside a selected element reads the selection from that ancestor's `data-selected` attribute. No component takes a prop that says an ancestor is selected (designer's call).
+- An element inside a selected element reads the selection from that ancestor's `data-selected` attribute. No component takes a prop that says an ancestor is selected (designer's call). A color meant for the accent fill uses the `on-accent` variant, which does not apply in the settings window because selection is gray there.
 - Screens import shared components only. Biome rejects imports and re-exports from `src/components/ui/` in `src/features/`.[^issue-7]
 - A component holds no screen text. Every string comes from a message catalog, as [Languages](languages.md) describes.
 

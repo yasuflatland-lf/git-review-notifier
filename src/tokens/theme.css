@@ -311,6 +311,9 @@
   --shadow-switch-thumb: var(--thumb-shadow);
 }
 
+/* Parts of a selected row change color only on the accent fill. */
+@custom-variant on-accent (:where(:root:not([data-window="settings"]) [data-selected]) &);
+
 /* The settings window selects in gray, so each part keeps its normal color. */
 :root[data-window="settings"] {
   --color-card-bg: var(--card);
@@ -318,23 +321,6 @@
   --color-row-selected-text: var(--foreground);
   --color-row-selected-secondary-text: var(--text-secondary);
   --color-row-selection-ring: var(--separator);
-  --color-search-selected-highlight-bg: var(--search-highlight);
-  --color-avatar-selected-bg: var(--muted);
-  --color-count-pill-selected-bg: var(--muted);
-  --color-count-pill-selected-text: var(--text-secondary);
-  --color-count-pill-selected-ring: transparent;
-  --color-sequence-tag-selected-bg: var(--muted);
-  --color-sequence-tag-selected-text: var(--text-secondary);
-  --color-sequence-tag-selected-ring: transparent;
-  --color-action-badge-selected-bg: var(--muted);
-  --color-action-badge-selected-text: var(--foreground);
-  --color-action-badge-selected-ring: var(--separator);
-  --color-action-badge-selected-changes-requested-bg: var(--action-changes-requested-fill);
-  --color-action-badge-selected-changes-requested-text: var(--action-changes-requested);
-  --color-action-badge-selected-changes-requested-ring: var(--action-changes-requested-ring);
-  --color-status-line-selected-bg: var(--muted);
-  --color-status-line-selected-text: var(--foreground);
-  --color-status-line-selected-ring: var(--separator);
 }
 
 @utility panel-surface {

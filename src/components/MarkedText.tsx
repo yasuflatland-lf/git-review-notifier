@@ -6,7 +6,7 @@ export function MarkedText({ text: { text, ranges } }: { text: MarkedTextDto }) 
     part.marked ? (
       <mark
         key={part.start}
-        className="rounded-3 bg-search-highlight-bg text-inherit in-data-selected:bg-search-selected-highlight-bg"
+        className="rounded-3 bg-search-highlight-bg text-inherit on-accent:bg-search-selected-highlight-bg"
       >
         {part.text}
       </mark>

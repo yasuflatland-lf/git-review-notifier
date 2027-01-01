@@ -162,6 +162,8 @@ The base layer paints no background, and each window root paints its own surface
 
 The mock the user approved is kept as [prototype.html](assets/prototype.html), one file that opens in a browser.[^design-session] It shows the panel, the settings window, the login screens, and the notifications in light and dark appearance. Take the color values and the motion timings from it.
 
+The settings window no longer follows the mock.[^macos-settings] This document and [Settings](settings.md) define its look.
+
 Only its look is reused. Its script holds throwaway copies of rules that belong to the domain layer, and its text table is the starting point for the message catalogs in [Languages](languages.md). Where the mock and a document disagree, the document is right.
 
 # What the scales do not cover

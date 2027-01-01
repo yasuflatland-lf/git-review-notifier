@@ -83,7 +83,7 @@ export function StatusLine({ status: { readiness, url }, selected, onOpen, onSel
         kind === "ready" ? "text-13" : "text-11",
         kind !== "waiting" && "font-semibold",
         selected ? selection : colors[kind],
-        "in-data-selected:bg-status-line-selected-bg in-data-selected:text-status-line-selected-text in-data-selected:inset-ring-1 in-data-selected:inset-ring-status-line-selected-ring",
+        "on-accent:bg-status-line-selected-bg on-accent:text-status-line-selected-text on-accent:inset-ring-1 on-accent:inset-ring-status-line-selected-ring",
       )}
     >
       <Icon className="size-13 shrink-0" aria-hidden />

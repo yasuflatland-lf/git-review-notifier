@@ -9,7 +9,7 @@ sources:
     resource: https://docs.rs/tauri/latest/tauri/enum.TitleBarStyle.html
     title: tauri crate, TitleBarStyle
   - id: macos-settings-test
-    resource: Test on macOS 27.2.0 (2027-01-01)
+    resource: Test on macOS 27.2.1 (2027-01-01)
     title: Test of the settings window with the overlay title bar
   - id: tauri-tray
     resource: https://v2.tauri.app/learn/system-tray/
