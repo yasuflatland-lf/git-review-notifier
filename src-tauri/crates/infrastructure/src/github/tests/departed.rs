@@ -1,6 +1,6 @@
 use super::super::departed::{departure, departure_query};
 use super::*;
-use grn_domain::{departure::DepartureOutcome, identity::RepositoryName};
+use pr_nudger_domain::{departure::DepartureOutcome, identity::RepositoryName};
 use proptest::string::string_regex;
 
 fn reference(owner: String, name: String, number: u32) -> PullRequestRef {

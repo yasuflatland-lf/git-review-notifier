@@ -1,7 +1,7 @@
 use crate::fixtures::*;
 use crate::strategies;
 
-use grn_domain::{
+use pr_nudger_domain::{
     activity::{
         AbsenceSummary, ActivityEvent, ApprovalStatus, Derivation, Evaluated,
         EventKind::{self, *},
@@ -591,7 +591,7 @@ proptest! {
 
 #[test]
 fn early_blockers_are_announced_once_until_cleared() {
-    use grn_domain::pull_request::{CheckRollup, MergeState};
+    use pr_nudger_domain::pull_request::{CheckRollup, MergeState};
     let failed = CheckRollup::Failing(check_failure());
     let draft = with_checks("me", true, MergeState::Dirty, failed.clone());
     let dirty = with_checks("me", false, MergeState::Dirty, failed.clone());
@@ -599,7 +599,7 @@ fn early_blockers_are_announced_once_until_cleared() {
     let green = with_checks("me", false, MergeState::Clean, CheckRollup::Passing);
     fn evaluate(pr: &PullRequestSnapshot) -> Evaluated<'_> {
         Evaluated {
-            readiness: grn_domain::merge_readiness::evaluate(pr, None),
+            readiness: pr_nudger_domain::merge_readiness::evaluate(pr, None),
             ..item(pr, Some(Respond))
         }
     }
@@ -666,7 +666,7 @@ fn early_blockers_are_announced_once_until_cleared() {
 
 #[test]
 fn follow_up_counts_only_new_replies_on_previously_seen_pull_requests() {
-    use grn_domain::notification::batch;
+    use pr_nudger_domain::notification::batch;
     let old = pull_request("quiet", 1, "ken", "Fix", 1)
         .with_seen_ids([CommentId::new("seen".into())].into(), Default::default());
     let current = old.clone().with_comments(

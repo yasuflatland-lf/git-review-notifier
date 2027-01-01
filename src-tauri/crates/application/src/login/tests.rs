@@ -12,7 +12,7 @@ use crate::{
     },
     view_state::{PanelAccess, PanelState},
 };
-use grn_domain::{
+use pr_nudger_domain::{
     attention::AttentionCategory,
     display::Entry,
     identity::Login,

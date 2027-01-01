@@ -1,11 +1,11 @@
 use super::icons;
-use grn_application::ports::Notifier;
-use grn_domain::{
+use notify_rust::NotificationResponse;
+use pr_nudger_application::ports::Notifier;
+use pr_nudger_domain::{
     language::Locale,
     notification::{Notification, NotificationTarget},
 };
-use grn_infrastructure::{messages::Messages, notifier::text, os::Os};
-use notify_rust::NotificationResponse;
+use pr_nudger_infrastructure::{messages::Messages, notifier::text, os::Os};
 use std::{path::PathBuf, sync::Arc, thread};
 use tauri::Manager;
 use tokio::sync::mpsc::Sender;

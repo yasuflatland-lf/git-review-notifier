@@ -2,7 +2,7 @@ use super::*;
 use crate::fixtures::{
     GatedSource, account, fetched, review_request, setup, setup_unscripted, token,
 };
-use grn_application::{
+use pr_nudger_application::{
     credentials::{SecretToken, TokenOwner, TokenScope},
     errors::{SourceError, StoreError},
     fetched::Fetched,
@@ -10,7 +10,7 @@ use grn_application::{
     testing::{Doubles, ScreenEventsCall},
     view_state::PanelAccess,
 };
-use grn_domain::{
+use pr_nudger_domain::{
     identity::{Account, Login},
     notification::NotificationTarget,
     pull_request::Snapshot,
@@ -151,7 +151,7 @@ async fn failed_logout_keeps_the_account_schedule_and_login_attempt() {
 struct PanickingSource;
 
 #[async_trait::async_trait]
-impl grn_application::ports::PullRequestSource for PanickingSource {
+impl pr_nudger_application::ports::PullRequestSource for PanickingSource {
     async fn fetch(
         &self,
         _: &Account,
@@ -286,7 +286,7 @@ async fn a_fetch_that_ends_after_an_account_change_is_discarded() {
     assert_eq!(current.account(), &other);
     assert_eq!(
         current.tracked(),
-        &grn_domain::tracking::TrackedPullRequests::new(other)
+        &pr_nudger_domain::tracking::TrackedPullRequests::new(other)
     );
     assert!(doubles.notifier.calls.get().is_empty());
     assert_eq!(state.sync.generation(), generation);

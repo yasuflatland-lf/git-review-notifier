@@ -1,5 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    git_review_notifier_lib::run();
+    pr_nudger_lib::run();
 }

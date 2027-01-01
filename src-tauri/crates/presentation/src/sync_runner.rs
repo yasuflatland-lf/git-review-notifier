@@ -1,13 +1,13 @@
 use crate::generation::Generation;
 #[cfg(test)]
-use grn_application::sync_schedule::NextRun;
-use grn_application::{
+use pr_nudger_application::sync_schedule::NextRun;
+use pr_nudger_application::{
     ports::Clock,
     session::{SyncFailure, SyncOutcome},
     sync_schedule::{Decision, SyncSchedule, Trigger},
     tick::Tick,
 };
-use grn_domain::time::Timestamp;
+use pr_nudger_domain::time::Timestamp;
 use std::sync::{
     Arc, Mutex,
     atomic::{AtomicU64, Ordering},
@@ -126,7 +126,7 @@ impl Drop for RunGuard<'_> {
 
 #[test]
 fn a_reset_makes_queued_runs_stale() {
-    let ports = grn_application::testing::Doubles::default().ports();
+    let ports = pr_nudger_application::testing::Doubles::default().ports();
     let (runner, mut runs) = SyncRunner::new(ports.clock);
     runner.trigger(Trigger::Refresh);
     runner.reset();

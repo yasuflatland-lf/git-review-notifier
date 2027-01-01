@@ -5,7 +5,7 @@ import { MockClient } from "./mockClient";
 const now = 1700000000000;
 
 it("regroups the panel when another mock window changes the view", async ({ onTestFinished }) => {
-  const key = "grn.mock.view";
+  const key = "pr-nudger.mock.view";
   vi.stubEnv("VITE_IPC", "mock");
   onTestFinished(() => {
     vi.unstubAllEnvs();
@@ -28,7 +28,7 @@ it("regroups the panel when another mock window changes the view", async ({ onTe
 });
 
 it("shares the mock language across windows and reloads", async ({ onTestFinished }) => {
-  const key = "grn.mock.language";
+  const key = "pr-nudger.mock.language";
   vi.stubEnv("VITE_IPC", "mock");
   onTestFinished(() => {
     vi.unstubAllEnvs();
@@ -50,7 +50,7 @@ it("shares the mock language across windows and reloads", async ({ onTestFinishe
 });
 
 it("shares dark appearance across mock windows and reloads", async ({ onTestFinished }) => {
-  const key = "grn.mock.dark-appearance";
+  const key = "pr-nudger.mock.dark-appearance";
   vi.stubEnv("VITE_IPC", "mock");
   onTestFinished(() => {
     vi.unstubAllEnvs();
@@ -83,7 +83,7 @@ it("shares dark appearance across mock windows and reloads", async ({ onTestFini
 });
 
 it("shares fading across mock windows and reloads", async ({ onTestFinished }) => {
-  const key = "grn.mock.fading";
+  const key = "pr-nudger.mock.fading";
   vi.stubEnv("VITE_IPC", "mock");
   onTestFinished(() => {
     vi.unstubAllEnvs();

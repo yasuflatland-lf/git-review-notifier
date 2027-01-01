@@ -1,12 +1,12 @@
 use crate::http_failure::{HttpFailure, classify};
 use async_trait::async_trait;
-use grn_application::{errors::UpdateCheckError, ports::LatestVersionSource};
-use grn_domain::update::AppVersion;
+use pr_nudger_application::{errors::UpdateCheckError, ports::LatestVersionSource};
+use pr_nudger_domain::update::AppVersion;
 use reqwest::{Client, StatusCode, header};
 use serde_json::Value;
 use std::time::Duration;
 
-const ENDPOINT: &str = "https://yasuflatland-lf.github.io/git-review-notifier/latest.json";
+const ENDPOINT: &str = "https://yasuflatland-lf.github.io/pr-nudger/latest.json";
 const MAX_BODY_BYTES: usize = 1024;
 
 pub struct SiteLatestVersion {
@@ -50,7 +50,7 @@ impl LatestVersionSource for SiteLatestVersion {
         let mut response = self
             .http
             .get(endpoint)
-            .header(header::USER_AGENT, "git-review-notifier")
+            .header(header::USER_AGENT, "pr-nudger")
             .timeout(Duration::from_secs(10))
             .send()
             .await
@@ -122,7 +122,7 @@ mod tests {
         let requests = server.received_requests().await.unwrap();
         assert_eq!(requests.len(), 1);
         let request = &requests[0];
-        assert_eq!(request.headers[header::USER_AGENT], "git-review-notifier");
+        assert_eq!(request.headers[header::USER_AGENT], "pr-nudger");
         assert!(!request.headers.contains_key(header::AUTHORIZATION));
         assert!(!request.headers.contains_key(header::COOKIE));
         assert!(request.url.query().is_none());

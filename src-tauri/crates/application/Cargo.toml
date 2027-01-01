@@ -1,5 +1,5 @@
 [package]
-name = "grn-application"
+name = "pr-nudger-application"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -13,7 +13,7 @@ test-support = []
 
 [dependencies]
 async-trait.workspace = true
-grn-domain.workspace = true
+pr-nudger-domain.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 

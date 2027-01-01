@@ -1,7 +1,7 @@
 use crate::versioned_file::{self, failed, temporary_prefix};
 pub use crate::versioned_file::{Invalid, Unreadable};
-use grn_application::errors::StoreError;
-use grn_domain::identity::{Account, Host, Login};
+use pr_nudger_application::errors::StoreError;
+use pr_nudger_domain::identity::{Account, Host, Login};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{
     fmt::Write,

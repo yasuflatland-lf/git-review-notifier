@@ -1,5 +1,5 @@
-use grn_application::ports::Clock;
-use grn_domain::time::Timestamp;
+use pr_nudger_application::ports::Clock;
+use pr_nudger_domain::time::Timestamp;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub struct SystemClock;

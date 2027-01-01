@@ -1,5 +1,5 @@
 [package]
-name = "grn-shell"
+name = "pr-nudger-shell"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,9 +9,9 @@ publish.workspace = true
 doctest = false
 
 [dependencies]
-grn-domain.workspace = true
-grn-application.workspace = true
-grn-presentation.workspace = true
+pr-nudger-domain.workspace = true
+pr-nudger-application.workspace = true
+pr-nudger-presentation.workspace = true
 tauri = { workspace = true, features = ["tray-icon"] }
 tauri-plugin-positioner = { workspace = true, features = ["tray-icon"] }
 async-trait.workspace = true
@@ -28,4 +28,4 @@ objc2-app-kit = { workspace = true, features = [
 proptest.workspace = true
 serde_json.workspace = true
 tauri = { workspace = true, features = ["test"] }
-grn-application = { workspace = true, features = ["test-support"] }
+pr-nudger-application = { workspace = true, features = ["test-support"] }

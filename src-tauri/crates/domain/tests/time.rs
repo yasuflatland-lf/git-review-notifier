@@ -1,5 +1,5 @@
 use crate::strategies;
-use grn_domain::time::{Millis, Timestamp};
+use pr_nudger_domain::time::{Millis, Timestamp};
 use proptest::prelude::*;
 
 proptest! {

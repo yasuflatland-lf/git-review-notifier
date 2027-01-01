@@ -1,6 +1,6 @@
 use super::{READY, request, with_requests};
 use crate::session::Session;
-use grn_domain::{
+use pr_nudger_domain::{
     appearance::{AppearanceLevel, DarkAppearance},
     fading::{FadeDays, Fading},
     grouping::{PatternKind, PatternList, PatternRule},

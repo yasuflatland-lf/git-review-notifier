@@ -3,7 +3,7 @@ use super::{
     detail::Detailed,
     response::{self, Request, Reviewer, Summary},
 };
-use grn_domain::{
+use pr_nudger_domain::{
     attention::current_viewer_push,
     identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, Viewer},
     open_target::OpenTarget,

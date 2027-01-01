@@ -9,7 +9,7 @@ use crate::{
     session::{LoginFailure, Session, SignedIn},
     settings,
 };
-use grn_domain::{
+use pr_nudger_domain::{
     identity::{Account, Host},
     settings::{AccessScope, Settings},
 };

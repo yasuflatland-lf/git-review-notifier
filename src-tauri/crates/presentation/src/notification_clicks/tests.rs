@@ -1,5 +1,5 @@
 use crate::fixtures::{account, setup_unscripted};
-use grn_domain::{notification::NotificationTarget, open_target::OpenTarget};
+use pr_nudger_domain::{notification::NotificationTarget, open_target::OpenTarget};
 use std::time::Duration;
 use tokio::{sync::mpsc, task::yield_now};
 

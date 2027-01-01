@@ -8,7 +8,7 @@ use crate::{
     view_state::{PanelState, SettingsState, TrayState},
 };
 use async_trait::async_trait;
-use grn_domain::{
+use pr_nudger_domain::{
     language::Locale, notification::Notification, open_target::OpenTarget, settings::Shortcut,
     time::Timestamp,
 };

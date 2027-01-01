@@ -1,6 +1,6 @@
 use crate::session::Session;
-pub use grn_domain::repository_list::RepositoryEntry;
-use grn_domain::{repository_list::repository_list, search::SearchQuery};
+pub use pr_nudger_domain::repository_list::RepositoryEntry;
+use pr_nudger_domain::{repository_list::repository_list, search::SearchQuery};
 
 pub fn repositories(session: &Session, query: &str) -> Vec<RepositoryEntry> {
     let Some(signed_in) = session.signed_in() else {
@@ -16,7 +16,7 @@ pub fn repositories(session: &Session, query: &str) -> Vec<RepositoryEntry> {
 mod tests {
     use super::*;
     use crate::testing::with_review_requests;
-    use grn_domain::{
+    use pr_nudger_domain::{
         identity::{Host, RepositoryName},
         marked_text::MarkedText,
     };

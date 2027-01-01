@@ -3,7 +3,7 @@ type: Open Questions
 title: Open questions
 description: Facts to confirm at the start of implementation and decisions not yet made.
 tags: [product, risk]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T01:24:42Z" }
+generated: { by: "codex/gpt-6", at: "2027-01-01T11:01:29Z" }
 sources:
   - id: gh-oauth-authorizing
     resource: https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps
@@ -61,7 +61,6 @@ This document lists what the specification states without confirmation and what 
 | For each OS, whether the shortcut follows the key's position or the character printed on it | The app records the key by position. On Windows and Linux with a non-US layout, the registered key may differ from the one pressed (unconfirmed). |
 | Whether "Refresh", waking from sleep, and the network returning start a sync while the app waits for a rate limit to reset | [Sync strategy](../architecture/sync-strategy.md) says these triggers start a sync at once. It also says the app waits until the reported reset time. The code starts a sync for all three. Only opening the panel waits. |
 | How to handle differences in plural selection between readers | For Lithuanian at 22, Rust's `intl_pluralrules` 7.0.2 selects `other` and TypeScript's `Intl.PluralRules` selects `few`. English and Japanese are unaffected. When [adding a language](../ui/languages.md#adding-a-language), compare the plural categories both readers select for a sample of counts (designer's call). |
-| Product name | The repository name `git-review-notifier` stands in. The name becomes the bundle identifier, so decide before the first release. |
 | Source and license of the notification icons | The user supplied `reply.svg` and `check-circle.svg` in `docs/ui/assets/`. Confirm where they come from and their license before the first release. |
 | Code signing and notarization | Not done in the first version. The Tauri documentation says Windows notifications show the correct name only for an installed app. |
 | The OAuth app registered on GitHub | The user registers it and passes its client ID as build-time configuration. The device flow must be enabled in the app's settings. |

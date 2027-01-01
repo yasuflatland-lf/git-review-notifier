@@ -4,8 +4,8 @@ use super::{
     response::{self, Context, Detail, PullRequest},
     unavailable,
 };
-use grn_application::{credentials::SecretToken, errors::SourceError};
-use grn_domain::{
+use pr_nudger_application::{credentials::SecretToken, errors::SourceError};
+use pr_nudger_domain::{
     identity::{Host, Login, Viewer},
     open_target::OpenTarget,
     pull_request::{

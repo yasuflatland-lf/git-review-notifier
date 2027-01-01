@@ -1,4 +1,4 @@
-use grn_application::{
+use pr_nudger_application::{
     ports::ScreenEvents,
     view_state::{PanelAccess, PanelState, SettingsState},
 };

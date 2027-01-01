@@ -12,7 +12,7 @@ pub mod settings_window;
 pub mod text;
 pub mod tray;
 
-use grn_domain::language::Locale;
+use pr_nudger_domain::language::Locale;
 use tauri::{AppHandle, Manager, image::Image};
 use text::ShellText;
 

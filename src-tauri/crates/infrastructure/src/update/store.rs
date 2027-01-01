@@ -1,7 +1,7 @@
 use crate::versioned_file::{self, Unreadable};
 use async_trait::async_trait;
-use grn_application::{errors::StoreError, ports::UpdateStore};
-use grn_domain::update::{AppVersion, UpdateState};
+use pr_nudger_application::{errors::StoreError, ports::UpdateStore};
+use pr_nudger_domain::update::{AppVersion, UpdateState};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 

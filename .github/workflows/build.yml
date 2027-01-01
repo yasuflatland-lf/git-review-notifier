@@ -85,7 +85,7 @@ jobs:
       - name: Build and upload bundles
         uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # action-v1.0.1
         env:
-          GRN_OAUTH_CLIENT_ID: ${{ vars.OAUTH_CLIENT_ID }}
+          PR_NUDGER_OAUTH_CLIENT_ID: ${{ vars.OAUTH_CLIENT_ID }}
         with:
           args: --target ${{ matrix.target }}
           uploadUpdaterJson: false

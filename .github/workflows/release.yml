@@ -94,7 +94,7 @@ jobs:
         id: build
         uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # action-v1.0.1
         env:
-          GRN_OAUTH_CLIENT_ID: ${{ vars.OAUTH_CLIENT_ID }}
+          PR_NUDGER_OAUTH_CLIENT_ID: ${{ vars.OAUTH_CLIENT_ID }}
         with:
           args: --target ${{ matrix.target }}
           uploadUpdaterJson: false
@@ -114,8 +114,8 @@ jobs:
             *) echo "::error::Unexpected macOS target $TARGET"; exit 1 ;;
           esac
           dir="src-tauri/target/$TARGET/release/bundle/macos"
-          path="$dir/git-review-notifier_${VERSION}_${arch}.app.tar.gz"
-          mv "$dir/git-review-notifier.app.tar.gz" "$path"
+          path="$dir/pr-nudger_${VERSION}_${arch}.app.tar.gz"
+          mv "$dir/pr-nudger.app.tar.gz" "$path"
           echo "arch=$arch" >> "$GITHUB_OUTPUT"
           echo "path=$path" >> "$GITHUB_OUTPUT"
 

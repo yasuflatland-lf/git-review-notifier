@@ -1,4 +1,4 @@
-use grn_domain::{departure::Departure, pull_request::Snapshot};
+use pr_nudger_domain::{departure::Departure, pull_request::Snapshot};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Fetched {

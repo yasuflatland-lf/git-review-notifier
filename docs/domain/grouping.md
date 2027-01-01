@@ -9,7 +9,7 @@ sources:
     resource: Design session with the user (2027-01-01)
     title: User decisions on what series progress counts, when a length is required and where progress appears
   - id: issue-496
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/496
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/496
     title: "[3/8] Compute series progress in the domain"
   - id: design-session
     resource: Design session with the user (2026-12-29)

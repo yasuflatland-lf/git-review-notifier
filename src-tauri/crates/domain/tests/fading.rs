@@ -1,4 +1,4 @@
-use grn_domain::{
+use pr_nudger_domain::{
     fading::{FadeDays, Fading},
     time::Timestamp,
 };

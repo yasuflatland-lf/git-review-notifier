@@ -1,6 +1,6 @@
 use crate::fixtures::shipped_locales;
 use crate::strategies;
-use grn_domain::language::{LanguagePreference, Locale};
+use pr_nudger_domain::language::{LanguagePreference, Locale};
 use proptest::{
     collection::vec,
     prelude::*,

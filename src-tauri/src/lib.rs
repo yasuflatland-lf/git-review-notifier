@@ -10,7 +10,7 @@ fn context() -> tauri::Context<tauri::Wry> {
 
 pub fn run() {
     tracing_subscriber::fmt::init();
-    grn_shell::ipc::commands::register(tauri::Builder::default())
+    pr_nudger_shell::ipc::commands::register(tauri::Builder::default())
         .plugin(
             tauri_plugin_opener::Builder::new()
                 .open_js_links_on_click(false)
@@ -19,8 +19,8 @@ pub fn run() {
         .plugin(tauri_plugin_positioner::init())
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
-        .manage(grn_shell::panel_window::PanelOpen::default())
-        .on_window_event(grn_shell::panel_window::on_event)
+        .manage(pr_nudger_shell::panel_window::PanelOpen::default())
+        .on_window_event(pr_nudger_shell::panel_window::on_event)
         .setup(compose::setup)
         .run(context())
         .expect("failed to run the Tauri application");
@@ -71,8 +71,8 @@ mod tests {
         assert_eq!(
             capability["windows"],
             json!([
-                grn_shell::panel_window::LABEL,
-                grn_shell::settings_window::LABEL
+                pr_nudger_shell::panel_window::LABEL,
+                pr_nudger_shell::settings_window::LABEL
             ])
         );
     }
@@ -84,7 +84,7 @@ mod tests {
         assert_eq!(capability["platforms"], json!(["macOS"]));
         assert_eq!(
             capability["windows"],
-            json!([grn_shell::settings_window::LABEL])
+            json!([pr_nudger_shell::settings_window::LABEL])
         );
         assert_eq!(
             capability["permissions"],

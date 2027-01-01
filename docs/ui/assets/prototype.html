@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<title>git-review-notifier prototype</title>
+<title>PR Nudger prototype</title>
 <style>
 /* Spacing uses Fibonacci numbers only. Type: 13px base, one step = cube root of phi, line height = size x phi. */
 :root{
@@ -307,7 +307,7 @@ const T = {
   e_unknown:'Only {id}, {n}, and {total} can be used.', e_dup:'The same slot appears twice, so it is unclear which one to use.', e_noid:'Add {id}. Without it the group name cannot be determined.', e_total:'{total} needs {n}. A length alone gives no order.', e_prefix:'Put some text before {id}. Otherwise it matches every number in a title.',
   restore:'Restore', noExcluded:'No excluded pull requests.', d:'d ago', tabRepos:'Repositories', tabPrs:'Pull requests', sqRepos:'Search repositories', sqPrs:'Search excluded pull requests', sqClear:'Clear search', noRepoHit:'No repository matches', noRepos:'No repositories yet.', muteHead:'Repositories excluded from notifications', muteHint:'A repository switched on here sends no notifications and adds nothing to the count. Its pull requests stay in the list.', exHead:'Pull requests excluded from the list', exHint:'An excluded pull request is not shown, counted, or announced.', mutedTip:'Muted: no notifications, not counted', mute:'Turn notifications off', open1:' open pull request', openN:' open pull requests', open0:'No open pull requests', exAt:'Excluded ', botHint:'Bot comments are ignored unless you switch the bot on.', treat:'Treat like a person',
   launch:'Launch at login', shortcut:'Shortcut to open the panel', notSet:'Not set', loggedIn:'Logged in as mika', loggedSub:'github.com · private repositories included', logout:'Log out', relogin:'Log in again with a different permission',
-  linuxNote:'Linux: the panel opens as a small window at a fixed spot, because the tray icon position is not available. A left click needs the linux-ksni feature; the right-click menu always works.', notif:'git-review-notifier',
+  linuxNote:'Linux: the panel opens as a small window at a fixed spot, because the tray icon position is not available. A left click needs the linux-ksni feature; the right-click menu always works.', notif:'PR Nudger',
   lgTitle:'Scale used in this mock', lgSpace:'Spacing: Fibonacci numbers only', lgType:'Type: 13px base, each step × ∛φ (three steps = φ). Line height = size × φ.', lgProp:'Proportions',
   lgPanel:'Panel 377 × 610 (1 : φ)', lgSet:'Settings 754 × 466 (φ : 1), sidebar 144, rows 34 and 55 (1 : φ)', lgMisc:'Avatar 21, icon 13, search button 34 with a 21 icon, corner radius 3 / 5 / 8 / 13, motion 89 / 144 ms',
   lgT11:'Reference, time, excerpt, badges, headings', lgT13:'Title, actor name, "Ready to merge"', lgT15:'Account name, empty state', lgGap:'Gaps grow with the boundary: 2 between lines, 5 between blocks in a row, 13 between rows, 21 between sections.', lgOff:'not used on these screens' },
@@ -327,7 +327,7 @@ const T = {
   e_unknown:'使えるのは {id}、{n}、{total} だけです。', e_dup:'同じ穴が2回あります。どちらを使うか決められません。', e_noid:'{id} を入れてください。グループ名を決められません。', e_total:'{total} には {n} が必要です。総数だけでは並べられません。', e_prefix:'{id} の前に文字を入れてください。題名中のあらゆる数字に合ってしまいます。',
   restore:'戻す', noExcluded:'対象外にした PR はありません。', d:'日前', tabRepos:'リポジトリ', tabPrs:'PR', sqRepos:'リポジトリを検索', sqPrs:'対象外の PR を検索', sqClear:'検索を消す', noRepoHit:'一致するリポジトリがありません:', noRepos:'リポジトリはまだありません。', muteHead:'通知の対象外にするリポジトリ', muteHint:'オンにしたリポジトリは通知せず、件数にも入れません。PR は一覧に残ります。', exHead:'一覧の対象外にした PR', exHint:'対象外にした PR は、表示も、件数への加算も、通知もしません。', mutedTip:'通知と件数の対象外', mute:'通知しない', open1:'件の PR が開いています', openN:'件の PR が開いています', open0:'開いている PR はありません', exAt:'対象外にした時期: ', botHint:'bot のコメントは、ここで有効にしない限り無視します。', treat:'人間と同じに扱う',
   launch:'ログイン時に起動', shortcut:'パネルを開くショートカット', notSet:'未設定', loggedIn:'mika としてログイン中', loggedSub:'github.com · 非公開リポジトリも含む', logout:'ログアウト', relogin:'権限を変えてログインし直す',
-  linuxNote:'Linux: アイコンの位置を取得できないため、パネルは画面の決まった位置に小窓で開きます。左クリックには linux-ksni 機能が必要で、右クリックのメニューは常に使えます。', notif:'git-review-notifier',
+  linuxNote:'Linux: アイコンの位置を取得できないため、パネルは画面の決まった位置に小窓で開きます。左クリックには linux-ksni 機能が必要で、右クリックのメニューは常に使えます。', notif:'PR Nudger',
   lgTitle:'このモックで使っている寸法', lgSpace:'余白: フィボナッチ数だけ', lgType:'文字: 13px を基準に 1 段ごとに ∛φ 倍(3 段で φ 倍)。行の高さは文字サイズ × φ。', lgProp:'比率',
   lgPanel:'パネル 377 × 610(1 : φ)', lgSet:'設定 754 × 466(φ : 1)、サイドバー 144、行の高さ 34 と 55(1 : φ)', lgMisc:'アバター 21、アイコン 13、検索ボタン 34(アイコン 21)、角丸 3 / 5 / 8 / 13、動き 89 / 144 ms',
   lgT11:'参照、時刻、抜粋、バッジ、見出し', lgT13:'題名、人の名前、「マージできます」', lgT15:'アカウント名、空の状態', lgGap:'境界が大きいほど余白も大きく: 行内の行間 2、行内のまとまり 5、行と行 13、セクション間 21。', lgOff:'この画面では未使用' }
@@ -519,7 +519,7 @@ function panelHtml(){
   const body=bodyHtml();
   const left='<span class="sync">'+ic(S.offline?'alert':'clock')+(S.offline?t('lastUpd'):(S.justUpdated?t('updatedNow'):t('updated')))+'</span>';
   const n=badge();
-  return '<div class="panel glass'+(opening?' anim':'')+'" id="panel">'+(S.os==='linux'?'<div class="wtitle"><span>git-review-notifier</span><button data-act="tray" aria-label="Close">'+ic('x')+'</button></div>':'')+
+  return '<div class="panel glass'+(opening?' anim':'')+'" id="panel">'+(S.os==='linux'?'<div class="wtitle"><span>PR Nudger</span><button data-act="tray" aria-label="Close">'+ic('x')+'</button></div>':'')+
     '<div class="phead'+(S.searchOpen?' searching':'')+'" id="phead"><span class="hmain"><span class="segc"><button data-act="view" data-v="foryou" class="'+(S.view==='foryou'?'on':'')+'">'+t('forYou')+'</button><button data-act="view" data-v="repo" class="'+(S.view==='repo'?'on':'')+'">'+t('byRepo')+'</button></span></span>'+
     '<div class="psearch'+(S.searchOpen?' open':'')+'" id="psearch"><button class="sbtn" data-act="search-open" title="'+t('searchTip')+' '+key('F')+'" aria-label="'+t('search')+'" aria-expanded="'+S.searchOpen+'">'+ic('search')+'</button><input id="q" type="text" autocomplete="off" spellcheck="false" placeholder="'+t('search')+'" aria-label="'+t('search')+'" value="'+esc(S.q)+'"><span class="hits" id="hits">'+hitsText()+'</span><button class="sx" data-act="clear-q" title="'+t('closeSearch')+' Esc" aria-label="'+t('closeSearch')+'">'+ic('x')+'</button></div></div>'+
     '<div class="pbody" id="pbody">'+body+'</div><div class="pfoot">'+left+'<button class="fbtn" data-act="refresh">'+ic('refresh')+t('refresh')+' <kbd>'+key('R')+'</kbd></button><button class="fbtn" data-act="settings">'+ic('gear')+t('settings')+' <kbd>'+key(',')+'</kbd></button></div></div>';
@@ -604,7 +604,7 @@ function legendHtml(){
 }
 function renderCtl(){
   const seg=(act,cur,opts)=>'<span class="segc">'+opts.map(o=>'<button data-act="'+act+'" data-v="'+o[0]+'" class="'+(cur===o[0]?'on':'')+'">'+o[1]+'</button>').join('')+'</span>';
-  $('ctl').innerHTML='<h1>git-review-notifier</h1><span><span class="lbl">'+t('os')+'</span>'+seg('os',S.os,[['mac','macOS'],['win','Windows'],['linux','Linux']])+'</span><span><span class="lbl">'+t('theme')+'</span>'+seg('theme',S.theme,[['dark',t('dark')],['light',t('light')]])+'</span><span><span class="lbl">'+t('lang')+'</span>'+seg('lang',S.lang,LANGS.map(l=>[l.id,l.name]))+'</span><span><span class="lbl">'+t('sim')+'</span> '+
+  $('ctl').innerHTML='<h1>PR Nudger</h1><span><span class="lbl">'+t('os')+'</span>'+seg('os',S.os,[['mac','macOS'],['win','Windows'],['linux','Linux']])+'</span><span><span class="lbl">'+t('theme')+'</span>'+seg('theme',S.theme,[['dark',t('dark')],['light',t('light')]])+'</span><span><span class="lbl">'+t('lang')+'</span>'+seg('lang',S.lang,LANGS.map(l=>[l.id,l.name]))+'</span><span><span class="lbl">'+t('sim')+'</span> '+
     ['simReply','simAnswer','simChecks','simApprove','simWake','simOffline','reset'].map(k=>'<button class="sim" data-act="'+k+'">'+t(k)+'</button>').join(' ')+'</span>';
   $('hint').innerHTML=t('hint')+'<kbd>'+t('typeKey')+'</kbd>'+t('hint7')+'<kbd>↑</kbd> <kbd>↓</kbd>'+t('hint2')+'<kbd>Enter</kbd>'+t('hint3')+'<kbd>Tab</kbd>'+t('hint4')+'<kbd>Esc</kbd>'+t('hint6');
   $('logTitle').textContent=t('logTitle'); $('legend').innerHTML=legendHtml();

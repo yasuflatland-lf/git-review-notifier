@@ -1,5 +1,5 @@
 use crate::strategies;
-use grn_domain::{
+use pr_nudger_domain::{
     notification::{Notification, NotificationContent, NotificationIcon, NotificationTarget},
     update::{AppVersion, UpdateError, UpdateState, available, release_page, to_announce},
 };
@@ -96,7 +96,7 @@ fn update_notification_opens_the_release_page() {
     let target = release_page(&latest);
     assert_eq!(
         target.as_str(),
-        "https://github.com/yasuflatland-lf/git-review-notifier/releases/tag/v0.3.0"
+        "https://github.com/yasuflatland-lf/pr-nudger/releases/tag/v0.3.0"
     );
     let notice = Notification::update_available(latest.clone());
     assert_eq!(

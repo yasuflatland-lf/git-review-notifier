@@ -8,7 +8,7 @@ use crate::{
     },
     view_state::{PanelAccess, TrayState},
 };
-use grn_domain::{
+use pr_nudger_domain::{
     attention::BadgeCount,
     language::{Locale, ShippedLocales},
     settings::{AccessScope, Settings},

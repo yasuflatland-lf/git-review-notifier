@@ -30,7 +30,7 @@ sources:
     resource: https://docs.rs/crate/notify-rust/4.19.1/source/src/
     title: notify-rust 4.19.1 source code
   - id: notification-test
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/pull/60
+    resource: https://github.com/yasuflatland-lf/pr-nudger/pull/60
     title: Notification test on macOS 27.2.1 while implementing issue 21
   - id: tauri-positioner
     resource: https://v2.tauri.app/plugin/positioner/

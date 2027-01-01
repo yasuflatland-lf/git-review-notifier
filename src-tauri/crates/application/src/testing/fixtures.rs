@@ -1,5 +1,5 @@
 use crate::credentials::{Credentials, DeviceLogin, LoginMethod, SecretToken};
-use grn_domain::{
+use pr_nudger_domain::{
     identity::{Account, Host, Login},
     open_target::OpenTarget,
     settings::AccessScope,

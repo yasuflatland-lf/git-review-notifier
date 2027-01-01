@@ -1,11 +1,11 @@
 use crate::fixtures::{device, granted, setup, setup_unscripted, token, token_owner};
-use grn_application::{
+use pr_nudger_application::{
     credentials::{Credentials, DeviceLogin, LoginPoll, ScopeDetails, SecretToken, TokenOwner},
     session::LoginState,
     testing::AuthenticationCall,
     view_state::PanelAccess,
 };
-use grn_domain::{identity::Host, settings::AccessScope};
+use pr_nudger_domain::{identity::Host, settings::AccessScope};
 use std::{sync::Arc, time::Duration};
 use tokio::{task::yield_now, time::advance};
 
@@ -106,7 +106,7 @@ struct GatedAuthentication {
 }
 
 #[async_trait::async_trait]
-impl grn_application::ports::Authentication for GatedAuthentication {
+impl pr_nudger_application::ports::Authentication for GatedAuthentication {
     async fn scope_details(&self, _: &Host, _: AccessScope) -> ScopeDetails {
         unreachable!()
     }
@@ -115,14 +115,14 @@ impl grn_application::ports::Authentication for GatedAuthentication {
         &self,
         _: &Host,
         _: AccessScope,
-    ) -> Result<DeviceLogin, grn_application::ports::StartLoginError> {
+    ) -> Result<DeviceLogin, pr_nudger_application::ports::StartLoginError> {
         unreachable!()
     }
 
     async fn poll_device_login(
         &self,
         _: &DeviceLogin,
-    ) -> Result<LoginPoll, grn_application::ports::PollLoginError> {
+    ) -> Result<LoginPoll, pr_nudger_application::ports::PollLoginError> {
         unreachable!()
     }
 
@@ -130,7 +130,7 @@ impl grn_application::ports::Authentication for GatedAuthentication {
         &self,
         _: &Host,
         _: &SecretToken,
-    ) -> Result<TokenOwner, grn_application::ports::CheckTokenError> {
+    ) -> Result<TokenOwner, pr_nudger_application::ports::CheckTokenError> {
         self.started.notify_one();
         self.release.notified().await;
         Ok(token_owner())
@@ -140,7 +140,7 @@ impl grn_application::ports::Authentication for GatedAuthentication {
         &self,
         _: &Host,
         _: &Credentials,
-    ) -> Result<Credentials, grn_application::ports::RenewError> {
+    ) -> Result<Credentials, pr_nudger_application::ports::RenewError> {
         unreachable!()
     }
 }

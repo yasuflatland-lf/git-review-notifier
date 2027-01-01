@@ -2,7 +2,7 @@ use crate::{
     fixtures::{login, viewer},
     strategies,
 };
-use grn_domain::pull_request::{
+use pr_nudger_domain::pull_request::{
     CommentId,
     CommentState::{self, Pending, Submitted},
     ReviewThread, ThreadComment, ThreadStart,

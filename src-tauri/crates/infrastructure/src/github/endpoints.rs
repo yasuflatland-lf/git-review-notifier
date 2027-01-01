@@ -1,4 +1,4 @@
-use grn_domain::identity::Host;
+use pr_nudger_domain::identity::Host;
 use url::Url;
 
 /// `https://api.<host>/graphql`

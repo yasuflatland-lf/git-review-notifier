@@ -1,4 +1,4 @@
-use grn_domain::notification::NotificationIcon;
+use pr_nudger_domain::notification::NotificationIcon;
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -61,7 +61,7 @@ mod tests {
 
     #[test]
     fn retries_after_startup_writes_fail() {
-        let dir = std::env::temp_dir().join(format!("grn-retry-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("pr-nudger-retry-{}", std::process::id()));
         fs::create_dir(&dir).unwrap();
         let path = dir.join("approved.png");
         fs::create_dir(&path).unwrap();
@@ -76,7 +76,7 @@ mod tests {
 
     #[test]
     fn restores_missing_icons_and_only_overwrites_at_startup() {
-        let dir = std::env::temp_dir().join(format!("grn-icons-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("pr-nudger-icons-{}", std::process::id()));
         fs::create_dir(&dir).unwrap();
         write_all(&dir);
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 4);

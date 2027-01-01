@@ -1,7 +1,7 @@
 use crate::{identity::Host, open_target::OpenTarget};
 use std::fmt;
 
-const REPOSITORY: &str = "yasuflatland-lf/git-review-notifier";
+const REPOSITORY: &str = "yasuflatland-lf/pr-nudger";
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum UpdateError {

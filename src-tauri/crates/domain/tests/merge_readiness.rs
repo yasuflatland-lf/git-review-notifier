@@ -1,6 +1,6 @@
 use crate::fixtures::*;
 use crate::strategies;
-use grn_domain::{merge_readiness::*, pull_request::*, time::Timestamp};
+use pr_nudger_domain::{merge_readiness::*, pull_request::*, time::Timestamp};
 use proptest::{prelude::*, sample::select};
 
 fn check_results() -> [(CheckResult, bool); 15] {

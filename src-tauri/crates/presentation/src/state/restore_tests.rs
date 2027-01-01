@@ -1,6 +1,6 @@
 use crate::fixtures;
-use grn_application::{errors::StoreError, restore::restore, session::SyncOutcome, sync};
-use grn_domain::{
+use pr_nudger_application::{errors::StoreError, restore::restore, session::SyncOutcome, sync};
+use pr_nudger_domain::{
     settings::{AccessScope, Settings},
     time::Timestamp,
 };
@@ -42,7 +42,7 @@ async fn sync_recovers_scope_after_restore_could_not_read_credentials() {
         .push(Err(StoreError::Failed("read".into())));
     let (mut session, _) = restore(
         &state.ports,
-        grn_domain::language::ShippedLocales::new(vec!["en".into()]).unwrap(),
+        pr_nudger_domain::language::ShippedLocales::new(vec!["en".into()]).unwrap(),
     )
     .await;
     d.pull_request_source

@@ -1,5 +1,5 @@
 use crate::ipc::dto::{MarkedTextDto, Utf16RangeDto};
-use grn_domain::marked_text::MarkedText;
+use pr_nudger_domain::marked_text::MarkedText;
 
 impl From<&MarkedText> for MarkedTextDto {
     fn from(value: &MarkedText) -> Self {

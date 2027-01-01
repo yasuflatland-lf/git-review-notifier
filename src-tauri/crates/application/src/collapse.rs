@@ -1,7 +1,7 @@
 use crate::{
     build_display::publish, ports::Ports, session::Session, settings::change_panel_settings,
 };
-use grn_domain::settings::CollapseKey;
+use pr_nudger_domain::settings::CollapseKey;
 
 pub async fn set_collapsed(
     ports: &Ports,

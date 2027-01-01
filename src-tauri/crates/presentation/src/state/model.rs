@@ -1,6 +1,6 @@
 use super::AppState;
 use crate::fixtures::{account, device, fetched, token};
-use grn_application::{
+use pr_nudger_application::{
     credentials::{DeviceLogin, LoginPoll, SecretToken, TokenOwner, TokenScope},
     errors::SourceError,
     fetched::Fetched,
@@ -10,7 +10,7 @@ use grn_application::{
     testing::{AuthenticationCall, Doubles},
     view_state::PanelAccess,
 };
-use grn_domain::{
+use pr_nudger_domain::{
     identity::Account,
     language::{Locale, ShippedLocales},
     pull_request::Snapshot,

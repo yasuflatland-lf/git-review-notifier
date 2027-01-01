@@ -1,7 +1,7 @@
 use crate::account_file::{self, Invalid, Unreadable};
 use async_trait::async_trait;
-use grn_application::{errors::StoreError, ports::SnapshotStore};
-use grn_domain::{
+use pr_nudger_application::{errors::StoreError, ports::SnapshotStore};
+use pr_nudger_domain::{
     error::ValueError,
     identity::{Account, Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName, Viewer},
     merge_readiness::{Blocker, Blockers, MergeReadiness, WaitReason, WaitReasons},
@@ -181,39 +181,39 @@ impl Reference {
     }
 }
 
-grn_domain::mirror_enum! {
+pr_nudger_domain::mirror_enum! {
     #[derive(Serialize, Deserialize)]
     enum Kind mirrors ActorKind { Human, Bot }
 }
 
-grn_domain::mirror_enum! {
+pr_nudger_domain::mirror_enum! {
     #[derive(Serialize, Deserialize)]
     enum Verdict mirrors ReviewVerdict { Approved, ChangesRequested }
 }
 
-grn_domain::mirror_enum! {
+pr_nudger_domain::mirror_enum! {
     #[derive(Serialize, Deserialize)]
     enum ReviewTarget mirrors ReviewRequestTarget { Me, Team }
 }
 
-grn_domain::mirror_enum! {
+pr_nudger_domain::mirror_enum! {
     #[derive(Serialize, Deserialize)]
     enum Conflict mirrors ConflictState { Mergeable, Conflicting, Unknown }
 }
 
-grn_domain::mirror_enum! {
+pr_nudger_domain::mirror_enum! {
     #[derive(Serialize, Deserialize)]
     enum State mirrors MergeState {
         Clean, HasHooks, Unstable, Blocked, Behind, Dirty, Draft, Unknown,
     }
 }
 
-grn_domain::mirror_enum! {
+pr_nudger_domain::mirror_enum! {
     #[derive(Serialize, Deserialize)]
     enum Decision mirrors ReviewDecision { Approved, ChangesRequested, ReviewRequired }
 }
 
-grn_domain::mirror_enum! {
+pr_nudger_domain::mirror_enum! {
     #[derive(Serialize, Deserialize)]
     enum Reason mirrors WaitReason { MoreApprovalsNeeded, ChecksRunning, Draft, Computing, Unknown }
 }

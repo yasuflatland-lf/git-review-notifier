@@ -1,5 +1,5 @@
-use grn_application::{tick::Tick, update_schedule::UpdateSchedule};
-use grn_domain::time::Timestamp;
+use pr_nudger_application::{tick::Tick, update_schedule::UpdateSchedule};
+use pr_nudger_domain::time::Timestamp;
 use std::sync::{
     Mutex,
     atomic::{AtomicBool, Ordering},

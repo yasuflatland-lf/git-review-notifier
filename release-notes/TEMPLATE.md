@@ -23,16 +23,16 @@ Keep Summary, Downloads, and Requirements.
 ### Before you update
 
 - <What users must do or know first.>
-- The builds are not signed, so macOS and Windows may stop the app the first time. [Getting started](https://github.com/yasuflatland-lf/git-review-notifier#getting-started) explains how to open it.
+- The builds are not signed, so macOS and Windows may stop the app the first time. [Getting started](https://github.com/yasuflatland-lf/pr-nudger#getting-started) explains how to open it.
 
 ### Downloads
 
-| System               | File                                                                                                                                       |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| macOS, Apple silicon | `git-review-notifier_<version>_aarch64.dmg`                                                                                                |
-| macOS, Intel         | `git-review-notifier_<version>_x64.dmg`                                                                                                    |
-| Windows, x86_64      | `git-review-notifier_<version>_x64-setup.exe` or `git-review-notifier_<version>_x64_en-US.msi`                                             |
-| Linux, x86_64        | `git-review-notifier_<version>_amd64.AppImage`, `git-review-notifier_<version>_amd64.deb`, or `git-review-notifier-<version>-1.x86_64.rpm` |
+| System               | File                                                                                                         |
+| -------------------- | ------------------------------------------------------------------------------------------------------------ |
+| macOS, Apple silicon | `pr-nudger_<version>_aarch64.dmg`                                                                            |
+| macOS, Intel         | `pr-nudger_<version>_x64.dmg`                                                                                |
+| Windows, x86_64      | `pr-nudger_<version>_x64-setup.exe` or `pr-nudger_<version>_x64_en-US.msi`                                   |
+| Linux, x86_64        | `pr-nudger_<version>_amd64.AppImage`, `pr-nudger_<version>_amd64.deb`, or `pr-nudger-<version>-1.x86_64.rpm` |
 
 The `.app.tar.gz` files hold the macOS app without a disk image.
 

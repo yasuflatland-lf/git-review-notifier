@@ -1,5 +1,5 @@
 use crate::state::AppState;
-use grn_domain::notification::NotificationTarget;
+use pr_nudger_domain::notification::NotificationTarget;
 use std::sync::Arc;
 use tokio::sync::mpsc::Receiver;
 

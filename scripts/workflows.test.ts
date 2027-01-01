@@ -109,7 +109,7 @@ const endpoint = "repos/owner/repo/releases";
 let cwd: string;
 
 beforeEach(() => {
-  cwd = mkdtempSync(join(tmpdir(), "grn-workflow-"));
+  cwd = mkdtempSync(join(tmpdir(), "pr-nudger-workflow-"));
   writeFileSync(join(cwd, "output"), "");
   writeFileSync(join(cwd, "calls"), "");
 });
@@ -241,13 +241,12 @@ esac
   const readRelease = ["api", `${endpoint}/42`];
   const clean = { draft: true, assets: [] };
   const deb = "bundles/linux-amd64-deb/app.deb";
-  const rawApp =
-    "bundles/darwin-aarch64-app/git-review-notifier.app/Contents/MacOS/git-review-notifier";
+  const rawApp = "bundles/darwin-aarch64-app/pr-nudger.app/Contents/MacOS/pr-nudger";
 
   test("uploads the archive and single-file bundles without the raw app", () => {
     file(rawApp);
     const files = [
-      file("bundles/darwin-aarch64-app-tar/git-review-notifier_1.2.3_aarch64.app.tar.gz"),
+      file("bundles/darwin-aarch64-app-tar/pr-nudger_1.2.3_aarch64.app.tar.gz"),
       file("bundles/darwin-aarch64-dmg/app.dmg"),
       file(deb),
       file("bundles/windows-x64-nsis/app setup.exe"),
@@ -296,9 +295,9 @@ esac
     ["x86_64-apple-darwin", "x64"],
   ])("renames the app archive for %s", (target, arch) => {
     const dir = `src-tauri/target/${target}/release/bundle/macos`;
-    file(`${dir}/git-review-notifier.app.tar.gz`);
+    file(`${dir}/pr-nudger.app.tar.gz`);
     const result = run(archive, null, { TARGET: target, VERSION: "1.2.3" });
-    const path = `${dir}/git-review-notifier_1.2.3_${arch}.app.tar.gz`;
+    const path = `${dir}/pr-nudger_1.2.3_${arch}.app.tar.gz`;
     expect(result.status, result.log).toBe(0);
     expect(result.output).toBe(`arch=${arch}\npath=${path}\n`);
     expect(readFileSync(join(cwd, path), "utf8")).toBe("bundle");

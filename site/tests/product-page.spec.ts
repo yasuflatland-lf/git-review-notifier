@@ -38,7 +38,7 @@ async function checkInstallers(page: Page, copy: Copy) {
 
 async function checkNotificationIcon(page: Page, name: string) {
   const icon = page.locator("[data-demo] img[data-icon]");
-  const src = `/git-review-notifier/notifications/${name}.svg`;
+  const src = `/pr-nudger/notifications/${name}.svg`;
   await expect(icon).toHaveAttribute("alt", "");
   await expect(icon).toHaveAttribute("src", src);
   await expect(icon).toHaveJSProperty("currentSrc", new URL(src, page.url()).href);
@@ -198,7 +198,7 @@ for (const lang of ["ja", "en"] as const) {
 
     test("link previews use the app icon", async ({ page }) => {
       await page.goto(path);
-      const published = "https://yasuflatland-lf.github.io/git-review-notifier/";
+      const published = "https://yasuflatland-lf.github.io/pr-nudger/";
       const meta = await page
         .locator("head meta[content]")
         .evaluateAll((tags: HTMLMetaElement[]) =>

@@ -3,8 +3,8 @@ mod menu;
 
 use crate::{panel_window, text::ShellText};
 use click::PanelClick;
-use grn_domain::language::Locale;
 use menu::{menu, on_menu};
+use pr_nudger_domain::language::Locale;
 use tauri::image::Image;
 use tauri::{
     AppHandle, Manager,

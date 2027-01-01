@@ -9,13 +9,13 @@ sources:
     resource: Design session with the user (2027-01-01)
     title: User decision to pair a typed number with a switch
   - id: issue-523
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/523
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/523
     title: "[6/6] Add the fading setting to General settings"
   - id: faded-rows
     resource: Design session with the user (2027-01-01)
     title: User decisions on faded rows and contrast in dark appearance
   - id: issue-485
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/485
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/485
     title: User decision on dark appearance sliders and the contrast warning (2027-01-01)
   - id: macos-settings
     resource: Design session with the user (2027-01-01)
@@ -24,19 +24,19 @@ sources:
     resource: Design session with the user (2027-01-01)
     title: User decision on confirming a pattern
   - id: issue-402
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/402
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/402
     title: "[31/50] Move shortcut normalization and display out of the settings screen"
   - id: issue-400
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/400
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/400
     title: "[29/50] Show command failures in the settings window through one helper"
   - id: issue-388
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/388
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/388
     title: "[17/50] Remove the unreachable path that clears the shortcut"
   - id: issue-319
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/319
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/319
     title: "[2/9] Move the view choice from the panel header to General settings"
   - id: issue-175
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/175
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/175
     title: "Settings: say when log out fails"
   - id: design-session
     resource: Design session with the user (2026-12-29)

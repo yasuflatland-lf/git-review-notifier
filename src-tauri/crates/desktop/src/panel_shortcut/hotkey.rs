@@ -1,6 +1,6 @@
-use grn_application::errors::ShortcutError;
-use grn_domain::settings::{Modifier, Shortcut};
-use grn_infrastructure::os::Os;
+use pr_nudger_application::errors::ShortcutError;
+use pr_nudger_domain::settings::{Modifier, Shortcut};
+use pr_nudger_infrastructure::os::Os;
 use std::ffi::OsStr;
 use tauri_plugin_global_shortcut::{Code, Error, Modifiers, Shortcut as HotKey};
 

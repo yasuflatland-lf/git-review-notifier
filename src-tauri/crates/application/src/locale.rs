@@ -1,5 +1,5 @@
 use crate::{ports::Ports, session::Session};
-use grn_domain::language::{LanguagePreference, Locale, ShippedLocales};
+use pr_nudger_domain::language::{LanguagePreference, Locale, ShippedLocales};
 
 pub async fn current_locale(ports: &Ports, session: &Session) -> Locale {
     let preference = session

@@ -1,5 +1,5 @@
 use crate::{ports::Ports, session::Session, settings::change_settings};
-use grn_domain::identity::RepositoryName;
+use pr_nudger_domain::identity::RepositoryName;
 
 pub async fn set_muted(
     ports: &Ports,

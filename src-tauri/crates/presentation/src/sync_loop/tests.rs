@@ -2,7 +2,7 @@ use crate::{
     fixtures::{GatedSource, fetched, setup, token, token_owner},
     state::AppState,
 };
-use grn_application::{
+use pr_nudger_application::{
     errors::{SourceError, UpdateCheckError},
     locale,
     ports::LatestVersionSource,
@@ -11,7 +11,7 @@ use grn_application::{
     sync_schedule::NextRun,
     testing::Doubles,
 };
-use grn_domain::{
+use pr_nudger_domain::{
     language::{Locale, ShippedLocales},
     notification::Notification,
     time::Timestamp,
@@ -26,7 +26,7 @@ async fn timer_uses_the_restored_account_and_the_clock_port() {
     first.login_with_token(token()).await.unwrap();
     let (session, _) = restore(
         &d.ports(),
-        grn_domain::language::ShippedLocales::new(vec!["en".into()]).unwrap(),
+        pr_nudger_domain::language::ShippedLocales::new(vec!["en".into()]).unwrap(),
     )
     .await;
     let locale = locale::current_locale(&d.ports(), &session).await;

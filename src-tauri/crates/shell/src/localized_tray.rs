@@ -1,7 +1,7 @@
 use crate::text::ShellText;
 use crate::{settings_window, tray};
-use grn_application::{ports::Tray, view_state::TrayState};
-use grn_domain::language::Locale;
+use pr_nudger_application::{ports::Tray, view_state::TrayState};
+use pr_nudger_domain::language::Locale;
 use std::sync::Arc;
 use tauri::AppHandle;
 use tokio::sync::Mutex;

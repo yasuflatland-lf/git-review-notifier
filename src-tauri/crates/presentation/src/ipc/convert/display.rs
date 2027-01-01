@@ -3,7 +3,7 @@ use crate::ipc::dto::{
     MergeReadinessDto, ProgressKindDto, PullRequestRefDto, RepositoryNameDto, RowDto, RowSignalDto,
     RowSummaryDto, SectionDto, SectionKeyDto, SequenceDto, SeriesProgressDto, StatusLineDto,
 };
-use grn_domain::{
+use pr_nudger_domain::{
     display::{
         ActorActivity, ActorLine, DisplayTree, Entry, Group, Row, RowSignal, RowSummary, Section,
         StatusLine,

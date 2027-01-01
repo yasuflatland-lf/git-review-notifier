@@ -6,7 +6,7 @@ The panel comes first. The grouping example shows how three repositories contrib
 
 ## Link previews
 
-When someone shares either product page on Slack or X, the preview should show the review bell beside the page title and description ([user's decision](https://github.com/yasuflatland-lf/git-review-notifier/issues/312)).
+When someone shares either product page on Slack or X, the preview should show the review bell beside the page title and description ([user's decision](https://github.com/yasuflatland-lf/pr-nudger/issues/312)).
 
 Both pages use the app's square PNG for Open Graph and X summary cards (designer's call). Each page supplies its own title, description and absolute URL.
 
@@ -117,7 +117,7 @@ Run these commands in `site/`. Playwright starts Astro preview on port 4306, tes
 pnpm check
 pnpm typecheck
 pnpm test
-SITE_PUBLISH=1 SITE_BASE=/git-review-notifier/ SITE_RELEASE_FILE="$PWD/tests/fixtures/release.json" pnpm build
+SITE_PUBLISH=1 SITE_BASE=/pr-nudger/ SITE_RELEASE_FILE="$PWD/tests/fixtures/release.json" pnpm build
 pnpm exec playwright install chromium
 pnpm test:e2e
 ```

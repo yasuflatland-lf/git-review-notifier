@@ -1,4 +1,4 @@
-export const repo = "https://github.com/yasuflatland-lf/git-review-notifier";
+export const repo = "https://github.com/yasuflatland-lf/pr-nudger";
 
 export function sitePath(path: string): string {
   const base = `${import.meta.env.BASE_URL}/`.replace(/\/{2,}/g, "/");

@@ -55,7 +55,7 @@ jobs:
         working-directory: site
         env:
           SITE_PUBLISH: "1"
-          SITE_BASE: /git-review-notifier/
+          SITE_BASE: /pr-nudger/
           SITE_RELEASE_FILE: ${{ github.workspace }}/site/tests/fixtures/release.json
         run: pnpm build
       - name: Test the product pages in Chromium

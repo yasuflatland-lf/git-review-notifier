@@ -1,6 +1,6 @@
 {
   "language": "日本語",
-  "name": "git-review-notifier",
+  "name": "PR Nudger",
   "description": "GitHub で自分の対応が必要なプルリクエストを、デスクトップのベルでお知らせします。macOS、Windows、Linux に対応しています。",
   "nav": {
     "notifications": "通知",

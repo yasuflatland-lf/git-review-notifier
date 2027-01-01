@@ -1,5 +1,5 @@
 use super::response::GraphError;
-use grn_domain::time::Timestamp;
+use pr_nudger_domain::time::Timestamp;
 use reqwest::header::HeaderMap;
 
 pub(super) fn exhausted(headers: &HeaderMap) -> bool {

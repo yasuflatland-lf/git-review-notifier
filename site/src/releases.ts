@@ -1,6 +1,6 @@
 import type { Installer, InstallerLinks } from "./installers.ts";
 import { repo } from "./paths.ts";
-import { stableVersion } from "./version.ts";
+import { isHigherVersion, stableVersion } from "./version.ts";
 
 export type Release = { version: string; installers: InstallerLinks };
 
@@ -42,8 +42,11 @@ export function resolveRelease(release: unknown): Release {
     files.push(asset);
   }
 
+  // Published assets keep their filenames when GitHub moves the repository.
+  const prefix = isHigherVersion(version, "0.7.0") ? "pr-nudger" : "git-review-notifier";
+
   function download(key: Installer): URL {
-    const name = `git-review-notifier_${version}_${suffix[key]}`;
+    const name = `${prefix}_${version}_${suffix[key]}`;
     const matches = files.filter((asset) => asset.name === name);
     const label = `${tag} ${key}`;
     if (matches.length === 0) throw new Error(`${label} installer is missing`);

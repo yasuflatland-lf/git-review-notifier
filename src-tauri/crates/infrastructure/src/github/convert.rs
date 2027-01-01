@@ -1,5 +1,5 @@
 use super::response::Author;
-use grn_domain::{
+use pr_nudger_domain::{
     identity::{Actor, ActorKind, Host, Login, PullRequestRef, RepositoryName},
     pull_request::StatusState,
     time::Timestamp,

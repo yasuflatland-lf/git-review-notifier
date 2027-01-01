@@ -1,5 +1,5 @@
 use crate::fixtures::*;
-use grn_domain::{
+use pr_nudger_domain::{
     appearance::{AppearanceError, AppearanceLevel, DarkAppearance},
     attention::MutedRepositories,
     fading::{FadeDays, Fading, FadingError},

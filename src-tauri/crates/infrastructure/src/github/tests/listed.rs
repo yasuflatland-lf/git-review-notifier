@@ -1,6 +1,6 @@
 use super::super::{convert, detail::check_run_conclusion, listed as mappings};
 use super::*;
-use grn_domain::pull_request::{CheckRunConclusion, StatusState};
+use pr_nudger_domain::pull_request::{CheckRunConclusion, StatusState};
 use proptest::string::string_regex;
 
 struct Mapping {

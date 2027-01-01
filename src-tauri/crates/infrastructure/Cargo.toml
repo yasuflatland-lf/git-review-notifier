@@ -1,5 +1,5 @@
 [package]
-name = "grn-infrastructure"
+name = "pr-nudger-infrastructure"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,8 +9,8 @@ publish.workspace = true
 doctest = false
 
 [dependencies]
-grn-domain.workspace = true
-grn-application.workspace = true
+pr-nudger-domain.workspace = true
+pr-nudger-application.workspace = true
 async-trait.workspace = true
 keyring.workspace = true
 reqwest.workspace = true
@@ -26,7 +26,7 @@ intl_pluralrules.workspace = true
 unic-langid.workspace = true
 
 [dev-dependencies]
-grn-application = { workspace = true, features = ["test-support"] }
+pr-nudger-application = { workspace = true, features = ["test-support"] }
 proptest.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "test-util", "time"] }
 tracing-subscriber.workspace = true

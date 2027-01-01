@@ -1,6 +1,6 @@
 use crate::session::{SyncFailure, SyncOutcome};
 use crate::tick::Tick;
-use grn_domain::time::{Millis, Timestamp};
+use pr_nudger_domain::time::{Millis, Timestamp};
 
 const WAKE_GAP: Millis = Millis::new(10_000);
 const SYNC_INTERVAL: Millis = Millis::new(60_000);

@@ -1,5 +1,5 @@
 use super::AppState;
-use grn_application::update_check;
+use pr_nudger_application::update_check;
 
 impl AppState {
     pub(super) async fn run_update_check(&self) {

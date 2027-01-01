@@ -1,5 +1,5 @@
 use crate::fixtures::*;
-use grn_domain::{
+use pr_nudger_domain::{
     attention::MutedRepositories,
     identity::{PullRequestRef, RepositoryName},
     marked_text::MarkedText,

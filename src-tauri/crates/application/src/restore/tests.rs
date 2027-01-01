@@ -11,7 +11,7 @@ use crate::{
         with_review_requests,
     },
 };
-use grn_domain::{
+use pr_nudger_domain::{
     display::Entry,
     grouping::{PatternKind, PatternList, PatternRule, ProgressKind, SeriesProgress},
     settings::Settings,
@@ -120,7 +120,7 @@ async fn restore_tolerates_store_errors_without_applying_defaults() {
     );
     assert_eq!(
         current.tracked(),
-        &grn_domain::tracking::TrackedPullRequests::new(fixtures::account())
+        &pr_nudger_domain::tracking::TrackedPullRequests::new(fixtures::account())
     );
 }
 

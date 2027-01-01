@@ -9,7 +9,7 @@ use crate::{
         fixtures::{account, credentials},
     },
 };
-use grn_domain::{
+use pr_nudger_domain::{
     activity::{AbsenceSummary, ApprovalStatus},
     grouping::{GroupKey, PatternKind, PatternList, PatternRule},
     identity::{Actor, ActorKind, Login, PullRequestRef, RepositoryName, Viewer},
@@ -229,7 +229,7 @@ async fn later_sync_keeps_computing_readiness_and_notifies_once_per_new_request(
 
 #[tokio::test]
 async fn review_follow_up_only_notifies_for_a_pull_request_in_the_previous_snapshot() {
-    use grn_domain::{
+    use pr_nudger_domain::{
         attention::AttentionCategory, notification::NotificationIcon, section::SectionKey,
     };
 
@@ -808,7 +808,7 @@ async fn finish_applies_to_the_session_as_it_is_now() {
 
 #[tokio::test]
 async fn sends_a_merge_from_the_pull_request_source() {
-    use grn_domain::{
+    use pr_nudger_domain::{
         activity::Ownership,
         departure::{Departure, DepartureOutcome},
     };

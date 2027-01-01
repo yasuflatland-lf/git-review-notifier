@@ -6,7 +6,7 @@ import { createServer } from "vite";
 import { repo } from "../src/paths.ts";
 
 test("Node can read the repository URL outside Astro", () => {
-  assert.equal(repo, "https://github.com/yasuflatland-lf/git-review-notifier");
+  assert.equal(repo, "https://github.com/yasuflatland-lf/pr-nudger");
 });
 
 test("site.css avoids root-relative URLs", () => {
@@ -14,7 +14,7 @@ test("site.css avoids root-relative URLs", () => {
   assert.doesNotMatch(css, /\burl\(\s*["']?\/(?!\/)/i);
 });
 
-for (const setting of [undefined, "/git-review-notifier/", "/git-review-notifier"]) {
+for (const setting of [undefined, "/pr-nudger/", "/pr-nudger"]) {
   test(`routes and assets with SITE_BASE=${setting}`, async (t) => {
     const previous = process.env.SITE_BASE;
     t.after(() => {
@@ -37,7 +37,7 @@ for (const setting of [undefined, "/git-review-notifier/", "/git-review-notifier
     // Vite normally adds the trailing slash before loading modules.
     server.config.env.BASE_URL = config.base;
     const { sitePath } = await server.ssrLoadModule("/src/paths.ts");
-    const base = setting ? "/git-review-notifier/" : "/";
+    const base = setting ? "/pr-nudger/" : "/";
     assert.equal(sitePath(""), base);
     assert.equal(sitePath("en/"), `${base}en/`);
     assert.equal(sitePath(`${base}en/`), `${base}en/`);

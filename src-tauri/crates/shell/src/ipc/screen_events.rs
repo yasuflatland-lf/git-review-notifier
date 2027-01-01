@@ -1,8 +1,8 @@
-use grn_application::{
+use pr_nudger_application::{
     ports::ScreenEvents,
     view_state::{PanelState, SettingsState},
 };
-use grn_presentation::ipc::dto::{PanelStateDto, SettingsStateDto};
+use pr_nudger_presentation::ipc::dto::{PanelStateDto, SettingsStateDto};
 use tauri::{AppHandle, Emitter, Runtime};
 
 const PANEL_STATE: &str = "panel-state";
@@ -33,8 +33,8 @@ impl<R: Runtime> ScreenEvents for TauriScreenEvents<R> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use grn_application::{session::SyncStatus, view_state::PanelAccess};
-    use grn_domain::{
+    use pr_nudger_application::{session::SyncStatus, view_state::PanelAccess};
+    use pr_nudger_domain::{
         display::DisplayTree,
         identity::{Account, Host, Login},
         language::{Locale, ShippedLocales},
@@ -84,7 +84,7 @@ mod tests {
             access: PanelAccess::LoggedIn,
             view: View::ForYou,
             query: SearchQuery::parse("Retry  test"),
-            badge: grn_domain::attention::BadgeCount::new(0),
+            badge: pr_nudger_domain::attention::BadgeCount::new(0),
             tree: DisplayTree::new(vec![], vec![], Some(0)),
             sync: SyncStatus::default(),
             truncated: true,

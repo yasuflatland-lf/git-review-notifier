@@ -1,10 +1,10 @@
 use super::appearance::appearance;
 use super::image;
 use async_trait::async_trait;
-use grn_application::{ports::Tray, view_state::TrayState};
-use grn_domain::language::Locale;
-use grn_infrastructure::messages::{MessageArg, Messages};
-use grn_infrastructure::os::Os;
+use pr_nudger_application::{ports::Tray, view_state::TrayState};
+use pr_nudger_domain::language::Locale;
+use pr_nudger_infrastructure::messages::{MessageArg, Messages};
+use pr_nudger_infrastructure::os::Os;
 use std::sync::Arc;
 use tauri::image::Image;
 
@@ -85,7 +85,7 @@ fn show(icon: &mut impl TrayIcon, state: &TrayState, os: Os, messages: &Messages
 #[cfg(test)]
 mod tests {
     use super::*;
-    use grn_domain::attention::BadgeCount;
+    use pr_nudger_domain::attention::BadgeCount;
 
     #[derive(Default)]
     struct FakeIcon {

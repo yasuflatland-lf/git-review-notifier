@@ -1,5 +1,5 @@
 use crate::session::{LoginState, SyncStatus};
-use grn_domain::{
+use pr_nudger_domain::{
     appearance::DarkAppearance,
     attention::BadgeCount,
     display::DisplayTree,

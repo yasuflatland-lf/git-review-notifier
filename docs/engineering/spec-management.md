@@ -6,7 +6,7 @@ tags: [engineering, okf, documentation, language]
 generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-30T01:14:15Z" }
 sources:
   - id: issue-3
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/3
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/3
     title: Check workflow
   - id: design-session
     resource: Design session with the user (2026-12-29)

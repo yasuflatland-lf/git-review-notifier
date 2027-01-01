@@ -5,14 +5,14 @@ mod tests;
 
 use crate::http_failure::{HttpFailure, classify};
 use async_trait::async_trait;
-use grn_application::{
+use pr_nudger_application::{
     credentials::{
         Credentials, DeviceLogin, LoginMethod, LoginPoll, ScopeDetails, SecretToken, TokenOwner,
         TokenScope,
     },
     ports::{Authentication, CheckTokenError, Clock, PollLoginError, RenewError, StartLoginError},
 };
-use grn_domain::{
+use pr_nudger_domain::{
     identity::{Host, Login},
     open_target::OpenTarget,
     settings::AccessScope,
@@ -131,7 +131,7 @@ impl GitHubAuth {
 
 async fn send(request: RequestBuilder) -> Result<Response, RequestError> {
     request
-        .header(header::USER_AGENT, "git-review-notifier")
+        .header(header::USER_AGENT, "pr-nudger")
         .header(header::ACCEPT, "application/json")
         .send()
         .await

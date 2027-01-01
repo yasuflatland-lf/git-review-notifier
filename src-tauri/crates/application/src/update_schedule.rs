@@ -1,5 +1,5 @@
 use crate::tick::Tick;
-use grn_domain::time::{Millis, Timestamp};
+use pr_nudger_domain::time::{Millis, Timestamp};
 
 const FIRST_CHECK: Millis = Millis::new(10_000);
 const CHECK_INTERVAL: Millis = Millis::new(24 * 60 * 60_000);

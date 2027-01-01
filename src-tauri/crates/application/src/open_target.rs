@@ -1,5 +1,5 @@
 use crate::{ports::Ports, session::Session};
-use grn_domain::open_target::{OpenTarget, OpenTargetError};
+use pr_nudger_domain::open_target::{OpenTarget, OpenTargetError};
 
 #[derive(Clone, Debug, thiserror::Error, PartialEq, Eq)]
 #[error(transparent)]

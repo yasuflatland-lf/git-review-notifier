@@ -6,22 +6,22 @@ tags: [architecture, sync, polling, rate-limit]
 generated: { by: "codex/gpt-6.3-astra", at: "2026-12-31T15:46:20Z" }
 sources:
   - id: issue-399
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/399
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/399
     title: Add the Excerpt value object
   - id: issue-379
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/379
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/379
     title: Move the network check behind a port
   - id: issue-325
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/325
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/325
     title: Look up pull requests that left the snapshot on GitHub
   - id: query-costs
     resource: Project measurements from read-only queries against the GitHub GraphQL API (2026-12-31)
     title: GitHub GraphQL query costs
   - id: issue-323
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/323
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/323
     title: Fetch the open pull requests the viewer reviewed
   - id: issue-362
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/362
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/362
     title: Treat a review summary as a top-level comment
   - id: design-session
     resource: Design session with the user (2026-12-29)

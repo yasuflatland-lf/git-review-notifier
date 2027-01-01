@@ -1,7 +1,7 @@
 use crate::panel_window;
-use grn_application::sync_schedule::Trigger;
-use grn_domain::notification::NotificationTarget;
-use grn_presentation::{notification_clicks::handle_clicks, state::AppState};
+use pr_nudger_application::sync_schedule::Trigger;
+use pr_nudger_domain::notification::NotificationTarget;
+use pr_nudger_presentation::{notification_clicks::handle_clicks, state::AppState};
 use std::sync::Arc;
 use tauri::{AppHandle, async_runtime};
 use tokio::sync::mpsc::Receiver;

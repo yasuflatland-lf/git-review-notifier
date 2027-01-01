@@ -4,7 +4,7 @@ use crate::{
     session::{LoginState, Session},
     view_state::{PanelAccess, PanelState, TrayState},
 };
-use grn_domain::{
+use pr_nudger_domain::{
     attention::{self, BadgeCount},
     display::{self, DisplayInput, DisplayItem, DisplayTree},
     grouping::series_progress,
@@ -132,7 +132,7 @@ mod tests {
             with_requests, with_review_requests,
         },
     };
-    use grn_domain::{
+    use pr_nudger_domain::{
         display::Entry,
         grouping::{PatternKind, PatternList, PatternRule, ProgressKind, SeriesProgress},
         identity::{Actor, ActorKind, Host, Login},
@@ -308,7 +308,7 @@ mod tests {
 
     #[test]
     fn panel_rows_use_the_saved_fading_setting() {
-        use grn_domain::fading::{FadeDays, Fading};
+        use pr_nudger_domain::fading::{FadeDays, Fading};
         let mut session = with_request("lee", false);
         for fading in [Fading::On(FadeDays::MIN), Fading::Off(FadeDays::MIN)] {
             session
@@ -329,7 +329,7 @@ mod tests {
 
     #[test]
     fn panel_uses_the_viewers_dark_appearance_until_logout() {
-        use grn_domain::appearance::{AppearanceLevel, DarkAppearance};
+        use pr_nudger_domain::appearance::{AppearanceLevel, DarkAppearance};
         let mut session = signed_in();
         let appearance = DarkAppearance::new(
             AppearanceLevel::new(10).unwrap(),

@@ -1,7 +1,7 @@
 use crate::account_file::{self, Invalid, Unreadable};
 use async_trait::async_trait;
-use grn_application::{errors::StoreError, ports::SettingsStore};
-use grn_domain::{
+use pr_nudger_application::{errors::StoreError, ports::SettingsStore};
+use pr_nudger_domain::{
     appearance::{AppearanceLevel, DarkAppearance},
     attention::{AttentionCategory, MutedRepositories},
     error::ValueError,
@@ -74,24 +74,24 @@ impl SettingsStore for FileSettingsStore {
     }
 }
 
-grn_domain::mirror_enum! {
+pr_nudger_domain::mirror_enum! {
     #[derive(Serialize, Deserialize)]
     enum StoredView mirrors View { ForYou, ByRepository }
 }
 
-grn_domain::mirror_enum! {
+pr_nudger_domain::mirror_enum! {
     #[derive(Serialize, Deserialize)]
     enum StoredModifier mirrors Modifier { Control, Alt, Shift, Meta }
 }
 
-grn_domain::mirror_enum! {
+pr_nudger_domain::mirror_enum! {
     #[derive(Serialize, Deserialize)]
     enum Category mirrors AttentionCategory {
         Respond, Review, Approved, ReviewFollowUp, TeamRequest,
     }
 }
 
-grn_domain::mirror_enum! {
+pr_nudger_domain::mirror_enum! {
     #[derive(Serialize, Deserialize)]
     enum Kind mirrors PatternKind { FillInTemplate }
 }

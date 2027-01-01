@@ -66,7 +66,7 @@ export function createFixtures(now = Date.now()) {
     ...panel,
     update: {
       version: "0.3.0",
-      url: "https://github.com/yasuflatland-lf/git-review-notifier/releases/tag/v0.3.0",
+      url: "https://github.com/yasuflatland-lf/pr-nudger/releases/tag/v0.3.0",
     },
   } satisfies PanelStateDto;
   const empty: PanelStateDto = {

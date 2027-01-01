@@ -1,5 +1,5 @@
-use grn_application::{errors::ShortcutError, session::SyncPhase};
-use grn_domain::{
+use pr_nudger_application::{errors::ShortcutError, session::SyncPhase};
+use pr_nudger_domain::{
     attention::AttentionCategory,
     grouping::PatternKind,
     merge_readiness::WaitReason,
@@ -8,7 +8,7 @@ use grn_domain::{
 };
 use serde::{Deserialize, Serialize};
 
-grn_domain::mirror_enum! {
+pr_nudger_domain::mirror_enum! {
     #[derive(Clone, Serialize, Deserialize)]
     #[serde(rename_all = "camelCase")]
     #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
@@ -18,7 +18,7 @@ grn_domain::mirror_enum! {
     }
 }
 
-grn_domain::mirror_enum! {
+pr_nudger_domain::mirror_enum! {
     #[derive(Clone, Serialize, Deserialize)]
     #[serde(rename_all = "camelCase")]
     #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
@@ -28,7 +28,7 @@ grn_domain::mirror_enum! {
     }
 }
 
-grn_domain::mirror_enum! {
+pr_nudger_domain::mirror_enum! {
     #[derive(Clone, Serialize, Deserialize)]
     #[serde(rename_all = "camelCase")]
     #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
@@ -41,7 +41,7 @@ grn_domain::mirror_enum! {
     }
 }
 
-grn_domain::mirror_enum! {
+pr_nudger_domain::mirror_enum! {
     #[derive(Clone, Serialize)]
     #[serde(rename_all = "camelCase")]
     #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
@@ -51,7 +51,7 @@ grn_domain::mirror_enum! {
     }
 }
 
-grn_domain::mirror_enum! {
+pr_nudger_domain::mirror_enum! {
     #[derive(Clone, Serialize)]
     #[serde(rename_all = "camelCase")]
     #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
@@ -62,7 +62,7 @@ grn_domain::mirror_enum! {
     }
 }
 
-grn_domain::mirror_enum! {
+pr_nudger_domain::mirror_enum! {
     #[derive(Clone, Serialize, Deserialize)]
     #[serde(rename_all = "camelCase")]
     #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
@@ -71,7 +71,7 @@ grn_domain::mirror_enum! {
     }
 }
 
-grn_domain::mirror_enum! {
+pr_nudger_domain::mirror_enum! {
     #[derive(Clone, Serialize, Deserialize)]
     #[serde(rename_all = "camelCase")]
     #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
@@ -83,7 +83,7 @@ grn_domain::mirror_enum! {
     }
 }
 
-grn_domain::mirror_enum! {
+pr_nudger_domain::mirror_enum! {
     #[derive(Clone, Serialize)]
     #[serde(rename_all = "camelCase", tag = "kind")]
     #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
@@ -645,7 +645,7 @@ pub enum LoginErrorDto {
     Failed { failure: LoginFailureDto },
 }
 
-grn_domain::mirror_enum! {
+pr_nudger_domain::mirror_enum! {
     #[derive(Clone, Serialize)]
     #[serde(rename_all = "camelCase", tag = "kind")]
     #[cfg_attr(test, derive(ts_rs::TS), ts(export))]

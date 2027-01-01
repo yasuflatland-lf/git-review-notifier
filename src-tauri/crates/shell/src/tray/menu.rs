@@ -1,6 +1,6 @@
 use crate::text::ShellText;
 use crate::{actions::ShellActions, panel_window, settings_window};
-use grn_domain::language::Locale;
+use pr_nudger_domain::language::Locale;
 use std::sync::Arc;
 use tauri::{
     AppHandle, Manager,

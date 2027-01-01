@@ -4,13 +4,13 @@ title: Manual checks
 description: How to check the app by hand on macOS, Windows, and Linux and record the results.
 tags: [engineering, testing, platform]
 status: draft
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T05:58:30Z" }
+generated: { by: "codex/gpt-6", at: "2027-01-01T11:01:29Z" }
 sources:
   - id: issue-523
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/523
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/523
     title: "[6/6] Add the fading setting to General settings"
   - id: issue-522
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/522
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/522
     title: "[5/6] Fade old rows in the panel"
   - id: row-tags
     resource: Design session with the user (2027-01-01)
@@ -19,7 +19,7 @@ sources:
     resource: Design session with the user (2027-01-01)
     title: Progress pie and count tag on group headings
   - id: issue-485
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/485
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/485
     title: User decision on dark appearance sliders and the contrast warning (2027-01-01)
   - id: panel-first-look
     resource: Design session with the user (2027-01-01)
@@ -28,16 +28,16 @@ sources:
     resource: Design session with the user (2027-01-01)
     title: User decision on the macOS look of the settings window
   - id: issue-326
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/326
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/326
     title: "[9/9] Refresh the README, the screenshots and the product site"
   - id: issue-338
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/338
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/338
     title: Switch the update check on
   - id: issue-159
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/159
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/159
     title: Content security policy and a narrower capability for the screens
   - id: issue-37
-    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/37
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/37
     title: "[37/37] Manual checks on three operating systems"
   - id: optional-checks
     resource: Session with the user (2026-12-30)
@@ -49,7 +49,7 @@ A person can run these checks on macOS, Windows, and Linux at any time. A releas
 # Preparation
 
 - For checks 1 through 11, install bundles from a single run (Apple silicon or Intel on macOS, x86_64 on Windows and Linux). Use the latest weekly [Build workflow](ci.md#build) run on the default branch or a pull request's Build run if it produced bundles. For a chosen commit, use the Release workflow's draft release bundles or manual dry run artifacts.
-- The bundles are not signed. On macOS, copy the app to Applications and run `xattr -dr com.apple.quarantine /Applications/git-review-notifier.app`. On Windows, if SmartScreen blocks the installer, choose "More info", then "Run anyway". On Linux, make the AppImage executable before starting it (designer's call).
+- The bundles are not signed. On macOS, copy the app to Applications and run `xattr -dr com.apple.quarantine /Applications/pr-nudger.app`. On Windows, if SmartScreen blocks the installer, choose "More info", then "Run anyway". On Linux, make the AppImage executable before starting it (designer's call).
 - Include a Linux Wayland session. Note the desktop, session type, tray extension if any (especially on GNOME), and notification server. Check [Platform constraints](../architecture/platform-constraints.md) when comparing desktops.
 - Have an input method and screen reader ready. Allow notifications and turn off Focus or Do Not Disturb.
 - Use a GitHub account and an unmuted test repository. For [device login](../ui/onboarding.md#login-steps), use a build with an OAuth client ID and device flow enabled. Choose "Log in with GitHub", then "Copy and open browser" and approve the code. Alternatively, choose "Log in with a token" and paste a classic personal access token with the chosen scope.
@@ -207,7 +207,7 @@ Record OS limitations in [Platform constraints](../architecture/platform-constra
 | 12. Update notice | [Update check](../architecture/update-check.md) | None |
 | Wake and network return | [Sync strategy](../architecture/sync-strategy.md#triggers) | Wake and network return |
 
-For each confirmed behavior, state what worked and on which OS versions in the owning document. Where a capability is unavailable, apply the fallback in that row, document it and open a follow-up issue if code must change. Remove each row once all affected platforms have a confirmed result or an applied fallback. Leave code signing, notarization and the product name in Open questions.[^issue-37]
+For each confirmed behavior, state what worked and on which OS versions in the owning document. Where a capability is unavailable, apply the fallback in that row, document it and open a follow-up issue if code must change. Remove each row once all affected platforms have a confirmed result or an applied fallback. Leave code signing and notarization in Open questions.[^issue-37]
 
 # Capturing the published images
 

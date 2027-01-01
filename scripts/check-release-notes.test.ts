@@ -19,8 +19,8 @@ This release adds search.
 
 | System | File |
 |---|---|
-| macOS, Apple silicon | \`git-review-notifier_1.2.3_aarch64.dmg\` |
-| Linux, x86_64 | \`git-review-notifier-1.2.3-1.x86_64.rpm\` |
+| macOS, Apple silicon | \`pr-nudger_1.2.3_aarch64.dmg\` |
+| Linux, x86_64 | \`pr-nudger-1.2.3-1.x86_64.rpm\` |
 
 ### Requirements
 
@@ -51,6 +51,14 @@ test("the template passes once its placeholders are filled in", () => {
 
 test.each(["1.2.3.md", "v1.2.md", "notes.md"])("rejects the file name %s", (file) => {
   expect(problems(valid, file)).toEqual([expect.stringContaining("v<version>.md")]);
+});
+
+test("still checks the versions of published installers", () => {
+  const published = valid
+    .replaceAll("pr-nudger", "git-review-notifier")
+    .replaceAll("1.2.3", "0.7.0");
+  expect(problems(published, "v0.7.0.md")).toEqual([]);
+  expect(problems(published, "v0.6.0.md")).toHaveLength(2);
 });
 
 test("accepts a prerelease version", () => {
