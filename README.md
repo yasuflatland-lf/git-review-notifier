@@ -20,8 +20,8 @@ The number in your tray is how many GitHub pull requests are waiting for you. No
 git-review-notifier is a desktop tray app for macOS, Windows, and Linux. It watches pull requests you opened, were asked to review, or have already reviewed. It shows who did what and what you need to do next.
 
 <p>
-  <img src="docs/screenshots/panel.png" width="49%" alt="Panel in light mode. To do shows 7 PRs. Watching has a new-activity dot. In Reply or fix, one PR has a change request and replies, and another has failed checks before approval. Review shows the collapsed PLA-482 group. One PR in Approved has failed checks.">
-  <img src="docs/screenshots/panel-dark.png" width="49%" alt="Panel in dark mode. To do shows 7 PRs. Watching has a new-activity dot. In Reply or fix, one PR has a change request and replies, and another has failed checks before approval. Review shows the collapsed PLA-482 group. One PR in Approved has failed checks.">
+  <img src="docs/screenshots/panel.png" width="49%" alt="Panel in light mode. To do shows 7 PRs. Watching has a new-activity dot. In Reply or fix, the first row is open. Below the repository and PR number, separate lines show mika's change request and ken's replies. Closed rows show a one-line summary below each title. The second PR has failed checks before approval. Review shows the collapsed PLA-482 group. One PR in Approved has failed checks.">
+  <img src="docs/screenshots/panel-dark.png" width="49%" alt="Panel in dark mode. To do shows 7 PRs. Watching has a new-activity dot. In Reply or fix, the first row is open. Below the repository and PR number, separate lines show mika's change request and ken's replies. Closed rows show a one-line summary below each title. The second PR has failed checks before approval. Review shows the collapsed PLA-482 group. One PR in Approved has failed checks.">
 </p>
 
 <img src="docs/screenshots/notifications.png" width="520" alt="A menu bar bell with a count of 4, and below it four notifications: a review request, a reply, an approval, and a pull request that became ready to merge">

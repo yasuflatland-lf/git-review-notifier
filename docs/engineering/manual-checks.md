@@ -4,7 +4,7 @@ title: Manual checks
 description: How to check the app by hand on macOS, Windows, and Linux and record the results.
 tags: [engineering, testing, platform]
 status: draft
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-31T23:46:43Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T00:37:40Z" }
 sources:
   - id: issue-326
     resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/326
@@ -126,7 +126,7 @@ Enable the OS "Reduce motion" setting. Open and close search, switch tabs, expan
 
 ## 10. Appearance
 
-Restore normal text size. Open the [reference mock](../ui/assets/prototype.html) in a browser and select the matching OS. Set both the OS and mock to light, then dark. Compare the panel, selection, badges, search highlights, settings and notifications with the mock. The mock has no login screen. Check the login screens against the sizes and colors in [Visual style](../ui/visual-style.md) (designer's call).
+Restore normal text size. Open the [reference mock](../ui/assets/prototype.html) in a browser and select the matching OS. Set both the OS and mock to light, then dark. Check the panel, selection, badges and search highlights against [Visual style](../ui/visual-style.md). Compare settings and notifications with the mock. The mock has no login screen. Check the login screens against the sizes and colors in [Visual style](../ui/visual-style.md) (designer's call).
 
 ## 11. Screen restrictions
 
@@ -180,9 +180,8 @@ Use the running app with sample data for the README and product site.[^issue-326
 2. Set the viewport to 377 x 610 CSS pixels at a device pixel ratio of 2. For transparent corners, use the Chrome DevTools Protocol command `Emulation.setDefaultBackgroundColorOverride` with `{"color":{"r":0,"g":0,"b":0,"a":0}}`.
 3. In DevTools, emulate the table's `prefers-color-scheme` and block requests to `github.com` so the panel shows initials instead of real avatars.
 4. In a separate tab, open [mock settings](http://localhost:1420/?window=settings). Under General, choose the language and set "Panel sections" to "For you".
-5. Reload the panel. Select "To do" and collapse PLA-482. For the Japanese image, use DevTools to replace the English sample titles and reply excerpt with Japanese text before capture.
-6. Before capturing `docs/screenshots/panel-dark.png`, use DevTools to set the background of `.panel-surface` to `var(--background)` so the panel is opaque inside the rounded corners. Leave the background unchanged for the light images.
-7. Capture the viewport at 754 x 1220 pixels. Keep the site's menu bar count equal to the "To do" count and check that the README and site alt text describe the images.
+5. Reload the panel. Select "To do" and collapse PLA-482. Select the first row and press Right to open its details. For the Japanese image, use DevTools to replace the English sample titles and reply excerpt with Japanese text before capture.
+6. Capture the viewport at 754 x 1220 pixels. Keep the site's menu bar count equal to the "To do" count and check that the README and site alt text describe the images.
 
 | File | Appearance | Language |
 |---|---|---|

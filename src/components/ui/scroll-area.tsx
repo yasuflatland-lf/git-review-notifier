@@ -33,7 +33,7 @@ function ScrollBar({
     <ScrollAreaPrimitive.Scrollbar
       data-slot="scroll-area-scrollbar"
       className={cn(
-        "flex touch-none select-none p-1 data-[orientation=horizontal]:h-8 data-[orientation=horizontal]:flex-col data-[orientation=vertical]:w-8",
+        "z-20 flex touch-none select-none p-1 data-[orientation=horizontal]:h-8 data-[orientation=horizontal]:flex-col data-[orientation=vertical]:w-8",
         className,
       )}
       {...props}

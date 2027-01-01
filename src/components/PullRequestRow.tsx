@@ -110,7 +110,7 @@ export function PullRequestRow({
                     pressed,
                   )}
                 >
-                  <span className="flex h-21 w-13 items-center justify-center">
+                  <span className="flex w-13 items-center justify-center">
                     <ChevronRight
                       aria-hidden
                       className={cn(
