@@ -179,9 +179,11 @@ test("actions and blocked status use the colors for each appearance", () => {
     expect(dark[meaning]).toBe(`var(--dark-${night})`);
   }
   for (const [key, value] of Object.entries(theme)) {
-    const match = key.match(/^color-action-badge-(.+)-text$/);
+    const match = key.match(/^color-action-badge-(.+)-icon$/);
     if (match) expect(value, key).toBe(`var(--action-${match[1]})`);
   }
+  expect(theme["color-progress-pie-merged"]).toBe("var(--action-approved)");
+  expect(theme["color-progress-pie-reviewed"]).toBe("var(--action-review-requested)");
 });
 
 test("reduced motion disables animations and transitions", () => {
@@ -256,14 +258,17 @@ function rowSurfaces(rows: string[][], extra: string[][] = []) {
   return {
     "row-primary": text,
     "row-secondary": text,
-    "action-badge-review-requested": rows,
-    "action-badge-approved": rows,
-    "action-badge-replied": rows,
-    "action-badge-changes-requested": rows,
-    "status-line-ready": rows,
-    "status-line-blocked": rows,
+    tag: text,
+    "action-badge-review-requested-icon": rows,
+    "action-badge-approved-icon": rows,
+    "action-badge-replied-icon": rows,
+    "action-badge-changes-requested-icon": rows,
+    "progress-pie-merged": rows,
+    "progress-pie-reviewed": rows,
+    "status-line-ready-icon": rows,
+    "status-line-blocked-icon": rows,
     "status-line-detail": rows,
-    "status-line-waiting": rows,
+    "status-line-waiting-icon": rows,
     avatar: rows.map((row) => [...row, "avatar-bg"]),
   };
 }
@@ -325,6 +330,10 @@ const settingsSurfaces: Record<string, string[][]> = {
   "select-item-active": [["select-menu-bg", "select-item-active-bg"]],
 };
 
+function foregroundToken(name: string) {
+  return name.endsWith("-icon") || name.startsWith("progress-pie-") ? name : `${name}-text`;
+}
+
 function contrastFailures(
   textSurfaces: Record<string, string[][]>,
   appearances: Record<string, Record<string, string>>,
@@ -337,7 +346,7 @@ function contrastFailures(
     for (const [text, backgrounds] of Object.entries(textSurfaces)) {
       for (const layers of backgrounds) {
         const surface = layers.map(paint).reduce<Rgb>(over, [0, 0, 0]);
-        const ratio = contrastRatio(surface, over(surface, paint(`${text}-text`)));
+        const ratio = contrastRatio(surface, over(surface, paint(foregroundToken(text))));
         expect(Number.isFinite(ratio)).toBe(true);
         if (ratio < minimumContrast) {
           failures[`${mode} ${text} ${layers.join(" ")}`] = ratio.toFixed(6);
@@ -348,14 +357,19 @@ function contrastFailures(
   return failures;
 }
 
-test("every component text color meets 4.5:1 on the default surfaces", () => {
+test("every component text, icon and progress pie color meets 4.5:1 on the default surfaces", () => {
   expect(
     Object.keys(theme)
-      .filter((k) => k.endsWith("-text"))
+      .filter(
+        (k) =>
+          k.endsWith("-text") ||
+          (k.startsWith("color-") && k.endsWith("-icon")) ||
+          k.startsWith("color-progress-pie-"),
+      )
       .sort(),
   ).toEqual(
     Object.keys(surfaces)
-      .map((k) => `color-${k}-text`)
+      .map((k) => `color-${foregroundToken(k)}`)
       .sort(),
   );
   expect(contrastFailures(surfaces, { light, dark })).toEqual({});

@@ -7,7 +7,7 @@ import { listFixtures } from "@/testing/listFixtures";
 import en from "../../locales/en.json";
 import ja from "../../locales/ja.json";
 import { pressed, selection } from "./listStyles";
-import { StatusLine } from "./StatusLine";
+import { StatusLabel, StatusLine } from "./StatusLine";
 
 test.each([
   ["en", en],
@@ -30,7 +30,7 @@ test.each([
     expect(button.hasAttribute("data-selected")).toBe(false);
     expect(button.className.replace(pressed, "")).not.toMatch(/\bbg-|inset-ring/);
     expect(button.className).toContain("text-11");
-    expect(button.className.includes("font-semibold")).toBe(row !== waiting);
+    expect(button.className.includes("font-semibold")).toBe(false);
     expect(button.textContent).toBe(expected);
     fireEvent.click(button);
     expect(onOpen.mock.calls).toEqual([[row.statusLine?.url]]);
@@ -69,7 +69,9 @@ describe.each(["en", "ja"])("StatusLine in %s", (tag) => {
       expect(button.className.replace(selection, "").replace(pressed, "")).not.toMatch(
         /\bbg-|inset-ring/,
       );
-      expect(button.className).toContain(`text-status-line-${readiness.kind}-text`);
+      expect(button.querySelector("svg")?.classList).toContain(
+        `text-status-line-${readiness.kind}-icon`,
+      );
       expect(button.textContent).toBe(expected);
     } finally {
       unmount();
@@ -141,15 +143,23 @@ describe.each(["en", "ja"])("StatusLine in %s", (tag) => {
 });
 
 test.each(["ready", "blocked", "waiting"] as const)(
-  "a %s line under the pointer keeps its text color where selection is gray",
+  "only the %s icon carries the status color in the summary and selected details",
   (kind) => {
     const { statusLine } = listFixtures()[kind];
     if (!statusLine) throw new Error(`no status line in the ${kind} fixture`);
     render(
       <I18nProvider tag="en">
+        <StatusLabel readiness={statusLine.readiness} summaryId="summary" />
         <StatusLine status={statusLine} selected onOpen={vi.fn()} />
       </I18nProvider>,
     );
-    expect(screen.getByRole("button").classList).toContain(`text-status-line-${kind}-text`);
+    const button = screen.getByRole("button");
+    expect(button.className).not.toContain("text-status-line-");
+    for (const label of [document.getElementById("summary"), button.lastElementChild]) {
+      expect(label?.previousElementSibling?.classList).toContain(`text-status-line-${kind}-icon`);
+      expect(label?.className).not.toContain("text-status-line-");
+      expect(label?.classList).toContain("text-row-secondary-text");
+      expect(label?.classList).toContain("font-normal");
+    }
   },
 );

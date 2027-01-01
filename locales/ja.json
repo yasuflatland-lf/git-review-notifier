@@ -31,6 +31,8 @@
   "row.yours": "あなたの PR",
   "row.muted": "通知と件数の対象外",
   "row.new_activity": "新しい動き",
+  "row.progress_merged": "{total}件中{done}件がマージ済み",
+  "row.progress_reviewed": "{total}件中{done}件をレビュー済み",
   "row.approvers": "{first}、{next}",
   "action.review_requested": "レビュー依頼",
   "action.changes_requested": "再度の修正依頼",
@@ -146,6 +148,14 @@
   "settings.general.panel_sections": "パネルのセクション",
   "settings.general.sections_for_you": "必要な対応ごとに分けます",
   "settings.general.sections_by_repository": "リポジトリごとに分けます",
+  "settings.general.dark_background": "ダークモードの背景",
+  "settings.general.darker": "暗い",
+  "settings.general.lighter": "明るい",
+  "settings.general.dark_text": "ダークモードの文字",
+  "settings.general.softer": "控えめ",
+  "settings.general.sharper": "くっきり",
+  "settings.general.hard_to_read": "この組み合わせでは読みにくい文字があります。",
+  "settings.general.reset_appearance": "初期値に戻す",
   "settings.general.launch_at_login": "ログイン時に起動",
   "settings.general.launch_at_login_failed": "ログイン時の起動設定を変更できませんでした。設定は元のままです。",
   "settings.general.shortcut": "パネルを開くショートカット",
@@ -214,6 +224,12 @@
     "other": "{actor} ほか{count}人"
   },
   "time.now": "今",
+  "time.short_minute": {
+    "other": "{count}分"
+  },
+  "time.short_hour": {
+    "other": "{count}時間"
+  },
   "time.minute": {
     "other": "{count}分前"
   },

@@ -12,7 +12,7 @@ test("a closed row shows its summary and opens the summary's target", () => {
   expect(screen.queryByText("ken")).toBeNull();
   fireEvent.click(
     screen.getByRole("button", {
-      name: "Fix token refresh race Changes requested mika and 1 more 5m ago New activity",
+      name: "Fix token refresh race Changes requested mika +1 5m New activity",
     }),
   );
   expect(onOpen.mock.calls).toEqual([[fix.summary?.url]]);
@@ -107,7 +107,7 @@ test("keeps the selected summary separate from both actor buttons", () => {
   expect(screen.getByText("Replied 2").closest("[data-selected]")).toBeNull();
   fireEvent.click(title);
   fireEvent.click(
-    screen.getByRole("button", { name: "mika Changes requested Fix token refresh race 5m ago" }),
+    screen.getByRole("button", { name: "mika Changes requested Fix token refresh race 5m" }),
   );
   fireEvent.click(screen.getByText("Replied 2"));
   expect(onOpen.mock.calls).toEqual([
@@ -274,7 +274,7 @@ test("one blocker mark names all blockers without check names", () => {
   expect(icon.classList.contains("shrink-0")).toBe(true);
   expect(icon.classList.contains("size-badge-icon")).toBe(true);
   expect(
-    screen.getByRole("button", { name: /mika and 1 more Conflicts · Checks failed 5m ago/ }),
+    screen.getByRole("button", { name: /mika \+1 Conflicts · Checks failed 5m/ }),
   ).toBeTruthy();
 });
 
@@ -284,9 +284,16 @@ test("only a panel title wraps when highlighted on a closed row", () => {
   const props = { indent: false, selectedPart: null, now, onOpen: vi.fn() };
   const { rerender } = render(<PullRequestRow {...props} row={row} />);
   const title = screen.getByText("refresh").closest(".wrap-anywhere");
+  const dot = screen.getByRole("img", { name: "New activity" });
+  const time = screen.getByText("5m", { selector: "time" });
+  expect(dot.nextElementSibling).toBe(time);
+  expect(time.parentElement?.parentElement).toBe(title?.closest("button")?.parentElement);
+  expect(time.parentElement?.classList).toContain("h-21");
   expect(title?.classList.contains("line-clamp-1")).toBe(false);
   rerender(<PullRequestRow {...props} row={{ ...row, summary: null }} />);
   expect(screen.getByText("refresh").closest(".line-clamp-1")).toBeTruthy();
+  expect(screen.queryByRole("img", { name: "New activity" })).toBeNull();
+  expect(document.querySelector("time")).toBeNull();
 });
 
 test("the title names the sequence and all marks in reading order", () => {
@@ -303,7 +310,7 @@ test("the title names the sequence and all marks in reading order", () => {
   const props = { row, indent: false, selectedPart: null, now, onOpen: vi.fn() };
   const { rerender } = render(<PullRequestRow {...props} />);
   const name =
-    "2/3 Fix token refresh race Changes requested mika and 1 more Conflicts Muted (no notifications, not counted) 5m ago New activity acme/api #1412 yours";
+    "2/3 Fix token refresh race Changes requested mika +1 Conflicts Muted (no notifications, not counted) 5m New activity acme/api #1412 yours";
   expect(screen.getByRole("button", { name })).toBeTruthy();
   rerender(<PullRequestRow {...props} row={{ ...row, summary: null }} />);
   expect(screen.getByRole("button", { name: fix.title.text })).toBeTruthy();
