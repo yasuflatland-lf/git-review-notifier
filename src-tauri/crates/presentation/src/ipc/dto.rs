@@ -96,6 +96,14 @@ grn_domain::mirror_enum! {
     }
 }
 
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub struct DarkAppearanceDto {
+    pub background: u8,
+    pub text: u8,
+}
+
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
@@ -106,6 +114,7 @@ pub struct PanelStateDto {
     pub avatar_url: Option<String>,
     /// The normalized query can differ from the text the viewer typed. The screen keeps its own input value.
     pub query: String,
+    pub dark_appearance: DarkAppearanceDto,
     pub badge: u32,
     pub tree: DisplayTreeDto,
     pub sync: SyncStatusDto,
@@ -328,6 +337,8 @@ pub struct SettingsStateDto {
     pub other_scope: AccessScopeDto,
     pub patterns: Vec<PatternRuleDto>,
     pub known_bots: Vec<KnownBotDto>,
+    pub dark_appearance: DarkAppearanceDto,
+    pub default_dark_appearance: DarkAppearanceDto,
     pub language: LanguagePreferenceDto,
     pub view: ViewDto,
     pub launch_at_login: bool,

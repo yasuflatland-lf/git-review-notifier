@@ -26,9 +26,12 @@ export function createFixtures(now = Date.now()) {
       tokenUrl: "https://github.com/settings/tokens/new?scopes=public_repo",
     },
   ];
+  const darkAppearance = { background: 50, text: 50 };
   const settings: SettingsStateDto = {
     locale: "en",
     account,
+    darkAppearance,
+    defaultDarkAppearance: { ...darkAppearance },
     scope: "privateIncluded",
     otherScope: "publicOnly",
     patterns: [
@@ -46,6 +49,7 @@ export function createFixtures(now = Date.now()) {
   };
   const panel: PanelStateDto = {
     locale: "en",
+    darkAppearance,
     access: { kind: "loggedIn" },
     account,
     avatarUrl: "https://github.com/mika.png",

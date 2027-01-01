@@ -1,9 +1,21 @@
 use crate::ipc::dto::{
-    KnownBotDto, LanguagePreferenceDto, PatternRuleDto, RepositoryEntryDto, SettingsStateDto,
-    ShortcutDto,
+    DarkAppearanceDto, KnownBotDto, LanguagePreferenceDto, PatternRuleDto, RepositoryEntryDto,
+    SettingsStateDto, ShortcutDto,
 };
 use grn_application::{list_repositories::RepositoryEntry, view_state::SettingsState};
-use grn_domain::{grouping::PatternRule, language::LanguagePreference, settings::Shortcut};
+use grn_domain::{
+    appearance::DarkAppearance, grouping::PatternRule, language::LanguagePreference,
+    settings::Shortcut,
+};
+
+impl From<DarkAppearance> for DarkAppearanceDto {
+    fn from(value: DarkAppearance) -> Self {
+        Self {
+            background: value.background().value(),
+            text: value.text().value(),
+        }
+    }
+}
 
 impl From<&PatternRule> for PatternRuleDto {
     fn from(value: &PatternRule) -> Self {
@@ -42,6 +54,8 @@ impl From<&SettingsState> for SettingsStateDto {
                     trusted: *trusted,
                 })
                 .collect(),
+            dark_appearance: settings.dark_appearance().into(),
+            default_dark_appearance: DarkAppearance::default().into(),
             language: settings.language().into(),
             view: (&settings.view()).into(),
             launch_at_login: settings.launch_at_login(),

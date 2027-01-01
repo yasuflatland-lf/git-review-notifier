@@ -3,8 +3,11 @@ type: Glossary
 title: Glossary
 description: Terms shared by the screens, this specification, and the code.
 tags: [product, ubiquitous-language]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T01:15:56Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T01:45:21Z" }
 sources:
+  - id: issue-481
+    resource: https://github.com/yasuflatland-lf/git-review-notifier/issues/481
+    title: "[2/7] Store the dark appearance levels per account"
   - id: row-summary
     resource: Design session with the user (2027-01-01)
     title: Pull request summaries and details
@@ -125,6 +128,8 @@ Screen copy, specification text, and code names all use the terms in these table
 | Watching | The tab for other pull requests with a category | `DisplayTree::watching` |
 | Update banner | The panel message that shows the available version and opens its release page | `PanelState.update`, `UpdateDto` |
 | View | How the panel divides each tab into sections, either "For you" or "By repository" | `View` |
+| Dark appearance | How light the background and the text are in dark appearance.[^issue-481] | `DarkAppearance` |
+| Appearance level | A whole number from 0 to 100 for either the background or the text.[^issue-481] | `AppearanceLevel` |
 | Shortcut | The global key combination that opens or closes the panel | `Shortcut` |
 | Collapse key | Identifies a section or a group within a section | `CollapseKey` |
 | Collapse state | The sections and groups the viewer has collapsed | `CollapseState` |
@@ -152,3 +157,4 @@ Screen copy, specification text, and code names all use the terms in these table
 [^issue-370]: Keep the viewer's answer when someone else rewrites their commits, issue #370
 
 [^row-summary]: Design session with the user (2027-01-01)
+[^issue-481]: Store the dark appearance levels per account, issue #481

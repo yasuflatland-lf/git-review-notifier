@@ -4,6 +4,7 @@ import { createFixtures } from "./fixtures";
 import { marked } from "./fixtures/trees";
 import type { AccessScopeDto } from "./generated/AccessScopeDto";
 import type { CollapseKeyDto } from "./generated/CollapseKeyDto";
+import type { DarkAppearanceDto } from "./generated/DarkAppearanceDto";
 import type { KeyPressDto } from "./generated/KeyPressDto";
 import type { LanguagePreferenceDto } from "./generated/LanguagePreferenceDto";
 import type { LoginErrorDto } from "./generated/LoginErrorDto";
@@ -16,8 +17,27 @@ import type { SettingsStateDto } from "./generated/SettingsStateDto";
 import type { ShortcutErrorDto } from "./generated/ShortcutErrorDto";
 import type { ViewDto } from "./generated/ViewDto";
 
-const viewKey = "grn.mock.view";
-const languageKey = "grn.mock.language";
+function sharedSetting(key: string, apply: (value: string | null) => void) {
+  const target = import.meta.env.VITE_IPC === "mock" ? window : undefined;
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === key) apply(event.newValue);
+  };
+  return {
+    restore() {
+      if (target) apply(target.localStorage.getItem(key));
+    },
+    save(value: string | null) {
+      if (value === null) target?.localStorage.removeItem(key);
+      else target?.localStorage.setItem(key, value);
+    },
+    listen() {
+      target?.addEventListener("storage", onStorage);
+    },
+    stop() {
+      target?.removeEventListener("storage", onStorage);
+    },
+  };
+}
 
 function sameRepository(a: RepositoryNameDto, b: RepositoryNameDto) {
   return a.owner === b.owner && a.name === b.name;
@@ -52,7 +72,26 @@ function missingScope(failedLogins: PanelStateDto[]) {
 // fixtures.previews. The token "missing-scope" fails login and Control+K clashes.
 // Refresh shows the update banner above the list.
 export class MockClient implements IpcClient {
-  private readonly mockWindow = import.meta.env.VITE_IPC === "mock" ? window : undefined;
+  private readonly view = sharedSetting("grn.mock.view", (view) => {
+    if (view === "forYou" || view === "byRepository") this.applyView(view);
+  });
+  private readonly language = sharedSetting("grn.mock.language", (locale) => {
+    if (locale === null) this.applyLanguage({ kind: "matchSystem" });
+    else if (catalogs.has(locale)) this.applyLanguage({ kind: "explicit", locale });
+  });
+  private readonly appearance = sharedSetting("grn.mock.dark-appearance", (value) => {
+    if (value === null) return;
+    let appearance: DarkAppearanceDto;
+    try {
+      appearance = JSON.parse(value);
+    } catch {
+      return;
+    }
+    if (typeof appearance?.background === "number" && typeof appearance.text === "number") {
+      this.applyDarkAppearance(appearance);
+    }
+  });
+  private readonly sharedSettings = [this.view, this.language, this.appearance];
   private readonly fixtures;
   private panel: PanelStateDto;
   private readonly settings: SettingsStateDto;
@@ -67,15 +106,13 @@ export class MockClient implements IpcClient {
     this.panel = structuredClone(initial ?? this.fixtures.panel);
     this.settings = structuredClone(this.fixtures.settings);
     if (!initial) {
-      const view = this.mockWindow?.localStorage.getItem(viewKey);
-      if (view === "forYou" || view === "byRepository") this.applyView(view);
-      if (this.mockWindow) this.restoreLanguage(this.mockWindow.localStorage.getItem(languageKey));
+      for (const setting of this.sharedSettings) setting.restore();
     }
   }
 
   onPanelState(listener: (state: PanelStateDto) => void) {
     this.panelListeners.add(listener);
-    this.mockWindow?.addEventListener("storage", this.onStorage);
+    for (const setting of this.sharedSettings) setting.listen();
     return () => {
       this.panelListeners.delete(listener);
       this.stopStorageIfIdle();
@@ -84,7 +121,7 @@ export class MockClient implements IpcClient {
 
   onSettingsState(listener: (state: SettingsStateDto) => void) {
     this.settingsListeners.add(listener);
-    this.mockWindow?.addEventListener("storage", this.onStorage);
+    for (const setting of this.sharedSettings) setting.listen();
     return () => {
       this.settingsListeners.delete(listener);
       this.stopStorageIfIdle();
@@ -113,20 +150,13 @@ export class MockClient implements IpcClient {
   }
 
   async setView(view: ViewDto) {
-    this.mockWindow?.localStorage.setItem(viewKey, view);
+    this.view.save(view);
     this.applyView(view);
   }
 
-  private readonly onStorage = ({ key, newValue }: StorageEvent) => {
-    if (key === languageKey) this.restoreLanguage(newValue);
-    if (key === viewKey && (newValue === "forYou" || newValue === "byRepository")) {
-      this.applyView(newValue);
-    }
-  };
-
   private stopStorageIfIdle() {
     if (!this.panelListeners.size && !this.settingsListeners.size) {
-      this.mockWindow?.removeEventListener("storage", this.onStorage);
+      for (const setting of this.sharedSettings) setting.stop();
     }
   }
 
@@ -206,6 +236,7 @@ export class MockClient implements IpcClient {
       throw { kind: "failed", failure: structuredClone(failure) } satisfies LoginErrorDto;
     }
     this.panel.account = this.fixtures.panel.account;
+    this.panel.darkAppearance = this.settings.darkAppearance;
     this.panel.avatarUrl = this.fixtures.panel.avatarUrl;
     this.panel.access = this.fixtures.done.access;
     this.emitPanel();
@@ -238,15 +269,21 @@ export class MockClient implements IpcClient {
     this.emitSettings();
   }
 
-  async setLanguage(preference: LanguagePreferenceDto) {
-    if (preference.kind === "matchSystem") this.mockWindow?.localStorage.removeItem(languageKey);
-    else this.mockWindow?.localStorage.setItem(languageKey, preference.locale);
-    this.applyLanguage(preference);
+  async setDarkAppearance(appearance: DarkAppearanceDto) {
+    this.appearance.save(JSON.stringify(appearance));
+    this.applyDarkAppearance(appearance);
   }
 
-  private restoreLanguage(locale: string | null) {
-    if (locale === null) this.applyLanguage({ kind: "matchSystem" });
-    else if (catalogs.has(locale)) this.applyLanguage({ kind: "explicit", locale });
+  private applyDarkAppearance(appearance: DarkAppearanceDto) {
+    this.settings.darkAppearance = structuredClone(appearance);
+    if (this.panel.account) this.panel.darkAppearance = this.settings.darkAppearance;
+    this.emitSettings();
+    this.emitPanel();
+  }
+
+  async setLanguage(preference: LanguagePreferenceDto) {
+    this.language.save(preference.kind === "matchSystem" ? null : preference.locale);
+    this.applyLanguage(preference);
   }
 
   private applyLanguage(preference: LanguagePreferenceDto) {

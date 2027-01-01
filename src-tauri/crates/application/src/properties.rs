@@ -1,5 +1,6 @@
 use crate::{
     build_display::{panel_state, tray_state},
+    change_dark_appearance::set_dark_appearance,
     collapse::set_collapsed,
     errors::StoreError,
     list_repositories::repositories,
@@ -215,6 +216,10 @@ proptest! {
         let panel_only = matches!(change, SettingsChange::Collapsed(..));
         RUNTIME.block_on(async {
             match change {
+                SettingsChange::DarkAppearance(appearance) => {
+                    expected.set_dark_appearance(appearance);
+                    set_dark_appearance(&ports, &mut session, appearance).await;
+                }
                 SettingsChange::View(view) => {
                     expected.set_view(view);
                     set_view(&ports, &mut session, view).await;
