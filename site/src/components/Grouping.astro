@@ -16,7 +16,7 @@ const [sequence, title] = example.items[1];
   </div>
   <div class="group-band">
     <div class="wrap group-inner grid items-center text-[#222]">
-      <div class="text-pretty">
+      <div class="group-text text-pretty">
         <h3>{repositories.title}</h3>
         <p class="mt-copy">{repositories.body}</p>
         <p class="mt-label text-[14px] text-[#555]">{repositories.note}</p>
@@ -212,6 +212,10 @@ const [sequence, title] = example.items[1];
       grid-template-columns: 1fr;
       gap: var(--spacing-copy);
       max-width: 520px;
+    }
+    .group-text {
+      text-align: center;
+      text-wrap: balance;
     }
     .pattern {
       padding-block: var(--spacing-action) 55px;

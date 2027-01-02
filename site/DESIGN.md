@@ -32,7 +32,7 @@ The grouping section has two parts (user's decision, 2027-01-01). The band reach
 
 Below the band, the explanation uses `PhraseText`, which keeps Japanese phrases together and breaks lines after punctuation (user's decision, 2027-01-01). Three cards show the pattern, a matching PR title and the result in the panel. Lavender (#f0e2f7) marks the group key and blue (#dfe5fa) marks the sequence. In forced colors, the glows disappear. A solid outline marks the key and a dashed outline marks the sequence (designer's call).
 
-Both parts are at most 1080px wide inside the page margins. At 780px and below, the example sits below the text and the two together take up at most 520px of width.
+Both parts are at most 1080px wide inside the page margins. At 780px and below, the example sits below the text and the two together take up at most 520px of width. The heading, body and note above the example are centered at these widths (user's decision, 2027-01-02). The example itself stays left aligned.
 
 At 1144px and above, the section reaches its full 1080px width, so the pattern and the PR title each fit on one line even when fonts vary (designer's call).
 
