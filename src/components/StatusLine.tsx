@@ -52,7 +52,7 @@ export function BlockerMark({ blockers, id }: { blockers: BlockerDto[]; id: stri
         id={id}
         role="img"
         aria-label={label}
-        className={cn("size-badge-icon shrink-0", colors.blocked)}
+        className={cn("size-badge-icon stroke-badge-icon shrink-0", colors.blocked)}
       />
     )
   );
@@ -100,7 +100,11 @@ export function StatusLabel({
   }
   const icon = (
     <Icon
-      className={cn("shrink-0", summaryId ? "size-badge-icon" : "size-13", colors[kind])}
+      className={cn(
+        "shrink-0",
+        summaryId ? "size-badge-icon stroke-badge-icon" : "size-13",
+        colors[kind],
+      )}
       aria-hidden
     />
   );
