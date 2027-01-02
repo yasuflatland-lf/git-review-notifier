@@ -7,7 +7,7 @@ use pr_nudger_domain::search::SearchQuery;
 use pr_nudger_domain::settings::Settings;
 use pr_nudger_domain::{
     attention::Muted,
-    display::{Collapsed, NewActivity, ViewerAuthored},
+    display::{Collapsed, NewActivity, ReferenceText, ViewerAuthored},
     fading::{FadeDays, Fading},
     grouping::{GroupKey, PatternList, ProgressKind, SeriesProgress},
     identity::{ActorKind, Host, Login},
@@ -116,7 +116,7 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
     let row = Row::new(
         PullRequestRef::new(host(), repository(), 1).unwrap(),
         MarkedText::new("é🚀 test".into(), vec![2..6, 7..11]).unwrap(),
-        marked("#1"),
+        ReferenceText::new(None, marked("#1")),
         NewActivity::Yes,
         Muted::Yes,
         target(),
@@ -149,7 +149,7 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
                     "number": 1
                 },
                 "title": {"text": "é🚀 test", "ranges": [{"start": 1, "end": 3}, {"start": 4, "end": 8}]},
-                "reference": {"text": "#1", "ranges": []},
+                "reference": {"repository": null, "number": {"text": "#1", "ranges": []}},
                 "newActivity": true,
                 "fadesAt": null,
                 "muted": true,
@@ -188,7 +188,7 @@ fn row_preserves_optional_parts_and_converts_byte_offsets() {
     let second = Row::new(
         PullRequestRef::new(host(), repository(), 2).unwrap(),
         marked("Follow-up"),
-        marked("#2"),
+        ReferenceText::new(None, marked("#2")),
         NewActivity::No,
         Muted::No,
         OpenTarget::new("https://github.com/acme/api/pull/2", &host()).unwrap(),

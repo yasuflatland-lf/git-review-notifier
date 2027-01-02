@@ -43,19 +43,25 @@ impl MarkedText {
         }
     }
 
-    /// Join the texts, shifting the marks of `other` and merging marks that touch.
-    pub fn joined(self, separator: &str, other: MarkedText) -> Self {
-        let Self {
-            mut text,
-            mut ranges,
-        } = self;
-        text.push_str(separator);
-        let offset = text.len();
-        text.push_str(&other.text);
-        for range in other.ranges {
-            push_range(&mut ranges, offset + range.start..offset + range.end);
+    /// Split at a byte offset. A mark that crosses the offset is cut in two.
+    /// Fails with `InvalidTextRange` when `at` is past the end or inside a character.
+    pub fn split_at(self, at: usize) -> Result<(MarkedText, MarkedText), MarkedTextError> {
+        if !self.text.is_char_boundary(at) {
+            return Err(MarkedTextError::InvalidTextRange);
         }
-        Self { text, ranges }
+        let mut left = Self::plain(self.text);
+        let mut right = Self::plain(left.text.split_off(at));
+        for range in self.ranges {
+            if range.start < at {
+                left.ranges.push(range.start..range.end.min(at));
+            }
+            if range.end > at {
+                right
+                    .ranges
+                    .push(range.start.saturating_sub(at)..range.end - at);
+            }
+        }
+        Ok((left, right))
     }
 
     /// Remove a group pattern and trim the row title, keeping marks on the remaining text.
@@ -100,7 +106,7 @@ impl MarkedText {
     }
 }
 
-// Joining and trimming preserve order but can close gaps between marks.
+// Cutting and trimming preserve order but can close gaps between marks.
 fn push_range(ranges: &mut Vec<Range<usize>>, range: Range<usize>) {
     if range.is_empty() {
         return;

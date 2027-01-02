@@ -1,4 +1,4 @@
-use super::{RowSummary, summary::summarize};
+use super::{ReferenceText, RowSummary, summary::summarize};
 use crate::{
     attention::Muted,
     fading::Fading,
@@ -293,7 +293,7 @@ pub enum Entry {
 pub struct Row {
     pull_request: PullRequestRef,
     title: MarkedText,
-    reference: MarkedText,
+    reference: ReferenceText,
     new_activity: NewActivity,
     muted: Muted,
     target: OpenTarget,
@@ -310,7 +310,7 @@ impl Row {
     pub fn new(
         pull_request: PullRequestRef,
         title: MarkedText,
-        reference: MarkedText,
+        reference: ReferenceText,
         new_activity: NewActivity,
         muted: Muted,
         target: OpenTarget,
@@ -393,14 +393,14 @@ impl Row {
             return false;
         };
         if !self.title.ranges().is_empty()
-            || (self.show_reference() && !self.reference.ranges().is_empty())
+            || (self.show_reference() && self.reference.is_marked())
             || summary
                 .lead()
                 .is_some_and(|(_, name)| !name.ranges().is_empty())
         {
             return false;
         }
-        !self.reference.ranges().is_empty()
+        self.reference.is_marked()
             || self
                 .actor_lines
                 .iter()
@@ -416,7 +416,7 @@ impl Row {
         &self.title
     }
 
-    pub fn reference(&self) -> &MarkedText {
+    pub fn reference(&self) -> &ReferenceText {
         &self.reference
     }
 
@@ -621,7 +621,7 @@ mod tests {
         let row = Row::new(
             PullRequestRef::new(host, repository, 1).unwrap(),
             MarkedText::new("Title".into(), vec![]).unwrap(),
-            MarkedText::new("#1".into(), vec![]).unwrap(),
+            ReferenceText::new(None, MarkedText::plain("#1".into())),
             NewActivity::No,
             Muted::No,
             target,
