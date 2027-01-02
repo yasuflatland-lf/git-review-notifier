@@ -57,6 +57,7 @@
   --raw-black-a16: rgba(0, 0, 0, 0.16);
   --raw-black-a88: rgba(0, 0, 0, 0.88);
   --raw-black-a68: rgba(0, 0, 0, 0.68);
+  --raw-black-a58: rgba(0, 0, 0, 0.58);
   --raw-black-a55: rgba(0, 0, 0, 0.55);
   --raw-blue-100: #dce6f6;
   --raw-blue-600: #0b5fd9;
@@ -94,6 +95,7 @@
   --dark-search-highlight: rgba(242, 193, 78, 0.12);
   --dark-text-primary: rgba(255, 255, 255, 0.91);
   --dark-text-secondary: rgba(255, 255, 255, 0.801);
+  --dark-text-tertiary: rgba(255, 255, 255, 0.619);
 }
 
 /* Meanings follow the OS appearance. */
@@ -110,6 +112,7 @@
   --border: var(--raw-black-a16);
   --foreground: var(--raw-black-a88);
   --text-secondary: var(--raw-black-a68);
+  --text-tertiary: var(--raw-black-a58);
   --text-faint: var(--raw-black-a55);
   --ring: var(--raw-blue-600);
   --action-review-requested: var(--raw-blue-700);
@@ -149,6 +152,7 @@
     --border: var(--raw-white-a15);
     --foreground: var(--dark-text-primary);
     --text-secondary: var(--dark-text-secondary);
+    --text-tertiary: var(--dark-text-tertiary);
     --text-faint: var(--dark-placeholder);
     --ring: var(--raw-blue-400);
     --action-review-requested: var(--dark-review-requested);
@@ -188,6 +192,7 @@
   --color-row-selection-ring: var(--selection-ring);
   --color-row-primary-text: var(--foreground);
   --color-row-secondary-text: var(--text-secondary);
+  --color-row-tertiary-text: var(--text-tertiary);
   --color-tag-border: var(--border);
   --color-tag-text: var(--text-secondary);
   --color-new-dot-bg: var(--new-activity);
@@ -330,6 +335,7 @@
   @variant light {
     --color-row-primary-text: var(--text-faint);
     --color-row-secondary-text: var(--text-faint);
+    --color-row-tertiary-text: var(--text-faint);
     --color-tag-text: var(--text-faint);
     --color-action-badge-review-requested-icon: var(--text-faint);
     --color-action-badge-approved-icon: var(--text-faint);

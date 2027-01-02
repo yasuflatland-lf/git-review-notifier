@@ -25,7 +25,13 @@ test("groups show labels, tinted title ranges and an unmatched count", () => {
                 number: 1,
               },
               title: { text: "OPS-1 Fix tests", ranges: [{ start: 0, end: 5 }] },
-              reference: { text: "#1", ranges: [] },
+              reference: {
+                repository: {
+                  owner: { text: "org/", ranges: [] },
+                  name: { text: "repo", ranges: [] },
+                },
+                number: { text: "#1", ranges: [] },
+              },
               newActivity: false,
               muted: false,
               url: "https://github.com/org/repo/pull/1",
@@ -52,7 +58,7 @@ test("groups show labels, tinted title ranges and an unmatched count", () => {
   const match = screen.getByText("OPS-1");
   expect(match.tagName).toBe("MARK");
   expect(match.parentElement?.textContent).toBe("OPS-1 Fix tests");
-  screen.getByText("#1");
+  screen.getByText("org/repo #1");
   expect(screen.queryByRole("button", { name: /^Details of/ })).toBeNull();
   fireEvent.pointerMove(header);
   expect(header.hasAttribute("data-selected")).toBe(true);

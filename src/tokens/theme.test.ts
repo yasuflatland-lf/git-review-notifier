@@ -271,6 +271,7 @@ function rowSurfaces(rows: string[][], extra: string[][] = []) {
   return {
     "row-primary": text,
     "row-secondary": text,
+    "row-tertiary": rows,
     tag: text,
     "action-badge-review-requested-icon": rows,
     "action-badge-approved-icon": rows,
@@ -408,6 +409,7 @@ test("light faded rows use faint text and icons with 4.5:1 contrast on the panel
   const names = [
     "row-primary",
     "row-secondary",
+    "row-tertiary",
     "tag",
     "action-badge-review-requested-icon",
     "action-badge-approved-icon",
