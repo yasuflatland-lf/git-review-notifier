@@ -43,15 +43,65 @@ For PRs I opened, I wanted to catch failed checks and conflicts even before appr
 If you use v0.7.0 or earlier, check [Releases](https://github.com/yasuflatland-lf/pr-nudger/releases) for updates. Those versions check the old site for update notices.
 
 1. Download the file for your system from the [latest release](https://github.com/yasuflatland-lf/pr-nudger/releases/latest). The release notes list which file is for which system.
-2. Install and open the app. The builds are not signed, so your OS may stop it the first time.
-   - On macOS, copy the app to Applications, then run `xattr -dr com.apple.quarantine /Applications/pr-nudger.app`. For v0.7.0 and earlier, use `git-review-notifier.app`.
-   - On Windows, if SmartScreen blocks the installer, choose "More info", then "Run anyway".
-   - On Linux, if you use the AppImage, make it executable before you start it.
+2. Install and open the app. The builds are not signed, so your OS may stop it the first time. [Installing a release](#installing-a-release) has the steps for each system.
 3. Open the panel from the tray icon and choose "Log in with a token". "Create a token on GitHub" opens the token page with the right scope filled in. Paste the token into the app.
 
 The token must be a classic personal access token with the `repo` scope, or `public_repo` for public repositories only. GitHub has no read-only version of `repo`, so the token can also write, but the app only reads. It keeps the token in your OS credential store.
 
 "Log in with GitHub" needs a build with an OAuth app's client ID in the `PR_NUDGER_OAUTH_CLIENT_ID` environment variable. The release builds have one. [GitHub integration](docs/architecture/github-integration.md) covers both ways to log in.
+
+## Installing a release
+
+### macOS
+
+Download `pr-nudger_<version>_aarch64.dmg` for Apple silicon or `pr-nudger_<version>_x64.dmg` for Intel.
+
+The macOS builds are not signed with a Developer ID and not notarized by Apple, so macOS blocks `pr-nudger.app` on first launch. Remove the quarantine flag to open it:
+
+1. Open the `.dmg` and move `pr-nudger.app` to the `/Applications` folder.
+2. Run this in Terminal:
+
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/pr-nudger.app
+   ```
+
+3. Open `pr-nudger.app` as usual.
+
+For v0.7.0 and earlier, the app is named `git-review-notifier.app`.
+
+This is a workaround until Developer ID signing and notarization are added.
+
+### Windows
+
+Releases ship two x86_64 installers. Use either one:
+
+- `pr-nudger_<version>_x64-setup.exe` is the setup program.
+- `pr-nudger_<version>_x64_en-US.msi` is the Windows Installer package.
+
+If SmartScreen blocks the installer, choose "More info", then "Run anyway".
+
+### Linux
+
+Releases ship three x86_64 files. Pick the one that suits your distribution:
+
+- The AppImage is a single file and installs nothing system-wide. Make it executable and run it:
+
+  ```bash
+  chmod +x pr-nudger_*_amd64.AppImage
+  ./pr-nudger_*_amd64.AppImage
+  ```
+
+- The `.deb` is for Debian, Ubuntu, and their derivatives. It puts `pr-nudger` on your `PATH` and adds a desktop entry. `apt` installs the runtime dependencies, WebKitGTK 4.1 and GTK 3, for you:
+
+  ```bash
+  sudo apt install ./pr-nudger_*_amd64.deb
+  ```
+
+- The `.rpm` is for Fedora, RHEL, and their derivatives:
+
+  ```bash
+  sudo dnf install ./pr-nudger-*.x86_64.rpm
+  ```
 
 ## Using it
 
