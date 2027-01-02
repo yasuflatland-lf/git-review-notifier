@@ -12,6 +12,7 @@ test("the middle levels give the default dark colors and contrast", () => {
     blocked: "#ff9c96",
     "text-primary": "rgba(255, 255, 255, 0.910)",
     "text-secondary": "rgba(255, 255, 255, 0.801)",
+    "text-tertiary": "rgba(255, 255, 255, 0.619)",
   });
   expect(lowestContrast(defaults)).toBeCloseTo(4.73, 2);
 });
@@ -38,8 +39,8 @@ test("rounds interpolated colors only after deriving the secondary opacity", () 
 });
 
 test("one step crosses the contrast threshold on either scale", () => {
-  expect(lowestContrast({ background: 57, text: 50 })).toBeGreaterThanOrEqual(minimumContrast);
-  expect(lowestContrast({ background: 58, text: 50 })).toBeLessThan(minimumContrast);
+  expect(lowestContrast({ background: 55, text: 50 })).toBeGreaterThanOrEqual(minimumContrast);
+  expect(lowestContrast({ background: 56, text: 50 })).toBeLessThan(minimumContrast);
   expect(lowestContrast({ background: 50, text: 46 })).toBeGreaterThanOrEqual(minimumContrast);
   expect(lowestContrast({ background: 50, text: 45 })).toBeLessThan(minimumContrast);
 });

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, test, vi } from "vitest";
-import { listFixtures, now } from "@/testing/listFixtures";
+import { listFixtures, now, referenceText } from "@/testing/listFixtures";
 import { selection, selectionFill, selectionRing } from "./listStyles";
 import { PullRequestRow } from "./PullRequestRow";
 import { actorId, detailIds, rowId, statusId } from "./rowIds";
@@ -9,7 +9,7 @@ test("a closed row shows its summary and opens the summary's target", () => {
   const { fix } = listFixtures();
   const onOpen = vi.fn();
   render(<PullRequestRow row={fix} indent={false} selectedPart={null} now={now} onOpen={onOpen} />);
-  expect(screen.queryByText(fix.reference.text)).toBeNull();
+  expect(screen.queryByText(referenceText(fix.reference))).toBeNull();
   expect(screen.queryByText("ken")).toBeNull();
   fireEvent.click(
     screen.getByRole("button", {
@@ -25,7 +25,7 @@ test("only the contents of a closed, unselected row fade, keeping the title butt
   const props = { row, indent: true, selectedPart: null, now, onOpen: vi.fn() };
   const { container, rerender } = render(<PullRequestRow {...props} />);
   const faded = () => container.querySelector(".row-faded");
-  const name = `Fix token refresh race Changes requested mika +1 5m New activity ${row.reference.text} yours`;
+  const name = `Fix token refresh race Changes requested mika +1 5m New activity ${referenceText(row.reference)} yours`;
   expect(screen.getByRole("button", { name })).toBeTruthy();
   expect(faded()).toBeNull();
 
@@ -36,7 +36,7 @@ test("only the contents of a closed, unselected row fade, keeping the title butt
   expect(screen.getByRole("button", { name }).closest(".row-faded")).toBe(contents);
   expect(screen.getByRole("button", { name: /^Details of/ }).closest(".row-faded")).toBe(contents);
   expect(screen.getByText("Changes requested").closest(".row-faded")).toBe(contents);
-  expect(screen.getByText(row.reference.text).closest(".row-faded")).toBe(contents);
+  expect(screen.getByText(referenceText(row.reference)).closest(".row-faded")).toBe(contents);
 
   rerender(<PullRequestRow {...props} faded selectedPart={rowId(row)} />);
   expect(faded()).toBeNull();
@@ -57,7 +57,9 @@ test("an open row shows the details, each with its own target", () => {
       onOpen={onOpen}
     />,
   );
-  fireEvent.click(screen.getByRole("button", { name: `${blocked.reference.text} yours` }));
+  fireEvent.click(
+    screen.getByRole("button", { name: `${referenceText(blocked.reference)} yours` }),
+  );
   fireEvent.click(screen.getByRole("button", { name: /^sora Approved/ }));
   fireEvent.click(screen.getByRole("button", { name: /unit-test, lint/ }));
   expect(onOpen.mock.calls).toEqual([
@@ -79,7 +81,9 @@ test("the triangle reports the row and its state without opening it", () => {
   };
   const { rerender } = render(<PullRequestRow {...props} />);
   const triangle = screen.getByRole("button", { name: "Details of Fix token refresh race" });
+  expect(triangle.classList.contains("text-row-tertiary-text")).toBe(true);
   expect(triangle.getAttribute("aria-expanded")).toBe("false");
+  expect(triangle.querySelector("svg")?.classList).toContain("stroke-badge-icon");
   const title = screen.getByText(fix.title.text);
   expect(title.classList.contains("line-clamp-1")).toBe(true);
   expect(title.closest(".min-h-55")).toBeTruthy();
@@ -104,7 +108,7 @@ test("a preview row opens the pull request and has no disclosure", () => {
     />,
   );
   expect(screen.getByRole("button").hasAttribute("aria-expanded")).toBe(false);
-  expect(screen.getByText(wire.reference.text)).toBeTruthy();
+  expect(screen.getByText(referenceText(wire.reference))).toBeTruthy();
   fireEvent.click(screen.getByRole("button"));
   expect(onOpen.mock.calls).toEqual([[wire.url]]);
 });
@@ -288,13 +292,13 @@ test("draws authorship, new activity and muted marks only where supplied", () =>
   const activity = { name: "New activity" };
   const { rerender } = render(<PullRequestRow {...props} row={fix} />);
   expect(screen.getByText("yours").parentElement).toBe(
-    screen.getByText(fix.reference.text).parentElement,
+    screen.getByText(referenceText(fix.reference)).parentElement,
   );
   expect(screen.getByText("·").getAttribute("aria-hidden")).toBe("true");
   expect(screen.getByRole("img", activity)).toBeTruthy();
   expect(screen.queryByRole("img", muted)).toBeNull();
   rerender(<PullRequestRow {...props} row={rotate} />);
-  expect(screen.getByRole("img", muted)).toBeTruthy();
+  expect(screen.getByRole("img", muted).classList).toContain("stroke-badge-icon");
   expect(screen.queryByRole("img", activity)).toBeNull();
   rerender(<PullRequestRow {...props} row={wire} />);
   expect(screen.queryByText("yours")).toBeNull();
@@ -307,7 +311,8 @@ test("highlights the supplied matches in the title and reference", () => {
   const entry = listFixtures().retry.forYou.toDo[1].entries[0];
   if (entry.kind !== "row") throw Error("Expected a row");
   const { row } = entry;
-  row.reference.ranges = [{ start: 5, end: 8 }];
+  if (!row.reference.repository) throw Error("Expected a repository");
+  row.reference.repository.name.ranges = [{ start: 0, end: 3 }];
   const { container } = render(
     <PullRequestRow open row={row} indent={false} selectedPart={null} now={now} onOpen={vi.fn()} />,
   );
@@ -340,10 +345,10 @@ test("a flagged reference wraps below the summary and appears once when open", (
   const row = { ...listFixtures().fix, showReference: true };
   const props = { row, indent: false, selectedPart: null, now, onOpen: vi.fn() };
   const { rerender } = render(<PullRequestRow {...props} />);
-  expect(screen.getByText(row.reference.text).closest(".wrap-anywhere")).toBeTruthy();
+  expect(screen.getByText(referenceText(row.reference)).closest(".wrap-anywhere")).toBeTruthy();
   expect(screen.getByRole("button", { name: /^Fix token.*acme\/api #1412 yours/ })).toBeTruthy();
   rerender(<PullRequestRow {...props} open />);
-  expect(screen.getAllByText(row.reference.text)).toHaveLength(1);
+  expect(screen.getAllByText(referenceText(row.reference))).toHaveLength(1);
   expect(screen.getByRole("button", { name: "acme/api #1412 yours" })).toBeTruthy();
 });
 
@@ -357,6 +362,8 @@ test("one blocker mark names all blockers without check names", () => {
   const icon = screen.getByRole("img", { name: "Conflicts · Checks failed" });
   expect(icon.classList.contains("shrink-0")).toBe(true);
   expect(icon.classList.contains("size-badge-icon")).toBe(true);
+  expect(icon.classList).toContain("stroke-badge-icon");
+  expect(icon.parentElement?.classList).toContain("[&>svg]:stroke-badge-icon");
   expect(
     screen.getByRole("button", { name: /mika \+1 Conflicts · Checks failed 5m/ }),
   ).toBeTruthy();

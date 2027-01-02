@@ -1,12 +1,13 @@
 use crate::ipc::dto::{
     ActorActivityDto, ActorDto, ActorLineDto, BlockerDto, DisplayTreeDto, EntryDto, GroupDto,
-    MergeReadinessDto, ProgressKindDto, PullRequestRefDto, RepositoryNameDto, RowDto, RowSignalDto,
-    RowSummaryDto, SectionDto, SectionKeyDto, SequenceDto, SeriesProgressDto, StatusLineDto,
+    MergeReadinessDto, ProgressKindDto, PullRequestRefDto, ReferenceTextDto, RepositoryNameDto,
+    RepositoryTextDto, RowDto, RowSignalDto, RowSummaryDto, SectionDto, SectionKeyDto, SequenceDto,
+    SeriesProgressDto, StatusLineDto,
 };
 use pr_nudger_domain::{
     display::{
-        ActorActivity, ActorLine, DisplayTree, Entry, Group, Row, RowSignal, RowSummary, Section,
-        StatusLine,
+        ActorActivity, ActorLine, DisplayTree, Entry, Group, ReferenceText, RepositoryText, Row,
+        RowSignal, RowSummary, Section, StatusLine,
     },
     grouping::{ProgressKind, Sequence, SeriesProgress},
     identity::{Actor, PullRequestRef, RepositoryName},
@@ -53,6 +54,24 @@ impl From<&RepositoryName> for RepositoryNameDto {
         Self {
             owner: value.owner().into(),
             name: value.name().into(),
+        }
+    }
+}
+
+impl From<&RepositoryText> for RepositoryTextDto {
+    fn from(value: &RepositoryText) -> Self {
+        Self {
+            owner: value.owner().into(),
+            name: value.name().into(),
+        }
+    }
+}
+
+impl From<&ReferenceText> for ReferenceTextDto {
+    fn from(value: &ReferenceText) -> Self {
+        Self {
+            repository: value.repository().map(Into::into),
+            number: value.number().into(),
         }
     }
 }

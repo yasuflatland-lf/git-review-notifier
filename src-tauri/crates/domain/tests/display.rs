@@ -191,8 +191,17 @@ fn preview_rows_reuse_the_panel_row_rules() {
         ])
     {
         assert_eq!(row.pull_request(), request.reference());
-        assert_eq!(row.reference().text(), reference);
-        assert!(row.reference().ranges().is_empty());
+        let repository = row.reference().repository().unwrap();
+        let number = row.reference().number().text();
+        assert_eq!(
+            format!(
+                "{}{} {number}",
+                repository.owner().text(),
+                repository.name().text()
+            ),
+            reference
+        );
+        assert!(!row.reference().is_marked());
         assert_eq!(row.title().text(), request.title());
         assert_eq!(row.title().ranges(), [matched]);
         assert_eq!(row.new_activity(), new_activity);
@@ -643,13 +652,21 @@ fn waiting_approval_is_watched_without_a_muted_mark() {
 }
 
 #[test]
+fn reference_match_across_the_slash_marks_both_parts() {
+    let request = pull_request("api", 1412, "lee", "Fix", 12);
+    let result = tree(&[item(&request, Review, true)], ForYou, "me/ap");
+    let row = first(&result);
+    let repository = row.reference().repository().unwrap();
+    assert_eq!(repository.owner().ranges(), std::slice::from_ref(&(2..5)));
+    assert_eq!(repository.name().ranges(), std::slice::from_ref(&(0..2)));
+    assert!(row.details_matched());
+}
+
+#[test]
 fn request_lines_and_reference_highlights() {
     let request = pull_request("api", 1412, "lee", "Fix", 12);
     for (category, who) in [(Review, Me), (TeamRequest, Team)] {
-        for (view, text, ranges) in [
-            (ForYou, "acme/api #1412", &[5..8, 9..12][..]),
-            (ByRepository, "#1412", std::slice::from_ref(&(0..3))),
-        ] {
+        for view in [ForYou, ByRepository] {
             let result = tree(
                 &[item(&request, category, category == Review)],
                 view,
@@ -659,8 +676,19 @@ fn request_lines_and_reference_highlights() {
             assert!(!row.viewer_authored() && !row.new_activity());
             assert_eq!(row.status_line().unwrap().readiness(), &READY);
             assert!(row.sequence().is_none());
-            assert_eq!(row.reference().text(), text);
-            assert_eq!(row.reference().ranges(), ranges);
+            let reference = row.reference();
+            assert_eq!(reference.number().text(), "#1412");
+            assert_eq!(reference.number().ranges(), std::slice::from_ref(&(0..3)));
+            match view {
+                ForYou => {
+                    let repository = reference.repository().unwrap();
+                    assert_eq!(repository.owner().text(), "acme/");
+                    assert!(repository.owner().ranges().is_empty());
+                    assert_eq!(repository.name().text(), "api");
+                    assert_eq!(repository.name().ranges(), std::slice::from_ref(&(0..3)));
+                }
+                ByRepository => assert!(reference.repository().is_none()),
+            }
             let [line] = row.actor_lines() else { panic!() };
             assert_eq!(line.actors()[0].0, actor("lee"));
             assert_eq!(line.actors()[0].1.ranges(), std::slice::from_ref(&(0..3)));
@@ -1099,7 +1127,8 @@ proptest! {
                         };
                         prop_assert_eq!(section.key(), &expected);
                         prop_assert!(!row.title().text().is_empty());
-                        for text in [row.title(), row.reference()] {
+                        let repository = row.reference().repository().into_iter().flat_map(|r| [r.owner(), r.name()]);
+                        for text in [row.title(), row.reference().number()].into_iter().chain(repository) {
                             let rebuilt = MarkedText::new(text.text().into(), text.ranges().to_vec());
                             prop_assert_eq!(rebuilt.as_ref(), Ok(text));
                         }

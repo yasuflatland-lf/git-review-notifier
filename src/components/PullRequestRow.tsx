@@ -7,6 +7,7 @@ import { ActorActionLine } from "./ActorActionLine";
 import { pressed, selection, selectionFill, selectionRing } from "./listStyles";
 import { MarkedText } from "./MarkedText";
 import { NewDot } from "./NewDot";
+import { RowReference } from "./RowReference";
 import { RowSummary } from "./RowSummary";
 import { RowTime } from "./RowTime";
 import { actorId, detailIds, referenceId, rowId, statusId } from "./rowIds";
@@ -70,20 +71,6 @@ export function PullRequestRow({
       onSelect: () => onSelect?.(key),
     };
   }
-  const refText = (
-    <>
-      <span className="wrap-anywhere tabular-nums">
-        <MarkedText text={row.reference} />
-      </span>
-      {row.viewerAuthored && (
-        <>
-          {" "}
-          <span aria-hidden="true">·</span>
-          <span>{t("row.yours")}</span>
-        </>
-      )}
-    </>
-  );
   return (
     <div
       data-open={expanded || undefined}
@@ -139,7 +126,7 @@ export function PullRequestRow({
                   onPointerMove={point}
                   onClick={() => onToggleDetails?.(id)}
                   className={cn(
-                    "row-disclosure rounded-8 text-row-secondary-text",
+                    "row-disclosure rounded-8 text-row-tertiary-text",
                     indent && "ml-21",
                     pressed,
                   )}
@@ -148,7 +135,7 @@ export function PullRequestRow({
                     <ChevronRight
                       aria-hidden
                       className={cn(
-                        "size-badge-icon transition-transform duration-fast",
+                        "size-badge-icon stroke-badge-icon transition-transform duration-fast",
                         expanded && "rotate-90",
                       )}
                     />
@@ -162,7 +149,7 @@ export function PullRequestRow({
                 id={`${titleId}-reference`}
                 className="flex gap-3 text-11 text-row-secondary-text"
               >
-                {refText}
+                <RowReference reference={row.reference} viewerAuthored={row.viewerAuthored} />
               </div>
             )}
           </div>
@@ -182,7 +169,7 @@ export function PullRequestRow({
               selectedPart === reference && selection,
             )}
           >
-            {refText}
+            <RowReference reference={row.reference} viewerAuthored={row.viewerAuthored} />
           </button>
           {row.actorLines.map((line) => {
             const key = actorId(id, line);

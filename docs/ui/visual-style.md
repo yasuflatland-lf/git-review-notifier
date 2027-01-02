@@ -3,8 +3,14 @@ type: UI Spec
 title: Visual style
 description: The spacing scale, type scale, proportions, and emphasis levels that every screen uses.
 tags: [ui, design-tokens, spacing, typography]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T08:01:28Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-02T02:19:00Z" }
 sources:
+  - id: icon-stroke
+    resource: Design session with the user (2027-01-02)
+    title: User decision on the stroke of 11px row icons
+  - id: tertiary-text
+    resource: Design session with the user (2027-01-02)
+    title: User decision on the emphasis of times and the row triangle
   - id: open-row-highlight
     resource: Design session with the user (2027-01-01)
     title: User decision on the highlight of an open row
@@ -135,7 +141,10 @@ The viewer opens the panel to learn who did what and whether a pull request can 
 | 3. Context | Section counts (plain text) | 13 | Medium | Secondary text |
 | 3. Context | Group counts (tags)[^group-heading] | 11 | Regular | Secondary text |
 | 3. Context | Names in tags, excerpts, check names, notes | 11 | Regular | Secondary text |
-| 4. Lookup | Sequence, reference, "yours", times, shortcuts, reasons for waiting | 11 | Regular | Secondary text |
+| 4. Lookup | Sequence, reference, "yours", shortcuts, reasons for waiting | 11 | Regular | Secondary text |
+| 4. Lookup | Times, and the triangle beside a title | 11 | Regular | Tertiary text[^tertiary-text] |
+
+Only panel rows use tertiary text. It never appears on a search highlight or in the settings window.
 
 Both tabs use the same type and colors (designer's call).[^panel-first-look] A middle dot separates the pull request number from "yours".
 
@@ -150,7 +159,7 @@ The user chose how a faded row looks in each appearance.[^faded-rows]
 
 Selecting or opening a row restores its normal appearance while the viewer reads it (designer's call). The hairline and group indent line keep their usual colors.
 
-At the default dark levels, contrast is about 3.9 to 1 for the title, 3.4 to 1 for tags, times and gray icons, and between 2.7 to 1 and 3.2 to 1 for colored icons. The user accepted these ratios as an exception to the 4.5 to 1 minimum.[^faded-rows]
+The user accepted an exception to the 4.5 to 1 minimum for faded rows in dark appearance.[^faded-rows] At the default dark levels, contrast is about 3.9 to 1 for the title, 3.4 to 1 for tags and gray icons, and between 2.7 to 1 and 3.2 to 1 for colored icons. Times and the triangle use tertiary text[^tertiary-text] and reach about 2.6 to 1 at half opacity.
 
 # Action and status colors
 
@@ -174,7 +183,7 @@ Color is never the only signal. Every action and status has an icon and a label.
 | Panel | 377 wide, up to 610 tall | 1 to the golden ratio |
 | Settings window | 754 by 466, with a sidebar of 144. On macOS the height includes the top strip. | The golden ratio to 1 |
 | Avatar | 21, and 34 on the account page | |
-| Icon | 13, and 11 inside a badge | |
+| Icon | 13, and 11 inside a badge. In a row, and in the muted mark on a section heading, an 11px icon has a stroke of about 1.25px.[^icon-stroke] | |
 | Search button | 34 square with a 21 icon | Each size is the one before it times the golden ratio: 13, 21, 34 |
 | Header row | 34 tall, with 13 above and 8 below | The search field opens inside it, so the list does not move |
 | Settings top strip on macOS | 47 tall: 13 above a 34 title row. The window buttons start 13 from the left. | The window buttons share a center line with the page title |
@@ -220,7 +229,7 @@ The highlighted option in a select menu uses the accent fill, white text and a 3
 
 Pressed default and ghost buttons look the same in both windows. They use black at 16% in light mode and the `pressed` fill in dark mode.[^issue-483] The default button keeps its border, and the ghost button uses the default button's text color. A pressed primary button has a 30% white inner ring.
 
-The base layer paints no background, and each window root paints its own surface. The panel and login screen share an opaque background that follows the OS appearance. In light mode the background is `#f8f8fa` and secondary text is black at 68% opacity.
+The base layer paints no background, and each window root paints its own surface. The panel and login screen share an opaque background that follows the OS appearance. In light mode the background is `#f8f8fa` with black secondary text at 68% opacity and black tertiary text at 58%.[^tertiary-text]
 
 # Dark appearance
 
@@ -248,12 +257,13 @@ The background level `b` sets a position on the scale below. For `b ≤ 50`, the
 
 ## Text level
 
-The text level `t` sets the opacity of white text. Calculate both opacities before rounding.[^issue-483]
+The text level `t` sets the opacity of white text. Calculate all opacities before rounding.[^issue-483]
 
 | Dark color | Opacity | Dark meaning |
 |---|---|---|
 | `text-primary` | `0.46 + 0.45 * t / 50` through 50, then `0.91 + 0.09 * (t - 50) / 50` | `--foreground` |
 | `text-secondary` | `0.88` times the unrounded primary opacity | `--text-secondary` |
+| `text-tertiary` | `0.68` times the unrounded primary opacity[^tertiary-text] | `--text-tertiary` |
 
 Round RGB channels to whole numbers and opacity to three decimal places. Write opaque colors as `#rrggbb` and translucent colors as `rgba(r, g, b, a)`.
 
@@ -264,6 +274,7 @@ The lowest contrast calculation excludes [faded rows](#faded-rows).[^faded-rows]
 | Text, icon or progress pie color | Layers above the background |
 |---|---|
 | `text-primary` and `text-secondary` | None, `hover`, `selected`, `card`, and `card + neutral-selected`. Check each with and without `search-highlight`. Also check `muted` alone. |
+| `text-tertiary` | None, `hover`, and `selected` |
 | `text-primary` only | `hover + muted`, `selected + muted`, `hover + neutral-selected`, `card + muted`, `muted + slot`, `card + muted + slot`, and `muted + control-active` |
 | `text-primary` on buttons | Add `muted` or `pressed` to each of the following bases. Use no layer, `card`, `failure-fill`, `hover`, and `card + neutral-selected`. Also check `control-active` on the first three bases. |
 | `placeholder` | `muted` |
@@ -297,3 +308,5 @@ The OS draws the tray icon, the tray menu, notifications, and window title bars.
 [^issue-511]: User decision on lighter font smoothing on macOS, issue #511, 2027-01-01
 [^faded-rows]: Design session with the user (2027-01-01)
 [^open-row-highlight]: Design session with the user (2027-01-01)
+[^icon-stroke]: Design session with the user (2027-01-02)
+[^tertiary-text]: Design session with the user (2027-01-02)

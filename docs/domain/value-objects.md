@@ -3,8 +3,11 @@ type: Domain Model
 title: Value objects
 description: The types of the domain layer and the invariants each one keeps.
 tags: [domain, ddd, value-object]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T05:41:02Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-02T02:12:34Z" }
 sources:
+  - id: issue-550
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/550
+    title: "[1/6] Pass the reference to the screen in parts"
   - id: issue-522
     resource: https://github.com/yasuflatland-lf/pr-nudger/issues/522
     title: "[5/6] Fade old rows in the panel"
@@ -261,7 +264,9 @@ Group and order returns a `DisplayTree` for the [Panel](../ui/panel.md).
 | `SectionKey` | An `AttentionCategory` or a `RepositoryName` |
 | `Entry` | A `Row` or a `Group` |
 | `Group` | `GroupKey`, ordered rows, `Collapsed`, an optional shared `RepositoryName` and optional `progress` of type `SeriesProgress`. Only the "For you" view includes the repository name, and only when all members share it before filtering. |
-| `Row` | `PullRequestRef`, reference text as `MarkedText` (`#number` preceded by the repository name only in the "For you" view), title as `MarkedText`, `Sequence` when present, `NewActivity`, `Muted`, `ViewerAuthored`, `OpenTarget`, an optional `RowSummary`, actor lines and an optional status line. `fades_at` is the optional `Timestamp` when the row starts to fade.[^issue-522] `show_reference` marks a repeated title. `details_matched` means only the details show a search match.[^row-summary] |
+| `RepositoryText` | The owner with its trailing slash and the repository name, each as `MarkedText`. `from_full_name` splits after the first slash and returns `None` if there is no slash.[^issue-550] |
+| `ReferenceText` | The pull request number (`#number`) as `MarkedText`, preceded by `RepositoryText` in "For you" and the settings preview. `is_marked` is true when any part has a match.[^issue-550] |
+| `Row` | `PullRequestRef`, reference as `ReferenceText`,[^issue-550] title as `MarkedText`, `Sequence` when present, `NewActivity`, `Muted`, `ViewerAuthored`, `OpenTarget`, an optional `RowSummary`, actor lines and an optional status line. `fades_at` is the optional `Timestamp` when the row starts to fade.[^issue-522] `show_reference` marks a repeated title. `details_matched` means only the details show a search match.[^row-summary] |
 | `ReferenceVisibility` | Details only or always. The domain compares the titles shown in the [panel](../ui/panel.md#row) after grouping and search (designer's call). |
 | `RowSummary` | A `RowSignal`, an optional lead actor with a marked name, the number of other people, a `Timestamp` and an `OpenTarget`. Only unanswered activity can carry blockers for the separate mark. [Row summary](../ui/panel.md#row-summary) defines the choices (designer's call). |
 | `RowSignal` | The action or status that supplies the summary label. A reply carries its count, a review request carries its target and a status carries `MergeReadiness`. |
@@ -270,7 +275,7 @@ Group and order returns a `DisplayTree` for the [Panel](../ui/panel.md).
 | `ViewerAuthored` | Whether the viewer wrote the pull request |
 | `ActorLine` | One of four activities with a `Timestamp` and an `OpenTarget`. Review requested: the `Actor` and the `ReviewRequestTarget`. Replied: the `Actor`, the number of unanswered comments (1 or more) and an `Excerpt` when it is not empty. Changes requested: the `Actor`. Approved: one or more approvers. Each actor's name is a `MarkedText`. |
 | `StatusLine` | `MergeReadiness` and the `OpenTarget` for the status |
-| `MarkedText` | Text and the ranges the query matched in it, used for titles, references and actor names. Each range lies on character boundaries and is not empty. The ranges are in ascending order and neither overlap nor touch (designer's call). |
+| `MarkedText` | Text and the ranges the query matched in it, used for titles, parts of a reference and actor names.[^issue-550] Each range lies on character boundaries and is not empty. The ranges are in ascending order and neither overlap nor touch (designer's call). `split_at` splits the text at a byte offset and divides any match that crosses it. An offset inside a character or past the end returns `InvalidTextRange`.[^issue-550] |
 
 During search the display tree keeps only matching rows in each group. The screen adapter counts the visible rows.
 
@@ -322,3 +327,4 @@ These functions take value objects and return value objects. A function that nee
 [^fading]: User decisions on fading of old rows, 2027-01-01
 [^issue-519]: Store when old rows fade per account, issue #519
 [^issue-522]: Fade old rows in the panel, issue #522
+[^issue-550]: Pass the reference to the screen in parts, issue #550

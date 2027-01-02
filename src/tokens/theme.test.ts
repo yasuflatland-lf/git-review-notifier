@@ -145,6 +145,11 @@ test("the body applies antialiased font smoothing on macOS", () => {
   expect(rule).toContain("-webkit-font-smoothing: antialiased");
 });
 
+test("11px row icons use a stroke width of 2.75 on the icon grid", () => {
+  const [rule] = compiler.candidatesToCss(["stroke-badge-icon"]);
+  expect(rule).toContain("stroke-width: 2.75;");
+});
+
 test("pressed buttons use the appearance-specific fill", () => {
   expect(theme["color-button-pressed-bg"]).toBe("var(--pressed)");
   expect(light.pressed).toBe("var(--raw-black-a16)");
@@ -266,6 +271,7 @@ function rowSurfaces(rows: string[][], extra: string[][] = []) {
   return {
     "row-primary": text,
     "row-secondary": text,
+    "row-tertiary": rows,
     tag: text,
     "action-badge-review-requested-icon": rows,
     "action-badge-approved-icon": rows,
@@ -403,6 +409,7 @@ test("light faded rows use faint text and icons with 4.5:1 contrast on the panel
   const names = [
     "row-primary",
     "row-secondary",
+    "row-tertiary",
     "tag",
     "action-badge-review-requested-icon",
     "action-badge-approved-icon",

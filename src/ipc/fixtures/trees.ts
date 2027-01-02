@@ -22,7 +22,10 @@ function row(repository: RepositoryNameDto, number: number, title: string): RowD
   return {
     pullRequest: { host: "github.com", repository, number },
     title: marked(title),
-    reference: marked(`acme/${repository.name} #${number}`),
+    reference: {
+      repository: { owner: marked(`${repository.owner}/`), name: marked(repository.name) },
+      number: marked(`#${number}`),
+    },
     newActivity: false,
     muted: false,
     viewerAuthored: [1412, 1415, 1398, 882, 1410].includes(number),
@@ -42,7 +45,7 @@ function single(row: RowDto): EntryDto {
 }
 
 function short(row: RowDto): RowDto {
-  return { ...row, muted: false, reference: marked(`#${row.pullRequest.number}`) };
+  return { ...row, muted: false, reference: { repository: null, number: row.reference.number } };
 }
 
 function group(
