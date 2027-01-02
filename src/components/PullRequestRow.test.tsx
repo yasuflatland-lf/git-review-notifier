@@ -3,13 +3,13 @@ import { expect, test, vi } from "vitest";
 import { listFixtures, now, referenceText } from "@/testing/listFixtures";
 import { selection, selectionFill, selectionRing } from "./listStyles";
 import { PullRequestRow } from "./PullRequestRow";
-import { actorId, detailIds, rowId, statusId } from "./rowIds";
+import { actorId, detailIds, referenceId, rowId, statusId } from "./rowIds";
 
 test("a closed row shows its summary and opens the summary's target", () => {
   const { fix } = listFixtures();
   const onOpen = vi.fn();
   render(<PullRequestRow row={fix} indent={false} selectedPart={null} now={now} onOpen={onOpen} />);
-  expect(screen.queryByText(referenceText(fix.reference))).toBeNull();
+  expect(screen.queryByText("api")).toBeNull();
   expect(screen.queryByText("ken")).toBeNull();
   fireEvent.click(
     screen.getByRole("button", {
@@ -36,7 +36,7 @@ test("only the contents of a closed, unselected row fade, keeping the title butt
   expect(screen.getByRole("button", { name }).closest(".row-faded")).toBe(contents);
   expect(screen.getByRole("button", { name: /^Details of/ }).closest(".row-faded")).toBe(contents);
   expect(screen.getByText("Changes requested").closest(".row-faded")).toBe(contents);
-  expect(screen.getByText(referenceText(row.reference)).closest(".row-faded")).toBe(contents);
+  expect(screen.getByText("api").closest(".row-faded")).toBe(contents);
 
   rerender(<PullRequestRow {...props} faded selectedPart={rowId(row)} />);
   expect(faded()).toBeNull();
@@ -107,7 +107,9 @@ test("a preview row opens the pull request and has no disclosure", () => {
     />,
   );
   expect(screen.getByRole("button").hasAttribute("aria-expanded")).toBe(false);
-  expect(screen.getByText(referenceText(wire.reference))).toBeTruthy();
+  expect(screen.getByText(referenceText(wire.reference)).classList).toContain(
+    "text-row-secondary-text",
+  );
   fireEvent.click(screen.getByRole("button"));
   expect(onOpen.mock.calls).toEqual([[wire.url]]);
 });
@@ -131,6 +133,17 @@ test("keeps the selected summary separate from both actor buttons", () => {
   expect(container.querySelector("button button")).toBeNull();
   expect(root).toBeTruthy();
   const [summary, actor] = screen.getAllByText("Changes requested");
+  const tags = container.querySelectorAll('[data-slot="tag"]');
+  expect(tags).toHaveLength(2);
+  for (const tag of tags) expect(tag.closest("[hidden]")).toBeTruthy();
+  const reference = screen.getByRole("button", { name: "acme/api #1412 yours" });
+  expect(root?.classList).not.toContain("min-h-55");
+  expect(root?.nextElementSibling).toBe(reference.parentElement);
+  expect(reference.classList).toContain("py-1");
+  expect(reference.parentElement?.nextElementSibling?.classList).toContain("pt-8");
+  expect(reference.parentElement?.nextElementSibling?.firstElementChild).toBe(
+    actor.closest("button"),
+  );
   expect(summary.closest("[data-selected]")).toBe(root);
   expect(actor.closest("[data-selected]")).toBeNull();
   expect(screen.getByText("Replied 2").closest("[data-selected]")).toBeNull();
@@ -291,7 +304,7 @@ test("draws authorship, new activity and muted marks only where supplied", () =>
   const activity = { name: "New activity" };
   const { rerender } = render(<PullRequestRow {...props} row={fix} />);
   expect(screen.getByText("yours").parentElement).toBe(
-    screen.getByText(referenceText(fix.reference)).parentElement,
+    screen.getByText("api").closest(".wrap-anywhere")?.parentElement,
   );
   expect(screen.getByText("·").getAttribute("aria-hidden")).toBe("true");
   expect(screen.getByRole("img", activity)).toBeTruthy();
@@ -311,14 +324,28 @@ test("highlights the supplied matches in the title and reference", () => {
   if (entry.kind !== "row") throw Error("Expected a row");
   const { row } = entry;
   if (!row.reference.repository) throw Error("Expected a repository");
+  row.reference.repository.owner.ranges = [{ start: 0, end: 4 }];
   row.reference.repository.name.ranges = [{ start: 0, end: 3 }];
   const { container } = render(
-    <PullRequestRow open row={row} indent={false} selectedPart={null} now={now} onOpen={vi.fn()} />,
+    <PullRequestRow
+      open
+      row={row}
+      indent={false}
+      selectedPart={referenceId(rowId(row))}
+      now={now}
+      onOpen={vi.fn()}
+    />,
   );
   expect(Array.from(container.querySelectorAll("mark"), (m) => m.textContent)).toEqual([
     "retry",
+    "acme",
     "api",
   ]);
+  const reference = container.querySelector("button[data-selected]");
+  expect(reference?.querySelectorAll("mark")).toHaveLength(2);
+  expect(reference?.querySelector(".wrap-anywhere")?.classList).toContain(
+    "[&_mark]:text-row-secondary-text",
+  );
 });
 
 test("opens the shared approvers line at its own URL", () => {
@@ -344,10 +371,19 @@ test("a flagged reference wraps below the summary and appears once when open", (
   const row = { ...listFixtures().fix, showReference: true };
   const props = { row, indent: false, selectedPart: null, now, onOpen: vi.fn() };
   const { rerender } = render(<PullRequestRow {...props} />);
-  expect(screen.getByText(referenceText(row.reference)).closest(".wrap-anywhere")).toBeTruthy();
+  function checkTone() {
+    const name = screen.getByText("api");
+    expect(name.classList).toContain("text-row-secondary-text");
+    expect(name.parentElement?.textContent).toBe(referenceText(row.reference));
+    expect(name.parentElement?.classList).toContain("wrap-anywhere");
+    for (const part of [name.parentElement, screen.getByText("·"), screen.getByText("yours")]) {
+      expect(part?.classList).toContain("text-row-tertiary-text");
+    }
+  }
+  checkTone();
   expect(screen.getByRole("button", { name: /^Fix token.*acme\/api #1412 yours/ })).toBeTruthy();
   rerender(<PullRequestRow {...props} open />);
-  expect(screen.getAllByText(referenceText(row.reference))).toHaveLength(1);
+  checkTone();
   expect(screen.getByRole("button", { name: "acme/api #1412 yours" })).toBeTruthy();
 });
 
@@ -400,6 +436,15 @@ test("the title names the sequence and all marks in reading order", () => {
   const name =
     "2/3 Fix token refresh race Changes requested mika +1 Conflicts Muted (no notifications, not counted) 5m New activity acme/api #1412 yours";
   expect(screen.getByRole("button", { name })).toBeTruthy();
+  const mutedId = screen.getByRole("img", { name: /^Muted/ }).id;
+  rerender(<PullRequestRow {...props} open />);
+  expect(screen.getByRole("button", { name: name.replace(" Conflicts", "") })).toBeTruthy();
+  const reference = screen.getByRole("button", { name: "acme/api #1412 yours" });
+  expect(document.querySelectorAll(`[id="${mutedId}"]`)).toHaveLength(1);
+  expect(reference.nextElementSibling).toBe(document.getElementById(mutedId));
+  rerender(<PullRequestRow {...props} />);
+  expect(screen.getByRole("button", { name })).toBeTruthy();
+  expect(screen.getByText("Changes requested").closest("[hidden]")).toBeNull();
   rerender(<PullRequestRow {...props} row={{ ...row, summary: null }} />);
   expect(screen.getByRole("button", { name: fix.title.text })).toBeTruthy();
 });

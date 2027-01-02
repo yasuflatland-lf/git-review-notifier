@@ -3,8 +3,11 @@ type: UI Spec
 title: Visual style
 description: The spacing scale, type scale, proportions, and emphasis levels that every screen uses.
 tags: [ui, design-tokens, spacing, typography]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-02T02:17:27Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-02T02:34:13Z" }
 sources:
+  - id: open-row-layout
+    resource: Design session with the user (2027-01-02)
+    title: User choice of the open row layout
   - id: tertiary-text
     resource: Design session with the user (2027-01-02)
     title: User decision on the emphasis of times and the row triangle
@@ -67,10 +70,10 @@ Padding, gaps, and corner radii use Fibonacci numbers of pixels and nothing in b
 | Value | Typical use |
 |---|---|
 | 1 | Hairlines and borders |
-| 2 | Between details in an open row. Inside the tab control. |
+| 2 | Between actor lines and before a status line that follows them. Inside the tab control. |
 | 3 | Between an icon and its label. |
 | 5 | Between the triangle and the title. Padding of small controls. Inset of a row from the panel edge. |
-| 8 | Padding above and below the title and summary as a pair. Padding inside fields. Between items on one line. |
+| 8 | Padding above and below a row. Padding inside fields. Between items on one line. |
 | 13 | Padding at the panel edge. Between panel sections. Between an avatar and text in a notification. |
 | 21 | Padding inside a window. Padding at the edge of the login screen. |
 | 34 | Large icons and avatars. Between sections of the login screen. |
@@ -85,9 +88,13 @@ The more two things differ, the more separates them. Use no gap or a small Fibon
 
 | Boundary | Gap |
 |---|---|
-| Title and tag row | 3 |
+| Closed title and tag row | 3 |
 | Tags on the same line | 5 |
-| Consecutive details in an open row | 2 |
+| Open title and reference | 0. The reference button has 5 of padding on each side and 1 above and below.[^open-row-layout] |
+| Reference and muted mark in an open row | 5[^open-row-layout] |
+| Reference and first actor or status line | 8[^open-row-layout] |
+| Consecutive actor lines, or last actor line and status line | 2 |
+| Status icon slot and label in the details | 8. Center the icon in a slot 21 wide to align the label with a single actor's name.[^open-row-layout] |
 | One row and the next | Rows touch. Each closed row has 8 of padding above and below. A hairline separates neighbors unless either row is selected or open. |
 | One section and the next | 13 |
 
@@ -114,8 +121,8 @@ The base size is 13px. One step multiplies the size by the cube root of the gold
 
 | Size / line height | Used for |
 |---|---|
-| 11 / 18 | Group count tags, names in tags, sequence, reference, action labels, excerpts, times, status lines, shortcuts, the footer |
-| 13 / 21 | Titles, actor names in the details, section and group headings, section counts, menu items, typed text |
+| 11 / 18 | Group count tags, names in tags and actor lines,[^open-row-layout] sequence, reference, action labels, excerpts, times, status lines, shortcuts, the footer |
+| 13 / 21 | Titles, section and group headings, section counts, menu items, typed text |
 | 15 / 24 | Page titles in the settings window, the account name, the empty-state message |
 | 18 / 29 | Not used in the first version |
 | 21 / 34 | Not used in the first version |
@@ -131,17 +138,19 @@ The viewer opens the panel to learn who did what and whether a pull request can 
 | Level | Elements | Size | Weight | Color |
 |---|---|---|---|---|
 | 1. Read first | Pull request title | 13 | Medium | Primary text |
-| 1. Read first | Action and status labels | 11 | Regular | Secondary text, with the icon in the action or status color[^row-tags] |
-| 2. Who and what blocks | Actor names in the details | 13 | Medium | Primary text |
+| 1. Read first | Action labels and status labels in tags | 11 | Regular | Secondary text, with the icon in the action or status color[^row-tags] |
+| 1. Read first | Status labels in the details[^open-row-layout] | 11 | Regular | Primary text |
+| 2. Who and what blocks | Actor names in the details[^open-row-layout] | 11 | Medium | Primary text |
 | 3. Context | Section headings | 13 | Bold | Primary text |
 | 3. Context | Group headings | 13 | Semibold | Primary text |
 | 3. Context | Section counts (plain text) | 13 | Medium | Secondary text |
 | 3. Context | Group counts (tags)[^group-heading] | 11 | Regular | Secondary text |
 | 3. Context | Names in tags, excerpts, check names, notes | 11 | Regular | Secondary text |
-| 4. Lookup | Sequence, reference, "yours", shortcuts, reasons for waiting | 11 | Regular | Secondary text |
+| 4. Lookup | Sequence, repository name in a reference, shortcuts | 11 | Regular | Secondary text |
+| 4. Lookup | Owner, number, middle dot and "yours" in an open row[^open-row-layout] | 11 | Regular | Tertiary text |
 | 4. Lookup | Times, and the triangle beside a title | 11 | Regular | Tertiary text[^tertiary-text] |
 
-Only panel rows use tertiary text. It never appears on a search highlight or in the settings window.
+Only panel rows use tertiary text. It never appears on a search highlight or in the settings window. A closed row with a repeated title uses the same reference colors as an open row (designer's call). A row without a summary, such as the settings preview, uses secondary text throughout the reference (designer's call). A highlighted part of a reference uses secondary text, because tertiary text on the highlight falls under 4.5 to 1 (designer's call).
 
 Both tabs use the same type and colors (designer's call).[^panel-first-look] A middle dot separates the pull request number from "yours".
 
@@ -220,7 +229,7 @@ Settings text must reach a contrast ratio of at least 4.5:1 against its backgrou
 
 Like macOS settings screens, the settings window uses gray for selection. The current sidebar item, the selected pattern, and the result row or status line under the pointer have an opaque fill of `#dfdfe1` in light mode and `neutral-selected` in dark mode.[^issue-483] Row rings use the separator color. Cards are white in light mode. Outside select menus, the settings window reserves blue for switches, the filled part of a slider, primary buttons, links, and focus rings.[^macos-settings][^issue-482]
 
-In both windows, text, icons, avatars, sequences, counts and search highlights keep their colors.[^panel-first-look][^macos-settings] The summary uses tags with a hairline border and no fill.[^row-tags] Labels in the details have no border or fill (designer's call).
+In both windows, text, icons, avatars, sequences, counts and search highlights keep their colors.[^panel-first-look][^macos-settings] The closed row summary uses tags with a hairline border and no fill.[^row-tags] Labels in the details have no border or fill (designer's call).
 
 The highlighted option in a select menu uses the accent fill, white text and a 30% white inner ring. Primary buttons keep the accent fill.
 
@@ -306,3 +315,4 @@ The OS draws the tray icon, the tray menu, notifications, and window title bars.
 [^faded-rows]: Design session with the user (2027-01-01)
 [^open-row-highlight]: Design session with the user (2027-01-01)
 [^tertiary-text]: Design session with the user (2027-01-02)
+[^open-row-layout]: Design session with the user (2027-01-02)

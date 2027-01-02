@@ -155,11 +155,22 @@ test.each(["ready", "blocked", "waiting"] as const)(
     );
     const button = screen.getByRole("button");
     expect(button.className).not.toContain("text-status-line-");
-    for (const label of [document.getElementById("summary"), button.lastElementChild]) {
-      expect(label?.previousElementSibling?.classList).toContain(`text-status-line-${kind}-icon`);
+    const summary = document.getElementById("summary");
+    expect(summary?.previousElementSibling?.classList).toContain(`text-status-line-${kind}-icon`);
+    expect(summary?.classList).toContain("text-row-secondary-text");
+    expect(button.classList).toContain("gap-8");
+    const icon = button.querySelector("svg");
+    expect(icon?.classList).toContain(`text-status-line-${kind}-icon`);
+    expect(icon?.parentElement?.className).toBe("flex w-21 shrink-0 justify-center");
+    expect(button.lastElementChild?.classList).toContain("text-row-primary-text");
+    for (const label of [summary, button.lastElementChild]) {
       expect(label?.className).not.toContain("text-status-line-");
-      expect(label?.classList).toContain("text-row-secondary-text");
       expect(label?.classList).toContain("font-normal");
+    }
+    if (kind === "blocked") {
+      expect(screen.getByText("unit-test, lint").classList).toContain(
+        "text-status-line-detail-text",
+      );
     }
   },
 );

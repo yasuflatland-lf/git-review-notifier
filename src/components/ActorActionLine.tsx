@@ -47,7 +47,7 @@ export function ActorActionLine({ line, selected, titleId, now, onOpen, onSelect
           <Avatar key={actor.login} url={actor.avatarUrl} login={actor.login} />
         ))}
       </span>
-      <span id={`${id}-actor`} className="wrap-anywhere font-medium text-13">
+      <span id={`${id}-actor`} className="wrap-anywhere font-medium">
         {joinMessages(t("row.approvers"), names)}
       </span>
       <span id={`${id}-action`} className="flex min-w-0">
