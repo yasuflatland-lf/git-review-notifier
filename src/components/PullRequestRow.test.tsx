@@ -83,6 +83,7 @@ test("the triangle reports the row and its state without opening it", () => {
   const triangle = screen.getByRole("button", { name: "Details of Fix token refresh race" });
   expect(triangle.classList.contains("text-row-tertiary-text")).toBe(true);
   expect(triangle.getAttribute("aria-expanded")).toBe("false");
+  expect(triangle.querySelector("svg")?.classList).toContain("stroke-badge-icon");
   const title = screen.getByText(fix.title.text);
   expect(title.classList.contains("line-clamp-1")).toBe(true);
   expect(title.closest(".min-h-55")).toBeTruthy();
@@ -297,7 +298,7 @@ test("draws authorship, new activity and muted marks only where supplied", () =>
   expect(screen.getByRole("img", activity)).toBeTruthy();
   expect(screen.queryByRole("img", muted)).toBeNull();
   rerender(<PullRequestRow {...props} row={rotate} />);
-  expect(screen.getByRole("img", muted)).toBeTruthy();
+  expect(screen.getByRole("img", muted).classList).toContain("stroke-badge-icon");
   expect(screen.queryByRole("img", activity)).toBeNull();
   rerender(<PullRequestRow {...props} row={wire} />);
   expect(screen.queryByText("yours")).toBeNull();
@@ -361,6 +362,8 @@ test("one blocker mark names all blockers without check names", () => {
   const icon = screen.getByRole("img", { name: "Conflicts · Checks failed" });
   expect(icon.classList.contains("shrink-0")).toBe(true);
   expect(icon.classList.contains("size-badge-icon")).toBe(true);
+  expect(icon.classList).toContain("stroke-badge-icon");
+  expect(icon.parentElement?.classList).toContain("[&>svg]:stroke-badge-icon");
   expect(
     screen.getByRole("button", { name: /mika \+1 Conflicts · Checks failed 5m/ }),
   ).toBeTruthy();

@@ -5,6 +5,9 @@ description: The parts the screens are built from, design tokens, and accessibil
 tags: [ui, components, design-tokens, accessibility]
 generated: { by: "codex/gpt-6.3-astra", at: "2027-01-02T02:14:56Z" }
 sources:
+  - id: icon-stroke
+    resource: Design session with the user (2027-01-02)
+    title: User decision on the stroke of 11px row icons
   - id: tertiary-text
     resource: Design session with the user (2027-01-02)
     title: User decision on the emphasis of times and the row triangle
@@ -107,10 +110,10 @@ The screens are assembled from a small set of shared components. The same look a
 | `RowSummary` | One line of tags for the optional blocker, the action or status and any people, followed by the muted mark when present[^row-tags] | Row data, open state and the ID for the accessible name | Inside `PullRequestRow` |
 | `ActorActionLine` | An actor line with avatar, name, action badge, excerpt, and time | `Actor`, `Action`, count, excerpt, time | Inside `PullRequestRow` |
 | `RowTime` | The short time of a row or an actor line[^issue-494] | The time, current time and optional ID | Inside `PullRequestRow` and `ActorActionLine` |
-| `ActionBadge` | A colored action icon and a regular label in secondary text | An actor line or summary signal with the action kind, review request target or reply count | Inside `ActorActionLine` and `RowSummary` |
+| `ActionBadge` | A colored action icon and a regular label in secondary text. The 11px icon has a stroke of about 1.25px.[^icon-stroke] | An actor line or summary signal with the action kind, review request target or reply count | Inside `ActorActionLine` and `RowSummary` |
 | `BlockerMark` | A red `CircleX` alone in the first tag of a closed row with unanswered activity and blockers.[^row-tags] It keeps the summary icon size and never shrinks (designer's call). | Blockers and the ID for the accessible name | Inside `RowSummary` |
 | `StatusLine` | The [status line](panel.md#status-line) with merge readiness or blockers before approval. Its `StatusLabel` also draws the short status in the summary. | Status data, selection and handlers | Inside `PullRequestRow` |
-| `Tag` | A bordered pill that frames one fact about a row or group[^issue-495] | Content, optional `iconOnly`, `shrink`, ID and class name | Inside `RowSummary` and `GroupHeader` in the panel |
+| `Tag` | A bordered pill that frames one fact about a row or group.[^issue-495] In a row, the 11px icon has a stroke of about 1.25px.[^icon-stroke] | Content, optional `iconOnly`, `shrink`, ID and class name | Inside `RowSummary` and `GroupHeader` in the panel |
 | `SequenceTag` | The sequence in secondary text with tabular digits | `Sequence` and an optional ID | Inside `PullRequestRow` |
 | `NewDot` | The new-activity dot | An optional ID | Inside `PullRequestRow` and on the "Watching" tab |
 | `Button` | Wraps the shadcn/ui Button and is the only button screens may import | Label or icon, variant, size, click handler | The panel and settings |
@@ -290,5 +293,6 @@ These are acceptance criteria.
 [^number-toggle]: User decision to pair a typed number with a switch, 2027-01-01
 [^issue-520]: Number field and switch in a settings row, issue #520
 [^issue-523]: Add the fading setting to General settings, issue #523
+[^icon-stroke]: Design session with the user (2027-01-02)
 [^tertiary-text]: Design session with the user (2027-01-02)
 [^issue-550]: Pass the reference to the screen in parts, issue #550

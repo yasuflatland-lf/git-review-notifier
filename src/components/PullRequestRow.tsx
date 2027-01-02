@@ -135,7 +135,7 @@ export function PullRequestRow({
                     <ChevronRight
                       aria-hidden
                       className={cn(
-                        "size-badge-icon transition-transform duration-fast",
+                        "size-badge-icon stroke-badge-icon transition-transform duration-fast",
                         expanded && "rotate-90",
                       )}
                     />
