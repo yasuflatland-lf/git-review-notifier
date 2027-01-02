@@ -3,7 +3,7 @@ type: UI Spec
 title: Visual style
 description: The spacing scale, type scale, proportions, and emphasis levels that every screen uses.
 tags: [ui, design-tokens, spacing, typography]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-02T02:34:13Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-02T02:39:27Z" }
 sources:
   - id: open-row-layout
     resource: Design session with the user (2027-01-02)
@@ -146,11 +146,11 @@ The viewer opens the panel to learn who did what and whether a pull request can 
 | 3. Context | Section counts (plain text) | 13 | Medium | Secondary text |
 | 3. Context | Group counts (tags)[^group-heading] | 11 | Regular | Secondary text |
 | 3. Context | Names in tags, excerpts, check names, notes | 11 | Regular | Secondary text |
-| 4. Lookup | Sequence, repository name in a reference, shortcuts | 11 | Regular | Secondary text |
+| 4. Lookup | Sequence, repository name in a reference, shortcuts, muted mark in a row | 11 | Regular | Secondary text |
 | 4. Lookup | Owner, number, middle dot and "yours" in an open row[^open-row-layout] | 11 | Regular | Tertiary text |
 | 4. Lookup | Times, and the triangle beside a title | 11 | Regular | Tertiary text[^tertiary-text] |
 
-Only panel rows use tertiary text. It never appears on a search highlight or in the settings window. A closed row with a repeated title uses the same reference colors as an open row (designer's call). A row without a summary, such as the settings preview, uses secondary text throughout the reference (designer's call). A highlighted part of a reference uses secondary text, because tertiary text on the highlight falls under 4.5 to 1 (designer's call).
+Only panel rows use tertiary text. It never appears on a search highlight or in the settings window. A closed row with a repeated title uses the same reference colors as an open row (designer's call). A row without a summary, such as the settings preview, uses secondary text throughout the reference (designer's call). A highlighted part of a reference uses secondary text, because tertiary text on the highlight falls under 4.5 to 1 (designer's call). The muted mark in a row stays in secondary text when the row opens (designer's call).
 
 Both tabs use the same type and colors (designer's call).[^panel-first-look] A middle dot separates the pull request number from "yours".
 

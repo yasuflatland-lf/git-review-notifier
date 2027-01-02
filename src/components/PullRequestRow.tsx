@@ -167,7 +167,12 @@ export function PullRequestRow({
       </div>
       {expanded && (
         <>
-          <div className={cn("flex items-center gap-5 pr-3 pl-21", indent && "ml-21")}>
+          <div
+            className={cn(
+              "flex items-center gap-5 pr-3 pl-21 text-row-secondary-text",
+              indent && "ml-21",
+            )}
+          >
             <button
               type="button"
               id={`${titleId}-reference`}

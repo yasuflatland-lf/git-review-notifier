@@ -436,12 +436,16 @@ test("the title names the sequence and all marks in reading order", () => {
   const name =
     "2/3 Fix token refresh race Changes requested mika +1 Conflicts Muted (no notifications, not counted) 5m New activity acme/api #1412 yours";
   expect(screen.getByRole("button", { name })).toBeTruthy();
-  const mutedId = screen.getByRole("img", { name: /^Muted/ }).id;
+  const closedMark = screen.getByRole("img", { name: /^Muted/ });
+  expect(closedMark.parentElement?.classList).toContain("text-row-secondary-text");
+  const mutedId = closedMark.id;
   rerender(<PullRequestRow {...props} open />);
   expect(screen.getByRole("button", { name: name.replace(" Conflicts", "") })).toBeTruthy();
   const reference = screen.getByRole("button", { name: "acme/api #1412 yours" });
   expect(document.querySelectorAll(`[id="${mutedId}"]`)).toHaveLength(1);
-  expect(reference.nextElementSibling).toBe(document.getElementById(mutedId));
+  const openMark = document.getElementById(mutedId);
+  expect(reference.nextElementSibling).toBe(openMark);
+  expect(openMark?.parentElement?.classList).toContain("text-row-secondary-text");
   rerender(<PullRequestRow {...props} />);
   expect(screen.getByRole("button", { name })).toBeTruthy();
   expect(screen.getByText("Changes requested").closest("[hidden]")).toBeNull();
