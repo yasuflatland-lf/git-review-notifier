@@ -8,7 +8,7 @@ export function RowTime({ time, now, id }: { time: number; now: number; id?: str
       id={id}
       dateTime={new Date(time).toISOString()}
       title={formatFullTime(time, locale)}
-      className="shrink-0 whitespace-nowrap text-11 text-row-secondary-text tabular-nums"
+      className="shrink-0 whitespace-nowrap text-11 text-row-tertiary-text tabular-nums"
     >
       {formatRowTime(time, now, t, locale)}
     </time>

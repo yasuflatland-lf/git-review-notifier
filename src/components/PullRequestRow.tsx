@@ -139,7 +139,7 @@ export function PullRequestRow({
                   onPointerMove={point}
                   onClick={() => onToggleDetails?.(id)}
                   className={cn(
-                    "row-disclosure rounded-8 text-row-secondary-text",
+                    "row-disclosure rounded-8 text-row-tertiary-text",
                     indent && "ml-21",
                     pressed,
                   )}
