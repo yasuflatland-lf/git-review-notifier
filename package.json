@@ -2,7 +2,7 @@
   "name": "pr-nudger",
   "private": true,
   "license": "MIT",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "type": "module",
   "packageManager": "pnpm@12.31.0",
   "scripts": {
