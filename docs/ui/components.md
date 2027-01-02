@@ -3,7 +3,7 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-02T03:11:59Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-02T03:16:31Z" }
 sources:
   - id: open-row-layout
     resource: Design session with the user (2027-01-02)

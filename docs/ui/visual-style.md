@@ -3,7 +3,7 @@ type: UI Spec
 title: Visual style
 description: The spacing scale, type scale, proportions, and emphasis levels that every screen uses.
 tags: [ui, design-tokens, spacing, typography]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-02T03:11:59Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-02T03:16:31Z" }
 sources:
   - id: open-row-layout
     resource: Design session with the user (2027-01-02)
