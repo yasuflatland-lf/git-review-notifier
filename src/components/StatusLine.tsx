@@ -98,21 +98,24 @@ export function StatusLabel({
       parts = readiness.reasons.map((reason) => t(waits[reason.kind]));
       break;
   }
+  const icon = (
+    <Icon
+      className={cn(
+        "shrink-0",
+        summaryId ? "size-badge-icon stroke-badge-icon" : "size-13",
+        colors[kind],
+      )}
+      aria-hidden
+    />
+  );
   return (
     <>
-      <Icon
-        className={cn(
-          "shrink-0",
-          summaryId ? "size-badge-icon stroke-badge-icon" : "size-13",
-          colors[kind],
-        )}
-        aria-hidden
-      />
+      {summaryId ? icon : <span className="flex w-21 shrink-0 justify-center">{icon}</span>}
       <span
         id={summaryId}
         className={cn(
-          "font-normal text-row-secondary-text",
-          summaryId ? "truncate" : "wrap-anywhere",
+          "font-normal",
+          summaryId ? "truncate text-row-secondary-text" : "wrap-anywhere text-row-primary-text",
         )}
       >
         {joinMessages(t("status.join"), parts)}
@@ -128,7 +131,7 @@ export function StatusLine({ status: { readiness, url }, selected, onOpen, onSel
       onClick={() => onOpen(url)}
       onPointerMove={onSelect}
       className={cn(
-        "relative flex items-center gap-5 rounded-5 px-5 py-2 text-left text-11",
+        "relative flex items-center gap-8 rounded-5 px-5 py-2 text-left text-11",
         pressed,
         selected && selection,
       )}

@@ -47,7 +47,7 @@ export function RowSummary({
           <span className="flex min-w-0 overflow-hidden whitespace-pre">{people}</span>
         </Tag>
       )}
-      {row.muted && <MutedMark id={`${id}-muted`} />}
+      {!expanded && row.muted && <MutedMark id={`${id}-muted`} />}
     </div>
   );
 }

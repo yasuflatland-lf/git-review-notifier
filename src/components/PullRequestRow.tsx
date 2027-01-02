@@ -6,6 +6,7 @@ import { cn } from "@/lib/class-names";
 import { ActorActionLine } from "./ActorActionLine";
 import { pressed, selection, selectionFill, selectionRing } from "./listStyles";
 import { MarkedText } from "./MarkedText";
+import { MutedMark } from "./MutedMark";
 import { NewDot } from "./NewDot";
 import { RowReference } from "./RowReference";
 import { RowSummary } from "./RowSummary";
@@ -48,6 +49,13 @@ export function PullRequestRow({
   const wrapTitle = summary && (expanded || row.title.ranges.length > 0);
   const reference = referenceId(id);
   const showReference = row.showReference && !expanded;
+  const referenceContent = (
+    <RowReference
+      reference={row.reference}
+      viewerAuthored={row.viewerAuthored}
+      tone={summary ? "tertiary" : "secondary"}
+    />
+  );
   const label = summary
     ? [
         row.sequence && `${titleId}-sequence`,
@@ -84,7 +92,8 @@ export function PullRequestRow({
       <div
         data-selected={selected || undefined}
         className={cn(
-          "relative min-h-55 rounded-8 p-8",
+          "relative rounded-8",
+          expanded ? "px-8 pt-8" : "min-h-55 p-8",
           selected && (expanded ? selectionFill : selection),
           faded && !selected && !expanded && "row-faded",
         )}
@@ -143,48 +152,59 @@ export function PullRequestRow({
                 </button>
               )}
             </div>
-            {summary && <RowSummary row={row} id={titleId} expanded={expanded} />}
+            {summary && (
+              <div hidden={expanded}>
+                <RowSummary row={row} id={titleId} expanded={expanded} />
+              </div>
+            )}
             {(!summary || showReference) && (
-              <div
-                id={`${titleId}-reference`}
-                className="flex gap-3 text-11 text-row-secondary-text"
-              >
-                <RowReference reference={row.reference} viewerAuthored={row.viewerAuthored} />
+              <div id={`${titleId}-reference`} className="flex gap-3 text-11">
+                {referenceContent}
               </div>
             )}
           </div>
         </div>
       </div>
       {expanded && (
-        <div className={cn("flex flex-col gap-2 pt-2 pr-3 pb-8 pl-21", indent && "ml-21")}>
-          <button
-            type="button"
-            id={`${titleId}-reference`}
-            data-selected={selectedPart === reference || undefined}
-            onPointerMove={() => onSelect?.(reference)}
-            onClick={() => onOpen(row.url)}
+        <>
+          <div
             className={cn(
-              "flex gap-3 rounded-5 px-5 py-3 text-left text-11 text-row-secondary-text",
-              pressed,
-              selectedPart === reference && selection,
+              "flex items-center gap-5 pr-3 pl-21 text-row-secondary-text",
+              indent && "ml-21",
             )}
           >
-            <RowReference reference={row.reference} viewerAuthored={row.viewerAuthored} />
-          </button>
-          {row.actorLines.map((line) => {
-            const key = actorId(id, line);
-            return (
-              <ActorActionLine
-                key={key}
-                line={line}
-                now={now}
-                titleId={titleId}
-                {...lineProps(key)}
-              />
-            );
-          })}
-          {row.statusLine && <StatusLine status={row.statusLine} {...lineProps(statusId(id))} />}
-        </div>
+            <button
+              type="button"
+              id={`${titleId}-reference`}
+              data-selected={selectedPart === reference || undefined}
+              onPointerMove={() => onSelect?.(reference)}
+              onClick={() => onOpen(row.url)}
+              className={cn(
+                "flex gap-3 rounded-5 px-5 py-1 text-left text-11",
+                pressed,
+                selectedPart === reference && selection,
+              )}
+            >
+              {referenceContent}
+            </button>
+            {row.muted && <MutedMark id={`${titleId}-muted`} />}
+          </div>
+          <div className={cn("flex flex-col gap-2 pt-8 pr-3 pb-8 pl-21", indent && "ml-21")}>
+            {row.actorLines.map((line) => {
+              const key = actorId(id, line);
+              return (
+                <ActorActionLine
+                  key={key}
+                  line={line}
+                  now={now}
+                  titleId={titleId}
+                  {...lineProps(key)}
+                />
+              );
+            })}
+            {row.statusLine && <StatusLine status={row.statusLine} {...lineProps(statusId(id))} />}
+          </div>
+        </>
       )}
       {showCardRing && (
         <span

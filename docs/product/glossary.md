@@ -3,8 +3,11 @@ type: Glossary
 title: Glossary
 description: Terms shared by the screens, this specification, and the code.
 tags: [product, ubiquitous-language]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T05:30:56Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-02T02:31:56Z" }
 sources:
+  - id: open-row-layout
+    resource: Design session with the user (2027-01-02)
+    title: User choice of the open row layout
   - id: issue-522
     resource: https://github.com/yasuflatland-lf/pr-nudger/issues/522
     title: "[5/6] Fade old rows in the panel"
@@ -152,9 +155,9 @@ Screen copy, specification text, and code names all use the terms in these table
 | Entry | A single row or a group in a section | `Entry` |
 | Row | One pull request in the panel | `Row` |
 | Faded row | A row shown at lower contrast from its [fade time](../ui/panel.md#faded-rows) onward.[^issue-522] | `Row::fades_at` |
-| Row summary | The action or status, any names, the time and the target for the row.[^row-summary] The time appears beside the title and the tags below it.[^row-tags] | `RowSummary` |
+| Row summary | The action or status, any names, the time and the target for the row.[^row-summary] The time appears beside the title.[^row-tags] Only a closed row shows the tags below the title.[^open-row-layout] | `RowSummary` |
 | Row signal | The action or status that supplies the summary label (designer's call). | `RowSignal` |
-| Details | The reference, actor lines and any status line below the summary of an open row.[^row-summary] | The reference, actor lines and status line of `Row` |
+| Details | The reference, actor lines and any status line below the title of an open row.[^open-row-layout] | The reference, actor lines and status line of `Row` |
 | Blocker mark | A red icon in the first tag when unanswered activity and blockers share a closed row.[^row-tags] | The blockers of `RowSummary` |
 | Actor line | An actor and their action on a pull request | `ActorLine` |
 | Status line | Merge readiness or blockers before approval, with the target of a click | `StatusLine` |
@@ -175,3 +178,4 @@ Screen copy, specification text, and code names all use the terms in these table
 [^row-tags]: Design session with the user (2027-01-01)
 [^fading]: User decisions on fading of old rows, 2027-01-01
 [^issue-522]: Fade old rows in the panel, issue #522
+[^open-row-layout]: Design session with the user (2027-01-02)

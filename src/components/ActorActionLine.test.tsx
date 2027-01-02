@@ -21,7 +21,7 @@ test("names the button in reading order and describes it with the excerpt", () =
   expect(button.classList).toContain("text-11");
   expect(button.querySelector("time")?.dateTime).toBe(new Date(line.time).toISOString());
   const actor = screen.getByText("ken");
-  expect(actor.classList).toContain("text-13");
+  expect(actor.closest(".text-11, .text-13")).toBe(button);
   expect(actor.classList).toContain("font-medium");
 });
 test("keeps each approver's highlight and avatar on the shared line", () => {

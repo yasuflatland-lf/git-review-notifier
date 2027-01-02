@@ -1,8 +1,12 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import * as fc from "fast-check";
 import { expect, test, vi } from "vitest";
+import { PanelList } from "@/features/panel/PanelList";
 import { createTranslator } from "@/i18n";
+import { createFixtures } from "@/ipc/fixtures";
 import type { DisplayTreeDto } from "@/ipc/generated/DisplayTreeDto";
+import { IpcProvider } from "@/ipc/IpcProvider";
+import { MockClient } from "@/ipc/mockClient";
 import { displayTree } from "@/testing/listArbitraries";
 import { listFixtures, now, referenceText } from "@/testing/listFixtures";
 import { actorId, referenceId, repositoryName, rowId, statusId } from "./rowIds";
@@ -324,4 +328,21 @@ test("a Reply or fix row without actors selects and opens its failed check", () 
   );
   fireEvent.click(screen.getByText("integration"));
   expect(onOpen).toHaveBeenCalledWith(failing.statusLine?.url);
+});
+
+test("Right on an open row selects the reference and Down selects the first actor", () => {
+  const { panel } = createFixtures(now);
+  render(
+    <IpcProvider client={new MockClient(now, panel)}>
+      <PanelList state={panel} now={now} />
+    </IpcProvider>,
+  );
+  fireEvent.keyDown(document.body, { key: "ArrowRight" });
+  fireEvent.keyDown(document.body, { key: "ArrowRight" });
+  const reference = screen.getByRole("button", { name: "acme/api #1412 yours" });
+  expect(reference.hasAttribute("data-selected")).toBe(true);
+  fireEvent.keyDown(document.body, { key: "ArrowDown" });
+  const actor = screen.getByRole("button", { name: /^mika Changes requested/ });
+  expect(actor.hasAttribute("data-selected")).toBe(true);
+  expect(actor.parentElement?.previousElementSibling).toBe(reference.parentElement);
 });

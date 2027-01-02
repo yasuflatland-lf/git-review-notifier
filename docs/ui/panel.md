@@ -3,8 +3,11 @@ type: UI Spec
 title: Panel
 description: The list that opens from the tray icon, with its two tabs, row layout, interactions, and states.
 tags: [ui, panel, interaction]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T05:30:56Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-02T02:34:13Z" }
 sources:
+  - id: open-row-layout
+    resource: Design session with the user (2027-01-02)
+    title: User choice of the open row layout
   - id: issue-522
     resource: https://github.com/yasuflatland-lf/pr-nudger/issues/522
     title: "[5/6] Fade old rows in the panel"
@@ -60,11 +63,11 @@ The panel is a small list that opens when the viewer clicks the [Tray icon](tray
 |  > Handle expired sessions          * 2m |  closed row
 |    (x) (Replied 2) (ken)                 |  blocker first
 |  v Fix token refresh race             5m |  open row
-|    (Changes requested) (mika +1)         |
 |    acme/api #1412 · yours                |  reference
+|                                          |  8px gap
 |    (KN) ken   Replied 2 "Can..."      5m |  newest actor line
 |    (MK) mika  Changes requested      18m |
-|    Checks failed: lint                   |  status line
+|    (x)  Checks failed: lint              |  status line
 +------------------------------------------+
 | v Review                               3 |
 |  v (pie) PLA-482 (3 PRs)   acme/platform |  group heading
@@ -75,17 +78,17 @@ The panel is a small list that opens when the viewer clicks the [Tray icon](tray
 |      (Review requested) (sora)           |
 |      acme/platform #902                  |
 |    v 1/3 Extract backoff helper       1h |
-|      (Review requested) (sora)           |
 |      acme/platform #901                  |
+|                                          |
 |      (SO) sora  Review requested      1h |
-|      Checks running                      |  review status
+|      (o)  Checks running                 |  review status
 +------------------------------------------+
 | v Approved                             1 |
 |  v Bump retry default to 3            2h |
-|    (Ready to merge) (mika +1)            |
 |    acme/api #1398 · yours                |
+|                                          |
 |    (MK)(KN) mika, ken  Approved       2h |
-|    Ready to merge                        |  status line
+|    (v)  Ready to merge                   |  status line
 +------------------------------------------+
 | Updated 1m ago   Refresh ^R  Settings ^, |  footer
 +------------------------------------------+
@@ -158,25 +161,25 @@ The match rule lives in the domain layer. The screen sends the query and receive
 
 # Row
 
-A row is one pull request.[^design-session] A closed row shows the full title if it contains a search highlight.[^row-summary] The title wraps as needed. Otherwise it stays on one line with an ellipsis if it does not fit (designer's call). The short time stays at the right end of the first title line. The summary tags sit below the title on one line.[^row-tags] The following rules apply when space runs short (designer's call). The people tag shrinks first. In this tag, only the name shortens and the count of others stays whole. The action or status tag shrinks only if it cannot fit on its own. Each shortened label ends in an ellipsis. The blocker tag and the muted mark never shrink.
+A row is one pull request.[^design-session] A closed row shows the full title if it contains a search highlight.[^row-summary] The title wraps as needed. Otherwise it stays on one line with an ellipsis if it does not fit (designer's call). The short time stays at the right end of the first title line. Only a closed row shows the summary tags. They sit on one line below the title, with the action or status before the people.[^row-tags][^open-row-layout] The following rules apply when space runs short (designer's call). The people tag shrinks first. In this tag, only the name shortens and the count of others stays whole. The action or status tag shrinks only if it cannot fit on its own. Each shortened label ends in an ellipsis. The blocker tag and the muted mark never shrink.
 
 When two or more rows show the same title, each closed row shows its reference below the summary. The reference wraps as needed.[^row-summary] Compare the exact title text after removing the group pattern, without the sequence. Use the rows left after search, including rows under collapsed headings. Compare within each tab in "For you" and within each repository section of that tab in "By repository" (designer's call).
 
-The triangle sits to the left of the first line of the title (designer's call). An open row shows the full title. Its reference, actor lines and status line follow the summary, aligned with the title on the same soft background.[^row-summary]
+The triangle sits to the left of the first line of the title (designer's call). An open row shows the full title with the reference directly below it. The first actor line or status line starts 8px below the reference. These lines align with the title on the same soft background. The title button still names the action or status and any people while the tags are hidden.[^open-row-layout]
 
 A closed row with a single title line and no reference is 60px tall (designer's call). The 21px title line and 20px tag row sit 3px apart, with 8px of padding above and below. A hairline starts 26px from the left edge between adjacent rows. It disappears when either row is selected or open.
 
 | Element | Content | Shown when |
 |---|---|---|
 | Title | The pull request title. Inside a group, the text the pattern matched is left out, because the group heading and the sequence already show it. | Always |
-| Summary | An action or status tag followed by a people tag when there is a name[^row-tags] | Always in the panel |
-| Reference | Repository name and pull request number. The viewer's own pull requests add "yours". | Once in the details when open, or below the summary when closed and the title repeats. The repository name appears in the "For you" view only. |
+| Summary | An action or status tag followed by a people tag when there is a name[^row-tags] | Only while closed[^open-row-layout] |
+| Reference | Repository name and pull request number. The viewer's own pull requests add "yours". | Directly below the title when open, or below the tags when closed and the title repeats.[^open-row-layout] The repository name appears in the "For you" view only. |
 | Sequence | Plain text before the title, such as `2/3`. It is centered on the first title line.[^sequence-alignment] | The row is in a group, or it stands alone and has a sequence |
 | Actor line | The actor's avatar, name, action badge, excerpt, and time | In the details, newest first. "Actor lines" below says who gets a line. |
 | Status line | [Merge readiness](../domain/merge-readiness.md) or blockers before approval | In the details of approved pull requests, personal and team requests, and blocked "Reply or fix" rows |
 | Blocker mark | A red circle with an X in an icon-only tag before the action[^row-tags] | A closed "Reply or fix" row has both unanswered activity and blockers |
 | New-activity dot | A dot just before the time on the first title line (designer's call) | An event arrived since the panel was last closed |
-| Muted mark | A small bell with a stroke through it, after the tags, outside any tag | The repository is muted. In the "By repository" view the mark is on the section heading. |
+| Muted mark | A small bell with a stroke through it, after the tags when closed or beside the reference, outside its button, when open[^open-row-layout] | The repository is muted. In the "By repository" view the mark is on the section heading. |
 
 Inside a group, the row title has no leading or trailing whitespace after the matched text is left out. If the match starts the title or follows whitespace, any whitespace just after the match is also left out. If nothing remains, the row shows the full title (designer's call).
 
@@ -230,13 +233,13 @@ These cases determine when to use the [faded appearance](visual-style.md#faded-r
 
 # Status line
 
-The status line follows the actor lines. It names failed checks and includes the note about a failed non-required check when applicable. An "Approved" row, a personal review request and a team request each show the evaluated [merge readiness](../domain/merge-readiness.md), whether ready, blocked or waiting. A review follow-up has no status line.[^row-summary]
+The status line follows the actor lines. It names failed checks and includes the note about a failed non-required check when applicable. Its icon sits in the center of a 21px slot, 8px from the label, so the label starts in the same column as a single actor's name. The label uses primary text, and check names and notes use secondary text.[^open-row-layout] An "Approved" row, a personal review request and a team request each show the evaluated [merge readiness](../domain/merge-readiness.md), whether ready, blocked or waiting. A review follow-up has no status line.[^row-summary]
 
 A "Reply or fix" row shows a status line only when blocked, even if someone has left unanswered activity.[^row-summary] Without a standing approval, use [blockers before approval](../domain/merge-readiness.md#blockers-before-approval).[^issue-321] With a standing approval, use only blockers from the evaluated merge readiness. When there is no unanswered activity, the row has no actor lines and the blockers provide the summary (designer's call).
 
 # Actor lines
 
-In the details, each action and status has a colored icon and a regular label in secondary text (designer's call).
+The avatar and name come before the action.[^open-row-layout] The action has a colored icon and a regular label in secondary text (designer's call).
 
 Actor lines are built from the current snapshot. They do not depend on which events the app happened to observe, so the panel looks the same after a restart.
 
@@ -268,7 +271,7 @@ Outside search, Up and Down close the row the viewer leaves and open each row th
 |---|---|
 | The triangle | Shows or hides the details unless search holds the row open |
 | The title, time, summary, closed reference or empty space beside them | Opens the target in [Row summary](#row-summary) in the browser[^row-summary] |
-| The reference in the details | Opens the pull request in the browser |
+| The reference below the open title | Opens the pull request in the browser |
 | An actor line | Opens that person's comment or review in the browser[^design-session] |
 | A status line with failed checks, even when there is also a conflict (designer's call) | Opens the first failed check, or the pull request's checks tab when the check's page is on another host |
 | Any other status line | Opens the pull request |
@@ -355,3 +358,4 @@ A row gets the dot when an event arrived after the panel was last closed. The do
 [^row-summary]: Design session with the user (2027-01-01)
 [^row-tags]: Design session with the user (2027-01-01)
 [^issue-522]: Fade old rows in the panel, issue #522
+[^open-row-layout]: Design session with the user (2027-01-02)

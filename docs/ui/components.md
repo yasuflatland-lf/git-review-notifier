@@ -3,8 +3,11 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-02T02:14:56Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-02T03:11:59Z" }
 sources:
+  - id: open-row-layout
+    resource: Design session with the user (2027-01-02)
+    title: User choice of the open row layout
   - id: icon-stroke
     resource: Design session with the user (2027-01-02)
     title: User decision on the stroke of 11px row icons
@@ -105,14 +108,14 @@ The screens are assembled from a small set of shared components. The same look a
 | `SectionHeader` | A section heading with a name, a count, and collapse | Name, count, collapsed or not | Category headings and repository headings |
 | `GroupHeader` | A group key with an optional progress pie before it, an optional count tag after it and the shared repository at the right[^group-heading] | `GroupKey`, optional `SeriesProgress` and count, repository name when shared, collapsed and selected states | The panel and the Grouping preview in settings, which omits the pie and tag |
 | `ProgressPie` | A pie showing the share of a series that is done[^issue-497] | Kind (merged or reviewed), number done, total and an optional ID | Inside `GroupHeader` in the panel |
-| `PullRequestRow` | A title with an optional sequence. Panel rows add a triangle, a short time at the right and a summary below.[^row-tags] The new-activity dot comes before the time (designer's call). A flagged reference wraps below the closed summary. An open row shows the reference once in the details, followed by actor lines and any status line (designer's call).[^row-summary] | Row data, current time, open state, optional `faded` flag (defaults to false), selection and handlers | The panel and the result area in settings |
-| `RowReference` | The owner and repository name when present, then the number. A middle dot and "yours" follow when the viewer is the author.[^issue-550] | `ReferenceText` and `ViewerAuthored` | Inside `PullRequestRow` |
-| `RowSummary` | One line of tags for the optional blocker, the action or status and any people, followed by the muted mark when present[^row-tags] | Row data, open state and the ID for the accessible name | Inside `PullRequestRow` |
-| `ActorActionLine` | An actor line with avatar, name, action badge, excerpt, and time | `Actor`, `Action`, count, excerpt, time | Inside `PullRequestRow` |
+| `PullRequestRow` | A title with an optional sequence. Panel rows add a triangle, a short time at the right and a summary below the title when closed.[^row-tags][^open-row-layout] The new-activity dot comes before the time (designer's call). A flagged reference wraps below the closed summary. An open row puts the reference button directly under the title, with the muted mark beside it when present. Actor lines and any status line follow 8px below.[^open-row-layout] | Row data, current time, open state, optional `faded` flag (defaults to false), selection and handlers | The panel and the result area in settings |
+| `RowReference` | The owner and repository name when present, then the number. A middle dot and "yours" follow when the viewer is the author.[^issue-550] | `ReferenceText`, `ViewerAuthored` and `tone` (`secondary` or `tertiary`) | Inside `PullRequestRow` |
+| `RowSummary` | A closed row shows the optional blocker, the action or status and any people as tags on one line, then the muted mark when present.[^row-tags] An open row hides the tags and leaves both the blocker tag and the muted mark out of `RowSummary`.[^open-row-layout] | Row data, open state and the ID for the accessible name | Inside `PullRequestRow` |
+| `ActorActionLine` | An avatar and an 11px medium name in primary text, followed by the action badge, excerpt and time[^open-row-layout] | `Actor`, `Action`, count, excerpt, time | Inside `PullRequestRow` |
 | `RowTime` | The short time of a row or an actor line[^issue-494] | The time, current time and optional ID | Inside `PullRequestRow` and `ActorActionLine` |
 | `ActionBadge` | A colored action icon and a regular label in secondary text. The 11px icon has a stroke of about 1.25px.[^icon-stroke] | An actor line or summary signal with the action kind, review request target or reply count | Inside `ActorActionLine` and `RowSummary` |
 | `BlockerMark` | A red `CircleX` alone in the first tag of a closed row with unanswered activity and blockers.[^row-tags] It keeps the summary icon size and never shrinks (designer's call). | Blockers and the ID for the accessible name | Inside `RowSummary` |
-| `StatusLine` | The [status line](panel.md#status-line) with merge readiness or blockers before approval. Its `StatusLabel` also draws the short status in the summary. | Status data, selection and handlers | Inside `PullRequestRow` |
+| `StatusLine` | The [status line](panel.md#status-line) with merge readiness or blockers before approval. In the details, the icon sits in the center of a 21px slot, 8px from the label. `StatusLabel` uses primary text in the details and draws the short status in secondary text in the summary tag. Check names and notes use secondary text.[^open-row-layout] | Status data, selection and handlers | Inside `PullRequestRow` |
 | `Tag` | A bordered pill that frames one fact about a row or group.[^issue-495] In a row, the 11px icon has a stroke of about 1.25px.[^icon-stroke] | Content, optional `iconOnly`, `shrink`, ID and class name | Inside `RowSummary` and `GroupHeader` in the panel |
 | `SequenceTag` | The sequence in secondary text with tabular digits | `Sequence` and an optional ID | Inside `PullRequestRow` |
 | `NewDot` | The new-activity dot | An optional ID | Inside `PullRequestRow` and on the "Watching" tab |
@@ -144,7 +147,7 @@ The screens are assembled from a small set of shared components. The same look a
 | `SettingsPage` | The frame of a settings page: a title row with optional tools, and a body that scrolls | Title, tools | Every settings page |
 | `SettingsSection` | A headed part of a settings page, with an optional note under the heading | Heading, note, content | Every settings page |
 | `TitleBarStrip` | Room for the macOS window buttons. It drags the window, and draws nothing on other systems or in the panel | Nothing | The settings sidebar, settings while they load, and `ErrorBoundary` |
-| `MutedMark` | The mark for a muted repository | An optional ID | Inside `RowSummary` and `SectionHeader` |
+| `MutedMark` | The mark for a muted repository | An optional ID | Inside `RowSummary`, `PullRequestRow` and `SectionHeader` |
 
 The type names in the "Receives" column are fields of the display tree. They are transfer types generated from the Rust definitions and named after the value objects they carry. The value objects themselves never reach the screen.
 
@@ -168,6 +171,7 @@ The shared controls follow these rules in the panel and settings.[^issue-27]
 - `UndoToast` hides itself when the user chooses "Undo" or the timer expires (designer's call). When the timer expires, the toast tells the screen whether "Undo" had focus (designer's call). The screen shows the next message in a new toast (designer's call).
 - A disabled `Button` is drawn at 45% opacity, as a dimmed preview is (designer's call).
 - `PanelFooter` reads "Updated just now" for the first minute after an update (designer's call). While fetching fails, it reads "Last updated 12:04" instead, using a 24-hour clock in the viewer's locale (designer's call). During a sync after the first, a progress mark and "Updating..." replace the time.[^updating-text] Screen readers get the text only as the name of the progress mark (designer's call).
+- `PullRequestRow` gives `RowReference` the `tertiary` tone in an open row, where the repository name keeps secondary text.[^open-row-layout] A highlighted part also uses secondary text for contrast (designer's call). A closed row with a repeated title uses the same tone (designer's call). A row without a summary uses the `secondary` tone for the entire reference (designer's call).
 - A row without a summary in `PatternPreview` keeps the title on one line even with a pattern highlight (designer's call). It shows its reference on the second line and has no triangle. Clicking the row opens the pull request.
 - A rejected pattern preview carries no result. [Settings](settings.md) keeps the last valid result visible but dimmed. The screen passes that result to `PatternPreview` with `dimmed` set to true (designer's call).
 
@@ -241,7 +245,7 @@ The meaning tier defines at least these.
 | Action | Review requested, replied, changes requested, approved |
 | Merge readiness | Ready, blocked, waiting |
 | Surface | Panel background, section heading background, selected row |
-| Text | Primary, secondary, tertiary for panel times and the row triangle[^tertiary-text], and faint for input placeholders and faded rows in light appearance |
+| Text | Primary, secondary, tertiary for panel times, the row triangle[^tertiary-text] and parts of the reference[^open-row-layout], and faint for input placeholders and faded rows in light appearance |
 | Marks | New-activity dot, selection ring, search highlight |
 
 The component token `progress-pie-merged` maps to `action-approved`, and `progress-pie-reviewed` maps to `action-review-requested`.[^issue-497]
@@ -261,7 +265,7 @@ These are acceptance criteria.
 - Every action can be done with the keyboard alone. [Panel](panel.md) lists the keys.
 - The selected element is recognizable by something other than hue: a filled background with an inner ring. In an open row whose title is selected, the ring surrounds the whole card.[^open-row-highlight]
 - The group heading button reads the pie label, group key, count tag and repository name in that order, with a space between parts. It skips absent parts (designer's call).
-- The panel title button includes the sequence and the blocker, muted and new-activity marks in its accessible name.[^row-summary] It uses `aria-labelledby` to read the parts present in this order (designer's call). The sequence comes first, followed by the title, action or status, name, blocker mark, muted mark, time and new-activity mark. A row flagged to show its reference adds it last, including "yours" when applicable. The blocker mark has the image role and uses the short blocker labels joined with `status.join` (designer's call).[^row-summary] On rows with a summary, both the title button and the triangle report whether the details are open. The triangle has its own name. Its target is 26px wide and spans the height of the closed row.
+- The panel title button includes the sequence and the blocker, muted and new-activity marks in its accessible name.[^row-summary] It uses `aria-labelledby` to read the parts present in this order (designer's call). The sequence comes first, followed by the title, action or status, name, blocker mark, muted mark, time and new-activity mark. When the row opens, `aria-labelledby` still points to the action or status and any name inside the hidden summary. It leaves out the blocker mark, and the muted mark beside the reference keeps the same ID.[^open-row-layout] A row flagged to show its reference adds it last, including "yours" when applicable. The blocker mark has the image role and uses the short blocker labels joined with `status.join` (designer's call).[^row-summary] On rows with a summary, both the title button and the triangle report whether the details are open. The triangle has its own name. Its target is 26px wide and spans the height of the closed row.
 - A screen reader reads actor, action, title, then time on each actor line. For example, it reads "mika, changes requested, Fix token refresh race, 5m" (designer's call).
 - Text, icons and progress pies must reach a contrast ratio of at least 4.5:1 in light appearance and at the default dark levels. Faded rows in dark appearance are exempt.[^faded-rows] Other dark levels can fall below that threshold. When they do, [General settings](settings.md#general) warns the viewer.[^issue-485]
 - With the OS "reduce motion" setting on, nothing animates.
@@ -293,6 +297,7 @@ These are acceptance criteria.
 [^number-toggle]: User decision to pair a typed number with a switch, 2027-01-01
 [^issue-520]: Number field and switch in a settings row, issue #520
 [^issue-523]: Add the fading setting to General settings, issue #523
-[^icon-stroke]: Design session with the user (2027-01-02)
-[^tertiary-text]: Design session with the user (2027-01-02)
 [^issue-550]: Pass the reference to the screen in parts, issue #550
+[^tertiary-text]: Design session with the user (2027-01-02)
+[^open-row-layout]: Design session with the user (2027-01-02)
+[^icon-stroke]: Design session with the user (2027-01-02)
