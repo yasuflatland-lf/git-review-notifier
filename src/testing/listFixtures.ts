@@ -1,4 +1,12 @@
 import { createFixtures } from "@/ipc/fixtures";
+import type { ReferenceTextDto } from "@/ipc/generated/ReferenceTextDto";
+
+export function referenceText(reference: ReferenceTextDto): string {
+  const { repository, number } = reference;
+  return repository
+    ? `${repository.owner.text}${repository.name.text} ${number.text}`
+    : number.text;
+}
 
 export const now = 1_700_000_000_000;
 export function listFixtures() {

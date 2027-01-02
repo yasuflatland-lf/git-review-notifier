@@ -226,10 +226,26 @@ pub struct GroupDto {
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub struct RepositoryTextDto {
+    pub owner: MarkedTextDto,
+    pub name: MarkedTextDto,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub struct ReferenceTextDto {
+    pub repository: Option<RepositoryTextDto>,
+    pub number: MarkedTextDto,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct RowDto {
     pub pull_request: PullRequestRefDto,
     pub title: MarkedTextDto,
-    pub reference: MarkedTextDto,
+    pub reference: ReferenceTextDto,
     pub new_activity: bool,
     pub muted: bool,
     pub url: String,

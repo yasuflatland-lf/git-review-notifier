@@ -1,6 +1,6 @@
 use super::{
-    ActorLine, DisplayInput, DisplayItem, NewActivity, PreviewRows, Row, StatusLine,
-    ViewerAuthored, actor_lines::actor_lines, order::shared_repository,
+    ActorLine, DisplayInput, DisplayItem, NewActivity, PreviewRows, ReferenceText, RepositoryText,
+    Row, StatusLine, ViewerAuthored, actor_lines::actor_lines, order::shared_repository,
 };
 use crate::{
     attention::{self, AttentionCategory, Muted, MutedRepositories},
@@ -59,13 +59,17 @@ pub fn preview_rows(
     }
 }
 
-/// `repository`, a space, then `number` when `with_repository`. `number` alone otherwise.
-fn reference_text(with_repository: bool, repository: MarkedText, number: MarkedText) -> MarkedText {
-    if with_repository {
-        repository.joined(" ", number)
+fn reference_text(
+    with_repository: bool,
+    repository: MarkedText,
+    number: MarkedText,
+) -> ReferenceText {
+    let repository = if with_repository {
+        RepositoryText::from_full_name(repository)
     } else {
-        number
-    }
+        None
+    };
+    ReferenceText::new(repository, number)
 }
 
 pub(super) fn build_row(

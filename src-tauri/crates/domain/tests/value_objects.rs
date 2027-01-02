@@ -3,7 +3,7 @@ use crate::strategies;
 use pr_nudger_domain::{
     activity::{AbsenceSummary, ActivityError},
     attention::{Attention, AttentionCategory, AttentionError, Counted, Muted, MutedRepositories},
-    display::{ActorLine, Collapsed, DisplayError, Group, NewActivity, Row},
+    display::{ActorLine, Collapsed, DisplayError, Group, NewActivity, ReferenceText, Row},
     error::ValueError,
     grouping::*,
     identity::*,
@@ -282,7 +282,7 @@ fn group_row() -> Row {
     Row::new(
         reference("platform", 1),
         text.clone(),
-        text,
+        ReferenceText::new(None, text),
         NewActivity::No,
         Muted::No,
         target("platform/pull/1"),
@@ -306,6 +306,30 @@ fn group_requires_two_rows() {
         assert_eq!(
             Group::new(key.clone(), None, rows, Collapsed::No, None),
             Err(DisplayError::GroupTooSmall)
+        );
+    }
+}
+
+#[test]
+fn marked_text_splits_marks_at_byte_offsets() {
+    let text = MarkedText::new("abécdef".into(), vec![0..1, 2..5, 6..8]).unwrap();
+    let (left, right) = text.split_at(4).unwrap();
+    assert_eq!(
+        left,
+        MarkedText::new("abé".into(), vec![0..1, 2..4]).unwrap()
+    );
+    assert_eq!(
+        right,
+        MarkedText::new("cdef".into(), vec![0..1, 2..4]).unwrap()
+    );
+}
+
+#[test]
+fn marked_text_rejects_invalid_split_offsets() {
+    for at in [1, 3] {
+        assert_eq!(
+            MarkedText::plain("é".into()).split_at(at),
+            Err(MarkedTextError::InvalidTextRange)
         );
     }
 }

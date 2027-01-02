@@ -43,6 +43,27 @@ impl MarkedText {
         }
     }
 
+    /// Split at a byte offset. A mark that crosses the offset is cut in two.
+    /// Fails with `InvalidTextRange` when `at` is past the end or inside a character.
+    pub fn split_at(self, at: usize) -> Result<(MarkedText, MarkedText), MarkedTextError> {
+        if !self.text.is_char_boundary(at) {
+            return Err(MarkedTextError::InvalidTextRange);
+        }
+        let mut left = Self::plain(self.text);
+        let mut right = Self::plain(left.text.split_off(at));
+        for range in self.ranges {
+            if range.start < at {
+                left.ranges.push(range.start..range.end.min(at));
+            }
+            if range.end > at {
+                right
+                    .ranges
+                    .push(range.start.saturating_sub(at)..range.end - at);
+            }
+        }
+        Ok((left, right))
+    }
+
     /// Join the texts, shifting the marks of `other` and merging marks that touch.
     pub fn joined(self, separator: &str, other: MarkedText) -> Self {
         let Self {
