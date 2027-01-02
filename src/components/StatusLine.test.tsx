@@ -156,9 +156,10 @@ test.each(["ready", "blocked", "waiting"] as const)(
     const button = screen.getByRole("button");
     expect(button.className).not.toContain("text-status-line-");
     const summary = document.getElementById("summary");
-    expect(summary?.previousElementSibling?.classList).toContain(`text-status-line-${kind}-icon`);
-    expect(summary?.previousElementSibling?.classList).toContain("size-badge-icon");
-    expect(summary?.previousElementSibling?.classList).toContain("stroke-badge-icon");
+    const summaryIcon = summary?.previousElementSibling;
+    expect(summaryIcon?.classList).toContain(`text-status-line-${kind}-icon`);
+    expect(summaryIcon?.classList).toContain("size-badge-icon");
+    expect(summaryIcon?.classList).toContain("stroke-badge-icon");
     expect(summary?.classList).toContain("text-row-secondary-text");
     expect(button.classList).toContain("gap-8");
     const icon = button.querySelector("svg");

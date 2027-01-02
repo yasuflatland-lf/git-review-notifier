@@ -3,20 +3,20 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-02T02:47:03Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-02T03:16:31Z" }
 sources:
   - id: open-row-layout
     resource: Design session with the user (2027-01-02)
     title: User choice of the open row layout
-  - id: issue-550
-    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/550
-    title: "[1/6] Pass the reference to the screen in parts"
-  - id: tertiary-text
-    resource: Design session with the user (2027-01-02)
-    title: User decision on the emphasis of times and the row triangle
   - id: icon-stroke
     resource: Design session with the user (2027-01-02)
     title: User decision on the stroke of 11px row icons
+  - id: tertiary-text
+    resource: Design session with the user (2027-01-02)
+    title: User decision on the emphasis of times and the row triangle
+  - id: issue-550
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/550
+    title: "[1/6] Pass the reference to the screen in parts"
   - id: open-row-highlight
     resource: Design session with the user (2027-01-01)
     title: User decision on the highlight of an open row
@@ -115,7 +115,7 @@ The screens are assembled from a small set of shared components. The same look a
 | `RowTime` | The short time of a row or an actor line[^issue-494] | The time, current time and optional ID | Inside `PullRequestRow` and `ActorActionLine` |
 | `ActionBadge` | A colored action icon and a regular label in secondary text. The 11px icon has a stroke of about 1.25px.[^icon-stroke] | An actor line or summary signal with the action kind, review request target or reply count | Inside `ActorActionLine` and `RowSummary` |
 | `BlockerMark` | A red `CircleX` alone in the first tag of a closed row with unanswered activity and blockers.[^row-tags] It keeps the summary icon size and never shrinks (designer's call). | Blockers and the ID for the accessible name | Inside `RowSummary` |
-| `StatusLine` | The [status line](panel.md#status-line) with merge readiness or blockers before approval. In the details, the icon sits in the center of a 21px slot, 8px from the label. `StatusLabel` uses primary text in the details and secondary text for the short status in a summary tag. Check names and notes use secondary text.[^open-row-layout] | Status data, selection and handlers | Inside `PullRequestRow` |
+| `StatusLine` | The [status line](panel.md#status-line) with merge readiness or blockers before approval. In the details, the icon sits in the center of a 21px slot, 8px from the label. `StatusLabel` uses primary text in the details and draws the short status in secondary text in the summary tag. Check names and notes use secondary text.[^open-row-layout] | Status data, selection and handlers | Inside `PullRequestRow` |
 | `Tag` | A bordered pill that frames one fact about a row or group.[^issue-495] In a row, the 11px icon has a stroke of about 1.25px.[^icon-stroke] | Content, optional `iconOnly`, `shrink`, ID and class name | Inside `RowSummary` and `GroupHeader` in the panel |
 | `SequenceTag` | The sequence in secondary text with tabular digits | `Sequence` and an optional ID | Inside `PullRequestRow` |
 | `NewDot` | The new-activity dot | An optional ID | Inside `PullRequestRow` and on the "Watching" tab |

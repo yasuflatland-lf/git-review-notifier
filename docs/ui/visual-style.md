@@ -3,17 +3,17 @@ type: UI Spec
 title: Visual style
 description: The spacing scale, type scale, proportions, and emphasis levels that every screen uses.
 tags: [ui, design-tokens, spacing, typography]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-02T02:47:03Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-02T03:16:31Z" }
 sources:
   - id: open-row-layout
     resource: Design session with the user (2027-01-02)
     title: User choice of the open row layout
-  - id: tertiary-text
-    resource: Design session with the user (2027-01-02)
-    title: User decision on the emphasis of times and the row triangle
   - id: icon-stroke
     resource: Design session with the user (2027-01-02)
     title: User decision on the stroke of 11px row icons
+  - id: tertiary-text
+    resource: Design session with the user (2027-01-02)
+    title: User decision on the emphasis of times and the row triangle
   - id: open-row-highlight
     resource: Design session with the user (2027-01-01)
     title: User decision on the highlight of an open row
@@ -317,6 +317,6 @@ The OS draws the tray icon, the tray menu, notifications, and window title bars.
 [^issue-511]: User decision on lighter font smoothing on macOS, issue #511, 2027-01-01
 [^faded-rows]: Design session with the user (2027-01-01)
 [^open-row-highlight]: Design session with the user (2027-01-01)
+[^icon-stroke]: Design session with the user (2027-01-02)
 [^tertiary-text]: Design session with the user (2027-01-02)
 [^open-row-layout]: Design session with the user (2027-01-02)
-[^icon-stroke]: Design session with the user (2027-01-02)
