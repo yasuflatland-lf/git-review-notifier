@@ -275,6 +275,7 @@ for (const lang of ["ja", "en"] as const) {
     await page.goto(path);
     const band = page.locator(".group-band");
     const columns = page.locator(".group-inner");
+    const text = page.locator(".group-text");
     const example = page.locator(".group-list");
     for (const [width, bandPadding, cardPadding, gap] of [
       [320, "34px", "21px", "21px"],
@@ -297,6 +298,8 @@ for (const lang of ["ja", "en"] as const) {
       await expect(band).toHaveCSS("padding-bottom", bandPadding);
       await expect(example).toHaveCSS("padding", cardPadding);
       await expect(columns).toHaveCSS(width <= 780 ? "row-gap" : "column-gap", gap);
+      await expect(text).toHaveCSS("text-align", width <= 780 ? "center" : "start");
+      await expect(example).toHaveCSS("text-align", "start");
     }
   });
 
