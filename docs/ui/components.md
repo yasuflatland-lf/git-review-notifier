@@ -3,17 +3,20 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-02T02:34:13Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-02T03:11:59Z" }
 sources:
   - id: open-row-layout
     resource: Design session with the user (2027-01-02)
     title: User choice of the open row layout
-  - id: issue-550
-    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/550
-    title: "[1/6] Pass the reference to the screen in parts"
+  - id: icon-stroke
+    resource: Design session with the user (2027-01-02)
+    title: User decision on the stroke of 11px row icons
   - id: tertiary-text
     resource: Design session with the user (2027-01-02)
     title: User decision on the emphasis of times and the row triangle
+  - id: issue-550
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/550
+    title: "[1/6] Pass the reference to the screen in parts"
   - id: open-row-highlight
     resource: Design session with the user (2027-01-01)
     title: User decision on the highlight of an open row
@@ -110,10 +113,10 @@ The screens are assembled from a small set of shared components. The same look a
 | `RowSummary` | A closed row shows the optional blocker, the action or status and any people as tags on one line, then the muted mark when present.[^row-tags] An open row hides the tags and leaves both the blocker tag and the muted mark out of `RowSummary`.[^open-row-layout] | Row data, open state and the ID for the accessible name | Inside `PullRequestRow` |
 | `ActorActionLine` | An avatar and an 11px medium name in primary text, followed by the action badge, excerpt and time[^open-row-layout] | `Actor`, `Action`, count, excerpt, time | Inside `PullRequestRow` |
 | `RowTime` | The short time of a row or an actor line[^issue-494] | The time, current time and optional ID | Inside `PullRequestRow` and `ActorActionLine` |
-| `ActionBadge` | A colored action icon and a regular label in secondary text | An actor line or summary signal with the action kind, review request target or reply count | Inside `ActorActionLine` and `RowSummary` |
+| `ActionBadge` | A colored action icon and a regular label in secondary text. The 11px icon has a stroke of about 1.25px.[^icon-stroke] | An actor line or summary signal with the action kind, review request target or reply count | Inside `ActorActionLine` and `RowSummary` |
 | `BlockerMark` | A red `CircleX` alone in the first tag of a closed row with unanswered activity and blockers.[^row-tags] It keeps the summary icon size and never shrinks (designer's call). | Blockers and the ID for the accessible name | Inside `RowSummary` |
-| `StatusLine` | The [status line](panel.md#status-line) with merge readiness or blockers before approval. In the details, the icon sits in the center of a 21px slot, 8px from the label. `StatusLabel` uses primary text in the details and secondary text in a tag. Check names and notes use secondary text.[^open-row-layout] | Status data, selection and handlers | Inside `PullRequestRow` |
-| `Tag` | A bordered pill that frames one fact about a row or group[^issue-495] | Content, optional `iconOnly`, `shrink`, ID and class name | Inside `RowSummary` and `GroupHeader` in the panel |
+| `StatusLine` | The [status line](panel.md#status-line) with merge readiness or blockers before approval. In the details, the icon sits in the center of a 21px slot, 8px from the label. `StatusLabel` uses primary text in the details and draws the short status in secondary text in the summary tag. Check names and notes use secondary text.[^open-row-layout] | Status data, selection and handlers | Inside `PullRequestRow` |
+| `Tag` | A bordered pill that frames one fact about a row or group.[^issue-495] In a row, the 11px icon has a stroke of about 1.25px.[^icon-stroke] | Content, optional `iconOnly`, `shrink`, ID and class name | Inside `RowSummary` and `GroupHeader` in the panel |
 | `SequenceTag` | The sequence in secondary text with tabular digits | `Sequence` and an optional ID | Inside `PullRequestRow` |
 | `NewDot` | The new-activity dot | An optional ID | Inside `PullRequestRow` and on the "Watching" tab |
 | `Button` | Wraps the shadcn/ui Button and is the only button screens may import | Label or icon, variant, size, click handler | The panel and settings |
@@ -297,3 +300,4 @@ These are acceptance criteria.
 [^issue-550]: Pass the reference to the screen in parts, issue #550
 [^tertiary-text]: Design session with the user (2027-01-02)
 [^open-row-layout]: Design session with the user (2027-01-02)
+[^icon-stroke]: Design session with the user (2027-01-02)

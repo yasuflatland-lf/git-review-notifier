@@ -1,7 +1,7 @@
 {
   "panel.tab.to_do": "やること",
-  "panel.tab.watching": "見守り中",
-  "panel.empty.watching": "いまは見守るプルリクエストがありません",
+  "panel.tab.watching": "待機中",
+  "panel.empty.watching": "いまは待機中のプルリクエストはありません",
   "panel.view.for_you": "自分への依頼",
   "panel.view.by_repository": "リポジトリ別",
   "panel.section.respond": "返事する・直す",
