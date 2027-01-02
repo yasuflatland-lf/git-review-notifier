@@ -21,6 +21,7 @@ test.each([
   expect(badge?.querySelector("svg")?.classList).toContain(color);
   expect(badge?.classList).toContain("text-row-secondary-text");
   expect(badge?.classList).toContain("font-normal");
+  expect(badge?.classList).toContain("[&>svg]:stroke-badge-icon");
   expect(badge?.className).not.toContain("text-action-badge-");
 });
 

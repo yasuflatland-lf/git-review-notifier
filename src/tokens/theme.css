@@ -372,6 +372,10 @@
   height: var(--text-11);
 }
 
+@utility stroke-badge-icon {
+  stroke-width: 2.75;
+}
+
 @utility select-viewport {
   max-height: var(--radix-select-content-available-height);
   min-width: var(--radix-select-trigger-width);

@@ -3,8 +3,11 @@ type: UI Spec
 title: Visual style
 description: The spacing scale, type scale, proportions, and emphasis levels that every screen uses.
 tags: [ui, design-tokens, spacing, typography]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T08:01:28Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-02T02:13:47Z" }
 sources:
+  - id: icon-stroke
+    resource: Design session with the user (2027-01-02)
+    title: User decision on the stroke of 11px row icons
   - id: open-row-highlight
     resource: Design session with the user (2027-01-01)
     title: User decision on the highlight of an open row
@@ -174,7 +177,7 @@ Color is never the only signal. Every action and status has an icon and a label.
 | Panel | 377 wide, up to 610 tall | 1 to the golden ratio |
 | Settings window | 754 by 466, with a sidebar of 144. On macOS the height includes the top strip. | The golden ratio to 1 |
 | Avatar | 21, and 34 on the account page | |
-| Icon | 13, and 11 inside a badge | |
+| Icon | 13, and 11 inside a badge. In a row, an 11px icon has a stroke of about 1.25px.[^icon-stroke] | |
 | Search button | 34 square with a 21 icon | Each size is the one before it times the golden ratio: 13, 21, 34 |
 | Header row | 34 tall, with 13 above and 8 below | The search field opens inside it, so the list does not move |
 | Settings top strip on macOS | 47 tall: 13 above a 34 title row. The window buttons start 13 from the left. | The window buttons share a center line with the page title |
@@ -297,3 +300,4 @@ The OS draws the tray icon, the tray menu, notifications, and window title bars.
 [^issue-511]: User decision on lighter font smoothing on macOS, issue #511, 2027-01-01
 [^faded-rows]: Design session with the user (2027-01-01)
 [^open-row-highlight]: Design session with the user (2027-01-01)
+[^icon-stroke]: Design session with the user (2027-01-02)
