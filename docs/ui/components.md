@@ -3,8 +3,11 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-01T08:01:28Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-02T02:12:34Z" }
 sources:
+  - id: issue-550
+    resource: https://github.com/yasuflatland-lf/pr-nudger/issues/550
+    title: "[1/6] Pass the reference to the screen in parts"
   - id: open-row-highlight
     resource: Design session with the user (2027-01-01)
     title: User decision on the highlight of an open row
@@ -97,6 +100,7 @@ The screens are assembled from a small set of shared components. The same look a
 | `GroupHeader` | A group key with an optional progress pie before it, an optional count tag after it and the shared repository at the right[^group-heading] | `GroupKey`, optional `SeriesProgress` and count, repository name when shared, collapsed and selected states | The panel and the Grouping preview in settings, which omits the pie and tag |
 | `ProgressPie` | A pie showing the share of a series that is done[^issue-497] | Kind (merged or reviewed), number done, total and an optional ID | Inside `GroupHeader` in the panel |
 | `PullRequestRow` | A title with an optional sequence. Panel rows add a triangle, a short time at the right and a summary below.[^row-tags] The new-activity dot comes before the time (designer's call). A flagged reference wraps below the closed summary. An open row shows the reference once in the details, followed by actor lines and any status line (designer's call).[^row-summary] | Row data, current time, open state, optional `faded` flag (defaults to false), selection and handlers | The panel and the result area in settings |
+| `RowReference` | The owner and repository name when present, then the number. A middle dot and "yours" follow when the viewer is the author.[^issue-550] | `ReferenceText` and `ViewerAuthored` | Inside `PullRequestRow` |
 | `RowSummary` | One line of tags for the optional blocker, the action or status and any people, followed by the muted mark when present[^row-tags] | Row data, open state and the ID for the accessible name | Inside `PullRequestRow` |
 | `ActorActionLine` | An actor line with avatar, name, action badge, excerpt, and time | `Actor`, `Action`, count, excerpt, time | Inside `PullRequestRow` |
 | `RowTime` | The short time of a row or an actor line[^issue-494] | The time, current time and optional ID | Inside `PullRequestRow` and `ActorActionLine` |
@@ -283,3 +287,4 @@ These are acceptance criteria.
 [^number-toggle]: User decision to pair a typed number with a switch, 2027-01-01
 [^issue-520]: Number field and switch in a settings row, issue #520
 [^issue-523]: Add the fading setting to General settings, issue #523
+[^issue-550]: Pass the reference to the screen in parts, issue #550

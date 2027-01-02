@@ -4,7 +4,7 @@ import { expect, test, vi } from "vitest";
 import { createTranslator } from "@/i18n";
 import type { DisplayTreeDto } from "@/ipc/generated/DisplayTreeDto";
 import { displayTree } from "@/testing/listArbitraries";
-import { listFixtures, now } from "@/testing/listFixtures";
+import { listFixtures, now, referenceText } from "@/testing/listFixtures";
 import { actorId, referenceId, repositoryName, rowId, statusId } from "./rowIds";
 import { SectionList, selectableIds } from "./SectionList";
 
@@ -288,7 +288,9 @@ test("highlights the selected section, group, row, actor or status in the tree",
     ),
   ).not.toBeNull();
   rerender(<SectionList {...props} selectedId={reference} />);
-  expect(button(listFixtures().wire.reference.text).hasAttribute("data-selected")).toBe(true);
+  expect(button(referenceText(listFixtures().wire.reference)).hasAttribute("data-selected")).toBe(
+    true,
+  );
   rerender(<SectionList {...props} selectedId={actor} />);
   expect(
     button(/sora Review requested Wire retry into webhook sender 1h$/).hasAttribute(
