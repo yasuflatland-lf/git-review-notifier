@@ -47,6 +47,7 @@ export function darkColors({ background, text }: DarkLevels) {
     "search-highlight": cssColor(parsePaint("#f2c14e").rgb, opacity(0.16, 0.16, 0.08, 0.08)),
     "text-primary": cssColor(white, primary),
     "text-secondary": cssColor(white, primary * 0.88),
+    "text-tertiary": cssColor(white, primary * 0.68),
   };
 }
 
@@ -88,6 +89,7 @@ export function lowestContrast(levels: DarkLevels): number {
       ...layer(buttons, active),
     ]),
     ...ratios(paint("text-secondary"), text),
+    ...ratios(paint("text-tertiary"), rows),
     ...ratios(paint("placeholder"), [field]),
     ...ratios(review, rows),
     ...ratios(paint("changes-requested"), rows),

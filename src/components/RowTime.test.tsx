@@ -11,6 +11,7 @@ it("shows the short time and a localized tooltip on the identified time element"
     </I18nProvider>,
   );
   const element = screen.getByText("5分", { selector: "time" });
+  expect(element.classList.contains("text-row-tertiary-text")).toBe(true);
   expect(element.id).toBe("row-time");
   expect(element.getAttribute("datetime")).toBe("2027-01-01T11:55:00.000Z");
   expect(element.title).toBe(
