@@ -64,21 +64,6 @@ impl MarkedText {
         Ok((left, right))
     }
 
-    /// Join the texts, shifting the marks of `other` and merging marks that touch.
-    pub fn joined(self, separator: &str, other: MarkedText) -> Self {
-        let Self {
-            mut text,
-            mut ranges,
-        } = self;
-        text.push_str(separator);
-        let offset = text.len();
-        text.push_str(&other.text);
-        for range in other.ranges {
-            push_range(&mut ranges, offset + range.start..offset + range.end);
-        }
-        Self { text, ranges }
-    }
-
     /// Remove a group pattern and trim the row title, keeping marks on the remaining text.
     pub fn without_pattern(self, removed: Range<usize>) -> Self {
         if self.text.get(removed.clone()).is_none() {
@@ -121,7 +106,7 @@ impl MarkedText {
     }
 }
 
-// Joining and trimming preserve order but can close gaps between marks.
+// Cutting and trimming preserve order but can close gaps between marks.
 fn push_range(ranges: &mut Vec<Range<usize>>, range: Range<usize>) {
     if range.is_empty() {
         return;

@@ -586,18 +586,6 @@ proptest! {
     }
 
     #[test]
-    fn joined_text_keeps_every_character_and_its_mark(
-        left in marked_text(), right in marked_text(), separator in "[ /]{0,2}",
-    ) {
-        let mut expected = characters(&left);
-        expected.extend(separator.chars().map(|ch| (ch, false)));
-        expected.extend(characters(&right));
-        let joined = left.joined(&separator, right);
-        prop_assert_eq!(rebuild(&joined), Ok(joined.clone()));
-        prop_assert_eq!(characters(&joined), expected);
-    }
-
-    #[test]
     fn removing_a_pattern_matches_a_character_model(
         (value, (start, end)) in marked_text_with_pattern(),
     ) {
