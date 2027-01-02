@@ -3,11 +3,14 @@ type: UI Spec
 title: Shared components
 description: The parts the screens are built from, design tokens, and accessibility criteria.
 tags: [ui, components, design-tokens, accessibility]
-generated: { by: "codex/gpt-6.3-astra", at: "2027-01-02T02:12:34Z" }
+generated: { by: "codex/gpt-6.3-astra", at: "2027-01-02T02:14:56Z" }
 sources:
   - id: issue-550
     resource: https://github.com/yasuflatland-lf/pr-nudger/issues/550
     title: "[1/6] Pass the reference to the screen in parts"
+  - id: tertiary-text
+    resource: Design session with the user (2027-01-02)
+    title: User decision on the emphasis of times and the row triangle
   - id: open-row-highlight
     resource: Design session with the user (2027-01-01)
     title: User decision on the highlight of an open row
@@ -235,7 +238,7 @@ The meaning tier defines at least these.
 | Action | Review requested, replied, changes requested, approved |
 | Merge readiness | Ready, blocked, waiting |
 | Surface | Panel background, section heading background, selected row |
-| Text | Primary, secondary, faint for input placeholders and faded rows in light appearance |
+| Text | Primary, secondary, tertiary for panel times and the row triangle[^tertiary-text], and faint for input placeholders and faded rows in light appearance |
 | Marks | New-activity dot, selection ring, search highlight |
 
 The component token `progress-pie-merged` maps to `action-approved`, and `progress-pie-reviewed` maps to `action-review-requested`.[^issue-497]
@@ -288,3 +291,4 @@ These are acceptance criteria.
 [^issue-520]: Number field and switch in a settings row, issue #520
 [^issue-523]: Add the fading setting to General settings, issue #523
 [^issue-550]: Pass the reference to the screen in parts, issue #550
+[^tertiary-text]: Design session with the user (2027-01-02)

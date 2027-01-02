@@ -81,6 +81,7 @@ test("the triangle reports the row and its state without opening it", () => {
   };
   const { rerender } = render(<PullRequestRow {...props} />);
   const triangle = screen.getByRole("button", { name: "Details of Fix token refresh race" });
+  expect(triangle.classList.contains("text-row-tertiary-text")).toBe(true);
   expect(triangle.getAttribute("aria-expanded")).toBe("false");
   const title = screen.getByText(fix.title.text);
   expect(title.classList.contains("line-clamp-1")).toBe(true);
