@@ -2,7 +2,7 @@
 
 Use the [Yamaha design guide](https://github.com/kzhrknt/awesome-design-md-jp/blob/main/design-md/yamaha/DESIGN.md) for the type, surfaces and controls. The header and favicon use the review bell. The menu bar in the demos shows the same bell in black, without the square, because that menu bar is always light.
 
-The panel comes first. The grouping example shows how three repositories contribute to a single ticket. The notification demo walks through four moments on GitHub. The page ends with download and installation links. Below the md breakpoint, the hero's heading, introduction and two actions are centered (user's decision, 2026-12-31).
+The panel comes first. The grouping example shows how three repositories contribute to a single ticket. The notification demo walks through four moments on GitHub. The page ends with download and installation links. Below the md breakpoint, the hero's heading, introduction and download button are centered (user's decision, 2026-12-31). The download button is the hero's only action, and the download section has no link to other formats (user's decision, 2027-01-02).
 
 ## Link previews
 
@@ -30,7 +30,7 @@ The header’s GitHub link shows only the logo, with no outline, in a round 40px
 
 The grouping section has two parts (user's decision, 2027-01-01). The band reaches both edges of the window (user's decision, 2026-12-31). It shows one ticket with three pull requests, each from a different repository. The white example card has 21px corners and the shadow `0 13px 34px #2312391a`. Lavender (#e3d0f0), blue (#d3d9f5) and pink (#f3dcea) glows fade into the hero's gray (#f6f6f6). The sizes and positions of the glows use powers of the golden ratio (user's decision, 2026-12-31). At 780px and below, the glows are wider and flatter so they don’t turn into vertical stripes (designer's call).
 
-Below the band, the explanation uses `PhraseText`, which keeps Japanese phrases together and breaks lines after punctuation (user's decision, 2027-01-01). Three cards show the pattern, a matching PR title and the result in the panel. Lavender (#f0e2f7) marks the group key and blue (#dfe5fa) marks the sequence. In forced colors, the glows disappear. A solid outline marks the key and a dashed outline marks the sequence (designer's call).
+Below the band, the explanation uses `PhraseText`, which keeps Japanese phrases together and breaks lines after punctuation (user's decision, 2027-01-01). Three cards show the pattern, a matching PR title and the result in the panel. Lavender (#f0e2f7) marks the group key and blue (#dfe5fa) marks the sequence. In forced colors, the glows disappear. A solid outline marks the key and a dashed outline marks the sequence (designer's call). No text appears below the cards (user's decision, 2027-01-02).
 
 Both parts are at most 1080px wide inside the page margins. At 780px and below, the example sits below the text and the two together take up at most 520px of width. The heading, body and note above the example are centered at these widths (user's decision, 2027-01-02). The example itself stays left aligned.
 
@@ -65,7 +65,6 @@ Successive Fibonacci intervals approximate the golden ratio. For grouping, the m
 | Card to arrow | 21px above 1143px, 13px otherwise | 13px |
 | Flow card padding | 21px | 21px |
 | Flow card heading to content | 13px | 13px |
-| Cards to pattern note | 21px | 21px |
 | Download section heading to body | 21px | 13px |
 | Body to download link | 34px | 21px |
 | Download link to note | 21px | 13px |

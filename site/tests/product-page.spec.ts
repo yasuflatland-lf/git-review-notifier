@@ -119,8 +119,9 @@ for (const lang of ["ja", "en"] as const) {
       await expect(page.locator("#install-title")).toHaveText(
         copy.install.title.replace("{name}", copy.name),
       );
-      const download = page.locator('.intro a[href="#download"]');
+      const download = page.locator(".intro a");
       await expect(download).toHaveCount(1);
+      await expect(download).toHaveAttribute("href", "#download");
       await expect(download).toHaveAccessibleName(copy.downloads.title);
       await checkInstallers(page, copy);
       await expect(page.locator("footer")).toContainText(copy.copyright);
@@ -305,7 +306,7 @@ for (const lang of ["ja", "en"] as const) {
 
   test(`${lang} grouping flow and explanation follow the viewport`, async ({ page }) => {
     await page.goto(path);
-    const explanation = page.locator("#grouping .pattern > p:first-of-type");
+    const explanation = page.locator("#grouping .pattern > p");
     await expect(explanation).toHaveText(copy.grouping.pattern.body);
     const cards = page.locator("#grouping .step");
     await expect(cards).toHaveCount(3);

@@ -33,7 +33,7 @@ test("download links work without JavaScript in both languages", async (t) => {
     const html: string = await container.renderToString(Downloads, { props: { copy, links } });
     assert.doesNotMatch(html, /<script\b/i);
     const anchors = html.match(/<a\b[^>]*>/g) ?? [];
-    assert.equal(anchors.length, 6);
+    assert.equal(anchors.length, 5);
     for (const [index, key] of (["silicon", "intel", "windows", "linux"] as const).entries()) {
       const { os, variant } = copy.downloads[key];
       const anchor: string = anchors[index];
@@ -41,8 +41,7 @@ test("download links work without JavaScript in both languages", async (t) => {
       assert.ok(anchor.includes(`href="${links[key].href}"`));
       assert.ok(anchor.includes(`aria-label="${os} ${variant} ${copy.downloads.title}"`));
     }
-    assert.ok(anchors[4].includes(`href="${repo}/releases/latest"`));
-    assert.ok(anchors[5].includes(`href="${repo}#getting-started"`));
+    assert.ok(anchors[4].includes(`href="${repo}#getting-started"`));
     assert.ok(html.includes(copy.install.warning));
   }
 });

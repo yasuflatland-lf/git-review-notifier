@@ -11,7 +11,6 @@
   "hero": {
     "headline": ["PR notifications by task,", "not by repository."],
     "intro": "This GitHub notification app works across repositories and groups notifications by project.",
-    "how": "How it works",
     "panel": "The macOS panel shows 7 PRs in To do. Dots mark new activity on Watching and the first row. Each title line ends with a time like 5m. Below each title is an action or status tag, sometimes with a people tag like “mika +1”. In Reply or fix, the open row shows acme/api #1412, then mika's change request and ken's replies on separate lines. The next PR and one in Approved failed checks. In Review, the collapsed PLA-482 heading has a “3 PRs” tag and an empty progress ring showing that none have been reviewed yet."
   },
   "downloads": {
@@ -81,8 +80,7 @@
       "panelLabel": "In the panel",
       "key": "PLA-{id}",
       "sequence": "{n}/{total}",
-      "arrow": "→",
-      "note": "Text up to {id} is the group name, and {n} sets the order."
+      "arrow": "→"
     }
   },
   "install": {
@@ -91,7 +89,6 @@
       "Download the app for your operating system.",
       "Once you’ve installed it, sign in to GitHub from the app."
     ],
-    "other": "See other formats on GitHub",
     "warning": "Your system may show a warning the first time you open the app because it’s unsigned.",
     "guide": "Read the installation guide"
   },
