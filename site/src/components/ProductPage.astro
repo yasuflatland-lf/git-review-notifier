@@ -73,9 +73,8 @@ const previewImage = new URL(icon.src, Astro.site).href;
           {hero.headline.map((line) => <span class="block">{line}</span>)}
         </h1>
         <p class="mt-copy max-w-[456px] break-keep max-md:mx-auto"><PhraseText text={hero.intro} /></p>
-        <div class="mt-action flex flex-wrap items-center gap-label max-md:justify-center lg:gap-copy">
+        <div class="mt-action">
           <a class="primary" href="#download">{copy.downloads.title}<Arrow direction="download" /></a>
-          <a class="flex items-center gap-2 py-2 text-[13px] font-bold text-brand lg:text-sm" href="#grouping">{hero.how}<Arrow direction="down" /></a>
         </div>
       </div>
       <div class="scene relative isolate -mx-4 self-stretch pb-8 md:mx-0">
